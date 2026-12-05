@@ -1,0 +1,42 @@
+name: Bug
+description: Something behaves differently from the decisions or the acceptance criteria.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Host, persona and exact requests or clicks.
+      value: |
+        1.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: Link the decision (D#) or acceptance criterion that defines it.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Logs, responses or screenshots, with personal data and secrets removed.
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: local Compose / CI / production; commit SHA

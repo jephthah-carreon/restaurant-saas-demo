@@ -1,0 +1,29 @@
+name: Spike
+description: A time-boxed question to answer before building.
+labels: ["spike"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+  - type: input
+    id: timebox
+    attributes:
+      label: Time limit
+      placeholder: 0.5 day
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: What exists when the spike is done (a decision row, an ADR, a research note, a prototype branch).
+    validations:
+      required: true
+  - type: input
+    id: decisions
+    attributes:
+      label: Decisions
+      placeholder: D25.6, R3

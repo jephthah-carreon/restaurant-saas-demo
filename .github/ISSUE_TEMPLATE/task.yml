@@ -1,0 +1,68 @@
+name: Task
+description: One piece of work that one pull request closes.
+labels: []
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What this task delivers, in one or two sentences.
+    validations:
+      required: true
+  - type: input
+    id: decisions
+    attributes:
+      label: Decisions
+      description: Linked decision (D#), research (R#) and ADR references.
+      placeholder: D6.1, R9, ADR-04
+  - type: input
+    id: estimate
+    attributes:
+      label: Estimate (focused days)
+      placeholder: "0.25"
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      value: |
+        **In scope:**
+        -
+
+        **Out of scope:**
+        -
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Include what must not happen.
+      value: |
+        - [ ]
+        - [ ] Must not:
+    validations:
+      required: true
+  - type: input
+    id: tests
+    attributes:
+      label: Covering test suite
+      description: The named suite or layer that proves this task.
+  - type: input
+    id: diagram
+    attributes:
+      label: Diagram
+      description: Miro frame or docs/diagrams link, if any.
+  - type: textarea
+    id: dod
+    attributes:
+      label: Definition of done
+      description: Mark a gate that doesn't apply as N/A with a reason.
+      value: |
+        - [ ] PR merged and CI green
+        - [ ] Acceptance criteria ticked
+        - [ ] ADR or docs updated if a decision changed
+        - [ ] Lint, format and type checks clean (backend and/or frontend)
+        - [ ] Backend unit and integration tests for the changed logic and endpoints
+        - [ ] Frontend unit tests for the changed components, hooks and forms
+        - [ ] Playwright spec added or extended for the changed user flow
+        - [ ] Agent check, API: curl / `.http` against `{slug}.demo.localhost/api` (success, invalid input, no session, wrong role, other tenant, ETag); rows and logs checked
+        - [ ] Agent check, UI: Claude in Chrome on the tenant host, each affected persona, desktop + 360 px, console and network clean, screenshots
+        - [ ] Each defect the agent found has a failing scripted test, now passing

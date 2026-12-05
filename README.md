@@ -1,0 +1,19 @@
+# restaurant-saas-demo
+
+> **Work in progress.** Nothing runs yet. Planning is done; the first milestone (M0, skeleton) is next.
+
+A multi-tenant restaurant ordering and back-office SaaS, built as a portfolio demo. Customers order from each restaurant's storefront; staff run orders, menus, stores, roles and reports from a back office; platform staff manage tenants from an admin app.
+
+**Stack:** .NET 10 minimal APIs, EF Core 10, SQL Server 2025, React 19 + Vite + TanStack, pnpm monorepo, Docker Compose with Caddy.
+
+**Built local-first:** the whole system runs on local HTTPS hosts (`demo.localhost`, `{tenant}.demo.localhost`, `admin.demo.localhost`) until it goes live.
+
+## Tracking
+
+- **Milestones M0–M8** and their issues are in this repo's Issues tab.
+- Each feature area has a parent issue; each pull request closes one sub-issue.
+
+## Notes
+
+- All restaurants, brands and people in this project are fictional.
+- Only test keys are used (Stripe test mode); no real payments are taken.
