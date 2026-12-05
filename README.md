@@ -10,7 +10,7 @@ A multi-tenant restaurant ordering and back-office SaaS, built as a portfolio de
 
 ## Run locally
 
-`cp .env.example .env`, set `MSSQL_SA_PASSWORD`, then `docker compose up -d --wait`. Details, hosts and ports: [deploy/README.md](deploy/README.md).
+`cp .env.example .env`, set `MSSQL_SA_PASSWORD`, then `docker compose up -d --wait`. On Windows, run `powershell -ExecutionPolicy Bypass -File deploy\trust-local-ca.ps1` once so browsers trust the local HTTPS hosts. Details, hosts and ports: [deploy/README.md](deploy/README.md).
 
 ## Tracking
 
