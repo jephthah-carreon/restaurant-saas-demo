@@ -15,10 +15,11 @@ Caddyfile, Docker Compose overrides and infrastructure-as-code for hosting. The 
 | Mailpit          | http://127.0.0.1:8025        | SMTP `mailpit:1025`                                     |
 | Aspire dashboard | http://127.0.0.1:18888       | OTLP `dashboard:18889` (gRPC), `dashboard:18890` (HTTP) |
 | API              | through Caddy (below)        | `api:8080`                                              |
+| Worker           | none                         | none (runs scheduled jobs)                              |
 
 Every port is published on `127.0.0.1` only, so nothing is reachable from the network.
 
-The API sends traces, metrics and logs to the Aspire dashboard over OTLP. Caddy and the API share the `edge` network (`EDGE_SUBNET` in `.env`, default `172.29.10.0/24`); the API trusts `X-Forwarded-For` and `X-Forwarded-Proto` from that subnet only.
+The API and the worker send traces, metrics and logs to the Aspire dashboard over OTLP. Caddy and the API share the `edge` network (`EDGE_SUBNET` in `.env`, default `172.29.10.0/24`); the API trusts `X-Forwarded-For` and `X-Forwarded-Proto` from that subnet only.
 
 ## App hosts over HTTPS
 

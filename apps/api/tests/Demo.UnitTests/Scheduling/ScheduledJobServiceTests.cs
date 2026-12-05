@@ -1,0 +1,147 @@
+using Demo.Data.Locking;
+using Demo.Jobs;
+using Demo.Worker.Scheduling;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Demo.UnitTests.Scheduling;
+
+public sealed class ScheduledJobServiceTests : IDisposable
+{
+    private static readonly TimeSpan _interval = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan _wait = TimeSpan.FromSeconds(5);
+
+    private readonly FakeTimeProvider _time = new();
+    private readonly FakeAppLock _appLock = new();
+    private readonly JobRuns _runs = new();
+    private readonly ServiceProvider _services;
+
+    public ScheduledJobServiceTests() =>
+        _services = new ServiceCollection()
+            .AddSingleton(_runs)
+            .AddScoped<CountingJob>()
+            .AddScoped<FailingJob>()
+            .BuildServiceProvider();
+
+    [Fact]
+    public async Task Runs_the_job_once_per_interval()
+    {
+        using var service = CreateService<CountingJob>();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+
+        _time.Advance(_interval);
+        (await _runs.WaitAsync(_wait)).ShouldBeTrue();
+        _time.Advance(_interval);
+        (await _runs.WaitAsync(_wait)).ShouldBeTrue();
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+        _runs.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Skips_the_run_while_another_holder_has_the_lock()
+    {
+        _appLock.HeldElsewhere = true;
+        using var service = CreateService<CountingJob>();
+
+        await service.RunOnceAsync(TestContext.Current.CancellationToken);
+
+        _runs.Count.ShouldBe(0);
+        _appLock.Requests.ShouldBe(["job:CountingJob"]);
+    }
+
+    [Fact]
+    public async Task Releases_the_lock_after_the_run()
+    {
+        using var service = CreateService<CountingJob>();
+
+        await service.RunOnceAsync(TestContext.Current.CancellationToken);
+
+        _runs.Count.ShouldBe(1);
+        _appLock.Released.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_failing_job_does_not_stop_the_schedule_and_still_releases_the_lock()
+    {
+        using var service = CreateService<FailingJob>();
+
+        await Should.NotThrowAsync(() => service.RunOnceAsync(TestContext.Current.CancellationToken));
+
+        _appLock.Released.ShouldBe(1);
+    }
+
+    public void Dispose()
+    {
+        _services.Dispose();
+        _runs.Dispose();
+    }
+
+    private ScheduledJobService<TJob> CreateService<TJob>()
+        where TJob : class, IJob =>
+        new(
+            _services.GetRequiredService<IServiceScopeFactory>(),
+            _appLock,
+            _time,
+            _interval,
+            NullLogger<ScheduledJobService<TJob>>.Instance);
+
+    private sealed class JobRuns : IDisposable
+    {
+        private readonly SemaphoreSlim _signal = new(0);
+        private int _count;
+
+        public int Count => Volatile.Read(ref _count);
+
+        public void Record()
+        {
+            Interlocked.Increment(ref _count);
+            _signal.Release();
+        }
+
+        public Task<bool> WaitAsync(TimeSpan timeout) => _signal.WaitAsync(timeout, TestContext.Current.CancellationToken);
+
+        public void Dispose() => _signal.Dispose();
+    }
+
+    private sealed class CountingJob(JobRuns runs) : IJob
+    {
+        public Task RunAsync(CancellationToken cancellationToken)
+        {
+            runs.Record();
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FailingJob : IJob
+    {
+        public Task RunAsync(CancellationToken cancellationToken) => throw new InvalidOperationException("Job failed.");
+    }
+
+    private sealed class FakeAppLock : IAppLock
+    {
+        private int _released;
+
+        public bool HeldElsewhere { get; set; }
+
+        public List<string> Requests { get; } = [];
+
+        public int Released => _released;
+
+        public Task<IAsyncDisposable?> TryAcquireAsync(string resource, CancellationToken cancellationToken)
+        {
+            Requests.Add(resource);
+            return Task.FromResult<IAsyncDisposable?>(HeldElsewhere ? null : new Handle(this));
+        }
+
+        private sealed class Handle(FakeAppLock owner) : IAsyncDisposable
+        {
+            public ValueTask DisposeAsync()
+            {
+                Interlocked.Increment(ref owner._released);
+                return ValueTask.CompletedTask;
+            }
+        }
+    }
+}
