@@ -71,6 +71,11 @@ jobs:
       - name: Build
         run: dotnet build Demo.slnx --no-restore -warnaserror
 
+      - name: OpenAPI documents are current
+        run: |
+          git add --intent-to-add apps/api/openapi
+          git diff --exit-code -- apps/api/openapi
+
       - name: Test
         run: dotnet test --solution Demo.slnx --no-build --report-xunit-trx --results-directory TestResults
 

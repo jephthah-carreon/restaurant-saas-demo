@@ -1,0 +1,22 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Demo.IntegrationTests.Hosting;
+
+public sealed class ApiFactory : WebApplicationFactory<Program>
+{
+    public const string TrustedProxyNetwork = "10.89.0.0/24";
+
+    private const string UnreachableSqlServer =
+        "Server=tcp:127.0.0.1,1;User Id=sa;Password=unused;Connect Timeout=2;Encrypt=False";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("App:BaseDomain", "demo.localhost");
+        builder.UseSetting("App:TrustedProxyNetwork", TrustedProxyNetwork);
+        builder.UseSetting("ConnectionStrings:Demo", UnreachableSqlServer);
+        builder.ConfigureServices(services => services.AddTransient<IStartupFilter, TestEndpointsStartupFilter>());
+    }
+}
