@@ -4,12 +4,24 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0.404-noble AS build
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Build.targets Directory.Packages.props .editorconfig ./
 COPY apps/api/src/ apps/api/src/
+
+FROM build AS publish-api
 RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
     dotnet publish apps/api/src/Demo.Api/Demo.Api.csproj -c Release -o /app -p:OpenApiGenerateDocuments=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled-extra
+FROM build AS publish-worker
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+    dotnet publish apps/api/src/Demo.Worker/Demo.Worker.csproj -c Release -o /app
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled-extra AS api
 WORKDIR /app
-COPY --from=build /app .
+COPY --from=publish-api /app .
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Demo.Api.dll"]
+
+FROM mcr.microsoft.com/dotnet/runtime:10.0.15-noble-chiseled-extra AS worker
+WORKDIR /app
+COPY --from=publish-worker /app .
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Demo.Worker.dll"]
