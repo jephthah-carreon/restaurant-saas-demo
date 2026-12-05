@@ -72,7 +72,7 @@ jobs:
         run: dotnet build Demo.slnx --no-restore -warnaserror
 
       - name: Test
-        run: dotnet test Demo.slnx --no-build --logger trx --results-directory TestResults
+        run: dotnet test --solution Demo.slnx --no-build --report-xunit-trx --results-directory TestResults
 
       - name: Upload test results
         if: ${{ !cancelled() }}

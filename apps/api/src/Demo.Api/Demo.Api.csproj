@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Demo.Platform\Demo.Platform.csproj" />
+    <ProjectReference Include="..\Demo.Features\Demo.Features.csproj" />
+    <ProjectReference Include="..\Demo.Data\Demo.Data.csproj" />
+    <ProjectReference Include="..\Demo.Integrations\Demo.Integrations.csproj" />
+  </ItemGroup>
+
+</Project>
