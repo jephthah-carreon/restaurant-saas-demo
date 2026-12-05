@@ -2,7 +2,6 @@ Closes #
 
 ## Summary
 
-
 ## Tests and gates
 
 Mark a gate that doesn't apply as N/A with a reason.
@@ -21,4 +20,3 @@ Mark a gate that doesn't apply as N/A with a reason.
 - [ ] `.http` file added or updated for changed endpoints
 
 ## Screenshots
-

@@ -1,6 +1,6 @@
 name: Bug
 description: Something behaves differently from the decisions or the acceptance criteria.
-labels: ["bug"]
+labels: ['bug']
 body:
   - type: textarea
     id: summary

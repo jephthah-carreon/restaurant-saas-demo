@@ -19,7 +19,7 @@ body:
     id: estimate
     attributes:
       label: Estimate (focused days)
-      placeholder: "0.25"
+      placeholder: '0.25'
   - type: textarea
     id: scope
     attributes:
