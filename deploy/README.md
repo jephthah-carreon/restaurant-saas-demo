@@ -33,8 +33,11 @@ Caddy serves every app host on `127.0.0.1:443` with a certificate from its own l
 | `https://admin.demo.localhost`           | Admin                                              |
 | `https://{tenant}.demo.localhost`        | Storefront; `/manage` and below is the back office |
 | `/api`, `/hubs` and below, on every host | The API (`api:8080`)                               |
+| `/health` and below, on the base domain  | The API's health checks                            |
 
 Each app host serves a placeholder until the apps arrive (`caddy/apps-placeholder.caddy`). `APP_BASE_DOMAIN` in `.env` sets the base domain (default `demo.localhost`).
+
+.NET, Node and `.http` clients use Windows name resolution, which doesn't send `*.localhost` here. `deploy\hosts-entries.ps1`, run from an elevated PowerShell, adds the base domain, admin and the tenants you pass with `-Tenants` to the hosts file; `-Remove` takes them out.
 
 **Trust the local CA once**, so browsers open the hosts without a warning. With the stack running, from the repo root:
 
