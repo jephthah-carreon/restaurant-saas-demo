@@ -1,6 +1,6 @@
 name: Spike
 description: A time-boxed question to answer before building.
-labels: ["spike"]
+labels: ['spike']
 body:
   - type: textarea
     id: question
