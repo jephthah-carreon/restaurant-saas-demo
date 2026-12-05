@@ -1,3 +1,9 @@
+pre-commit:
+  commands:
+    dotnet-format:
+      glob: "*.cs"
+      run: dotnet format Demo.slnx --verify-no-changes --include {staged_files}
+
 commit-msg:
   commands:
     commitlint:
