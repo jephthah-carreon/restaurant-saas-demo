@@ -8,6 +8,10 @@ A multi-tenant restaurant ordering and back-office SaaS, built as a portfolio de
 
 **Built local-first:** the whole system runs on local HTTPS hosts (`demo.localhost`, `{tenant}.demo.localhost`, `admin.demo.localhost`) until it goes live.
 
+## Run locally
+
+`cp .env.example .env`, set `MSSQL_SA_PASSWORD`, then `docker compose up -d --wait`. Details, hosts and ports: [deploy/README.md](deploy/README.md).
+
 ## Tracking
 
 - **Milestones M0–M8** and their issues are in this repo's Issues tab.
