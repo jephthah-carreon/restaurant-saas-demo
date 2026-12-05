@@ -1,2 +1,17 @@
 <Solution>
+  <Folder Name="/src/">
+    <Project Path="apps/api/src/Demo.Api/Demo.Api.csproj" />
+    <Project Path="apps/api/src/Demo.Data/Demo.Data.csproj" />
+    <Project Path="apps/api/src/Demo.Features/Demo.Features.csproj" />
+    <Project Path="apps/api/src/Demo.Integrations/Demo.Integrations.csproj" />
+    <Project Path="apps/api/src/Demo.Jobs/Demo.Jobs.csproj" />
+    <Project Path="apps/api/src/Demo.Platform/Demo.Platform.csproj" />
+    <Project Path="apps/api/src/Demo.Seed/Demo.Seed.csproj" />
+    <Project Path="apps/api/src/Demo.Worker/Demo.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="apps/api/tests/Demo.ArchitectureTests/Demo.ArchitectureTests.csproj" />
+    <Project Path="apps/api/tests/Demo.IntegrationTests/Demo.IntegrationTests.csproj" />
+    <Project Path="apps/api/tests/Demo.UnitTests/Demo.UnitTests.csproj" />
+  </Folder>
 </Solution>
