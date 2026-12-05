@@ -4,7 +4,7 @@ Caddyfile, Docker Compose overrides and infrastructure-as-code for hosting. The 
 
 ## Run locally
 
-**Prerequisites:** Docker Desktop on WSL 2 (or Docker Engine on Linux).
+**Prerequisites:** Docker Desktop on WSL 2 (or Docker Engine on Linux; the CA trust step below is Windows-only).
 
 1. `cp .env.example .env` and set `MSSQL_SA_PASSWORD`.
 2. `docker compose up -d --wait`
@@ -16,6 +16,27 @@ Caddyfile, Docker Compose overrides and infrastructure-as-code for hosting. The 
 | Aspire dashboard | http://127.0.0.1:18888       | OTLP `dashboard:18889` (gRPC), `dashboard:18890` (HTTP) |
 
 Every port is published on `127.0.0.1` only, so nothing is reachable from the network.
+
+## App hosts over HTTPS
+
+Caddy serves every app host on `127.0.0.1:443` with a certificate from its own local CA (`Caddyfile`). `*.localhost` names point at this machine in browsers and curl, so no hosts file entry is needed. Windows curl needs `--ssl-no-revoke`: the local certificates have no revocation endpoint to check.
+
+| Host                                     | Serves                                                   |
+| ---------------------------------------- | -------------------------------------------------------- |
+| `https://demo.localhost`                 | Landing                                                  |
+| `https://admin.demo.localhost`           | Admin                                                    |
+| `https://{tenant}.demo.localhost`        | Storefront; `/manage` and below is the back office       |
+| `/api`, `/hubs` and below, on every host | The API (`api:8080`); a 502 until the API service exists |
+
+Each app host serves a placeholder until the apps arrive (`caddy/apps-placeholder.caddy`). `APP_BASE_DOMAIN` in `.env` sets the base domain (default `demo.localhost`).
+
+**Trust the local CA once**, so browsers open the hosts without a warning. With the stack running, from the repo root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\trust-local-ca.ps1
+```
+
+It adds Caddy's root certificate to your Windows user's Trusted Root store; Windows asks you to confirm. `deploy\untrust-local-ca.ps1`, run the same way, removes it. The CA lives in the `caddy-data` volume: run the untrust script before `docker compose down -v`, and the trust script again after the next start. If the container is already gone, list the Caddy roots with `Get-ChildItem Cert:\CurrentUser\Root | Where-Object Subject -like 'CN=Caddy Local Authority*'` and pass the thumbprint as `-Thumbprint`.
 
 **SQL Server edition:** `MSSQL_PID` in `.env` picks it: `Developer` (the default, Enterprise features) or `Express` (what production runs). Change it, then `docker compose up -d --wait sql`. Both editions run with the production caps: `MSSQL_MEMORY_LIMIT_MB=2500` and 2 CPUs.
 
