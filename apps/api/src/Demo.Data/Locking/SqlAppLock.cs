@@ -54,8 +54,15 @@ public sealed class SqlAppLock(string connectionString) : IAppLock
 
     private sealed class Handle(SqlConnection connection, string resource) : IAsyncDisposable
     {
+        private int _disposed;
+
         public async ValueTask DisposeAsync()
         {
+            if (Interlocked.Exchange(ref _disposed, 1) == 1)
+            {
+                return;
+            }
+
             await using (connection)
             {
                 await using var command = CreateCommand(connection, "sp_releaseapplock", resource);

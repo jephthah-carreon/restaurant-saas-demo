@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using Demo.Data.Locking;
 using Demo.Jobs;
 using Demo.Worker.Scheduling;
@@ -22,6 +24,8 @@ public sealed class ScheduledJobServiceTests : IDisposable
             .AddSingleton(_runs)
             .AddScoped<CountingJob>()
             .AddScoped<FailingJob>()
+            .AddScoped<FailingOnceJob>()
+            .AddScoped<BlockingJob>()
             .BuildServiceProvider();
 
     [Fact]
@@ -72,6 +76,62 @@ public sealed class ScheduledJobServiceTests : IDisposable
         _appLock.Released.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task The_schedule_keeps_running_after_a_failed_run()
+    {
+        using var service = CreateService<FailingOnceJob>();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+
+        _time.Advance(_interval);
+        (await _runs.WaitAsync(_wait)).ShouldBeTrue();
+        _time.Advance(_interval);
+        (await _runs.WaitAsync(_wait)).ShouldBeTrue();
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+        _runs.Count.ShouldBe(2);
+        _appLock.Released.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Stopping_cancels_a_running_job_and_releases_its_lock()
+    {
+        using var service = CreateService<BlockingJob>();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        _time.Advance(_interval);
+        (await _runs.WaitAsync(_wait)).ShouldBeTrue();
+
+        await service.StopAsync(TestContext.Current.CancellationToken).WaitAsync(_wait, TestContext.Current.CancellationToken);
+
+        _appLock.Released.ShouldBe(1);
+        service.ExecuteTask.ShouldNotBeNull().IsCompleted.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Each_run_is_a_span_and_a_failed_run_is_marked_as_an_error()
+    {
+        var spans = new ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "Demo.Worker.Jobs",
+            Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = spans.Enqueue,
+        };
+        ActivitySource.AddActivityListener(listener);
+        using var counting = CreateService<CountingJob>();
+        using var failing = CreateService<FailingJob>();
+
+        await counting.RunOnceAsync(TestContext.Current.CancellationToken);
+        await failing.RunOnceAsync(TestContext.Current.CancellationToken);
+
+        spans.Where(span => span.DisplayName is "job CountingJob" or "job FailingJob")
+            .Select(span => (span.DisplayName, span.Status))
+            .ShouldBe(
+        [
+            ("job CountingJob", ActivityStatusCode.Unset),
+            ("job FailingJob", ActivityStatusCode.Error),
+        ]);
+    }
+
     public void Dispose()
     {
         _services.Dispose();
@@ -117,6 +177,24 @@ public sealed class ScheduledJobServiceTests : IDisposable
     private sealed class FailingJob : IJob
     {
         public Task RunAsync(CancellationToken cancellationToken) => throw new InvalidOperationException("Job failed.");
+    }
+
+    private sealed class FailingOnceJob(JobRuns runs) : IJob
+    {
+        public Task RunAsync(CancellationToken cancellationToken)
+        {
+            runs.Record();
+            return runs.Count == 1 ? throw new InvalidOperationException("First run failed.") : Task.CompletedTask;
+        }
+    }
+
+    private sealed class BlockingJob(JobRuns runs) : IJob
+    {
+        public Task RunAsync(CancellationToken cancellationToken)
+        {
+            runs.Record();
+            return Task.Delay(Timeout.Infinite, cancellationToken);
+        }
     }
 
     private sealed class FakeAppLock : IAppLock

@@ -6,11 +6,11 @@ COPY global.json Directory.Build.props Directory.Build.targets Directory.Package
 COPY apps/api/src/ apps/api/src/
 
 FROM build AS publish-api
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
     dotnet publish apps/api/src/Demo.Api/Demo.Api.csproj -c Release -o /app -p:OpenApiGenerateDocuments=false
 
 FROM build AS publish-worker
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
     dotnet publish apps/api/src/Demo.Worker/Demo.Worker.csproj -c Release -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled-extra AS api
