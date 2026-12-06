@@ -1,3 +1,4 @@
+using Demo.Api.Endpoints;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -18,6 +19,12 @@ internal static class TestEndpoints
             TypedResults.Ok(new RequestProbe(context.Request.Scheme, context.Connection.RemoteIpAddress?.ToString())));
         endpoints.MapGet("/test/docs/storefront", () => TypedResults.NoContent()).WithGroupName("storefront");
         endpoints.MapGet("/test/docs/auth", () => TypedResults.NoContent()).WithGroupName("auth");
+
+        var groups = ApiRouteGroups.Map(endpoints);
+        foreach (var group in new[] { groups.Storefront, groups.Backoffice, groups.Auth, groups.Platform, groups.Webhooks })
+        {
+            group.MapGet("/probe", NoContent () => TypedResults.NoContent());
+        }
     }
 }
 
