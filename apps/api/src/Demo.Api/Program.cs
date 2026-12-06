@@ -6,6 +6,11 @@ using Demo.Api.OpenApi;
 using Demo.Api.Telemetry;
 using Demo.Platform.Json;
 
+if (HealthProbe.IsRequested(args))
+{
+    return await HealthProbe.RunAsync(HealthProbe.LiveUrl(Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS")));
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddAppOptions(builder.Configuration);
@@ -28,3 +33,5 @@ app.MapOpenApi(ApiDocuments.RoutePattern);
 ApiRouteGroups.Map(app);
 
 app.Run();
+
+return 0;
