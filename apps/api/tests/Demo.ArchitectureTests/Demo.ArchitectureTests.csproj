@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TngTech.ArchUnitNET" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Demo.Api\Demo.Api.csproj" />
+    <ProjectReference Include="..\..\src\Demo.Worker\Demo.Worker.csproj" />
+    <ProjectReference Include="..\..\src\Demo.Platform\Demo.Platform.csproj" />
+    <ProjectReference Include="..\..\src\Demo.Features\Demo.Features.csproj" />
+    <ProjectReference Include="..\..\src\Demo.Data\Demo.Data.csproj" />
+    <ProjectReference Include="..\..\src\Demo.Integrations\Demo.Integrations.csproj" />
+    <ProjectReference Include="..\..\src\Demo.Jobs\Demo.Jobs.csproj" />
+    <ProjectReference Include="..\..\src\Demo.Seed\Demo.Seed.csproj" />
+  </ItemGroup>
+
+</Project>
