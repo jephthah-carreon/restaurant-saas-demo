@@ -37,7 +37,16 @@ Caddy serves every app host on `127.0.0.1:443` with a certificate from its own l
 | `/api`, `/hubs` and below, on every host            | The API (`api:8080`)                               |
 | `/health/live`, `/health/ready`, on the base domain | The API's health checks                            |
 
-Each app host serves a placeholder until the apps arrive (`caddy/apps-placeholder.caddy`). `APP_BASE_DOMAIN` in `.env` sets the base domain (default `demo.localhost`).
+`APP_BASE_DOMAIN` in `.env` sets the base domain (default `demo.localhost`).
+
+Caddy serves the four apps in one of two modes, picked by `APP_SERVING`:
+
+| Mode            | Start                                                                                                     | Caddy serves                                                                                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dev` (default) | `pnpm dev` from the repo root, with the stack up                                                          | The Vite dev servers on `127.0.0.1:5173`–`5176`, through `host.docker.internal`, with hot reload (`caddy/apps-dev.caddy`)                                             |
+| `static`        | `pnpm build`, then `docker compose -f docker-compose.yml -f deploy/docker-compose.static.yml up -d caddy` | Each app's `dist/`, mounted read-only (`caddy/apps-static.caddy`): hashed assets cached for a year, `index.html` revalidated, unknown paths fall back to `index.html` |
+
+The ports are landing 5173, storefront 5174, back office 5175 (served under `/manage/`) and admin 5176. In dev mode an app whose dev server isn't running answers `502`. To go back to dev mode, `docker compose up -d caddy` without the override.
 
 .NET, Node and `.http` clients use Windows name resolution, which doesn't send `*.localhost` here. `deploy\hosts-entries.ps1`, run from an elevated PowerShell, adds the base domain, admin and the tenants you pass with `-Tenants` to the hosts file; `-Remove` takes them out.
 

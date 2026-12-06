@@ -1,0 +1,42 @@
+# Static mode: each host serves its built folder (docker-compose.static.yml mounts apps/<app>/dist).
+# Hashed assets are cached for a year; every other path falls back to index.html, which is never cached.
+
+(app-files) {
+	root * /srv/apps/{args[0]}
+	encode zstd gzip
+	handle /assets/* {
+		@exists file
+		header @exists Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+(landing) {
+	handle {
+		import app-files landing
+	}
+}
+
+(admin) {
+	handle {
+		import app-files admin
+	}
+}
+
+(backoffice) {
+	redir /manage /manage/ 308
+	handle_path /manage/* {
+		import app-files backoffice
+	}
+}
+
+(storefront) {
+	handle {
+		import app-files storefront
+	}
+}
