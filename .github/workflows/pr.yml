@@ -81,6 +81,11 @@ jobs:
       - name: Test
         run: dotnet test --solution Demo.slnx --no-build --report-xunit-trx --results-directory TestResults
 
+      - name: Build the images
+        run: |
+          docker build --file apps/api/Dockerfile --target api .
+          docker build --file apps/api/Dockerfile --target worker .
+
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
