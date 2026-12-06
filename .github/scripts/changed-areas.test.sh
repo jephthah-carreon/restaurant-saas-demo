@@ -20,7 +20,7 @@ expect() {
 
 expect "api only" "dotnet=true web=false e2e=false pnpm-filter=...[BASE]" apps/api/src/Demo.Api/Program.cs
 expect "api json" "dotnet=true web=true e2e=false pnpm-filter=...[BASE]" apps/api/src/Demo.Api/appsettings.json
-expect "generated openapi" "dotnet=true web=false e2e=false pnpm-filter=...[BASE]" apps/api/openapi/openapi_storefront.json
+expect "openapi document (api-client check)" "dotnet=true web=true e2e=false pnpm-filter=...[BASE]" apps/api/openapi/openapi_storefront.json
 expect "web app" "dotnet=false web=true e2e=true pnpm-filter=...[BASE]" e2e/playwright.config.ts
 expect "both" "dotnet=true web=true e2e=true pnpm-filter=...[BASE]" apps/api/src/Demo.Api/Program.cs e2e/playwright.config.ts
 expect "docs" "dotnet=false web=true e2e=false pnpm-filter=...[BASE]" docs/agent-checks.md
