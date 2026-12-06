@@ -7,7 +7,7 @@ How a change is checked against the running stack before its PR asks for review.
 From the repo root, on the Windows laptop:
 
 1. `cp .env.example .env` and set `MSSQL_SA_PASSWORD`.
-2. `docker compose up -d --wait`
+2. `docker compose up -d --wait`: returns once SQL Server and the API pass their healthchecks and Caddy has started.
 3. Trust the local CA once: `powershell -ExecutionPolicy Bypass -File deploy\trust-local-ca.ps1`.
 4. For `.http` clients, .NET and Node, which don't resolve `*.localhost` themselves, add the hosts from an elevated PowerShell: `powershell -ExecutionPolicy Bypass -File deploy\hosts-entries.ps1 -Tenants demo-tenant`. Pass every tenant slug the check uses; `-Remove` takes the entries out.
 
@@ -15,12 +15,12 @@ From the repo root, on the Windows laptop:
 
 ## Hosts
 
-| Host                              | Serves                                             |
-| --------------------------------- | -------------------------------------------------- |
-| `https://demo.localhost`          | Landing; `/health` and below is the API            |
-| `https://admin.demo.localhost`    | Admin                                              |
-| `https://{tenant}.demo.localhost` | Storefront; `/manage` and below is the back office |
-| `/api` and `/hubs`, on every host | The API                                            |
+| Host                              | Serves                                                  |
+| --------------------------------- | ------------------------------------------------------- |
+| `https://demo.localhost`          | Landing; `/health/live` and `/health/ready` are the API |
+| `https://admin.demo.localhost`    | Admin                                                   |
+| `https://{tenant}.demo.localhost` | Storefront; `/manage` and below is the back office      |
+| `/api` and `/hubs`, on every host | The API                                                 |
 
 Personas (a signed-in owner, staff member, customer or platform admin) arrive with #46 as `/demo/start?persona=…`. Until then, checks run anonymous.
 

@@ -27,12 +27,21 @@ $hostsFile = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 $begin = '# restaurant-saas-demo begin'
 $end = '# restaurant-saas-demo end'
 
+$current = [IO.File]::ReadAllLines($hostsFile)
+$beginAt = [Collections.Generic.List[int]]::new()
+$endAt = [Collections.Generic.List[int]]::new()
+for ($i = 0; $i -lt $current.Count; $i++) {
+    if ($current[$i] -eq $begin) { $beginAt.Add($i) }
+    if ($current[$i] -eq $end) { $endAt.Add($i) }
+}
+if ($beginAt.Count -gt 1 -or $beginAt.Count -ne $endAt.Count -or ($beginAt.Count -eq 1 -and $endAt[0] -lt $beginAt[0])) {
+    throw "The hosts file has an unmatched '$begin' / '$end' pair. Fix it by hand in $hostsFile, then run this again."
+}
+
 $lines = [Collections.Generic.List[string]]::new()
-$inBlock = $false
-foreach ($line in [IO.File]::ReadAllLines($hostsFile)) {
-    if ($line -eq $begin) { $inBlock = $true; continue }
-    if ($line -eq $end) { $inBlock = $false; continue }
-    if (-not $inBlock) { $lines.Add($line) }
+for ($i = 0; $i -lt $current.Count; $i++) {
+    if ($beginAt.Count -eq 1 -and $i -ge $beginAt[0] -and $i -le $endAt[0]) { continue }
+    $lines.Add($current[$i])
 }
 
 if ($Remove) {
@@ -46,5 +55,7 @@ else {
     Write-Output "Mapped to 127.0.0.1: $($names -join ', ')"
 }
 
-[IO.File]::WriteAllLines($hostsFile, $lines)
+$staged = "$hostsFile.tmp"
+[IO.File]::WriteAllLines($staged, $lines)
+[IO.File]::Replace($staged, $hostsFile, "$hostsFile.bak")
 Clear-DnsClientCache

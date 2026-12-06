@@ -21,19 +21,21 @@ Every port is published on `127.0.0.1` only, so nothing is reachable from the ne
 
 **SA password:** SQL Server sets it only when the `sql-data` volume is first created; changing `.env` afterwards doesn't change it, and the healthcheck then fails. To change it, run `ALTER LOGIN sa WITH PASSWORD = '…'` while the stack is up and then update `.env`, or delete the volume with `docker compose down -v` (this deletes the data).
 
+The API reports healthy once `/health/live` answers (`dotnet Demo.Api.dll --probe`, since the image has no shell or curl); Caddy starts after that. The worker has no healthcheck: its log shows a heartbeat each interval.
+
 The API and the worker send traces, metrics and logs to the Aspire dashboard over OTLP. Caddy and the API share the `edge` network (`EDGE_SUBNET` in `.env`, default `172.29.10.0/24`); the API trusts `X-Forwarded-For` and `X-Forwarded-Proto` from that subnet only.
 
 ## App hosts over HTTPS
 
 Caddy serves every app host on `127.0.0.1:443` with a certificate from its own local CA (`caddy/Caddyfile`). `*.localhost` names point at this machine in browsers and curl, so no hosts file entry is needed. Windows curl needs `--ssl-no-revoke`: the local certificates have no revocation endpoint to check.
 
-| Host                                     | Serves                                             |
-| ---------------------------------------- | -------------------------------------------------- |
-| `https://demo.localhost`                 | Landing                                            |
-| `https://admin.demo.localhost`           | Admin                                              |
-| `https://{tenant}.demo.localhost`        | Storefront; `/manage` and below is the back office |
-| `/api`, `/hubs` and below, on every host | The API (`api:8080`)                               |
-| `/health` and below, on the base domain  | The API's health checks                            |
+| Host                                                | Serves                                             |
+| --------------------------------------------------- | -------------------------------------------------- |
+| `https://demo.localhost`                            | Landing                                            |
+| `https://admin.demo.localhost`                      | Admin                                              |
+| `https://{tenant}.demo.localhost`                   | Storefront; `/manage` and below is the back office |
+| `/api`, `/hubs` and below, on every host            | The API (`api:8080`)                               |
+| `/health/live`, `/health/ready`, on the base domain | The API's health checks                            |
 
 Each app host serves a placeholder until the apps arrive (`caddy/apps-placeholder.caddy`). `APP_BASE_DOMAIN` in `.env` sets the base domain (default `demo.localhost`).
 
