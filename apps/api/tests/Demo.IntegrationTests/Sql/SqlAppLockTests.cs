@@ -38,6 +38,18 @@ public sealed class SqlAppLockTests(SqlServerFixture sql)
         second.ShouldNotBeNull();
     }
 
+    [Fact]
+    public async Task Disposing_a_handle_twice_releases_once_and_does_not_throw()
+    {
+        var handle = await AcquireAsync("job:twice");
+        handle.ShouldNotBeNull();
+        await handle.DisposeAsync();
+
+        await Should.NotThrowAsync(async () => await handle.DisposeAsync());
+        await using var next = await AcquireAsync("job:twice");
+        next.ShouldNotBeNull();
+    }
+
     private Task<IAsyncDisposable?> AcquireAsync(string resource) =>
         _appLock.TryAcquireAsync(resource, TestContext.Current.CancellationToken);
 }
