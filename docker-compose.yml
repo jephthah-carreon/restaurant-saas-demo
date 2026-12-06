@@ -1,5 +1,7 @@
 name: restaurant-saas-demo
 
+x-demo-database: &demo-database Server=sql,1433;Database=Demo;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+
 services:
   sql:
     image: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04@sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9
@@ -37,6 +39,17 @@ services:
     ports:
       - '127.0.0.1:18888:18888'
 
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrate
+    environment:
+      ConnectionStrings__Demo: *demo-database
+    depends_on:
+      sql:
+        condition: service_healthy
+
   api:
     build:
       context: .
@@ -45,7 +58,7 @@ services:
     environment:
       App__BaseDomain: ${APP_BASE_DOMAIN:-demo.localhost}
       App__TrustedProxyNetwork: ${EDGE_SUBNET:-172.29.10.0/24}
-      ConnectionStrings__Demo: Server=sql,1433;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+      ConnectionStrings__Demo: *demo-database
       OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
     expose:
       - '8080'
@@ -53,8 +66,8 @@ services:
       - default
       - edge
     depends_on:
-      sql:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: [CMD, dotnet, Demo.Api.dll, --probe]
       interval: 10s
@@ -68,11 +81,11 @@ services:
       dockerfile: apps/api/Dockerfile
       target: worker
     environment:
-      ConnectionStrings__Demo: Server=sql,1433;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+      ConnectionStrings__Demo: *demo-database
       OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
     depends_on:
-      sql:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   caddy:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
