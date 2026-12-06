@@ -21,7 +21,9 @@ public sealed class ProjectReferenceTests
     [Fact]
     public void Every_source_project_is_in_the_reference_table()
     {
-        var projects = Directory.GetDirectories(RepositoryPaths.SourceDirectory).Select(Path.GetFileName);
+        var projects = Directory.GetDirectories(RepositoryPaths.SourceDirectory)
+            .SelectMany(folder => Directory.GetFiles(folder, "*.csproj"))
+            .Select(Path.GetFileNameWithoutExtension);
 
         projects.ShouldBe(_allowedReferences.Keys, ignoreOrder: true);
     }

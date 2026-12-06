@@ -29,6 +29,8 @@ public sealed class DependencyRuleTests
 
     private static readonly string[] _featureModules = ["Storefront", "Backoffice", "Platform"];
 
+    public static TheoryData<string> VendorNamespaces => ["Stripe", "Resend", "Amazon", "MailKit", "MimeKit", "Sentry"];
+
     public static TheoryData<string, string> ModulePairs =>
         [.. _featureModules.SelectMany(module => _featureModules
             .Where(other => other != module)
@@ -58,6 +60,17 @@ public sealed class DependencyRuleTests
     {
         var rule = Types().That().DoNotResideInAssembly(_apiAssembly, _workerAssembly, _integrationsAssembly)
             .Should().NotDependOnAny(Types().That().ResideInAssembly(_integrationsAssembly))
+            .WithoutRequiringPositiveResults();
+
+        ShouldHaveNoViolations(rule);
+    }
+
+    [Theory]
+    [MemberData(nameof(VendorNamespaces))]
+    public void Only_integrations_use_vendor_sdks(string vendorNamespace)
+    {
+        var rule = Types().That().DoNotResideInAssembly(_integrationsAssembly)
+            .Should().NotDependOnAny(Types(includeReferenced: true).That().ResideInNamespaceOrBelow(vendorNamespace))
             .WithoutRequiringPositiveResults();
 
         ShouldHaveNoViolations(rule);
