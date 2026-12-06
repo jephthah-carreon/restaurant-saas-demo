@@ -14,19 +14,22 @@ Caddyfile, Docker Compose overrides and infrastructure-as-code for hosting. The 
 | SQL Server 2025  | `127.0.0.1,1433` (user `sa`) | `sql:1433`                                              |
 | Mailpit          | http://127.0.0.1:8025        | SMTP `mailpit:1025`                                     |
 | Aspire dashboard | http://127.0.0.1:18888       | OTLP `dashboard:18889` (gRPC), `dashboard:18890` (HTTP) |
+| API              | through Caddy (below)        | `api:8080`                                              |
 
 Every port is published on `127.0.0.1` only, so nothing is reachable from the network.
+
+The API sends traces, metrics and logs to the Aspire dashboard over OTLP. Caddy and the API share the `edge` network (`EDGE_SUBNET` in `.env`, default `172.29.10.0/24`); the API trusts `X-Forwarded-For` and `X-Forwarded-Proto` from that subnet only.
 
 ## App hosts over HTTPS
 
 Caddy serves every app host on `127.0.0.1:443` with a certificate from its own local CA (`Caddyfile`). `*.localhost` names point at this machine in browsers and curl, so no hosts file entry is needed. Windows curl needs `--ssl-no-revoke`: the local certificates have no revocation endpoint to check.
 
-| Host                                     | Serves                                                   |
-| ---------------------------------------- | -------------------------------------------------------- |
-| `https://demo.localhost`                 | Landing                                                  |
-| `https://admin.demo.localhost`           | Admin                                                    |
-| `https://{tenant}.demo.localhost`        | Storefront; `/manage` and below is the back office       |
-| `/api`, `/hubs` and below, on every host | The API (`api:8080`); a 502 until the API service exists |
+| Host                                     | Serves                                             |
+| ---------------------------------------- | -------------------------------------------------- |
+| `https://demo.localhost`                 | Landing                                            |
+| `https://admin.demo.localhost`           | Admin                                              |
+| `https://{tenant}.demo.localhost`        | Storefront; `/manage` and below is the back office |
+| `/api`, `/hubs` and below, on every host | The API (`api:8080`)                               |
 
 Each app host serves a placeholder until the apps arrive (`caddy/apps-placeholder.caddy`). `APP_BASE_DOMAIN` in `.env` sets the base domain (default `demo.localhost`).
 

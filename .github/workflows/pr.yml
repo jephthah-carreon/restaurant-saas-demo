@@ -69,7 +69,14 @@ jobs:
         run: dotnet format Demo.slnx --verify-no-changes --no-restore
 
       - name: Build
-        run: dotnet build Demo.slnx --no-restore -warnaserror
+        run: |
+          rm -f apps/api/openapi/*.json
+          dotnet build Demo.slnx --no-restore -warnaserror
+
+      - name: OpenAPI documents are current
+        run: |
+          git status --porcelain -- apps/api/openapi
+          test -z "$(git status --porcelain -- apps/api/openapi)"
 
       - name: Test
         run: dotnet test --solution Demo.slnx --no-build --report-xunit-trx --results-directory TestResults

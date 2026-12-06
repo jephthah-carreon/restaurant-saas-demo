@@ -34,6 +34,30 @@ services:
     ports:
       - '127.0.0.1:18888:18888'
 
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      App__BaseDomain: ${APP_BASE_DOMAIN:-demo.localhost}
+      App__TrustedProxyNetwork: ${EDGE_SUBNET:-172.29.10.0/24}
+      ConnectionStrings__Demo: Server=sql,1433;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
+    expose:
+      - '8080'
+    networks:
+      - default
+      - edge
+    depends_on:
+      sql:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, dotnet, Demo.Api.dll, --probe]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
   caddy:
     image: caddy:2.11.9-alpine
     environment:
@@ -45,11 +69,22 @@ services:
       - ./deploy:/etc/caddy:ro
       - caddy-data:/data
       - caddy-config:/config
+    networks:
+      - edge
+    depends_on:
+      api:
+        condition: service_healthy
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:2019/config/]
       interval: 10s
       timeout: 5s
       retries: 6
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:-172.29.10.0/24}
 
 volumes:
   sql-data:

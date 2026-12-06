@@ -2,3 +2,4 @@ pnpm-lock.yaml
 **/bin/
 **/obj/
 packages/api-client/src/generated/
+apps/api/openapi/
