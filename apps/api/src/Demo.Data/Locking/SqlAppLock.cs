@@ -1,10 +1,11 @@
 using System.Data;
-using Microsoft.Data.SqlClient;
+using System.Data.Common;
+using Demo.Data.Connections;
 
 namespace Demo.Data.Locking;
 
 /// <summary>An <see cref="IAppLock"/> on SQL Server's <c>sp_getapplock</c>, owned by a dedicated session.</summary>
-public sealed class SqlAppLock(string connectionString) : IAppLock
+public sealed class SqlAppLock(IDbConnectionFactory connections) : IAppLock
 {
     private const int LockTimedOut = -1;
 
@@ -12,19 +13,20 @@ public sealed class SqlAppLock(string connectionString) : IAppLock
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resource);
 
-        var connection = new SqlConnection(connectionString);
+        var connection = connections.Create(DatabaseKeys.Main);
         try
         {
             await connection.OpenAsync(cancellationToken);
 
             await using var command = CreateCommand(connection, "sp_getapplock", resource);
-            command.Parameters.AddWithValue("@LockMode", "Exclusive");
-            command.Parameters.AddWithValue("@LockTimeout", 0);
-            var result = command.Parameters.Add("@Result", SqlDbType.Int);
+            AddParameter(command, "@LockMode", "Exclusive");
+            AddParameter(command, "@LockTimeout", 0);
+            var result = AddParameter(command, "@Result", null);
+            result.DbType = DbType.Int32;
             result.Direction = ParameterDirection.ReturnValue;
             await command.ExecuteNonQueryAsync(cancellationToken);
 
-            var status = (int)result.Value;
+            var status = (int)result.Value!;
             if (status >= 0)
             {
                 return new Handle(connection, resource);
@@ -42,17 +44,26 @@ public sealed class SqlAppLock(string connectionString) : IAppLock
         }
     }
 
-    private static SqlCommand CreateCommand(SqlConnection connection, string procedure, string resource)
+    private static DbCommand CreateCommand(DbConnection connection, string procedure, string resource)
     {
         var command = connection.CreateCommand();
         command.CommandText = procedure;
         command.CommandType = CommandType.StoredProcedure;
-        command.Parameters.AddWithValue("@Resource", resource);
-        command.Parameters.AddWithValue("@LockOwner", "Session");
+        AddParameter(command, "@Resource", resource);
+        AddParameter(command, "@LockOwner", "Session");
         return command;
     }
 
-    private sealed class Handle(SqlConnection connection, string resource) : IAsyncDisposable
+    private static DbParameter AddParameter(DbCommand command, string name, object? value)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
+        return parameter;
+    }
+
+    private sealed class Handle(DbConnection connection, string resource) : IAsyncDisposable
     {
         private int _disposed;
 

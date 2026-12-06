@@ -1,5 +1,6 @@
 using System.Reflection;
 using ArchUnitNET.Domain;
+using ArchUnitNET.Domain.Dependencies;
 using ArchUnitNET.Fluent;
 using ArchUnitNET.Loader;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
@@ -14,6 +15,7 @@ public sealed class DependencyRuleTests
     private static readonly ArchAssembly _platformAssembly = Load("Demo.Platform");
     private static readonly ArchAssembly _featuresAssembly = Load("Demo.Features");
     private static readonly ArchAssembly _integrationsAssembly = Load("Demo.Integrations");
+    private static readonly ArchAssembly _dataAssembly = Load("Demo.Data");
 
     private static readonly Architecture _architecture = new ArchLoader()
         .LoadAssemblies(
@@ -21,7 +23,7 @@ public sealed class DependencyRuleTests
             _workerAssembly,
             _platformAssembly,
             _featuresAssembly,
-            Load("Demo.Data"),
+            _dataAssembly,
             _integrationsAssembly,
             Load("Demo.Jobs"),
             Load("Demo.Seed"))
@@ -85,6 +87,52 @@ public sealed class DependencyRuleTests
             .WithoutRequiringPositiveResults();
 
         ShouldHaveNoViolations(rule);
+    }
+
+    [Theory]
+    [InlineData("Microsoft.Data.SqlClient.SqlConnection")]
+    [InlineData("Microsoft.Data.SqlClient.SqlClientFactory")]
+    public void Only_the_connection_factory_makes_sql_connections(string sqlClientType)
+    {
+        var rule = Types().That().DoNotResideInNamespace("Demo.Data.Connections")
+            .Should().NotDependOnAny(Types(includeReferenced: true).That().HaveFullName(sqlClientType))
+            .WithoutRequiringPositiveResults();
+
+        ShouldHaveNoViolations(rule);
+    }
+
+    [Fact]
+    public void The_sql_connection_rule_sees_the_factory_make_one()
+    {
+        var rule = Types().That().ResideInNamespace("Demo.Data.Connections")
+            .Should().NotDependOnAny(Types(includeReferenced: true).That()
+                .HaveFullName("Microsoft.Data.SqlClient.SqlConnection"));
+
+        rule.HasNoViolations(_architecture).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Only_the_connection_factory_reads_connection_strings()
+    {
+        var readers = _architecture.Types
+            .Where(type => type.Dependencies.OfType<MethodCallDependency>()
+                .Any(call => call.TargetMember.Name.StartsWith("GetConnectionString(", StringComparison.Ordinal)))
+            .ToList();
+
+        readers.ShouldNotBeEmpty();
+        readers.ShouldAllBe(type => type.Namespace.FullName == "Demo.Data.Connections");
+    }
+
+    [Fact]
+    public void Only_the_context_options_point_ef_core_at_sql_server()
+    {
+        var configurers = _architecture.Types
+            .Where(type => type.Dependencies.Any(dependency =>
+                dependency.Target.FullName == "Microsoft.EntityFrameworkCore.SqlServerDbContextOptionsExtensions"))
+            .Select(type => type.FullName)
+            .ToList();
+
+        configurers.ShouldBe(["Demo.Data.DemoDbContextOptions"]);
     }
 
     private static void ShouldHaveNoViolations(ArchRule<IType> rule) =>
