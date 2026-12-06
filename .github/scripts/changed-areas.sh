@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Reads NUL-separated changed paths on stdin (git diff --name-only --no-renames -z) and the base commit as $1;
-# writes dotnet=<bool>, web=<bool> and pnpm-filter=<filter> lines for $GITHUB_OUTPUT.
+# writes dotnet=<bool>, web=<bool>, e2e=<bool> and pnpm-filter=<filter> lines for $GITHUB_OUTPUT.
 set -euo pipefail
 
 base="$1"
 dotnet=false
 web=false
+e2e=false
 all_packages=false
 
 while IFS= read -r -d '' path; do
@@ -13,6 +14,7 @@ while IFS= read -r -d '' path; do
     .github/workflows/pr.yml | .github/scripts/changed-areas*.sh)
       dotnet=true
       web=true
+      e2e=true
       all_packages=true
       ;;
   esac
@@ -35,10 +37,19 @@ while IFS= read -r -d '' path; do
       web=true
       ;;
   esac
+
+  case "$path" in
+    apps/landing/* | apps/storefront/* | apps/backoffice/* | apps/admin/* | packages/* | e2e/* | \
+      deploy/Caddyfile | deploy/caddy/* | deploy/docker-compose.static.yml | docker-compose.yml | \
+      package.json | pnpm-* | .nvmrc | tsconfig*.json)
+      e2e=true
+      ;;
+  esac
 done
 
 echo "dotnet=$dotnet"
 echo "web=$web"
+echo "e2e=$e2e"
 if [[ "$all_packages" == true ]]; then
   echo 'pnpm-filter=!{.}'
 else

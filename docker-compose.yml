@@ -75,6 +75,9 @@ services:
     image: caddy:2.11.9-alpine
     environment:
       APP_BASE_DOMAIN: ${APP_BASE_DOMAIN:-demo.localhost}
+      APP_SERVING: ${APP_SERVING:-dev}
+    extra_hosts:
+      - host.docker.internal:host-gateway
     ports:
       - '127.0.0.1:80:80'
       - '127.0.0.1:443:443'
