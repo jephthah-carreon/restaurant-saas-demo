@@ -26,7 +26,9 @@ while IFS= read -r -d '' path; do
   esac
 
   case "$path" in
-    apps/api/openapi/*) ;;
+    apps/api/openapi/*)
+      web=true
+      ;;
     package.json | pnpm-* | .nvmrc | eslint.config.js | prettier.config.js | .prettierignore | tsconfig*.json)
       web=true
       all_packages=true

@@ -14,7 +14,9 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm --recursive --if-present typecheck",
     "test": "pnpm --recursive test",
-    "e2e": "pnpm --filter @demo/e2e e2e"
+    "e2e": "pnpm --filter @demo/e2e e2e",
+    "api-client:generate": "pnpm --filter @demo/api-client generate",
+    "api-client:check": "pnpm --filter @demo/api-client check"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

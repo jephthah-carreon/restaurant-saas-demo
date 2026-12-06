@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@demo/ui": "workspace:*",
     "@tanstack/react-query": "5.108.4",
     "@tanstack/react-router": "1.170.46",
     "react": "19.3.1",
