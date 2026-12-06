@@ -1,0 +1,42 @@
+# D1 SPA structure
+
+How a React app is organised and how it talks to the API. The browser only shows prices and permissions; the server decides them. `packages/ui` defines what each provider exposes (its state, its actions, and extra details such as loading), and each app supplies the data behind it, so the data source can be swapped (D22.1).
+
+**Decisions:** D14.1, D22.1, D22.2, D8.3, D20.1
+**Key:** blue = app code · yellow = shared packages · grey = the API
+
+```mermaid
+flowchart TB
+    classDef app fill:#A0C4FB,stroke:#6A8BBF,color:#14315E
+    classDef pkg fill:#FFE86D,stroke:#CBB333,color:#574900
+    classDef ext fill:#DDDDD8,stroke:#A8A8A0,color:#434339
+    routes[Routes<br/>TanStack Router, file-based,<br/>beforeLoad permission guards]:::app
+    features[Feature folders<br/>orders, menus, stores, staff, ...]:::app
+    queries[TanStack Query<br/>query options and key factories per feature]:::app
+    wiring[App providers<br/>supply the /me query, the SignalR<br/>connection and Query cache patches]:::app
+    subgraph providers[Provider contracts in packages/ui: state, actions, meta]
+        session[SessionProvider<br/>Can component reads<br/>the injected permissions]:::pkg
+        realtime[RealtimeProvider<br/>connection status and subscriptions]:::pkg
+        payment[PaymentProvider<br/>storefront only, fake in tests]:::pkg
+        errors[Error boundary<br/>reportError to /api/client-errors]:::pkg
+    end
+    ui[packages/ui<br/>DataTable, forms, layout,<br/>compound components]:::pkg
+    client[packages/api-client<br/>generated types + openapi-fetch,<br/>adds X-XSRF-TOKEN from M1]:::pkg
+    api[Demo.Api<br/>same-origin /api and /hubs]:::ext
+    routes --> features
+    features --> queries
+    features --> ui
+    features --> providers
+    wiring -->|implements| providers
+    wiring --> queries
+    queries --> client
+    client -->|HTTPS with session cookie| api
+    wiring -->|WebSocket| api
+```
+
+## As built at M0
+
+- Each app under [`apps/`](../../apps) has file-based TanStack Router routes (`src/routes`) and a TanStack Query client passed in through the router context.
+- [`packages/ui`](../../packages/ui) has the theme tokens and its first component, a button.
+- [`packages/api-client`](../../packages/api-client) has the generated types and an `openapi-fetch` client for each OpenAPI document, and CI fails if they are stale ([ADR-0010](../adr/0010-generated-api-client.md)).
+- Not built yet: the feature folders, permission guards, provider contracts and app providers (from M1, with sign-in and `/me`), the CSRF header (M1) and the realtime connection.
