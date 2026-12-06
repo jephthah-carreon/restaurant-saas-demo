@@ -1,0 +1,34 @@
+using Demo.Platform.Data;
+
+namespace Demo.Platform.Tenancy;
+
+/// <summary>A restaurant business on the platform, reached at its own host name.</summary>
+public sealed class Tenant : IHasStandardColumns
+{
+    public Guid Id { get; init; }
+
+    /// <summary>The host-name label: <c>{slug}.&lt;domain&gt;</c>.</summary>
+    public required string Slug { get; set; }
+
+    public required string Name { get; set; }
+
+    public required Market Market { get; set; }
+
+    /// <summary>The ISO 4217 code every amount for this tenant is in.</summary>
+    public required string Currency { get; set; }
+
+    public TenantStatus Status { get; set; } = TenantStatus.Active;
+
+    /// <summary>One of the demo's own tenants, which visitors can't suspend, delete or move to another market.</summary>
+    public bool IsSeeded { get; set; }
+
+    public DateTime CreatedAtUtc { get; private set; }
+
+    public Guid? CreatedBy { get; private set; }
+
+    public DateTime UpdatedAtUtc { get; private set; }
+
+    public Guid? UpdatedBy { get; private set; }
+
+    public byte[] RowVersion { get; private set; } = [];
+}

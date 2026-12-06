@@ -21,6 +21,9 @@ indent_size = 2
 [*.{g.cs,Designer.cs}]
 generated_code = true
 
+[apps/api/src/Demo.Data/Migrations/*.cs]
+generated_code = true
+
 [*.cs]
 # Usings and namespaces
 dotnet_sort_system_directives_first = true
