@@ -1,0 +1,26 @@
+# Dev mode: each host goes to its Vite dev server on the Windows host (pnpm dev).
+
+(landing) {
+	handle {
+		reverse_proxy host.docker.internal:5173
+	}
+}
+
+(admin) {
+	handle {
+		reverse_proxy host.docker.internal:5176
+	}
+}
+
+(backoffice) {
+	redir /manage /manage/ 308
+	handle /manage/* {
+		reverse_proxy host.docker.internal:5175
+	}
+}
+
+(storefront) {
+	handle {
+		reverse_proxy host.docker.internal:5174
+	}
+}

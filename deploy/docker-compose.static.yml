@@ -1,0 +1,12 @@
+# Serves the built apps instead of the Vite dev servers (CI, or a local check of the build):
+#   pnpm build
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.static.yml up -d caddy
+services:
+  caddy:
+    environment:
+      APP_SERVING: static
+    volumes:
+      - ./apps/landing/dist:/srv/apps/landing:ro
+      - ./apps/storefront/dist:/srv/apps/storefront:ro
+      - ./apps/backoffice/dist:/srv/apps/backoffice:ro
+      - ./apps/admin/dist:/srv/apps/admin:ro
