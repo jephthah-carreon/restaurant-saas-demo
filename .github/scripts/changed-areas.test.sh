@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Runs changed-areas.sh against fixed lists of changed paths.
+set -euo pipefail
+
+script="$(dirname "$0")/changed-areas.sh"
+failures=0
+
+expect() {
+  local name="$1" want="$2"
+  shift 2
+  local got
+  got="$(printf '%s\0' "$@" | bash "$script" BASE | tr '\n' ' ')"
+  if [[ "$got" == "$want " ]]; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name: want [$want] got [$got]"
+    failures=$((failures + 1))
+  fi
+}
+
+expect "api only" "dotnet=true web=false pnpm-filter=...[BASE]" apps/api/src/Demo.Api/Program.cs
+expect "api json" "dotnet=true web=true pnpm-filter=...[BASE]" apps/api/src/Demo.Api/appsettings.json
+expect "generated openapi" "dotnet=true web=false pnpm-filter=...[BASE]" apps/api/openapi/openapi_storefront.json
+expect "web app" "dotnet=false web=true pnpm-filter=...[BASE]" e2e/playwright.config.ts
+expect "both" "dotnet=true web=true pnpm-filter=...[BASE]" apps/api/src/Demo.Api/Program.cs e2e/playwright.config.ts
+expect "docs" "dotnet=false web=true pnpm-filter=...[BASE]" docs/agent-checks.md
+expect "root js config" "dotnet=false web=true pnpm-filter=...[BASE]" lefthook.yml commitlint.config.mjs
+expect "compose" "dotnet=true web=true pnpm-filter=...[BASE]" docker-compose.yml
+expect "lockfile" "dotnet=false web=true pnpm-filter=!{.}" pnpm-lock.yaml
+expect "root package.json" "dotnet=false web=true pnpm-filter=!{.}" package.json
+expect "rename out of api" "dotnet=true web=false pnpm-filter=...[BASE]" apps/api/src/Demo.Platform/Json/JsonDefaults.cs tools/JsonDefaults.cs
+expect "path with spaces" "dotnet=true web=false pnpm-filter=...[BASE]" "apps/api/src/Demo.Api/a b.cs"
+expect "workflow" "dotnet=true web=true pnpm-filter=!{.}" .github/workflows/pr.yml
+expect "caddyfile" "dotnet=false web=false pnpm-filter=...[BASE]" deploy/Caddyfile
+
+empty="$(printf '' | bash "$script" BASE | tr '\n' ' ')"
+if [[ "$empty" == "dotnet=false web=false pnpm-filter=...[BASE] " ]]; then
+  echo "ok   no changes"
+else
+  echo "FAIL no changes: got [$empty]"
+  failures=$((failures + 1))
+fi
+
+exit $((failures > 0))
