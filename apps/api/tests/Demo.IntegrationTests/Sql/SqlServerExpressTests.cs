@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Data.SqlClient;
 
 namespace Demo.IntegrationTests.Sql;
 
@@ -24,5 +25,17 @@ public sealed class SqlServerExpressTests(SqlServerFixture sql)
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe("Healthy");
+    }
+
+    [Fact]
+    public async Task Ready_is_503_when_the_named_database_does_not_exist()
+    {
+        var missingDatabase = new SqlConnectionStringBuilder(sql.ConnectionString) { InitialCatalog = "Missing" };
+        await using var api = sql.Api.WithWebHostBuilder(builder =>
+            builder.UseSetting("ConnectionStrings:Demo", missingDatabase.ConnectionString));
+
+        var response = await api.CreateClient().GetAsync("/health/ready", TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
     }
 }

@@ -1,11 +1,15 @@
+using Demo.Data.Connections;
 using Demo.Data.Locking;
+using Microsoft.Extensions.Configuration;
 
 namespace Demo.IntegrationTests.Sql;
 
 [Collection(SqlServerCollectionDefinition.Name)]
 public sealed class SqlAppLockTests(SqlServerFixture sql)
 {
-    private readonly SqlAppLock _appLock = new(sql.ConnectionString);
+    private readonly SqlAppLock _appLock = new(new SqlConnectionFactory(new ConfigurationBuilder()
+        .AddInMemoryCollection([new("ConnectionStrings:Demo", sql.ConnectionString)])
+        .Build()));
 
     [Fact]
     public async Task A_held_lock_cannot_be_taken_again()

@@ -2,8 +2,6 @@ namespace Demo.Api.Health;
 
 internal static class HealthExtensions
 {
-    public const string ConnectionStringName = "Demo";
-
     private const string ReadyTag = "ready";
 
     public static IServiceCollection AddApiHealthChecks(this IServiceCollection services)
