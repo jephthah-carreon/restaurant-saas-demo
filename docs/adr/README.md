@@ -1,0 +1,36 @@
+# Architecture decision records
+
+Each file records one architecture decision: the problem, what was chosen, the options that lost and what the choice costs. New records start from [template.md](template.md).
+
+## Rules
+
+- One file per decision, `NNNN-title.md`, one to two pages.
+- A record is written in the milestone that builds its decision, as **Accepted**. A decision not built yet is **Proposed**.
+- A record's content is never edited. A later change is a new record that supersedes the old one. The status line is the only part that changes: Proposed becomes Accepted, or an old record gets "Superseded by" and a link.
+- Each record lists the decision rows (D#) and research notes (R#) behind it. They come from the project's planning notes, which aren't in this repository yet.
+- The project is built in milestones: M0 is the foundation (repository, CI, local stack), M1–M5 add the product features, M6 takes the demo live on a public domain, and M7–M8 add later features. "M1" next to a record is the milestone that builds it.
+
+## Index
+
+| ADR                                  | Decision                                                                     | Status                                         |
+| ------------------------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------- |
+| [0001](0001-monorepo.md)             | One monorepo with pnpm workspaces and one .NET solution                      | Accepted                                       |
+| [0002](0002-deployables.md)          | Deployables: one API with route groups, a worker, four static apps           | Accepted                                       |
+| 0003                                 | Vertical slices with concrete handlers; no mediator library                  | Not written yet (M1)                           |
+| 0004                                 | Shared database with `TenantId`, query filters and row-level security        | Not written yet (M1)                           |
+| 0005                                 | ASP.NET Core Identity with a cookie per tenant host                          | Not written yet (M1)                           |
+| 0006                                 | Permission catalogue in code, roles in the database                          | Not written yet (M1)                           |
+| 0007                                 | SignalR and a transactional outbox for realtime updates                      | Not written yet (M4)                           |
+| 0008                                 | Summary tables with incremental refresh, plus a columnstore index            | Not written yet (M5)                           |
+| [0009](0009-jobs-in-the-api-host.md) | Background jobs in the API host                                              | Superseded by [0020](0020-jobs-in-a-worker.md) |
+| [0010](0010-generated-api-client.md) | A generated TypeScript client: openapi-typescript and openapi-fetch          | Accepted                                       |
+| 0011                                 | Test stack and quality gates                                                 | Not written yet (M1)                           |
+| 0012                                 | Audit capture with a per-tenant hash chain                                   | Not written yet (M1)                           |
+| 0013                                 | Optimistic concurrency with ETags on `rowversion`                            | Not written yet (M1)                           |
+| 0014                                 | Money in integer minor units, largest-remainder rounding                     | Not written yet (M3)                           |
+| 0015                                 | Payments through two platform Stripe accounts                                | Not written yet (M4)                           |
+| [0016](0016-hosting.md)              | Hosting: local first, then one VPS behind Cloudflare with SQL Server Express | Proposed                                       |
+| 0017                                 | Outside vendors behind capability interfaces                                 | Not written yet (M1)                           |
+| 0018                                 | Support access through visible, audited sessions                             | Not written yet (M2)                           |
+| 0019                                 | Menu model: master menu with store overrides                                 | Not written yet (M3, M7)                       |
+| [0020](0020-jobs-in-a-worker.md)     | Background jobs as plain classes, run by a worker container                  | Accepted                                       |
