@@ -1,0 +1,15 @@
+# Health and problem details through Caddy. Health routes answer on the bare domain only.
+@baseUrl = https://demo.localhost
+
+### Live: 200 Healthy; checks no dependencies
+GET {{baseUrl}}/health/live
+
+### Ready: 200 Healthy when SQL Server answers, 503 Unhealthy when it doesn't
+GET {{baseUrl}}/health/ready
+
+### Not served on tenant hosts: the storefront answers instead of the API
+GET https://demo-tenant.demo.localhost/health/live
+
+### Problem details: 404 application/problem+json with traceId 4bf92f3577b34da6a3ce929d0e0e4736
+GET {{baseUrl}}/api/does-not-exist
+traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
