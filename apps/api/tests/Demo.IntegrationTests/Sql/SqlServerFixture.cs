@@ -11,23 +11,38 @@ using Testcontainers.MsSql;
 namespace Demo.IntegrationTests.Sql;
 
 /// <summary>
-/// SQL Server Express in a container, on the image <c>docker-compose.yml</c> runs, with the migrations applied and an
-/// API host connected to it.
+/// SQL Server Express in a container, on the image <c>docker-compose.yml</c> runs, provisioned by <c>db/provision.sql</c>
+/// with the four logins, migrated as the migrations login, and with an API host connected as the tenant API login.
+/// <see cref="ConnectionString"/> is <c>sa</c>, for checks on the schema and the server only: under row-level security
+/// <c>sa</c> sees no tenant rows.
 /// </summary>
 public sealed partial class SqlServerFixture : IAsyncLifetime
 {
     private const string DatabaseName = "DemoTests";
 
+    private static readonly Dictionary<DbLogin, string> _loginNames = new()
+    {
+        [DbLogin.TenantApi] = "demo_tenant_api",
+        [DbLogin.PlatformApi] = "demo_platform_api",
+        [DbLogin.Jobs] = "demo_jobs",
+        [DbLogin.Migrator] = "demo_migrator",
+    };
+
     private readonly MsSqlContainer _container = new MsSqlBuilder(ComposeSqlServerImage())
         .WithEnvironment("MSSQL_PID", "Express")
-        .WithPassword($"{Guid.NewGuid():N}aA1!")
+        .WithPassword(NewPassword())
         .Build();
+
+    private readonly Dictionary<DbLogin, string> _passwords = Enum.GetValues<DbLogin>().ToDictionary(login => login, _ => NewPassword());
 
     private Respawner? _respawner;
 
+    /// <summary>The <c>sa</c> connection to the test database.</summary>
     public string ConnectionString { get; private set; } = string.Empty;
 
     public ApiFactory Api { get; private set; } = null!;
+
+    public static string LoginName(DbLogin login) => _loginNames[login];
 
     public async ValueTask InitializeAsync()
     {
@@ -38,7 +53,9 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
             InitialCatalog = DatabaseName,
         }.ConnectionString;
 
-        await using (var services = CreateServices(TimeProvider.System))
+        await ProvisionAsync();
+
+        await using (var services = CreateServices(TimeProvider.System, login: DbLogin.Migrator))
         await using (var scope = services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Database
@@ -52,7 +69,7 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
             TablesToIgnore = ["__EFMigrationsHistory"],
         });
 
-        Api = new ApiFactory(ConnectionString);
+        Api = new ApiFactory(ConnectionStringFor(DbLogin.TenantApi));
     }
 
     public async ValueTask DisposeAsync()
@@ -65,22 +82,27 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         await _container.DisposeAsync();
     }
 
-    public async Task<SqlConnection> OpenAsync()
+    public string ConnectionStringFor(DbLogin login) => new SqlConnectionStringBuilder(ConnectionString)
     {
-        var connection = new SqlConnection(ConnectionString);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        return connection;
-    }
+        UserID = _loginNames[login],
+        Password = _passwords[login],
+    }.ConnectionString;
+
+    /// <summary>An open <c>sa</c> connection to the test database.</summary>
+    public Task<SqlConnection> OpenAsync() => OpenAsync(ConnectionString);
+
+    public Task<SqlConnection> OpenAsync(DbLogin login) => OpenAsync(ConnectionStringFor(login));
 
     /// <summary>
-    /// The data services the API and worker register, on this database, with the given time and any overrides
-    /// registered first.
+    /// The data services the API and worker register, on this database as <paramref name="login"/>, with the given time
+    /// and any overrides registered first.
     /// </summary>
-    public ServiceProvider CreateServices(TimeProvider timeProvider, Action<IServiceCollection>? configure = null)
+    public ServiceProvider CreateServices(
+        TimeProvider timeProvider, Action<IServiceCollection>? configure = null, DbLogin login = DbLogin.TenantApi)
     {
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
-            .AddInMemoryCollection([new("ConnectionStrings:Demo", ConnectionString)])
+            .AddInMemoryCollection([new("ConnectionStrings:Demo", ConnectionStringFor(login))])
             .Build());
         services.AddSingleton(timeProvider);
         configure?.Invoke(services);
@@ -88,32 +110,87 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
+    /// <summary>Deletes every row. The policy is off while Respawn runs as <c>sa</c>, which it would otherwise hide rows from.</summary>
     public async Task ResetAsync()
     {
         await using var connection = await OpenAsync();
-        await _respawner!.ResetAsync(connection);
+        await ExecuteAsync(connection, "ALTER SECURITY POLICY platform.TenantIsolation WITH (STATE = OFF);");
+        try
+        {
+            await _respawner!.ResetAsync(connection);
+        }
+        finally
+        {
+            await ExecuteAsync(connection, "ALTER SECURITY POLICY platform.TenantIsolation WITH (STATE = ON);");
+        }
     }
 
-    private static string ComposeSqlServerImage()
+    private static async Task<SqlConnection> OpenAsync(string connectionString)
+    {
+        var connection = new SqlConnection(connectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        return connection;
+    }
+
+    private static async Task ExecuteAsync(SqlConnection connection, string sql)
+    {
+        await using var command = new SqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Runs <c>db/provision.sql</c> as sqlcmd would, with its variables set as the Compose service sets them.</summary>
+    public async Task ProvisionAsync()
+    {
+        var variables = new Dictionary<string, string>
+        {
+            ["DEMO_DATABASE"] = DatabaseName,
+            ["DEMO_TENANT_API_PASSWORD"] = _passwords[DbLogin.TenantApi],
+            ["DEMO_PLATFORM_API_PASSWORD"] = _passwords[DbLogin.PlatformApi],
+            ["DEMO_JOBS_PASSWORD"] = _passwords[DbLogin.Jobs],
+            ["DEMO_MIGRATOR_PASSWORD"] = _passwords[DbLogin.Migrator],
+        };
+        var script = ScriptVariable().Replace(
+            await File.ReadAllTextAsync(RepositoryFile("db/provision.sql"), TestContext.Current.CancellationToken),
+            match => variables[match.Groups["name"].Value]);
+
+        await using var connection = await OpenAsync(new SqlConnectionStringBuilder(ConnectionString) { InitialCatalog = "master" }.ConnectionString);
+        foreach (var batch in BatchSeparator().Split(script).Where(batch => !string.IsNullOrWhiteSpace(batch)))
+        {
+            await ExecuteAsync(connection, batch);
+        }
+    }
+
+    private static string NewPassword() => $"{Guid.NewGuid():N}aA1!";
+
+    private static string RepositoryFile(string relativePath)
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            var compose = Path.Combine(directory.FullName, "docker-compose.yml");
-            if (File.Exists(compose))
+            var path = Path.Combine(directory.FullName, relativePath);
+            if (File.Exists(path))
             {
-                return SqlServerImage().Match(File.ReadAllText(compose)) is { Success: true } match
-                    ? match.Groups["digest"].Success
-                        ? $"{match.Groups["repository"].Value}@{match.Groups["digest"].Value}"
-                        : $"{match.Groups["repository"].Value}:{match.Groups["tag"].Value}"
-                    : throw new InvalidOperationException("docker-compose.yml has no SQL Server image.");
+                return path;
             }
         }
 
-        throw new InvalidOperationException("docker-compose.yml was not found above the test output directory.");
+        throw new InvalidOperationException($"{relativePath} was not found above the test output directory.");
     }
+
+    private static string ComposeSqlServerImage() =>
+        SqlServerImage().Match(File.ReadAllText(RepositoryFile("docker-compose.yml"))) is { Success: true } match
+            ? match.Groups["digest"].Success
+                ? $"{match.Groups["repository"].Value}@{match.Groups["digest"].Value}"
+                : $"{match.Groups["repository"].Value}:{match.Groups["tag"].Value}"
+            : throw new InvalidOperationException("docker-compose.yml has no SQL Server image.");
 
     [GeneratedRegex(
         @"^\s*image:\s*(?<repository>mcr\.microsoft\.com/mssql/server):(?<tag>[^\s@]+)(@(?<digest>sha256:[0-9a-f]{64}))?\s*$",
         RegexOptions.Multiline)]
     private static partial Regex SqlServerImage();
+
+    [GeneratedRegex(@"\$\((?<name>[A-Z_]+)\)")]
+    private static partial Regex ScriptVariable();
+
+    [GeneratedRegex(@"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
+    private static partial Regex BatchSeparator();
 }

@@ -19,7 +19,7 @@ public sealed class TenantCatalogTests(SqlServerFixture sql) : IAsyncLifetime
     public async Task Returns_the_placement_of_a_catalogued_tenant()
     {
         await using var services = sql.CreateServices(_time);
-        var tenantId = await TenantRows.AddPlacedTenantAsync(services, "catalog-found");
+        var tenantId = await TenantRows.AddPlacedTenantAsync(sql, "catalog-found");
 
         var placement = await Catalog(services).GetPlacementAsync(tenantId, TestContext.Current.CancellationToken);
 
@@ -42,7 +42,7 @@ public sealed class TenantCatalogTests(SqlServerFixture sql) : IAsyncLifetime
     {
         await using var services = sql.CreateServices(_time);
         var catalog = Catalog(services);
-        var tenantId = await TenantRows.AddPlacedTenantAsync(services, "catalog-cached");
+        var tenantId = await TenantRows.AddPlacedTenantAsync(sql, "catalog-cached");
         (await catalog.GetPlacementAsync(tenantId, TestContext.Current.CancellationToken)).ShouldNotBeNull();
         await DeletePlacementAsync(tenantId);
 
@@ -60,7 +60,7 @@ public sealed class TenantCatalogTests(SqlServerFixture sql) : IAsyncLifetime
     {
         await using var services = sql.CreateServices(_time);
         var catalog = Catalog(services);
-        var tenantId = await TenantRows.AddPlacedTenantAsync(services, "catalog-late");
+        var tenantId = await TenantRows.AddPlacedTenantAsync(sql, "catalog-late");
         await DeletePlacementAsync(tenantId);
         (await catalog.GetPlacementAsync(tenantId, TestContext.Current.CancellationToken)).ShouldBeNull();
 
@@ -75,7 +75,7 @@ public sealed class TenantCatalogTests(SqlServerFixture sql) : IAsyncLifetime
     {
         await using var services = sql.CreateServices(_time, RecordingConnectionFactory.Register);
         var catalog = Catalog(services);
-        var tenantId = await TenantRows.AddPlacedTenantAsync(services, "catalog-shared");
+        var tenantId = await TenantRows.AddPlacedTenantAsync(sql, "catalog-shared");
         var recorder = services.GetRequiredService<RecordingConnectionFactory>();
         var connectionsBefore = recorder.Keys.Count;
 
@@ -91,8 +91,8 @@ public sealed class TenantCatalogTests(SqlServerFixture sql) : IAsyncLifetime
     {
         await using var services = sql.CreateServices(_time);
         var catalog = (TenantCatalog)Catalog(services);
-        var gone = await TenantRows.AddPlacedTenantAsync(services, "catalog-gone");
-        var next = await TenantRows.AddPlacedTenantAsync(services, "catalog-next");
+        var gone = await TenantRows.AddPlacedTenantAsync(sql, "catalog-gone");
+        var next = await TenantRows.AddPlacedTenantAsync(sql, "catalog-next");
         await catalog.GetPlacementAsync(gone, TestContext.Current.CancellationToken);
         catalog.CachedCount.ShouldBe(1);
 
