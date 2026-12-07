@@ -11,12 +11,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     private const string UnreachableSqlServer =
         "Server=tcp:127.0.0.1,1;User Id=sa;Password=unused;Connect Timeout=2;Encrypt=False";
 
+    private readonly string _connectionString;
+
+    public ApiFactory()
+        : this(UnreachableSqlServer)
+    {
+    }
+
+    internal ApiFactory(string connectionString) => _connectionString = connectionString;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("App:BaseDomain", "demo.localhost");
         builder.UseSetting("App:TrustedProxyNetwork", TrustedProxyNetwork);
-        builder.UseSetting("ConnectionStrings:Demo", UnreachableSqlServer);
+        builder.UseSetting("ConnectionStrings:Demo", _connectionString);
         builder.ConfigureServices(services => services.AddTransient<IStartupFilter, TestEndpointsStartupFilter>());
     }
 }
