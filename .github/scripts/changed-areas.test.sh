@@ -31,7 +31,7 @@ expect "root package.json" "dotnet=false web=true pnpm-filter=!{.}" package.json
 expect "rename out of api" "dotnet=true web=false pnpm-filter=...[BASE]" apps/api/src/Demo.Platform/Json/JsonDefaults.cs tools/JsonDefaults.cs
 expect "path with spaces" "dotnet=true web=false pnpm-filter=...[BASE]" "apps/api/src/Demo.Api/a b.cs"
 expect "workflow" "dotnet=true web=true pnpm-filter=!{.}" .github/workflows/pr.yml
-expect "caddyfile" "dotnet=false web=false pnpm-filter=...[BASE]" deploy/Caddyfile
+expect "caddyfile" "dotnet=false web=false pnpm-filter=...[BASE]" deploy/caddy/Caddyfile
 
 empty="$(printf '' | bash "$script" BASE | tr '\n' ' ')"
 if [[ "$empty" == "dotnet=false web=false pnpm-filter=...[BASE] " ]]; then
