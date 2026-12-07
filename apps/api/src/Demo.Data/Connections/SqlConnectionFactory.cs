@@ -15,4 +15,19 @@ public sealed class SqlConnectionFactory(IConfiguration configuration) : IDbConn
 
         return new SqlConnection(connectionString);
     }
+
+    public async Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken)
+    {
+        var connection = Create(databaseKey);
+        try
+        {
+            await connection.OpenAsync(cancellationToken);
+            return connection;
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
+        }
+    }
 }

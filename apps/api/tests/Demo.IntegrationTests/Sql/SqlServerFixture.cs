@@ -38,9 +38,11 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
             InitialCatalog = DatabaseName,
         }.ConnectionString;
 
-        await using (var db = new DemoDbContext(new DbContextOptionsBuilder<DemoDbContext>().UseSqlServer(ConnectionString).Options))
+        await using (var services = CreateServices(TimeProvider.System))
+        await using (var scope = services.CreateAsyncScope())
         {
-            await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
+            // Synchronous, like the migration bundle: MigrateAsync fails to create a missing database over a factory connection.
+            scope.ServiceProvider.GetRequiredService<DemoDbContext>().Database.Migrate();
         }
 
         await using var connection = await OpenAsync();

@@ -13,11 +13,9 @@ public sealed class SqlAppLock(IDbConnectionFactory connections) : IAppLock
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resource);
 
-        var connection = connections.Create(DatabaseKeys.Main);
+        var connection = await connections.OpenAsync(DatabaseKeys.Main, cancellationToken);
         try
         {
-            await connection.OpenAsync(cancellationToken);
-
             await using var command = CreateCommand(connection, "sp_getapplock", resource);
             AddParameter(command, "@LockMode", "Exclusive");
             AddParameter(command, "@LockTimeout", 0);

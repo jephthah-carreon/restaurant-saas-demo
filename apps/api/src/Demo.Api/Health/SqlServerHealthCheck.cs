@@ -14,8 +14,7 @@ internal sealed class SqlServerHealthCheck(IDbConnectionFactory connections) : I
 
     private async Task<HealthCheckResult> ProbeAsync(CancellationToken cancellationToken)
     {
-        await using var connection = connections.Create(DatabaseKeys.Main);
-        await connection.OpenAsync(cancellationToken);
+        await using var connection = await connections.OpenAsync(DatabaseKeys.Main, cancellationToken);
 
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT 1";

@@ -29,6 +29,12 @@ public sealed class DependencyRuleTests
             Load("Demo.Seed"))
         .Build();
 
+    private static readonly Architecture _fixtures = new ArchLoader()
+        .LoadAssemblies(typeof(DependencyRuleTests).Assembly)
+        .Build();
+
+    private const string BypassesFixture = "Demo.ArchitectureTests.Fixtures.ConnectionBypasses";
+
     private static readonly string[] _featureModules = ["Storefront", "Backoffice", "Platform"];
 
     public static TheoryData<string> VendorNamespaces => ["Stripe", "Resend", "Amazon", "MailKit", "MimeKit", "Sentry"];
@@ -112,6 +118,43 @@ public sealed class DependencyRuleTests
     }
 
     [Fact]
+    public void Only_the_connection_factory_builds_sql_client_objects_from_a_connection_string()
+    {
+        ConnectionStringConstructorCalls(_architecture)
+            .Where(call => call.Origin.Namespace.FullName != "Demo.Data.Connections")
+            .Select(call => $"{call.Origin.FullName} calls {call.TargetMember.FullName}")
+            .ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_connection_string_rule_sees_bulk_copy_and_adapters()
+    {
+        var found = ConnectionStringConstructorCalls(_fixtures)
+            .Where(call => call.Origin.FullName.StartsWith(BypassesFixture, StringComparison.Ordinal))
+            .Select(call => call.TargetMember.DeclaringType.FullName)
+            .Distinct();
+
+        found.ShouldBe(["Microsoft.Data.SqlClient.SqlBulkCopy", "Microsoft.Data.SqlClient.SqlDataAdapter"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Only_the_connection_factory_opens_connections()
+    {
+        var openers = ConnectionOpeners(_architecture).Select(type => type.FullName).ToList();
+
+        openers.ShouldNotBeEmpty();
+        openers.ShouldAllBe(name => name.StartsWith("Demo.Data.Connections.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_open_rule_sees_a_connection_opened_in_a_lambda()
+    {
+        ConnectionOpeners(_fixtures)
+            .Select(type => type.FullName)
+            .ShouldContain(name => name.StartsWith(BypassesFixture, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Only_the_connection_factory_reads_connection_strings()
     {
         var readers = _architecture.Types
@@ -134,6 +177,22 @@ public sealed class DependencyRuleTests
 
         configurers.ShouldBe(["Demo.Data.DemoDbContextOptions"]);
     }
+
+    private static IEnumerable<MethodCallDependency> ConnectionStringConstructorCalls(Architecture architecture) =>
+        architecture.Types.SelectMany(type => type.Dependencies.OfType<MethodCallDependency>()).Where(call =>
+            call.TargetMember.DeclaringType.FullName switch
+            {
+                "Microsoft.Data.SqlClient.SqlBulkCopy" =>
+                    call.TargetMember.Name.StartsWith(".ctor(System.String", StringComparison.Ordinal),
+                "Microsoft.Data.SqlClient.SqlDataAdapter" =>
+                    call.TargetMember.Name == ".ctor(System.String,System.String)",
+                _ => false,
+            });
+
+    private static IEnumerable<IType> ConnectionOpeners(Architecture architecture) =>
+        architecture.Types.Where(type => type.Dependencies.OfType<MethodCallDependency>().Any(call =>
+            call.TargetMember.DeclaringType.FullName is "System.Data.Common.DbConnection" or "Microsoft.Data.SqlClient.SqlConnection"
+            && call.TargetMember.Name.StartsWith("Open", StringComparison.Ordinal)));
 
     private static void ShouldHaveNoViolations(ArchRule<IType> rule) =>
         rule.Evaluate(_architecture)
