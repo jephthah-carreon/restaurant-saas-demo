@@ -21,6 +21,7 @@ flowchart LR
         end
         api[Demo.Api<br/>.NET 10 minimal APIs<br/>route groups, SignalR hubs,<br/>outbox dispatcher]:::ours
         worker[Demo.Worker<br/>runs Demo.Jobs: summaries, resets,<br/>email, backups, hash-chain check]:::ours
+        migrate[Migrate<br/>one-shot: applies the<br/>EF Core migrations]:::ours
         maindb[(SQL Server<br/>main database)]:::ours
         perfdb[(SQL Server<br/>performance database)]:::ours
     end
@@ -31,6 +32,7 @@ flowchart LR
     browser -->|HTTPS| caddy
     caddy -->|static files or dev servers| spas
     caddy -->|api, hubs, and health on the bare domain| api
+    migrate -->|before the API and worker start| maindb
     api --> maindb
     api --> perfdb
     worker --> maindb
@@ -51,6 +53,6 @@ flowchart LR
 - **The four apps** are hello pages with TanStack Router and Query.
 - **Demo.Api** has the five route groups (storefront, backoffice, auth, platform, webhooks), the health checks and the OpenAPI documents. Hubs and the outbox dispatcher come with the features that need them.
 - **Demo.Worker** runs a heartbeat job under a SQL app lock.
-- **One SQL Server** container runs, but no app database exists yet: the API's ready check connects to the server only. The main database arrives with the first migrations (M1); the performance database comes later.
+- **One SQL Server** container holds the main database, `Demo`. The one-shot **migrate** container applies the EF Core migrations, creating the database the first time, and the API and worker start only after it succeeds. The API's ready check fails while the database is missing. The performance database comes later.
 - **Mailpit** and the **Aspire dashboard** run in Compose; the API and the worker send telemetry to the dashboard.
 - Stripe, the blob store and email sending are not built yet.

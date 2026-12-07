@@ -5,6 +5,8 @@ The .NET projects and the references allowed between them (C4 level 3: the parts
 - Platform never depends on Features or restaurant types.
 - Only Api and Worker depend on Integrations.
 - Only Integrations uses vendor SDKs such as Stripe and Resend.
+- Only the connection factory in Demo.Data makes or opens SQL connections or reads connection strings; nothing else builds a bulk copy or data adapter from a connection string.
+- Only `DemoDbContextOptions` points EF Core at SQL Server.
 - Features modules don't depend on each other.
 
 **Decisions:** D4.2, D4.4, D22.1, D22.2, D22.3
@@ -21,7 +23,7 @@ flowchart TB
     jobs[Demo.Jobs<br/>plain job classes]:::lib
     integrations[Demo.Integrations<br/>Stripe, R2, SkiaSharp, Resend,<br/>Turnstile, profanity filter]:::lib
     features[Demo.Features<br/>vertical slices in modules:<br/>Storefront, Backoffice, Platform]:::lib
-    data[Demo.Data<br/>EF Core DbContext, configurations,<br/>migrations, SQL app lock]:::lib
+    data[Demo.Data<br/>EF Core DbContext, configurations,<br/>migrations, connection factory,<br/>tenant catalog, SQL app lock]:::lib
     platform[Demo.Platform<br/>reusable: tenancy, identity, RBAC, audit,<br/>outbox, problem details, Money,<br/>outside-service interfaces, telemetry]:::lib
     tests[Unit, integration and<br/>architecture tests]:::test
     api --> features
@@ -48,3 +50,5 @@ flowchart TB
 ## As built at M0
 
 All eight projects exist under [`apps/api/src`](../../apps/api/src), and the arrows above are exactly the references in their `.csproj` files. [`ProjectReferenceTests`](../../apps/api/tests/Demo.ArchitectureTests/ProjectReferenceTests.cs) fails the test run on any reference not in this map, and [`DependencyRuleTests`](../../apps/api/tests/Demo.ArchitectureTests/DependencyRuleTests.cs) on any type that breaks the rules above. Demo.Features, Demo.Integrations and Demo.Seed have no code yet. The others hold the M0 skeleton: the API host, the worker running `HeartbeatJob` from Demo.Jobs, and the SQL app lock in Demo.Data. The rest of what the boxes list arrives from M1 onwards.
+
+From M1, Demo.Data also holds `DemoDbContext` with its configurations and migrations, the connection factory and the tenant catalog, and Demo.Platform the tenancy entities and `ICurrentActor`.
