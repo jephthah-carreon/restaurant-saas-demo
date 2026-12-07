@@ -48,3 +48,15 @@ updates:
     groups:
       compose-minor-patch:
         update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 1
+    commit-message:
+      prefix: chore(infra)
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
