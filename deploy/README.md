@@ -4,7 +4,7 @@ Caddyfile, Docker Compose overrides and infrastructure-as-code for hosting. The 
 
 ## Run locally
 
-**Prerequisites:** Docker Desktop on WSL 2 (or Docker Engine on Linux).
+**Prerequisites:** Docker Desktop on WSL 2 (or Docker Engine on Linux; the CA trust step below is Windows-only).
 
 1. `cp .env.example .env` and set `MSSQL_SA_PASSWORD`.
 2. `docker compose up -d --wait`
@@ -18,6 +18,27 @@ Caddyfile, Docker Compose overrides and infrastructure-as-code for hosting. The 
 Every port is published on `127.0.0.1` only, so nothing is reachable from the network. Mailpit and the dashboard have no sign-in, so each also accepts only its own host names (`MP_ALLOWED_HOSTS`, `AllowedHosts`): a web page that points another name at 127.0.0.1 (DNS rebinding) gets 403 or 400.
 
 **SA password:** SQL Server sets it only when the `sql-data` volume is first created; changing `.env` afterwards doesn't change it, and the healthcheck then fails. To change it, run `ALTER LOGIN sa WITH PASSWORD = '…'` while the stack is up and then update `.env`, or delete the volume with `docker compose down -v` (this deletes the data).
+
+## App hosts over HTTPS
+
+Caddy serves every app host on `127.0.0.1:443` with a certificate from its own local CA (`caddy/Caddyfile`). `*.localhost` names point at this machine in browsers and curl, so no hosts file entry is needed. Windows curl needs `--ssl-no-revoke`: the local certificates have no revocation endpoint to check.
+
+| Host                                     | Serves                                                   |
+| ---------------------------------------- | -------------------------------------------------------- |
+| `https://demo.localhost`                 | Landing                                                  |
+| `https://admin.demo.localhost`           | Admin                                                    |
+| `https://{tenant}.demo.localhost`        | Storefront; `/manage` and below is the back office       |
+| `/api`, `/hubs` and below, on every host | The API (`api:8080`); a 502 until the API service exists |
+
+Each app host serves a placeholder until the apps arrive (`caddy/apps-placeholder.caddy`). `APP_BASE_DOMAIN` in `.env` sets the base domain (default `demo.localhost`).
+
+**Trust the local CA once**, so browsers open the hosts without a warning. With the stack running, from the repo root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\trust-local-ca.ps1
+```
+
+It adds Caddy's root certificate to your Windows user's Trusted Root store; Windows asks you to confirm. `deploy\untrust-local-ca.ps1`, run the same way, removes it. The CA lives in the `caddy-data` volume: run the untrust script before `docker compose down -v`, and the trust script again after the next start. If the container is already gone, list the Caddy roots with `Get-ChildItem Cert:\CurrentUser\Root | Where-Object Subject -like 'CN=Caddy Local Authority*'` and pass the thumbprint as `-Thumbprint`.
 
 **SQL Server edition:** `MSSQL_PID` in `.env` picks it: `Developer` (the default, Enterprise features) or `Express` (what production runs). Change it, then `docker compose up -d --wait sql`. Both editions run with the production caps: `MSSQL_MEMORY_LIMIT_MB=2500` and 2 CPUs.
 

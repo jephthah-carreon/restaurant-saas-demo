@@ -1,0 +1,29 @@
+{
+	local_certs
+	skip_install_trust
+}
+
+(api) {
+	@api path /api /api/* /hubs /hubs/*
+	handle @api {
+		reverse_proxy api:8080
+	}
+}
+
+import apps-placeholder.caddy
+
+{$APP_BASE_DOMAIN} {
+	import api
+	import landing
+}
+
+admin.{$APP_BASE_DOMAIN} {
+	import api
+	import admin
+}
+
+*.{$APP_BASE_DOMAIN} {
+	import api
+	import backoffice
+	import storefront
+}
