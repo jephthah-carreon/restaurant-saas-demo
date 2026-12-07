@@ -21,7 +21,7 @@ Every port is published on `127.0.0.1` only, so nothing is reachable from the ne
 
 ## App hosts over HTTPS
 
-Caddy serves every app host on `127.0.0.1:443` with a certificate from its own local CA (`Caddyfile`). `*.localhost` names point at this machine in browsers and curl, so no hosts file entry is needed. Windows curl needs `--ssl-no-revoke`: the local certificates have no revocation endpoint to check.
+Caddy serves every app host on `127.0.0.1:443` with a certificate from its own local CA (`caddy/Caddyfile`). `*.localhost` names point at this machine in browsers and curl, so no hosts file entry is needed. Windows curl needs `--ssl-no-revoke`: the local certificates have no revocation endpoint to check.
 
 | Host                                     | Serves                                                   |
 | ---------------------------------------- | -------------------------------------------------------- |

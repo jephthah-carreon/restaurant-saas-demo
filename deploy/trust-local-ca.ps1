@@ -15,6 +15,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not copy the root certificate. Start the stack first: docker compose up -d --wait' }
 
     $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($rootFile)
+    $isCa = $cert.Extensions | Where-Object { $_ -is [Security.Cryptography.X509Certificates.X509BasicConstraintsExtension] -and $_.CertificateAuthority }
+    if ($cert.Subject -notlike 'CN=Caddy Local Authority*' -or $cert.Subject -ne $cert.Issuer -or -not $isCa) {
+        throw "Not a Caddy local root CA, so nothing was trusted: $($cert.Subject), issued by $($cert.Issuer)"
+    }
     if (Get-ChildItem Cert:\CurrentUser\Root | Where-Object Thumbprint -EQ $cert.Thumbprint) {
         Write-Output "Already trusted: $($cert.Subject) ($($cert.Thumbprint))"
         return

@@ -10,7 +10,7 @@
 	}
 }
 
-import caddy/apps-placeholder.caddy
+import apps-placeholder.caddy
 
 {$APP_BASE_DOMAIN} {
 	import api

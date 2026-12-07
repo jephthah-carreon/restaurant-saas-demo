@@ -6,6 +6,7 @@ Reads the thumbprint from the running caddy container, or takes it from -Thumbpr
 container or its volume is gone. Removes only that certificate.
 #>
 param(
+    [ValidatePattern('^[0-9A-Fa-f]{40}$')]
     [string] $Thumbprint
 )
 $ErrorActionPreference = 'Stop'
@@ -27,6 +28,9 @@ $cert = Get-ChildItem Cert:\CurrentUser\Root | Where-Object Thumbprint -EQ $Thum
 if (-not $cert) {
     Write-Output "Not trusted: $Thumbprint"
     return
+}
+if ($cert.Subject -notlike 'CN=Caddy Local Authority*') {
+    throw "Not a Caddy local root CA, so nothing was removed: $($cert.Subject)"
 }
 
 $certutil = certutil -user -delstore Root $Thumbprint 2>&1 | Out-String
