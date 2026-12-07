@@ -10,4 +10,8 @@
     <ProjectReference Include="..\Demo.Platform\Demo.Platform.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Demo.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

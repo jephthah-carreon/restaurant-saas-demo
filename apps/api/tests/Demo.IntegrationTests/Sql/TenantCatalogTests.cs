@@ -70,6 +70,38 @@ public sealed class TenantCatalogTests(SqlServerFixture sql) : IAsyncLifetime
         placement.ShouldNotBeNull();
     }
 
+    [Fact]
+    public async Task Concurrent_lookups_of_one_tenant_share_one_query()
+    {
+        await using var services = sql.CreateServices(_time, RecordingConnectionFactory.Register);
+        var catalog = Catalog(services);
+        var tenantId = await TenantRows.AddPlacedTenantAsync(services, "catalog-shared");
+        var recorder = services.GetRequiredService<RecordingConnectionFactory>();
+        var connectionsBefore = recorder.Keys.Count;
+
+        var placements = await Task.WhenAll(Enumerable.Range(0, 20)
+            .Select(_ => catalog.GetPlacementAsync(tenantId, TestContext.Current.CancellationToken)));
+
+        placements.ShouldAllBe(placement => placement != null && placement.TenantId == tenantId);
+        (recorder.Keys.Count - connectionsBefore).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Drops_expired_placements_of_tenants_not_looked_up_again()
+    {
+        await using var services = sql.CreateServices(_time);
+        var catalog = (TenantCatalog)Catalog(services);
+        var gone = await TenantRows.AddPlacedTenantAsync(services, "catalog-gone");
+        var next = await TenantRows.AddPlacedTenantAsync(services, "catalog-next");
+        await catalog.GetPlacementAsync(gone, TestContext.Current.CancellationToken);
+        catalog.CachedCount.ShouldBe(1);
+
+        _time.Advance(TimeSpan.FromMinutes(5));
+        await catalog.GetPlacementAsync(next, TestContext.Current.CancellationToken);
+
+        catalog.CachedCount.ShouldBe(1);
+    }
+
     private static ITenantCatalog Catalog(IServiceProvider services) => services.GetRequiredService<ITenantCatalog>();
 
     private Task DeletePlacementAsync(Guid tenantId) =>
