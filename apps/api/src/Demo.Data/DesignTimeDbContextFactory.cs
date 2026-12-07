@@ -1,4 +1,5 @@
 using Demo.Data.Connections;
+using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
@@ -22,6 +23,6 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<D
 
         var options = new DbContextOptionsBuilder<DemoDbContext>();
         DemoDbContextOptions.Configure(options, new SqlConnectionFactory(configuration));
-        return new DemoDbContext(options.Options);
+        return new DemoDbContext(options.Options, new TenantContext());
     }
 }

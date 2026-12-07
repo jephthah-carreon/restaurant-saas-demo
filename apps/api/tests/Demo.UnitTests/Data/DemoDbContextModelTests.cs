@@ -1,6 +1,7 @@
 using Demo.Data;
 using Demo.Data.Conventions;
 using Demo.Platform.Data;
+using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -12,7 +13,7 @@ public sealed class DemoDbContextModelTests : IDisposable
 {
     private readonly DemoDbContext _db = new(new DbContextOptionsBuilder<DemoDbContext>()
         .UseSqlServer("Server=model-only;Database=Demo")
-        .Options);
+        .Options, new TenantContext());
 
     private IModel Model => _db.GetService<IDesignTimeModel>().Model;
 
@@ -98,10 +99,50 @@ public sealed class DemoDbContextModelTests : IDisposable
     }
 
     [Fact]
+    public void Tenant_owned_tables_have_the_tenant_filter_key_token_and_a_foreign_key_that_does_not_cascade()
+    {
+        var owned = EntityTypes<ITenantOwned>();
+
+        owned.ShouldNotBeEmpty();
+        foreach (var entityType in owned)
+        {
+            var tenantId = entityType.FindProperty(nameof(ITenantOwned.TenantId))!;
+            var tenantKey = entityType.GetForeignKeys().Single(key => key.PrincipalEntityType.ClrType == typeof(Tenant));
+
+            entityType.FindDeclaredQueryFilter(QueryFilters.Tenant).ShouldNotBeNull(entityType.DisplayName());
+            tenantId.IsConcurrencyToken.ShouldBeTrue(entityType.DisplayName());
+            entityType.FindKey([tenantId, .. entityType.FindPrimaryKey()!.Properties]).ShouldNotBeNull(entityType.DisplayName());
+            tenantKey.Properties.ShouldBe([tenantId]);
+            tenantKey.DeleteBehavior.ShouldBe(DeleteBehavior.NoAction);
+        }
+    }
+
+    [Fact]
+    public void Tenant_owned_indexes_lead_with_the_tenant()
+    {
+        var indexes = EntityTypes<ITenantOwned>().SelectMany(entityType => entityType.GetIndexes()).ToList();
+
+        indexes.ShouldNotBeEmpty();
+        indexes.ShouldAllBe(index => index.Properties[0].Name == nameof(ITenantOwned.TenantId));
+    }
+
+    [Fact]
+    public void Archivable_tables_have_the_archive_filter()
+    {
+        var archivable = EntityTypes<IArchivable>();
+
+        archivable.ShouldNotBeEmpty();
+        archivable.ShouldAllBe(entityType => entityType.FindDeclaredQueryFilter(QueryFilters.Archived) != null);
+    }
+
+    [Fact]
     public void The_migrations_match_the_model()
     {
         _db.Database.HasPendingModelChanges().ShouldBeFalse();
     }
+
+    private List<IEntityType> EntityTypes<T>() =>
+        [.. Model.GetEntityTypes().Where(entityType => typeof(T).IsAssignableFrom(entityType.ClrType))];
 
     private IEnumerable<IProperty> Properties() => Model.GetEntityTypes().SelectMany(entityType => entityType.GetProperties());
 }

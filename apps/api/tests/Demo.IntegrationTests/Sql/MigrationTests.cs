@@ -69,12 +69,63 @@ public sealed class MigrationTests(SqlServerFixture sql)
         indexes.ShouldBe(["IX_Tenant_Slug"]);
     }
 
-    private Task<List<string>> ColumnsAsync(string table) => ReadAsync($"""
+    [Fact]
+    public async Task The_store_table_has_the_agreed_columns()
+    {
+        var columns = await ColumnsAsync("Store", "app");
+
+        columns.ShouldBe(
+        [
+            "Id uniqueidentifier NOT NULL",
+            "TenantId uniqueidentifier NOT NULL",
+            "Slug varchar(63) NOT NULL",
+            "Name nvarchar(200) NOT NULL",
+            "TimeZone varchar(64) NOT NULL",
+            "CloseoutHour int NOT NULL",
+            "Status varchar(32) NOT NULL",
+            "ArchivedAtUtc datetime2 NULL",
+            "CreatedAtUtc datetime2 NOT NULL",
+            "CreatedBy uniqueidentifier NULL",
+            "UpdatedAtUtc datetime2 NOT NULL",
+            "UpdatedBy uniqueidentifier NULL",
+            "RowVersion timestamp NOT NULL",
+        ]);
+    }
+
+    [Fact]
+    public async Task Store_indexes_are_the_unique_tenant_key_and_slug_only()
+    {
+        var indexes = await ReadAsync("""
+            SELECT i.name + ' (' + STRING_AGG(c.name, ', ') WITHIN GROUP (ORDER BY ic.key_ordinal) + ')'
+                + CASE i.is_unique WHEN 1 THEN ' unique' ELSE '' END
+            FROM sys.indexes AS i
+            JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+            JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+            WHERE i.object_id = OBJECT_ID('app.Store') AND i.is_primary_key = 0
+            GROUP BY i.name, i.is_unique
+            """);
+
+        indexes.ShouldBe(["AK_Store_TenantId_Id (TenantId, Id) unique", "IX_Store_TenantId_Slug (TenantId, Slug) unique"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task Deleting_a_tenant_never_cascades_to_its_stores()
+    {
+        var foreignKeys = await ReadAsync("""
+            SELECT fk.name + ' ' + fk.delete_referential_action_desc COLLATE DATABASE_DEFAULT
+            FROM sys.foreign_keys AS fk
+            WHERE fk.parent_object_id = OBJECT_ID('app.Store')
+            """);
+
+        foreignKeys.ShouldBe(["FK_Store_Tenant_TenantId NO_ACTION"]);
+    }
+
+    private Task<List<string>> ColumnsAsync(string table, string schema = "platform") => ReadAsync($"""
         SELECT COLUMN_NAME + ' ' + DATA_TYPE
             + CASE WHEN CHARACTER_MAXIMUM_LENGTH IS NULL THEN '' ELSE '(' + CAST(CHARACTER_MAXIMUM_LENGTH AS varchar(10)) + ')' END
             + CASE IS_NULLABLE WHEN 'YES' THEN ' NULL' ELSE ' NOT NULL' END
         FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = 'platform' AND TABLE_NAME = '{table}'
+        WHERE TABLE_SCHEMA = '{schema}' AND TABLE_NAME = '{table}'
         ORDER BY ORDINAL_POSITION
         """);
 
