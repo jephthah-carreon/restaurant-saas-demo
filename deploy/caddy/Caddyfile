@@ -10,10 +10,18 @@
 	}
 }
 
+(health) {
+	@health path /health/live /health/ready
+	handle @health {
+		reverse_proxy api:8080
+	}
+}
+
 import apps-placeholder.caddy
 
 {$APP_BASE_DOMAIN} {
 	import api
+	import health
 	import landing
 }
 

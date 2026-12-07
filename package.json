@@ -10,7 +10,8 @@
     "lint": "eslint --max-warnings=0 .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "pnpm --recursive test"
+    "test": "pnpm --recursive test",
+    "e2e": "pnpm --filter @demo/e2e e2e"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
