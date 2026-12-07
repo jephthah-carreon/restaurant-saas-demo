@@ -9,7 +9,7 @@ From the repo root, on the Windows laptop:
 1. `cp .env.example .env` and set `MSSQL_SA_PASSWORD`.
 2. `docker compose up -d --wait`: returns once SQL Server and the API pass their healthchecks and Caddy has started.
 3. Trust the local CA once: `powershell -ExecutionPolicy Bypass -File deploy\trust-local-ca.ps1`.
-4. For `.http` clients, .NET and Node, which don't resolve `*.localhost` themselves, add the hosts from an elevated PowerShell: `powershell -ExecutionPolicy Bypass -File deploy\hosts-entries.ps1 -Tenants demo-tenant`. Pass every tenant slug the check uses; `-Remove` takes the entries out.
+4. For `.http` clients, .NET and Node, which don't resolve `*.localhost` themselves, add the hosts from an elevated PowerShell: `powershell -ExecutionPolicy Bypass -File deploy\hosts-entries.ps1 -Tenants demo-tenant`. Pass every tenant slug the check uses, comma-separated (`-Tenants demo-tenant,second-tenant`); `-Remove` takes the entries out.
 
 `deploy/README.md` has the services, ports and troubleshooting.
 
@@ -51,19 +51,13 @@ With Claude in Chrome, open each persona the change affects, at desktop width an
 
 Tests live in `e2e/tests/<area>/<feature>.spec.ts` and run against the stack above, in the `desktop` and `mobile-360` projects. Persona fixtures arrive with #46.
 
-Once per machine:
-
-```bash
-pnpm --filter @demo/e2e exec playwright install chromium
-```
-
-Then, from the repo root:
+Local runs use the Chrome installed on this machine, so there is nothing to download; only CI installs Playwright's Chromium. From the repo root:
 
 ```bash
 pnpm e2e
 ```
 
-`APP_BASE_DOMAIN` changes the hosts, as it does for Caddy. A failed test keeps its trace and screenshot in `e2e/test-results/`; `e2e/playwright-report/` has the HTML report. Both are gitignored.
+`APP_BASE_DOMAIN` changes the hosts. Playwright reads it from the shell, not from `.env`, so export the value Caddy gets from `.env` before `pnpm e2e`. A failed test keeps its trace and screenshot in `e2e/test-results/`; `e2e/playwright-report/` has the HTML report. Both are gitignored.
 
 ## Evidence
 

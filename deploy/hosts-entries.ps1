@@ -7,16 +7,22 @@ Windows name resolution, which doesn't. This writes one marked block to the host
 admin and each tenant you pass, replacing the block from an earlier run; -Remove deletes it. Entries point at
 127.0.0.1 only, because the stack publishes its ports there. Run it from an elevated PowerShell.
 .EXAMPLE
-powershell -ExecutionPolicy Bypass -File deploy\hosts-entries.ps1 -Tenants demo-tenant
+powershell -ExecutionPolicy Bypass -File deploy\hosts-entries.ps1 -Tenants demo-tenant,second-tenant
 #>
 [CmdletBinding()]
 param(
-    [ValidatePattern('^[a-z0-9]([a-z0-9-]*[a-z0-9])?$')]
     [string[]] $Tenants = @(),
+    [ValidatePattern('^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*(localhost|test)$')]
     [string] $BaseDomain = 'demo.localhost',
     [switch] $Remove
 )
 $ErrorActionPreference = 'Stop'
+
+$Tenants = @($Tenants | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$badTenants = @($Tenants | Where-Object { $_ -cnotmatch '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$' })
+if ($badTenants) {
+    throw "Not a tenant slug (lower-case letters, digits and inner hyphens): $($badTenants -join ', ')"
+}
 
 $identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -42,6 +48,11 @@ $lines = [Collections.Generic.List[string]]::new()
 for ($i = 0; $i -lt $current.Count; $i++) {
     if ($beginAt.Count -eq 1 -and $i -ge $beginAt[0] -and $i -le $endAt[0]) { continue }
     $lines.Add($current[$i])
+}
+
+if ($Remove -and $beginAt.Count -eq 0) {
+    Write-Output "No restaurant-saas-demo entries in $hostsFile; nothing changed"
+    return
 }
 
 if ($Remove) {
