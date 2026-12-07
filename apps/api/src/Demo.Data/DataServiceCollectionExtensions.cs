@@ -2,6 +2,7 @@ using Demo.Data.Connections;
 using Demo.Data.Interceptors;
 using Demo.Platform.Actors;
 using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -9,7 +10,7 @@ namespace Demo.Data;
 
 public static class DataServiceCollectionExtensions
 {
-    /// <summary>Registers the connection factory, the tenant catalog and <see cref="DemoDbContext"/>.</summary>
+    /// <summary>Registers the connection factory, the tenant catalog, Identity's store options and <see cref="DemoDbContext"/>.</summary>
     public static IServiceCollection AddDemoData(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
@@ -20,6 +21,7 @@ public static class DataServiceCollectionExtensions
         services.TryAddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
         services.TryAddSingleton<TenantStampingInterceptor>();
         services.TryAddScoped<StandardColumnsInterceptor>();
+        services.Configure<IdentityOptions>(options => DemoDbContextOptions.ConfigureIdentityStore(options.Stores));
 
         services.AddDbContext<DemoDbContext>((provider, options) => DemoDbContextOptions
             .Configure(options, provider.GetRequiredService<IDbConnectionFactory>())

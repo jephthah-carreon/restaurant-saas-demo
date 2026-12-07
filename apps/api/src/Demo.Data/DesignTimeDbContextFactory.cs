@@ -1,8 +1,10 @@
 using Demo.Data.Connections;
 using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Demo.Data;
 
@@ -22,7 +24,10 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<D
             .Build();
 
         var options = new DbContextOptionsBuilder<DemoDbContext>();
-        DemoDbContextOptions.Configure(options, new SqlConnectionFactory(configuration));
+        DemoDbContextOptions.Configure(options, new SqlConnectionFactory(configuration))
+            .UseApplicationServiceProvider(new ServiceCollection()
+                .Configure<IdentityOptions>(identity => DemoDbContextOptions.ConfigureIdentityStore(identity.Stores))
+                .BuildServiceProvider());
         return new DemoDbContext(options.Options, new TenantContext());
     }
 }

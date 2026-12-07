@@ -8,16 +8,18 @@ SQL that lives outside EF Core migrations: database logins and permissions, repo
 
 The migration `AddRowLevelSecurity` owns the rest: the roles, their permissions on each schema, and the row-level security policy `platform.TenantIsolation`. Rolling it back drops the roles with their members, so after migrating up again run `provision.sql` once more (locally, the next `docker compose up` does) to put the users back in their roles.
 
-| Login               | Used by                                                     | Role                                   | May change                                                                                                    |
-| ------------------- | ----------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `demo_tenant_api`   | Demo.Api                                                    | `app_tenant_api`                       | `app` and `identity` rows of the tenant in `SESSION_CONTEXT`; inserts into `audit`, inserts and updates `ops` |
-| `demo_platform_api` | no service yet (the integration tests seed tenants with it) | `app_platform_api`, `rls_cross_tenant` | `platform` rows; reads every tenant's rows                                                                    |
-| `demo_jobs`         | Demo.Worker                                                 | `app_jobs`, `rls_cross_tenant`         | `app`, `ops` and `rpt` rows of every tenant; inserts into `audit`                                             |
-| `demo_migrator`     | the migrate one-shot                                        | `db_owner`, `rls_cross_tenant`         | the schema, and every tenant's rows in data steps                                                             |
+| Login               | Used by                                                     | Role                                   | May change                                                                                                         |
+| ------------------- | ----------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `demo_tenant_api`   | Demo.Api                                                    | `app_tenant_api`                       | `app` rows of the tenant in `SESSION_CONTEXT`; any `identity` row; inserts into `audit`, inserts and updates `ops` |
+| `demo_platform_api` | no service yet (the integration tests seed tenants with it) | `app_platform_api`, `rls_cross_tenant` | `platform` rows; reads every tenant's rows                                                                         |
+| `demo_jobs`         | Demo.Worker                                                 | `app_jobs`, `rls_cross_tenant`         | `app`, `ops` and `rpt` rows of every tenant; inserts into `audit`                                                  |
+| `demo_migrator`     | the migrate one-shot                                        | `db_owner`, `rls_cross_tenant`         | the schema, and every tenant's rows in data steps                                                                  |
 
 The app logins can't create, alter or drop tables.
 
 **The tenant:** EF Core sets `SESSION_CONTEXT(N'TenantId')`, read-only, each time it opens a connection for a request with a tenant (`TenantSessionInterceptor`). With no tenant set, the tenant API login reads no tenant rows and can't write any. Members of `rls_cross_tenant` see every tenant; `sa` isn't one, so it sees none.
+
+**Accounts:** the `identity` tables hold one account per person, shared by every tenant they belong to, so they have no `TenantId` and the policy doesn't cover them: the tenant API login can read and change any account. Tenant code reaches an account only through its `app.Membership` row (D7.1).
 
 **A new tenant table:** a table with a `TenantId` column joins the policy in the migration that creates it, with `TenantRls.AddTable` after `CreateTable` (and `TenantRls.RemoveTable` before `DropTable` in `Down`). `RlsCoverageTests` fails until it does, unless the table is listed there as a platform catalog table.
 
