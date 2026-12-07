@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-06
-- **References:** D1.2a, D1.2b, D3.1, D3.2, D4.2
+- **References:** D1.2a, D1.2b, D3.1, D3.2, D4.2, D9.5, D20.1
 
 ## Context
 
@@ -16,13 +16,13 @@ Three kinds of deployable, run together by Docker Compose:
 
    | Group      | Path                          | Used by                                                                     |
    | ---------- | ----------------------------- | --------------------------------------------------------------------------- |
-   | Storefront | `/api/storefront/{storeSlug}` | Guests, anonymous or signed in                                              |
+   | Storefront | `/api/storefront/{storeSlug}` | Guests (no customer sign-in in v1)                                          |
    | Backoffice | `/api/backoffice`             | Restaurant staff                                                            |
    | Auth       | `/api/auth`                   | Every app that signs users in                                               |
    | Platform   | `/api/platform`               | Platform admins; the only group that turns the tenant filter off on purpose |
    | Webhooks   | `/api/webhooks`               | Outside services (payments, email), not in any OpenAPI document             |
 
-   Storefront, backoffice and platform each get their own OpenAPI document; auth endpoints appear in all three.
+   Storefront, backoffice and platform each get their own OpenAPI document; auth endpoints appear in all three. A few endpoints serve every host and sit outside the groups: the health checks and `/api/client-errors`, where the apps report uncaught errors.
 
 2. **One worker** (`Demo.Worker`): a .NET worker container that runs the scheduled jobs. Why the jobs left the API is recorded in [ADR-0020](0020-jobs-in-a-worker.md).
 
