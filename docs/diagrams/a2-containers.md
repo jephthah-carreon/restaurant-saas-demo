@@ -47,7 +47,7 @@ flowchart LR
 
 ## As built at M0
 
-- **Caddy** routes the hosts and serves the apps: it proxies to the Vite dev servers running on the host (`APP_SERVING=dev`, the default), or serves the builds when started with [`deploy/docker-compose.static.yml`](../../deploy/docker-compose.static.yml), which sets `static` and mounts them. It sends `/api` and `/hubs` on every host to the API, plus `/health/live` and `/health/ready` on the bare domain ([`deploy/Caddyfile`](../../deploy/Caddyfile)).
+- **Caddy** routes the hosts and serves the apps: it proxies to the Vite dev servers running on the host (`APP_SERVING=dev`, the default), or serves the builds when started with [`deploy/docker-compose.static.yml`](../../deploy/docker-compose.static.yml), which sets `static` and mounts them. It sends `/api` and `/hubs` on every host to the API, plus `/health/live` and `/health/ready` on the bare domain ([`deploy/caddy/Caddyfile`](../../deploy/caddy/Caddyfile)).
 - **The four apps** are hello pages with TanStack Router and Query.
 - **Demo.Api** has the five route groups (storefront, backoffice, auth, platform, webhooks), the health checks and the OpenAPI documents. Hubs and the outbox dispatcher come with the features that need them.
 - **Demo.Worker** runs a heartbeat job under a SQL app lock.
