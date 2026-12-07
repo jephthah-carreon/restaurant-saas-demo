@@ -1,3 +1,4 @@
+using Demo.Data;
 using Microsoft.Data.SqlClient;
 
 namespace Demo.IntegrationTests.Sql;
@@ -11,27 +12,38 @@ public sealed class RespawnTests(SqlServerFixture sql) : IAsyncLifetime
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
-    public Task First_test_sees_only_its_own_row() => InsertAndCountAsync("first");
+    public Task First_test_sees_only_its_own_row() => InsertAndCountAsync("respawn-first");
 
     [Fact]
-    public Task Second_test_sees_only_its_own_row() => InsertAndCountAsync("second");
+    public Task Second_test_sees_only_its_own_row() => InsertAndCountAsync("respawn-second");
 
-    private async Task InsertAndCountAsync(string note)
+    [Fact]
+    public async Task Reset_keeps_the_migration_history()
     {
         await using var connection = await sql.OpenAsync();
-        await ExecuteAsync(connection, "INSERT INTO dbo.RespawnProbe (Note) VALUES (@note)", note);
 
-        var count = (int?)await ScalarAsync(connection, "SELECT COUNT(*) FROM dbo.RespawnProbe");
+        var applied = (int?)await ScalarAsync(connection, "SELECT COUNT(*) FROM dbo.__EFMigrationsHistory");
 
-        count.ShouldBe(1);
+        applied.ShouldNotBeNull().ShouldBeGreaterThan(0);
     }
 
-    private static async Task ExecuteAsync(SqlConnection connection, string sql, string note)
+    private async Task InsertAndCountAsync(string slug)
     {
-        await using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        command.Parameters.AddWithValue("@note", note);
-        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        await using var connection = await sql.OpenAsync();
+        await using (var insert = connection.CreateCommand())
+        {
+            insert.CommandText = """
+                INSERT INTO platform.Tenant (Id, Slug, Name, Market, Currency, Status, IsSeeded, CreatedAtUtc, UpdatedAtUtc)
+                VALUES (@id, @slug, N'Respawn probe', 'US', 'USD', 'Active', 0, SYSUTCDATETIME(), SYSUTCDATETIME())
+                """;
+            insert.Parameters.AddWithValue("@id", SequentialIds.New());
+            insert.Parameters.AddWithValue("@slug", slug);
+            await insert.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        var count = (int?)await ScalarAsync(connection, "SELECT COUNT(*) FROM platform.Tenant");
+
+        count.ShouldBe(1);
     }
 
     private static async Task<object?> ScalarAsync(SqlConnection connection, string sql)

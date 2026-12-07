@@ -1,0 +1,26 @@
+using Demo.Data.Connections;
+using Demo.Data.Interceptors;
+using Demo.Platform.Actors;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Demo.Data;
+
+public static class DataServiceCollectionExtensions
+{
+    /// <summary>Registers the connection factory, the tenant catalog and <see cref="DemoDbContext"/>.</summary>
+    public static IServiceCollection AddDemoData(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<IDbConnectionFactory, SqlConnectionFactory>();
+        services.TryAddSingleton<ITenantCatalog, TenantCatalog>();
+        services.TryAddScoped<ICurrentActor, SystemActor>();
+        services.TryAddScoped<StandardColumnsInterceptor>();
+
+        services.AddDbContext<DemoDbContext>((provider, options) => DemoDbContextOptions
+            .Configure(options, provider.GetRequiredService<IDbConnectionFactory>())
+            .AddInterceptors(provider.GetRequiredService<StandardColumnsInterceptor>()));
+
+        return services;
+    }
+}

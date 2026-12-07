@@ -13,6 +13,14 @@ FROM build AS publish-worker
 RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
     dotnet publish apps/api/src/Demo.Worker/Demo.Worker.csproj -c Release -o /app
 
+FROM build AS bundle-migrations
+COPY dotnet-tools.json ./
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
+    dotnet tool restore \
+    && dotnet restore apps/api/src/Demo.Data/Demo.Data.csproj \
+    && dotnet ef migrations bundle --project apps/api/src/Demo.Data --startup-project apps/api/src/Demo.Data \
+        --configuration Release --output /bundle/efbundle
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled-extra AS api
 WORKDIR /app
 COPY --from=publish-api /app .
@@ -25,3 +33,9 @@ WORKDIR /app
 COPY --from=publish-worker /app .
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Demo.Worker.dll"]
+
+FROM mcr.microsoft.com/dotnet/runtime:10.0.15-noble-chiseled-extra AS migrate
+WORKDIR /app
+COPY --from=bundle-migrations /bundle/efbundle .
+USER $APP_UID
+ENTRYPOINT ["./efbundle"]

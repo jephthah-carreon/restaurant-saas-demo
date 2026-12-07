@@ -1,5 +1,6 @@
 using System.Reflection;
 using ArchUnitNET.Domain;
+using ArchUnitNET.Domain.Dependencies;
 using ArchUnitNET.Fluent;
 using ArchUnitNET.Loader;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
@@ -14,6 +15,7 @@ public sealed class DependencyRuleTests
     private static readonly ArchAssembly _platformAssembly = Load("Demo.Platform");
     private static readonly ArchAssembly _featuresAssembly = Load("Demo.Features");
     private static readonly ArchAssembly _integrationsAssembly = Load("Demo.Integrations");
+    private static readonly ArchAssembly _dataAssembly = Load("Demo.Data");
 
     private static readonly Architecture _architecture = new ArchLoader()
         .LoadAssemblies(
@@ -21,11 +23,17 @@ public sealed class DependencyRuleTests
             _workerAssembly,
             _platformAssembly,
             _featuresAssembly,
-            Load("Demo.Data"),
+            _dataAssembly,
             _integrationsAssembly,
             Load("Demo.Jobs"),
             Load("Demo.Seed"))
         .Build();
+
+    private static readonly Architecture _fixtures = new ArchLoader()
+        .LoadAssemblies(typeof(DependencyRuleTests).Assembly)
+        .Build();
+
+    private const string BypassesFixture = "Demo.ArchitectureTests.Fixtures.ConnectionBypasses";
 
     private static readonly string[] _featureModules = ["Storefront", "Backoffice", "Platform"];
 
@@ -86,6 +94,105 @@ public sealed class DependencyRuleTests
 
         ShouldHaveNoViolations(rule);
     }
+
+    [Theory]
+    [InlineData("Microsoft.Data.SqlClient.SqlConnection")]
+    [InlineData("Microsoft.Data.SqlClient.SqlClientFactory")]
+    public void Only_the_connection_factory_makes_sql_connections(string sqlClientType)
+    {
+        var rule = Types().That().DoNotResideInNamespace("Demo.Data.Connections")
+            .Should().NotDependOnAny(Types(includeReferenced: true).That().HaveFullName(sqlClientType))
+            .WithoutRequiringPositiveResults();
+
+        ShouldHaveNoViolations(rule);
+    }
+
+    [Fact]
+    public void The_sql_connection_rule_sees_the_factory_make_one()
+    {
+        var rule = Types().That().ResideInNamespace("Demo.Data.Connections")
+            .Should().NotDependOnAny(Types(includeReferenced: true).That()
+                .HaveFullName("Microsoft.Data.SqlClient.SqlConnection"));
+
+        rule.HasNoViolations(_architecture).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Only_the_connection_factory_builds_sql_client_objects_from_a_connection_string()
+    {
+        ConnectionStringConstructorCalls(_architecture)
+            .Where(call => call.Origin.Namespace.FullName != "Demo.Data.Connections")
+            .Select(call => $"{call.Origin.FullName} calls {call.TargetMember.FullName}")
+            .ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_connection_string_rule_sees_bulk_copy_and_adapters()
+    {
+        var found = ConnectionStringConstructorCalls(_fixtures)
+            .Where(call => call.Origin.FullName.StartsWith(BypassesFixture, StringComparison.Ordinal))
+            .Select(call => call.TargetMember.DeclaringType.FullName)
+            .Distinct();
+
+        found.ShouldBe(["Microsoft.Data.SqlClient.SqlBulkCopy", "Microsoft.Data.SqlClient.SqlDataAdapter"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Only_the_connection_factory_opens_connections()
+    {
+        var openers = ConnectionOpeners(_architecture).Select(type => type.FullName).ToList();
+
+        openers.ShouldNotBeEmpty();
+        openers.ShouldAllBe(name => name.StartsWith("Demo.Data.Connections.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_open_rule_sees_a_connection_opened_in_a_lambda()
+    {
+        ConnectionOpeners(_fixtures)
+            .Select(type => type.FullName)
+            .ShouldContain(name => name.StartsWith(BypassesFixture, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Only_the_connection_factory_reads_connection_strings()
+    {
+        var readers = _architecture.Types
+            .Where(type => type.Dependencies.OfType<MethodCallDependency>()
+                .Any(call => call.TargetMember.Name.StartsWith("GetConnectionString(", StringComparison.Ordinal)))
+            .ToList();
+
+        readers.ShouldNotBeEmpty();
+        readers.ShouldAllBe(type => type.Namespace.FullName == "Demo.Data.Connections");
+    }
+
+    [Fact]
+    public void Only_the_context_options_point_ef_core_at_sql_server()
+    {
+        var configurers = _architecture.Types
+            .Where(type => type.Dependencies.Any(dependency =>
+                dependency.Target.FullName == "Microsoft.EntityFrameworkCore.SqlServerDbContextOptionsExtensions"))
+            .Select(type => type.FullName)
+            .ToList();
+
+        configurers.ShouldBe(["Demo.Data.DemoDbContextOptions"]);
+    }
+
+    private static IEnumerable<MethodCallDependency> ConnectionStringConstructorCalls(Architecture architecture) =>
+        architecture.Types.SelectMany(type => type.Dependencies.OfType<MethodCallDependency>()).Where(call =>
+            call.TargetMember.DeclaringType.FullName switch
+            {
+                "Microsoft.Data.SqlClient.SqlBulkCopy" =>
+                    call.TargetMember.Name.StartsWith(".ctor(System.String", StringComparison.Ordinal),
+                "Microsoft.Data.SqlClient.SqlDataAdapter" =>
+                    call.TargetMember.Name == ".ctor(System.String,System.String)",
+                _ => false,
+            });
+
+    private static IEnumerable<IType> ConnectionOpeners(Architecture architecture) =>
+        architecture.Types.Where(type => type.Dependencies.OfType<MethodCallDependency>().Any(call =>
+            call.TargetMember.DeclaringType.FullName is "System.Data.Common.DbConnection" or "Microsoft.Data.SqlClient.SqlConnection"
+            && call.TargetMember.Name.StartsWith("Open", StringComparison.Ordinal)));
 
     private static void ShouldHaveNoViolations(ArchRule<IType> rule) =>
         rule.Evaluate(_architecture)

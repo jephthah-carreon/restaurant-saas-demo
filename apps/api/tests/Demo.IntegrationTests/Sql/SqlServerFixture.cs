@@ -1,13 +1,18 @@
 using System.Text.RegularExpressions;
+using Demo.Data;
 using Demo.IntegrationTests.Hosting;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Respawn;
 using Testcontainers.MsSql;
 
 namespace Demo.IntegrationTests.Sql;
 
 /// <summary>
-/// SQL Server Express in a container, on the image <c>docker-compose.yml</c> runs, with an API host connected to it.
+/// SQL Server Express in a container, on the image <c>docker-compose.yml</c> runs, with the migrations applied and an
+/// API host connected to it.
 /// </summary>
 public sealed partial class SqlServerFixture : IAsyncLifetime
 {
@@ -28,20 +33,24 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
     {
         await _container.StartAsync(TestContext.Current.CancellationToken);
 
-        await using (var master = new SqlConnection(_container.GetConnectionString()))
-        {
-            await master.OpenAsync(TestContext.Current.CancellationToken);
-            await ExecuteAsync(master, $"CREATE DATABASE [{DatabaseName}]");
-        }
-
         ConnectionString = new SqlConnectionStringBuilder(_container.GetConnectionString())
         {
             InitialCatalog = DatabaseName,
         }.ConnectionString;
 
+        await using (var services = CreateServices(TimeProvider.System))
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Database
+                .MigrateAsync(TestContext.Current.CancellationToken);
+        }
+
         await using var connection = await OpenAsync();
-        await ExecuteAsync(connection, "CREATE TABLE dbo.RespawnProbe (Id int IDENTITY PRIMARY KEY, Note nvarchar(50) NOT NULL)");
-        _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions { DbAdapter = DbAdapter.SqlServer });
+        _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
+        {
+            DbAdapter = DbAdapter.SqlServer,
+            TablesToIgnore = ["__EFMigrationsHistory"],
+        });
 
         Api = new ApiFactory(ConnectionString);
     }
@@ -63,17 +72,26 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         return connection;
     }
 
+    /// <summary>
+    /// The data services the API and worker register, on this database, with the given time and any overrides
+    /// registered first.
+    /// </summary>
+    public ServiceProvider CreateServices(TimeProvider timeProvider, Action<IServiceCollection>? configure = null)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
+            .AddInMemoryCollection([new("ConnectionStrings:Demo", ConnectionString)])
+            .Build());
+        services.AddSingleton(timeProvider);
+        configure?.Invoke(services);
+        services.AddDemoData();
+        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+    }
+
     public async Task ResetAsync()
     {
         await using var connection = await OpenAsync();
         await _respawner!.ResetAsync(connection);
-    }
-
-    private static async Task ExecuteAsync(SqlConnection connection, string sql)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
     }
 
     private static string ComposeSqlServerImage()

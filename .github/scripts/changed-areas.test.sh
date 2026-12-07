@@ -25,6 +25,8 @@ expect "web app" "dotnet=false web=true e2e=true pnpm-filter=...[BASE]" e2e/play
 expect "both" "dotnet=true web=true e2e=true pnpm-filter=...[BASE]" apps/api/src/Demo.Api/Program.cs e2e/playwright.config.ts
 expect "docs" "dotnet=false web=true e2e=false pnpm-filter=...[BASE]" docs/agent-checks.md
 expect "root js config" "dotnet=false web=true e2e=false pnpm-filter=...[BASE]" lefthook.yml commitlint.config.mjs
+expect "dotnet tools" "dotnet=true web=true e2e=false pnpm-filter=...[BASE]" dotnet-tools.json
+expect "dockerignore" "dotnet=true web=false e2e=false pnpm-filter=...[BASE]" .dockerignore
 expect "compose" "dotnet=true web=true e2e=true pnpm-filter=...[BASE]" docker-compose.yml
 expect "lockfile" "dotnet=false web=true e2e=true pnpm-filter=!{.}" pnpm-lock.yaml
 expect "root package.json" "dotnet=false web=true e2e=true pnpm-filter=!{.}" package.json
