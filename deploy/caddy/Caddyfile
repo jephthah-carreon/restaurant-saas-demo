@@ -17,7 +17,7 @@
 	}
 }
 
-import apps-placeholder.caddy
+import apps-{$APP_SERVING:dev}.caddy
 
 {$APP_BASE_DOMAIN} {
 	import api

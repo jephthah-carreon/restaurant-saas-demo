@@ -76,6 +76,7 @@ export function createConfig({ tsconfigRootDir }) {
         '**/bin/**',
         '**/obj/**',
         'packages/api-client/src/generated/**',
+        '**/routeTree.gen.ts',
       ],
     },
     js.configs.recommended,

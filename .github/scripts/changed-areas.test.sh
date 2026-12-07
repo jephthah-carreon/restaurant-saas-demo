@@ -18,23 +18,27 @@ expect() {
   fi
 }
 
-expect "api only" "dotnet=true web=false pnpm-filter=...[BASE]" apps/api/src/Demo.Api/Program.cs
-expect "api json" "dotnet=true web=true pnpm-filter=...[BASE]" apps/api/src/Demo.Api/appsettings.json
-expect "generated openapi" "dotnet=true web=false pnpm-filter=...[BASE]" apps/api/openapi/openapi_storefront.json
-expect "web app" "dotnet=false web=true pnpm-filter=...[BASE]" e2e/playwright.config.ts
-expect "both" "dotnet=true web=true pnpm-filter=...[BASE]" apps/api/src/Demo.Api/Program.cs e2e/playwright.config.ts
-expect "docs" "dotnet=false web=true pnpm-filter=...[BASE]" docs/agent-checks.md
-expect "root js config" "dotnet=false web=true pnpm-filter=...[BASE]" lefthook.yml commitlint.config.mjs
-expect "compose" "dotnet=true web=true pnpm-filter=...[BASE]" docker-compose.yml
-expect "lockfile" "dotnet=false web=true pnpm-filter=!{.}" pnpm-lock.yaml
-expect "root package.json" "dotnet=false web=true pnpm-filter=!{.}" package.json
-expect "rename out of api" "dotnet=true web=false pnpm-filter=...[BASE]" apps/api/src/Demo.Platform/Json/JsonDefaults.cs tools/JsonDefaults.cs
-expect "path with spaces" "dotnet=true web=false pnpm-filter=...[BASE]" "apps/api/src/Demo.Api/a b.cs"
-expect "workflow" "dotnet=true web=true pnpm-filter=!{.}" .github/workflows/pr.yml
-expect "caddyfile" "dotnet=false web=false pnpm-filter=...[BASE]" deploy/caddy/Caddyfile
+expect "api only" "dotnet=true web=false e2e=false pnpm-filter=...[BASE]" apps/api/src/Demo.Api/Program.cs
+expect "api json" "dotnet=true web=true e2e=false pnpm-filter=...[BASE]" apps/api/src/Demo.Api/appsettings.json
+expect "generated openapi" "dotnet=true web=false e2e=false pnpm-filter=...[BASE]" apps/api/openapi/openapi_storefront.json
+expect "web app" "dotnet=false web=true e2e=true pnpm-filter=...[BASE]" e2e/playwright.config.ts
+expect "both" "dotnet=true web=true e2e=true pnpm-filter=...[BASE]" apps/api/src/Demo.Api/Program.cs e2e/playwright.config.ts
+expect "docs" "dotnet=false web=true e2e=false pnpm-filter=...[BASE]" docs/agent-checks.md
+expect "root js config" "dotnet=false web=true e2e=false pnpm-filter=...[BASE]" lefthook.yml commitlint.config.mjs
+expect "compose" "dotnet=true web=true e2e=true pnpm-filter=...[BASE]" docker-compose.yml
+expect "lockfile" "dotnet=false web=true e2e=true pnpm-filter=!{.}" pnpm-lock.yaml
+expect "root package.json" "dotnet=false web=true e2e=true pnpm-filter=!{.}" package.json
+expect "rename out of api" "dotnet=true web=false e2e=false pnpm-filter=...[BASE]" apps/api/src/Demo.Platform/Json/JsonDefaults.cs tools/JsonDefaults.cs
+expect "path with spaces" "dotnet=true web=false e2e=false pnpm-filter=...[BASE]" "apps/api/src/Demo.Api/a b.cs"
+expect "workflow" "dotnet=true web=true e2e=true pnpm-filter=!{.}" .github/workflows/pr.yml
+expect "caddyfile" "dotnet=false web=false e2e=true pnpm-filter=...[BASE]" deploy/caddy/Caddyfile
+expect "caddy snippet" "dotnet=false web=false e2e=true pnpm-filter=...[BASE]" deploy/caddy/apps-static.caddy
+expect "static override" "dotnet=false web=true e2e=true pnpm-filter=...[BASE]" deploy/docker-compose.static.yml
+expect "app source" "dotnet=false web=true e2e=true pnpm-filter=...[BASE]" apps/storefront/src/routes/index.tsx
+expect "deploy readme" "dotnet=false web=true e2e=false pnpm-filter=...[BASE]" deploy/README.md
 
 empty="$(printf '' | bash "$script" BASE | tr '\n' ' ')"
-if [[ "$empty" == "dotnet=false web=false pnpm-filter=...[BASE] " ]]; then
+if [[ "$empty" == "dotnet=false web=false e2e=false pnpm-filter=...[BASE] " ]]; then
   echo "ok   no changes"
 else
   echo "FAIL no changes: got [$empty]"
