@@ -18,11 +18,14 @@ public static class DataServiceCollectionExtensions
         services.TryAddScoped<ICurrentActor, SystemActor>();
         services.TryAddScoped<TenantContext>();
         services.TryAddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
+        services.TryAddSingleton<TenantStampingInterceptor>();
         services.TryAddScoped<StandardColumnsInterceptor>();
 
         services.AddDbContext<DemoDbContext>((provider, options) => DemoDbContextOptions
             .Configure(options, provider.GetRequiredService<IDbConnectionFactory>())
-            .AddInterceptors(provider.GetRequiredService<StandardColumnsInterceptor>()));
+            .AddInterceptors(
+                provider.GetRequiredService<TenantStampingInterceptor>(),
+                provider.GetRequiredService<StandardColumnsInterceptor>()));
 
         return services;
     }
