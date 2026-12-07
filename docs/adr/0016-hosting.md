@@ -21,7 +21,7 @@ The public demo has to run all day for reviewers at the lowest steady cost. It n
 - **Edge:** Cloudflare Free proxies a wildcard `*.<domain>` and gives browsers a free certificate for it. Traffic from Cloudflare to the server is encrypted too: Caddy holds a wildcard certificate issued by Cloudflare for this purpose (an Origin CA certificate), and Cloudflare checks it on every request (SSL mode "Full (strict)"). The firewall accepts ports 80 and 443 only from Cloudflare, SSH by key only, and the SQL port is never published.
 - **Containers (Compose):** Caddy (the four apps and the reverse proxy), the API (including its realtime connections), the worker, and **SQL Server 2025 Express** capped at about 2,500 MB.
 - **Backups:** the worker writes a nightly `BACKUP DATABASE` to disk, compresses it and uploads it to Cloudflare R2 (free up to 10 GB), keeping 7–14 days.
-- **Migrations are edition-aware** (built with the first migrations): one helper checks `SERVERPROPERTY('EngineEdition')` and adds `ONLINE = ON, RESUMABLE = ON` to index operations on Enterprise, Developer and Azure SQL, and the plain form on Express. The same migrations run online on Azure SQL or Enterprise.
+- **Migrations are edition-aware** (built with the first migrations): one helper checks `SERVERPROPERTY('EngineEdition')` and adds `ONLINE = ON` to index operations on Enterprise, Developer and Azure SQL, and the plain form on Express. The same migrations run online on Azure SQL or Enterprise. Resumable index operations aren't used: SQL Server refuses them inside a transaction, and EF Core runs each migration in one.
 
 Prices are converted at ₱61 = $1 (2 Dec 2026); check them on the day of purchase.
 
