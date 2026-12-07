@@ -15,12 +15,22 @@ internal sealed class RecordingConnectionFactory(IDbConnectionFactory inner) : I
 
     public IReadOnlyList<DbConnection> Created => [.. _calls.Select(call => call.Connection)];
 
+    private readonly ConcurrentQueue<string> _masterKeys = new();
+
+    public IReadOnlyList<string> MasterKeys => [.. _masterKeys];
+
     public static void Register(IServiceCollection services) => services
         .AddSingleton(provider => new RecordingConnectionFactory(
             new SqlConnectionFactory(provider.GetRequiredService<IConfiguration>())))
         .AddSingleton<IDbConnectionFactory>(provider => provider.GetRequiredService<RecordingConnectionFactory>());
 
     public DbConnection Create(string databaseKey) => Record(databaseKey, inner.Create(databaseKey));
+
+    public DbConnection CreateMaster(string databaseKey)
+    {
+        _masterKeys.Enqueue(databaseKey);
+        return inner.CreateMaster(databaseKey);
+    }
 
     public async Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken) =>
         Record(databaseKey, await inner.OpenAsync(databaseKey, cancellationToken));

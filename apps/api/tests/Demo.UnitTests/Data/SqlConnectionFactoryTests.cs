@@ -1,4 +1,5 @@
 using Demo.Data.Connections;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 
 namespace Demo.UnitTests.Data;
@@ -14,6 +15,34 @@ public sealed class SqlConnectionFactoryTests
 
         connection.ConnectionString.ShouldBe(MainConnectionString);
         connection.State.ShouldBe(System.Data.ConnectionState.Closed);
+    }
+
+    [Fact]
+    public void The_master_connection_targets_master_on_the_same_server_with_the_same_credentials()
+    {
+        using var connection = Factory("Server=main-host;Database=Demo;User ID=app;Password=secret").CreateMaster(DatabaseKeys.Main);
+
+        var master = new SqlConnectionStringBuilder(connection.ConnectionString);
+        master.InitialCatalog.ShouldBe("master");
+        master.DataSource.ShouldBe("main-host");
+        master.UserID.ShouldBe("app");
+        master.Password.ShouldBe("secret");
+        connection.State.ShouldBe(System.Data.ConnectionState.Closed);
+    }
+
+    [Fact]
+    public void The_master_connection_drops_an_attached_database_file()
+    {
+        using var connection = Factory(@"Server=main-host;Database=Demo;AttachDbFilename=C:\data\demo.mdf").CreateMaster(DatabaseKeys.Main);
+
+        new SqlConnectionStringBuilder(connection.ConnectionString).AttachDBFilename.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_master_connection_refuses_an_unknown_key()
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => Factory(MainConnectionString).CreateMaster("perf"))
+            .ParamName.ShouldBe("databaseKey");
     }
 
     [Fact]

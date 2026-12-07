@@ -41,8 +41,8 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         await using (var services = CreateServices(TimeProvider.System))
         await using (var scope = services.CreateAsyncScope())
         {
-            // Synchronous, like the migration bundle: MigrateAsync fails to create a missing database over a factory connection.
-            scope.ServiceProvider.GetRequiredService<DemoDbContext>().Database.Migrate();
+            await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Database
+                .MigrateAsync(TestContext.Current.CancellationToken);
         }
 
         await using var connection = await OpenAsync();

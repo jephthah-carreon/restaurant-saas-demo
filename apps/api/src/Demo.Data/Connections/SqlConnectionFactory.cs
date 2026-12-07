@@ -7,13 +7,13 @@ namespace Demo.Data.Connections;
 /// <summary>Maps a database key to its connection string under <c>ConnectionStrings</c>.</summary>
 public sealed class SqlConnectionFactory(IConfiguration configuration) : IDbConnectionFactory
 {
-    public DbConnection Create(string databaseKey)
-    {
-        var name = DatabaseKeys.ConnectionStringName(databaseKey);
-        var connectionString = configuration.GetConnectionString(name)
-            ?? throw new InvalidOperationException($"ConnectionStrings:{name} is not set.");
+    public DbConnection Create(string databaseKey) => new SqlConnection(ConnectionString(databaseKey));
 
-        return new SqlConnection(connectionString);
+    public DbConnection CreateMaster(string databaseKey)
+    {
+        var builder = new SqlConnectionStringBuilder(ConnectionString(databaseKey)) { InitialCatalog = "master" };
+        builder.Remove("AttachDBFilename");
+        return new SqlConnection(builder.ConnectionString);
     }
 
     public async Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken)
@@ -29,5 +29,12 @@ public sealed class SqlConnectionFactory(IConfiguration configuration) : IDbConn
             await connection.DisposeAsync();
             throw;
         }
+    }
+
+    private string ConnectionString(string databaseKey)
+    {
+        var name = DatabaseKeys.ConnectionStringName(databaseKey);
+        return configuration.GetConnectionString(name)
+            ?? throw new InvalidOperationException($"ConnectionStrings:{name} is not set.");
     }
 }

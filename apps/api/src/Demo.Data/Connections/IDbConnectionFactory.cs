@@ -8,6 +8,12 @@ public interface IDbConnectionFactory
     /// <summary>Returns an unopened connection to the database with this key, for EF Core to open. The caller owns it.</summary>
     DbConnection Create(string databaseKey);
 
+    /// <summary>
+    /// Returns an unopened connection to <c>master</c> on the server that holds the database with this key, with the
+    /// same credentials, for EF Core to create or drop that database. The caller owns it.
+    /// </summary>
+    DbConnection CreateMaster(string databaseKey);
+
     /// <summary>Returns an open connection to the database with this key, for raw SQL. The caller owns it.</summary>
     Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken);
 }
