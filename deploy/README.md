@@ -58,6 +58,6 @@ powershell -ExecutionPolicy Bypass -File deploy\trust-local-ca.ps1
 
 It adds Caddy's root certificate to your Windows user's Trusted Root store; Windows asks you to confirm. `deploy\untrust-local-ca.ps1`, run the same way, removes it. The CA lives in the `caddy-data` volume: run the untrust script before `docker compose down -v`, and the trust script again after the next start. If the container is already gone, list the Caddy roots with `Get-ChildItem Cert:\CurrentUser\Root | Where-Object Subject -like 'CN=Caddy Local Authority*'` and pass the thumbprint as `-Thumbprint`.
 
-**SQL Server edition:** `MSSQL_PID` in `.env` picks it: `Developer` (the default, Enterprise features) or `Express` (what production runs). Change it, then `docker compose up -d --wait sql`. Both editions run with the production caps: `MSSQL_MEMORY_LIMIT_MB=2500` and 2 CPUs.
+**SQL Server edition:** `MSSQL_PID` in `.env` picks it: `Developer` (the default, Enterprise features) or `Express` (what production runs). Change it, then `docker compose up -d --wait sql`. Both editions run with the production caps: `MSSQL_MEMORY_LIMIT_MB=2500` and 2 CPUs. The same migrations run on every edition: an index marked `IsCreatedOnline()` is built online on Developer, Enterprise and Azure SQL, and the plain way on Express ([`EditionAwareMigrationsSqlGenerator`](../apps/api/src/Demo.Data/Migrating/EditionAwareMigrationsSqlGenerator.cs)).
 
 **Stop:** `docker compose down` keeps the database volume; `docker compose down -v` deletes it.
