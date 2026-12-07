@@ -8,7 +8,7 @@ namespace Demo.IntegrationTests.Sql;
 public sealed class SqlAppLockTests(SqlServerFixture sql)
 {
     private readonly SqlAppLock _appLock = new(new SqlConnectionFactory(new ConfigurationBuilder()
-        .AddInMemoryCollection([new("ConnectionStrings:Demo", sql.ConnectionString)])
+        .AddInMemoryCollection([new("ConnectionStrings:Demo", sql.ConnectionStringFor(DbLogin.Jobs))])
         .Build()));
 
     [Fact]

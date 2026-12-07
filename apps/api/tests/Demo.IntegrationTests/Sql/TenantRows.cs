@@ -16,9 +16,10 @@ internal static class TenantRows
         Currency = "USD",
     };
 
-    /// <summary>Saves a tenant and its placement in the main database, through the registered context.</summary>
-    public static async Task<Guid> AddPlacedTenantAsync(IServiceProvider services, string slug)
+    /// <summary>Saves a tenant and its placement in the main database as the platform API login, which owns those tables.</summary>
+    public static async Task<Guid> AddPlacedTenantAsync(SqlServerFixture sql, string slug)
     {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
         var tenant = NewTenant(slug);

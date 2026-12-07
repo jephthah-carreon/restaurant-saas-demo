@@ -1,3 +1,26 @@
 # db
 
-SQL that lives outside EF Core migrations: database logins and permissions, row-level security, reporting builders and reconciliation queries.
+SQL that lives outside EF Core migrations: database logins and permissions, reporting builders and reconciliation queries.
+
+## Logins and row-level security
+
+[`provision.sql`](provision.sql) creates the database, the four logins and their users, and puts each user in its role. Run it as `sa` before the migrations; locally the `sql-init` service in `docker-compose.yml` does that on every start, and the integration tests run the same file. It sets the passwords and nothing else that a migration could own.
+
+The migration `AddRowLevelSecurity` owns the rest: the roles, their permissions on each schema, and the row-level security policy `platform.TenantIsolation`. Rolling it back drops the roles with their members, so after migrating up again run `provision.sql` once more (locally, the next `docker compose up` does) to put the users back in their roles.
+
+| Login               | Used by                                                     | Role                                   | May change                                                                                                    |
+| ------------------- | ----------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `demo_tenant_api`   | Demo.Api                                                    | `app_tenant_api`                       | `app` and `identity` rows of the tenant in `SESSION_CONTEXT`; inserts into `audit`, inserts and updates `ops` |
+| `demo_platform_api` | no service yet (the integration tests seed tenants with it) | `app_platform_api`, `rls_cross_tenant` | `platform` rows; reads every tenant's rows                                                                    |
+| `demo_jobs`         | Demo.Worker                                                 | `app_jobs`, `rls_cross_tenant`         | `app`, `ops` and `rpt` rows of every tenant; inserts into `audit`                                             |
+| `demo_migrator`     | the migrate one-shot                                        | `db_owner`, `rls_cross_tenant`         | the schema, and every tenant's rows in data steps                                                             |
+
+The app logins can't create, alter or drop tables.
+
+**The tenant:** EF Core sets `SESSION_CONTEXT(N'TenantId')`, read-only, each time it opens a connection for a request with a tenant (`TenantSessionInterceptor`). With no tenant set, the tenant API login reads no tenant rows and can't write any. Members of `rls_cross_tenant` see every tenant; `sa` isn't one, so it sees none.
+
+**A new tenant table:** a table with a `TenantId` column joins the policy in the migration that creates it, with `TenantRls.AddTable` after `CreateTable` (and `TenantRls.RemoveTable` before `DropTable` in `Down`). `RlsCoverageTests` fails until it does, unless the table is listed there as a platform catalog table.
+
+**Changing a table under the policy:** the policy is schema-bound, so a migration that alters or drops a column the predicate reads, or drops the table, calls `TenantRls.RemoveTable` first and `TenantRls.AddTable` after.
+
+**Data steps in migrations** run as `demo_migrator`, which is in `rls_cross_tenant`, so a backfill sees every tenant's rows. Being `db_owner`, it could turn the policy off anyway.

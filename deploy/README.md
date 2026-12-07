@@ -6,7 +6,7 @@ Caddyfile, Docker Compose overrides and infrastructure-as-code for hosting. The 
 
 **Prerequisites:** Docker Desktop on WSL 2 (or Docker Engine on Linux; the CA trust step below is Windows-only).
 
-1. `cp .env.example .env` and set `MSSQL_SA_PASSWORD`.
+1. `cp .env.example .env` and set `MSSQL_SA_PASSWORD` and the four `DEMO_*_PASSWORD` values.
 2. `docker compose up -d --wait`
 
 | Service          | From this machine            | From other containers                                   |
@@ -20,6 +20,8 @@ Caddyfile, Docker Compose overrides and infrastructure-as-code for hosting. The 
 Every port is published on `127.0.0.1` only, so nothing is reachable from the network. Mailpit and the dashboard have no sign-in, so each also accepts only its own host names (`MP_ALLOWED_HOSTS`, `AllowedHosts`): a web page that points another name at 127.0.0.1 (DNS rebinding) gets 403 or 400.
 
 **SA password:** SQL Server sets it only when the `sql-data` volume is first created; changing `.env` afterwards doesn't change it, and the healthcheck then fails. To change it, run `ALTER LOGIN sa WITH PASSWORD = '…'` while the stack is up and then update `.env`, or delete the volume with `docker compose down -v` (this deletes the data).
+
+**Database logins:** the one-shot `sql-init` service runs [`db/provision.sql`](../db/provision.sql) as `sa` on every start. It creates the `Demo` database if it is missing and the four logins, and sets their passwords from `.env`, so changing a `DEMO_*_PASSWORD` takes effect at the next `docker compose up`. The migrate one-shot then connects as `demo_migrator`, the API as `demo_tenant_api` and the worker as `demo_jobs`; [`db/README.md`](../db/README.md) says what each may do. Under row-level security `sa` sees no tenant rows: to look at them from a SQL client, sign in as `demo_jobs`.
 
 The API reports healthy once `/health/live` answers (`dotnet Demo.Api.dll --probe`, since the image has no shell or curl); Caddy starts after that. The worker has no healthcheck: its log shows a heartbeat each interval.
 

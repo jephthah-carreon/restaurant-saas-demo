@@ -5,6 +5,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Demo.IntegrationTests.Sql;
 
+/// <summary>
+/// The EF Core layer of tenant isolation: query filters, stamping and refused writes. These run as the jobs login, which
+/// row-level security lets through, so the EF layer is the only thing between tenants here.
+/// </summary>
 [Collection(SqlServerCollectionDefinition.Name)]
 public sealed class TenantIsolationTests(SqlServerFixture sql) : IAsyncLifetime
 {
@@ -17,9 +21,9 @@ public sealed class TenantIsolationTests(SqlServerFixture sql) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await sql.ResetAsync();
-        _services = sql.CreateServices(TimeProvider.System);
-        _tenantA = await TenantRows.AddPlacedTenantAsync(_services, "isolation-a");
-        _tenantB = await TenantRows.AddPlacedTenantAsync(_services, "isolation-b");
+        _services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
+        _tenantA = await TenantRows.AddPlacedTenantAsync(sql, "isolation-a");
+        _tenantB = await TenantRows.AddPlacedTenantAsync(sql, "isolation-b");
     }
 
     public async ValueTask DisposeAsync() => await _services.DisposeAsync();

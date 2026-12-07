@@ -23,8 +23,8 @@ public sealed class StandardColumnsTests(SqlServerFixture sql) : IAsyncLifetime
     public async Task Saving_a_new_row_stamps_both_times_and_the_actor()
     {
         var actorId = Guid.NewGuid();
-        await using var services = sql.CreateServices(_time, services =>
-            services.AddScoped<ICurrentActor>(_ => new FixedActor(actorId)));
+        await using var services = sql.CreateServices(
+            _time, services => services.AddScoped<ICurrentActor>(_ => new FixedActor(actorId)), DbLogin.PlatformApi);
 
         var tenantId = await AddTenantAsync(services, "stamp-new");
         var saved = await ReadAsync(services, tenantId);
@@ -45,7 +45,7 @@ public sealed class StandardColumnsTests(SqlServerFixture sql) : IAsyncLifetime
         var creator = Guid.NewGuid();
         var editor = Guid.NewGuid();
         var actor = new FixedActor(creator);
-        await using var services = sql.CreateServices(_time, services => services.AddScoped<ICurrentActor>(_ => actor));
+        await using var services = sql.CreateServices(_time, services => services.AddScoped<ICurrentActor>(_ => actor), DbLogin.PlatformApi);
         var tenantId = await AddTenantAsync(services, "stamp-change");
         var before = await ReadAsync(services, tenantId);
         _time.Advance(TimeSpan.FromMinutes(1));
@@ -75,7 +75,7 @@ public sealed class StandardColumnsTests(SqlServerFixture sql) : IAsyncLifetime
         var creator = Guid.NewGuid();
         var editor = Guid.NewGuid();
         var actor = new FixedActor(creator);
-        await using var services = sql.CreateServices(_time, services => services.AddScoped<ICurrentActor>(_ => actor));
+        await using var services = sql.CreateServices(_time, services => services.AddScoped<ICurrentActor>(_ => actor), DbLogin.PlatformApi);
         var tenantId = await AddTenantAsync(services, "stamp-detached");
         var before = await ReadAsync(services, tenantId);
         _time.Advance(TimeSpan.FromMinutes(1));
@@ -101,7 +101,7 @@ public sealed class StandardColumnsTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task System_work_leaves_the_actor_columns_empty()
     {
-        await using var services = sql.CreateServices(_time);
+        await using var services = sql.CreateServices(_time, login: DbLogin.PlatformApi);
 
         var saved = await ReadAsync(services, await AddTenantAsync(services, "stamp-system"));
 
@@ -112,7 +112,7 @@ public sealed class StandardColumnsTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task Keys_ascend_in_sql_server_order_as_rows_are_added()
     {
-        await using var services = sql.CreateServices(_time);
+        await using var services = sql.CreateServices(_time, login: DbLogin.PlatformApi);
         string[] slugs = ["order-1", "order-2", "order-3", "order-4", "order-5"];
         foreach (var slug in slugs)
         {
