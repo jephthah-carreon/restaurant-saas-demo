@@ -148,8 +148,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      # Compose needs a value to read the file; only Caddy starts, so SQL Server never uses it.
+      # Compose needs values to read the file; only Caddy starts, so SQL Server and the logins never use them.
       MSSQL_SA_PASSWORD: unused-in-ci
+      DEMO_TENANT_API_PASSWORD: unused-in-ci
+      DEMO_PLATFORM_API_PASSWORD: unused-in-ci
+      DEMO_JOBS_PASSWORD: unused-in-ci
+      DEMO_MIGRATOR_PASSWORD: unused-in-ci
       APP_SERVING: static
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1,7 +1,5 @@
 name: restaurant-saas-demo
 
-x-demo-database: &demo-database Server=sql,1433;Database=Demo;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
-
 services:
   sql:
     image: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04@sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9
@@ -39,16 +37,32 @@ services:
     ports:
       - '127.0.0.1:18888:18888'
 
+  sql-init:
+    image: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04@sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9
+    entrypoint: [/opt/mssql-tools18/bin/sqlcmd, -C, -S, sql, -U, sa, -b, -i, /db/provision.sql]
+    environment:
+      SQLCMDPASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)}
+      DEMO_DATABASE: Demo
+      DEMO_TENANT_API_PASSWORD: ${DEMO_TENANT_API_PASSWORD:?Set DEMO_TENANT_API_PASSWORD in .env (see .env.example)}
+      DEMO_PLATFORM_API_PASSWORD: ${DEMO_PLATFORM_API_PASSWORD:?Set DEMO_PLATFORM_API_PASSWORD in .env (see .env.example)}
+      DEMO_JOBS_PASSWORD: ${DEMO_JOBS_PASSWORD:?Set DEMO_JOBS_PASSWORD in .env (see .env.example)}
+      DEMO_MIGRATOR_PASSWORD: ${DEMO_MIGRATOR_PASSWORD:?Set DEMO_MIGRATOR_PASSWORD in .env (see .env.example)}
+    volumes:
+      - ./db:/db:ro
+    depends_on:
+      sql:
+        condition: service_healthy
+
   migrate:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
       target: migrate
     environment:
-      ConnectionStrings__Demo: *demo-database
+      ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_migrator;Password=${DEMO_MIGRATOR_PASSWORD:?Set DEMO_MIGRATOR_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
     depends_on:
-      sql:
-        condition: service_healthy
+      sql-init:
+        condition: service_completed_successfully
 
   api:
     build:
@@ -58,7 +72,7 @@ services:
     environment:
       App__BaseDomain: ${APP_BASE_DOMAIN:-demo.localhost}
       App__TrustedProxyNetwork: ${EDGE_SUBNET:-172.29.10.0/24}
-      ConnectionStrings__Demo: *demo-database
+      ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_tenant_api;Password=${DEMO_TENANT_API_PASSWORD:?Set DEMO_TENANT_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
     expose:
       - '8080'
@@ -81,7 +95,7 @@ services:
       dockerfile: apps/api/Dockerfile
       target: worker
     environment:
-      ConnectionStrings__Demo: *demo-database
+      ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_jobs;Password=${DEMO_JOBS_PASSWORD:?Set DEMO_JOBS_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
     depends_on:
       migrate:
