@@ -1,0 +1,41 @@
+name: restaurant-saas-demo
+
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04@sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9
+    environment:
+      ACCEPT_EULA: 'Y'
+      MSSQL_PID: ${MSSQL_PID:-Developer}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)}
+      MSSQL_MEMORY_LIMIT_MB: '2500'
+    cpus: 2
+    ports:
+      - '127.0.0.1:1433:1433'
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" -b -o /dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    environment:
+      MP_ALLOWED_HOSTS: localhost:8025,127.0.0.1:8025
+    ports:
+      - '127.0.0.1:8025:8025'
+
+  dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.5@sha256:e2b7cf9a4ead932de46c6fa2a289c7d6159cfcf06a51aa65f38253a8fae75407
+    environment:
+      DASHBOARD__FRONTEND__AUTHMODE: Unsecured
+      AllowedHosts: localhost;127.0.0.1;dashboard
+    ports:
+      - '127.0.0.1:18888:18888'
+
+volumes:
+  sql-data:
