@@ -37,8 +37,10 @@ public sealed class StandardColumnsTests(SqlServerFixture sql) : IAsyncLifetime
         saved.RowVersion.ShouldNotBeEmpty();
     }
 
-    [Fact]
-    public async Task Saving_a_change_stamps_the_update_and_keeps_the_creation()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Saving_a_change_stamps_the_update_and_keeps_the_creation(bool saveAsync)
     {
         var creator = Guid.NewGuid();
         var editor = Guid.NewGuid();
@@ -54,7 +56,7 @@ public sealed class StandardColumnsTests(SqlServerFixture sql) : IAsyncLifetime
             var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
             var tenant = await db.Tenants.SingleAsync(row => row.Id == tenantId, TestContext.Current.CancellationToken);
             tenant.Name = "Renamed";
-            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            await SaveAsync(db, saveAsync);
         }
 
         var after = await ReadAsync(services, tenantId);
@@ -63,6 +65,37 @@ public sealed class StandardColumnsTests(SqlServerFixture sql) : IAsyncLifetime
         after.UpdatedAtUtc.ShouldBe(_created.AddMinutes(1));
         after.UpdatedBy.ShouldBe(editor);
         after.RowVersion.ShouldNotBe(before.RowVersion);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Saving_a_detached_row_keeps_the_creation(bool saveAsync)
+    {
+        var creator = Guid.NewGuid();
+        var editor = Guid.NewGuid();
+        var actor = new FixedActor(creator);
+        await using var services = sql.CreateServices(_time, services => services.AddScoped<ICurrentActor>(_ => actor));
+        var tenantId = await AddTenantAsync(services, "stamp-detached");
+        var before = await ReadAsync(services, tenantId);
+        _time.Advance(TimeSpan.FromMinutes(1));
+        actor.Id = editor;
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+            var detached = new Tenant { Id = tenantId, Slug = before.Slug, Name = "Renamed", Market = before.Market, Currency = before.Currency };
+            db.Tenants.Update(detached);
+            db.Entry(detached).Property(row => row.RowVersion).OriginalValue = before.RowVersion;
+            await SaveAsync(db, saveAsync);
+        }
+
+        var after = await ReadAsync(services, tenantId);
+        after.Name.ShouldBe("Renamed");
+        after.CreatedAtUtc.ShouldBe(_created);
+        after.CreatedBy.ShouldBe(creator);
+        after.UpdatedAtUtc.ShouldBe(_created.AddMinutes(1));
+        after.UpdatedBy.ShouldBe(editor);
     }
 
     [Fact]
@@ -106,6 +139,18 @@ public sealed class StandardColumnsTests(SqlServerFixture sql) : IAsyncLifetime
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return tenant.Id;
+    }
+
+    private static async Task SaveAsync(DemoDbContext db, bool saveAsync)
+    {
+        if (saveAsync)
+        {
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        else
+        {
+            db.SaveChanges();
+        }
     }
 
     private static async Task<Tenant> ReadAsync(IServiceProvider services, Guid tenantId)
