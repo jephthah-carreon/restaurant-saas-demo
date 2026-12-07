@@ -1,0 +1,56 @@
+# A2 Containers
+
+The containers that make up the system, and what each talks to (C4 level 2). Outside services show the local stand-in first, then the production service.
+
+**Decisions:** D3.1, D3.2, D6.2, D19.1, D19.2, D20.1, D22.2
+**Key:** green = people · blue = our containers · grey = outside services (local stand-in, then production)
+
+```mermaid
+flowchart LR
+    classDef person fill:#B3E65F,stroke:#84AC43,color:#2F440B
+    classDef ours fill:#A0C4FB,stroke:#6A8BBF,color:#14315E
+    classDef ext fill:#DDDDD8,stroke:#A8A8A0,color:#434339
+    browser([Browser<br/>visitors, customers, staff]):::person
+    subgraph runtime[Docker Compose: local now, VPS from M6]
+        caddy[Caddy<br/>HTTPS, host routing,<br/>serves the four SPA builds,<br/>or proxies to Vite dev servers locally]:::ours
+        subgraph spas[Static React SPAs]
+            landing[Landing]:::ours
+            storefront[Storefront<br/>only app loading Stripe.js]:::ours
+            backoffice[Back office]:::ours
+            admin[Admin]:::ours
+        end
+        api[Demo.Api<br/>.NET 10 minimal APIs<br/>route groups, SignalR hubs,<br/>outbox dispatcher]:::ours
+        worker[Demo.Worker<br/>runs Demo.Jobs: summaries, resets,<br/>email, backups, hash-chain check]:::ours
+        maindb[(SQL Server<br/>main database)]:::ours
+        perfdb[(SQL Server<br/>performance database)]:::ours
+    end
+    stripe[Stripe test mode]:::ext
+    email[Mailpit locally,<br/>Resend in production]:::ext
+    blobs[Local folder locally,<br/>Cloudflare R2 in production]:::ext
+    otel[Aspire dashboard locally,<br/>Grafana Cloud in production]:::ext
+    browser -->|HTTPS| caddy
+    caddy -->|static files or dev servers| spas
+    caddy -->|api, hubs, and health on the bare domain| api
+    api --> maindb
+    api --> perfdb
+    worker --> maindb
+    worker -->|summaries, resets| perfdb
+    api -->|payments and refunds| stripe
+    stripe -->|signed webhooks via Caddy| api
+    worker -->|sends from the outbox| email
+    email -->|delivery and bounce webhooks via Caddy, production| api
+    api -->|menu images| blobs
+    worker -->|nightly backups| blobs
+    api -->|telemetry| otel
+    worker -->|telemetry| otel
+```
+
+## As built at M0
+
+- **Caddy** routes the hosts and serves the apps: it proxies to the Vite dev servers running on the host (`APP_SERVING=dev`, the default), or serves the builds when started with [`deploy/docker-compose.static.yml`](../../deploy/docker-compose.static.yml), which sets `static` and mounts them. It sends `/api` and `/hubs` on every host to the API, plus `/health/live` and `/health/ready` on the bare domain ([`deploy/caddy/Caddyfile`](../../deploy/caddy/Caddyfile)).
+- **The four apps** are hello pages with TanStack Router and Query.
+- **Demo.Api** has the five route groups (storefront, backoffice, auth, platform, webhooks), the health checks and the OpenAPI documents. Hubs and the outbox dispatcher come with the features that need them.
+- **Demo.Worker** runs a heartbeat job under a SQL app lock.
+- **One SQL Server** container runs, but no app database exists yet: the API's ready check connects to the server only. The main database arrives with the first migrations (M1); the performance database comes later.
+- **Mailpit** and the **Aspire dashboard** run in Compose; the API and the worker send telemetry to the dashboard.
+- Stripe, the blob store and email sending are not built yet.
