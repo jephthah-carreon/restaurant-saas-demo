@@ -1,23 +1,45 @@
 using Demo.Data;
 using Demo.Data.Conventions;
+using Demo.Platform.Access;
 using Demo.Platform.Data;
 using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.ValueGeneration;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Demo.UnitTests.Data;
 
 public sealed class DemoDbContextModelTests : IDisposable
 {
-    private readonly DemoDbContext _db = new(new DbContextOptionsBuilder<DemoDbContext>()
-        .UseSqlServer("Server=model-only;Database=Demo")
-        .Options, new TenantContext());
+    /// <summary>Links from tenant rows to global accounts, which are looked up by account across tenants.</summary>
+    private static readonly (Type Table, string Column)[] _accountLinkIndexes = [(typeof(Membership), nameof(Membership.UserId))];
+
+    private readonly ServiceProvider _services;
+    private readonly IServiceScope _scope;
+    private readonly DemoDbContext _db;
+
+    public DemoDbContextModelTests()
+    {
+        _services = new ServiceCollection()
+            .AddSingleton<IConfiguration>(new ConfigurationBuilder()
+                .AddInMemoryCollection([new("ConnectionStrings:Demo", "Server=model-only;Database=Demo")])
+                .Build())
+            .AddDemoData()
+            .BuildServiceProvider();
+        _scope = _services.CreateScope();
+        _db = _scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+    }
 
     private IModel Model => _db.GetService<IDesignTimeModel>().Model;
 
-    public void Dispose() => _db.Dispose();
+    public void Dispose()
+    {
+        _scope.Dispose();
+        _services.Dispose();
+    }
 
     [Fact]
     public void Enums_are_stored_as_short_strings()
@@ -78,7 +100,9 @@ public sealed class DemoDbContextModelTests : IDisposable
     {
         var selector = _db.GetService<IValueGeneratorSelector>();
         var keys = _db.Model.GetEntityTypes()
-            .Select(entityType => entityType.FindPrimaryKey()!.Properties.Single())
+            .Select(entityType => entityType.FindPrimaryKey()!.Properties)
+            .Where(properties => properties.Count == 1)
+            .Select(properties => properties[0])
             .Where(property => property.ClrType == typeof(Guid) && property.ValueGenerated == ValueGenerated.OnAdd)
             .ToList();
 
@@ -111,7 +135,15 @@ public sealed class DemoDbContextModelTests : IDisposable
 
             entityType.FindDeclaredQueryFilter(QueryFilters.Tenant).ShouldNotBeNull(entityType.DisplayName());
             tenantId.IsConcurrencyToken.ShouldBeTrue(entityType.DisplayName());
-            entityType.FindKey([tenantId, .. entityType.FindPrimaryKey()!.Properties]).ShouldNotBeNull(entityType.DisplayName());
+            var primaryKey = entityType.FindPrimaryKey()!;
+            if (primaryKey.Properties.Contains(tenantId))
+            {
+                primaryKey.Properties[0].ShouldBe(tenantId, entityType.DisplayName());
+            }
+            else
+            {
+                entityType.FindKey([tenantId, .. primaryKey.Properties]).ShouldNotBeNull(entityType.DisplayName());
+            }
             tenantKey.Properties.ShouldBe([tenantId]);
             tenantKey.DeleteBehavior.ShouldBe(DeleteBehavior.NoAction);
         }
@@ -120,10 +152,36 @@ public sealed class DemoDbContextModelTests : IDisposable
     [Fact]
     public void Tenant_owned_indexes_lead_with_the_tenant()
     {
-        var indexes = EntityTypes<ITenantOwned>().SelectMany(entityType => entityType.GetIndexes()).ToList();
+        var indexes = EntityTypes<ITenantOwned>()
+            .SelectMany(entityType => entityType.GetIndexes())
+            .Where(index => !_accountLinkIndexes.Contains((index.DeclaringEntityType.ClrType, index.Properties[0].Name)))
+            .ToList();
 
         indexes.ShouldNotBeEmpty();
         indexes.ShouldAllBe(index => index.Properties[0].Name == nameof(ITenantOwned.TenantId));
+    }
+
+    [Fact]
+    public void Links_between_tenant_tables_include_the_tenant()
+    {
+        var links = EntityTypes<ITenantOwned>()
+            .SelectMany(entityType => entityType.GetForeignKeys())
+            .Where(key => typeof(ITenantOwned).IsAssignableFrom(key.PrincipalEntityType.ClrType))
+            .ToList();
+
+        links.ShouldNotBeEmpty();
+        links.ShouldAllBe(key => key.Properties[0].Name == nameof(ITenantOwned.TenantId)
+            && key.PrincipalKey.Properties[0].Name == nameof(ITenantOwned.TenantId));
+    }
+
+    [Fact]
+    public void A_context_without_identitys_store_version_refuses_to_build_its_model()
+    {
+        using var db = new DemoDbContext(new DbContextOptionsBuilder<DemoDbContext>()
+            .UseSqlServer("Server=model-only;Database=Demo")
+            .Options, new TenantContext());
+
+        Should.Throw<InvalidOperationException>(() => db.Model).Message.ShouldStartWith("Identity built its tables without passkeys");
     }
 
     [Fact]

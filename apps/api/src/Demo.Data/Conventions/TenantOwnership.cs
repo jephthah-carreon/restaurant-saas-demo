@@ -7,7 +7,8 @@ namespace Demo.Data.Conventions;
 internal static class TenantOwnership
 {
     /// <summary>
-    /// Gives every tenant-owned entity a unique key of <c>TenantId</c> plus its primary key, for composite foreign keys;
+    /// Gives every tenant-owned entity a unique key of <c>TenantId</c> plus its primary key, for composite foreign keys,
+    /// unless the primary key already includes <c>TenantId</c>;
     /// a foreign key to its tenant that never cascades; <c>TenantId</c> as a concurrency token, so an update or delete
     /// matches the row only in the tenant the change names; and the <see cref="QueryFilters.Tenant"/> filter, which compares
     /// with <paramref name="currentTenantId"/>. That must read a member of the context, so each query gets its own
@@ -18,8 +19,12 @@ internal static class TenantOwnership
         foreach (var clrType in EntityTypes<ITenantOwned>(modelBuilder))
         {
             var entity = modelBuilder.Entity(clrType);
-            var primaryKey = entity.Metadata.FindPrimaryKey()!.Properties.Select(property => property.Name);
-            entity.HasAlternateKey([nameof(ITenantOwned.TenantId), .. primaryKey]);
+            var primaryKey = entity.Metadata.FindPrimaryKey()!.Properties.Select(property => property.Name).ToList();
+            if (!primaryKey.Contains(nameof(ITenantOwned.TenantId)))
+            {
+                entity.HasAlternateKey([nameof(ITenantOwned.TenantId), .. primaryKey]);
+            }
+
             entity.Property(nameof(ITenantOwned.TenantId)).IsConcurrencyToken();
             entity.HasOne(typeof(Tenant)).WithMany().HasForeignKey(nameof(ITenantOwned.TenantId)).OnDelete(DeleteBehavior.NoAction);
 

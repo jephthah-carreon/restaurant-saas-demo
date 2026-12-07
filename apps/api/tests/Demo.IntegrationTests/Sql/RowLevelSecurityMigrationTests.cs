@@ -11,6 +11,7 @@ namespace Demo.IntegrationTests.Sql;
 public sealed class RowLevelSecurityMigrationTests(SqlServerFixture sql)
 {
     private const string PreviousMigration = "20261207114931_AddStore";
+    private const string RlsMigration = "20261207174219_AddRowLevelSecurity";
 
     private const string RlsObjects = """
         SELECT CONCAT(
@@ -40,12 +41,15 @@ public sealed class RowLevelSecurityMigrationTests(SqlServerFixture sql)
 
             await migrator.MigrateAsync(cancellationToken: cancellationToken);
             var applied = await RlsObjectsAsync(connectionString);
+            await migrator.MigrateAsync(RlsMigration, cancellationToken: cancellationToken);
+            var storeOnly = await RlsObjectsAsync(connectionString);
             await migrator.MigrateAsync(PreviousMigration, cancellationToken: cancellationToken);
             var rolledBack = await RlsObjectsAsync(connectionString);
             await migrator.MigrateAsync(cancellationToken: cancellationToken);
             var reapplied = await RlsObjectsAsync(connectionString);
 
-            applied.ShouldBe("1,1,3,4,40");
+            applied.ShouldBe("1,1,15,4,40");
+            storeOnly.ShouldBe("1,1,3,4,40");
             rolledBack.ShouldBe("0,0,0,0,0");
             reapplied.ShouldBe(applied);
         }
