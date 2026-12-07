@@ -15,6 +15,7 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
 
     private readonly MsSqlContainer _container = new MsSqlBuilder(ComposeSqlServerImage())
         .WithEnvironment("MSSQL_PID", "Express")
+        .WithPassword($"{Guid.NewGuid():N}aA1!")
         .Build();
 
     private Respawner? _respawner;
@@ -83,7 +84,9 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
             if (File.Exists(compose))
             {
                 return SqlServerImage().Match(File.ReadAllText(compose)) is { Success: true } match
-                    ? match.Groups["image"].Value
+                    ? match.Groups["digest"].Success
+                        ? $"{match.Groups["repository"].Value}@{match.Groups["digest"].Value}"
+                        : $"{match.Groups["repository"].Value}:{match.Groups["tag"].Value}"
                     : throw new InvalidOperationException("docker-compose.yml has no SQL Server image.");
             }
         }
@@ -91,6 +94,8 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         throw new InvalidOperationException("docker-compose.yml was not found above the test output directory.");
     }
 
-    [GeneratedRegex(@"image:\s*(?<image>mcr\.microsoft\.com/mssql/server:\S+)")]
+    [GeneratedRegex(
+        @"^\s*image:\s*(?<repository>mcr\.microsoft\.com/mssql/server):(?<tag>[^\s@]+)(@(?<digest>sha256:[0-9a-f]{64}))?\s*$",
+        RegexOptions.Multiline)]
     private static partial Regex SqlServerImage();
 }
