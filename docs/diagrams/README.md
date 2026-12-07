@@ -1,6 +1,6 @@
 # Architecture diagrams
 
-Each diagram is Mermaid text in a Markdown file, so GitHub draws it and diffs show what changed. Each file gives the decisions it draws, a key to its colours, and an **As built** note that separates what exists in the repo from what later milestones add.
+Each diagram is Mermaid text in a Markdown file, so GitHub draws it and diffs show what changed. Each file gives the decisions it draws, a key to its colours, and an **As built** note that separates what exists in the repo from what later milestones add. The decision rows (D#) come from the project's planning notes, which aren't in this repository yet.
 
 The levels follow the [C4 model](https://c4model.com/): level 1 is the system and the people and services around it, level 2 the containers that run it, level 3 the parts inside one container.
 

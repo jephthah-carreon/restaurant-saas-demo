@@ -2,7 +2,7 @@
 
 Who uses the system and which outside services it depends on (C4 level 1).
 
-**Decisions:** §3, D1.1, D3.1, D19.2, D20.1, D22.2
+**Decisions:** D1.1, D3.1, D19.2, D20.1, D22.2
 **Key:** green = people · blue = our system · grey = outside services
 
 ```mermaid

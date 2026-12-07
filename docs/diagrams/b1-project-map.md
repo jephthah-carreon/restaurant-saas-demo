@@ -1,12 +1,13 @@
 # B1 Project map
 
-The .NET projects and the references allowed between them (C4 level 3: the parts inside one container). Every arrow is a project reference, and `ProjectReferenceTests` checks that the `.csproj` files have exactly these. `DependencyRuleTests` also checks the code itself:
+The .NET projects and the references allowed between them (C4 level 3: the parts inside one container). Every arrow is a project reference, and `ProjectReferenceTests` checks that the `.csproj` files have no references outside these. `DependencyRuleTests` also checks the code itself:
 
 - Platform never depends on Features or restaurant types.
 - Only Api and Worker depend on Integrations.
+- Only Integrations uses vendor SDKs such as Stripe and Resend.
 - Features modules don't depend on each other.
 
-**Decisions:** D4.2, D4.4, D22.1, D22.2, D22.3; the reference map agreed in M0-C
+**Decisions:** D4.2, D4.4, D22.1, D22.2, D22.3
 **Key:** blue = hosts · yellow = libraries · grey = tests · dashed = checked by tests
 
 ```mermaid
@@ -46,4 +47,4 @@ flowchart TB
 
 ## As built at M0
 
-All eight projects exist under [`apps/api/src`](../../apps/api/src), and the arrows above are exactly the references in their `.csproj` files. [`ProjectReferenceTests`](../../apps/api/tests/Demo.ArchitectureTests/ProjectReferenceTests.cs) fails the test run on any reference not in this map, and [`DependencyRuleTests`](../../apps/api/tests/Demo.ArchitectureTests/DependencyRuleTests.cs) on any type that breaks the three rules. Demo.Features, Demo.Integrations and Demo.Seed have no code yet. The others hold the M0 skeleton: the API host, the worker running `HeartbeatJob` from Demo.Jobs, and the SQL app lock in Demo.Data. The rest of what the boxes list arrives from M1 onwards.
+All eight projects exist under [`apps/api/src`](../../apps/api/src), and the arrows above are exactly the references in their `.csproj` files. [`ProjectReferenceTests`](../../apps/api/tests/Demo.ArchitectureTests/ProjectReferenceTests.cs) fails the test run on any reference not in this map, and [`DependencyRuleTests`](../../apps/api/tests/Demo.ArchitectureTests/DependencyRuleTests.cs) on any type that breaks the rules above. Demo.Features, Demo.Integrations and Demo.Seed have no code yet. The others hold the M0 skeleton: the API host, the worker running `HeartbeatJob` from Demo.Jobs, and the SQL app lock in Demo.Data. The rest of what the boxes list arrives from M1 onwards.
