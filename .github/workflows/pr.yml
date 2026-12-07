@@ -188,7 +188,7 @@ jobs:
 
   ci-ok:
     name: CI result
-    needs: [changes, dotnet, web]
+    needs: [changes, dotnet, web, e2e]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
