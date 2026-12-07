@@ -1,4 +1,5 @@
 using Demo.Data;
+using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,8 +38,8 @@ public sealed class DemoDbContextConnectionTests : IDisposable
     {
         using var scope = _services.CreateScope();
         var options = scope.ServiceProvider.GetRequiredService<DbContextOptions<DemoDbContext>>();
-        using var first = new DemoDbContext(options);
-        using var second = new DemoDbContext(options);
+        using var first = new DemoDbContext(options, new TenantContext());
+        using var second = new DemoDbContext(options, new TenantContext());
 
         first.Database.GetDbConnection().ShouldNotBeSameAs(second.Database.GetDbConnection());
     }
@@ -49,7 +50,7 @@ public sealed class DemoDbContextConnectionTests : IDisposable
         using var scope = _services.CreateScope();
         var options = scope.ServiceProvider.GetRequiredService<DbContextOptions<DemoDbContext>>();
         var disposed = false;
-        using (var db = new DemoDbContext(options))
+        using (var db = new DemoDbContext(options, new TenantContext()))
         {
             db.Database.GetDbConnection().Disposed += (_, _) => disposed = true;
         }

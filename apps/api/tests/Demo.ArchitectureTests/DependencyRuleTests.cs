@@ -178,6 +178,46 @@ public sealed class DependencyRuleTests
         configurers.ShouldBe(["Demo.Data.DemoDbContextOptions"]);
     }
 
+    [Fact]
+    public void No_source_turns_off_every_query_filter()
+    {
+        IgnoreQueryFiltersCalls(_architecture)
+            .Where(call => ParameterCount(call) == 1)
+            .Select(call => $"{call.Origin.FullName} calls {call.TargetMember.FullName}")
+            .ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Only_the_data_layer_extensions_turn_query_filters_off_by_name()
+    {
+        var callers = IgnoreQueryFiltersCalls(_architecture)
+            .Where(call => ParameterCount(call) == 2)
+            .Select(call => call.Origin.FullName)
+            .Distinct()
+            .ToList();
+
+        callers.ShouldBe(["Demo.Data.QueryableExtensions"]);
+    }
+
+    [Fact]
+    public void The_query_filter_rule_tells_a_bare_call_from_a_named_one()
+    {
+        var calls = IgnoreQueryFiltersCalls(_fixtures).ToList();
+
+        calls.Where(call => ParameterCount(call) == 1).Select(call => call.Origin.FullName).Distinct()
+            .ShouldBe(["Demo.ArchitectureTests.Fixtures.QueryFilterBypasses"]);
+        calls.Count(call => ParameterCount(call) == 1).ShouldBe(3);
+        calls.Where(call => ParameterCount(call) == 2).Select(call => call.Origin.FullName)
+            .ShouldBe(["Demo.ArchitectureTests.Fixtures.NamedQueryFilterUses"]);
+    }
+
+    private static IEnumerable<MethodCallDependency> IgnoreQueryFiltersCalls(Architecture architecture) =>
+        architecture.Types.SelectMany(type => type.Dependencies.OfType<MethodCallDependency>()).Where(call =>
+            call.TargetMember.DeclaringType.FullName == "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions"
+            && call.TargetMember.Name.StartsWith("IgnoreQueryFilters", StringComparison.Ordinal));
+
+    private static int ParameterCount(MethodCallDependency call) => ((MethodMember)call.TargetMember).Parameters.Count();
+
     private static IEnumerable<MethodCallDependency> ConnectionStringConstructorCalls(Architecture architecture) =>
         architecture.Types.SelectMany(type => type.Dependencies.OfType<MethodCallDependency>()).Where(call =>
             call.TargetMember.DeclaringType.FullName switch

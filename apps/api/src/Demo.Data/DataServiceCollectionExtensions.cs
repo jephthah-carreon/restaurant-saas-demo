@@ -1,6 +1,7 @@
 using Demo.Data.Connections;
 using Demo.Data.Interceptors;
 using Demo.Platform.Actors;
+using Demo.Platform.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -15,11 +16,16 @@ public static class DataServiceCollectionExtensions
         services.TryAddSingleton<IDbConnectionFactory, SqlConnectionFactory>();
         services.TryAddSingleton<ITenantCatalog, TenantCatalog>();
         services.TryAddScoped<ICurrentActor, SystemActor>();
+        services.TryAddScoped<TenantContext>();
+        services.TryAddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
+        services.TryAddSingleton<TenantStampingInterceptor>();
         services.TryAddScoped<StandardColumnsInterceptor>();
 
         services.AddDbContext<DemoDbContext>((provider, options) => DemoDbContextOptions
             .Configure(options, provider.GetRequiredService<IDbConnectionFactory>())
-            .AddInterceptors(provider.GetRequiredService<StandardColumnsInterceptor>()));
+            .AddInterceptors(
+                provider.GetRequiredService<TenantStampingInterceptor>(),
+                provider.GetRequiredService<StandardColumnsInterceptor>()));
 
         return services;
     }
