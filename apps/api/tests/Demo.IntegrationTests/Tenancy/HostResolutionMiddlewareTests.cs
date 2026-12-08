@@ -1,0 +1,67 @@
+using Demo.Api.Configuration;
+using Demo.Api.Tenancy;
+using Demo.Data.Tenancy;
+using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
+
+namespace Demo.IntegrationTests.Tenancy;
+
+/// <summary>
+/// Hosts the test server can't send: it reads <c>HttpRequest.Host</c> itself, which decodes punycode and throws on a
+/// malformed label.
+/// </summary>
+public sealed class HostResolutionMiddlewareTests
+{
+    private readonly RecordingLookup _lookup = new();
+
+    [Theory]
+    [InlineData("xn--.demo.localhost")]
+    [InlineData("xn--zz.demo.localhost")]
+    [InlineData("xn--a-.demo.localhost")]
+    public async Task A_host_with_malformed_punycode_is_unknown(string host)
+    {
+        var context = await InvokeAsync(host, HostKind.Tenant);
+
+        context.Response.StatusCode.ShouldBe(StatusCodes.Status404NotFound);
+        _lookup.Hosts.ShouldBe([host]);
+    }
+
+    [Theory]
+    [InlineData("xn--caf-dma.demo.localhost")]
+    [InlineData("XN--CAF-DMA.demo.localhost:8443")]
+    public async Task A_punycode_host_is_looked_up_in_its_lower_case_ascii_form(string host)
+    {
+        var context = await InvokeAsync(host, HostKind.Tenant);
+
+        context.Response.StatusCode.ShouldBe(StatusCodes.Status200OK);
+        _lookup.Hosts.ShouldBe(["xn--caf-dma.demo.localhost"]);
+    }
+
+    private async Task<HttpContext> InvokeAsync(string host, HostKind required)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Host = host;
+        context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new HostRequirement(required)), "test"));
+        var middleware = new HostResolutionMiddleware(
+            _ => Task.CompletedTask, Options.Create(new AppOptions { BaseDomain = "demo.localhost" }));
+
+        await middleware.InvokeAsync(context, _lookup, new TenantContext());
+        return context;
+    }
+
+    private sealed class RecordingLookup : ITenantHostLookup
+    {
+        public static readonly Guid Tenant = Guid.NewGuid();
+
+        public List<string> Hosts { get; } = [];
+
+        public ValueTask<Guid?> FindTenantAsync(string host, CancellationToken cancellationToken)
+        {
+            Hosts.Add(host);
+            return ValueTask.FromResult<Guid?>(host == "xn--caf-dma.demo.localhost" ? Tenant : null);
+        }
+
+        public ValueTask ForgetTenantAsync(Guid tenantId, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    }
+}

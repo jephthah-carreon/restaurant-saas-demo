@@ -1,8 +1,11 @@
 using Demo.Api.Endpoints;
+using Demo.Data;
+using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 
 namespace Demo.IntegrationTests.Hosting;
 
@@ -25,6 +28,12 @@ internal static class TestEndpoints
         {
             group.MapGet("/probe", NoContent () => TypedResults.NoContent());
         }
+
+        groups.Backoffice.MapGet("/test/scope", async (ITenantContext tenant, DemoDbContext db, CancellationToken cancellationToken) =>
+            TypedResults.Ok(new ScopeProbe(
+                tenant.TenantId,
+                await db.Stores.Select(store => store.Slug).ToListAsync(cancellationToken),
+                await db.Database.SqlQuery<string>($"SELECT Slug AS Value FROM app.Store").ToListAsync(cancellationToken))));
     }
 }
 
@@ -41,6 +50,12 @@ public enum ProbeStatus
     Active,
     OnHold,
 }
+
+/// <summary>The tenant a request was scoped to, and the stores it could see.</summary>
+/// <param name="TenantId">The scope's tenant.</param>
+/// <param name="EfStores">Store slugs read through EF Core, under its tenant filter.</param>
+/// <param name="SqlStores">Store slugs read with raw SQL, under row-level security alone.</param>
+public sealed record ScopeProbe(Guid? TenantId, IReadOnlyList<string> EfStores, IReadOnlyList<string> SqlStores);
 
 /// <summary>What the API saw of the incoming request.</summary>
 /// <param name="Scheme">The request scheme after forwarded headers.</param>
