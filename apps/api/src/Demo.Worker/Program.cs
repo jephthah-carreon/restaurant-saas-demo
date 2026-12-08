@@ -10,6 +10,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDemoData();
 builder.Services.AddSingleton<IAppLock, SqlAppLock>();
 builder.Services.AddScheduledJob<HeartbeatJob>(builder.Configuration, TimeSpan.FromMinutes(1));
+builder.Services.AddScheduledJob<ExpiredSessionsJob>(builder.Configuration, TimeSpan.FromHours(1));
 builder.Services.AddDemoTelemetry(builder.Configuration, "demo-worker")
     .WithTracing(tracing => tracing.AddSource(JobTelemetry.SourceName));
 

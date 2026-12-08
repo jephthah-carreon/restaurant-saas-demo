@@ -1,0 +1,86 @@
+using Demo.Data;
+using Demo.Platform.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Demo.Api.Auth;
+
+/// <summary>
+/// The session rows of the request's tenant. A session is live until it is revoked, goes unused too long or reaches its
+/// absolute end, and only while its membership is active and still linked to the account signed in.
+/// </summary>
+internal sealed class SessionStore(DemoDbContext db, TimeProvider timeProvider)
+{
+    private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
+
+    public async Task<UserSession> StartAsync(Guid membershipId, string device, CancellationToken cancellationToken)
+    {
+        var now = Now;
+        var session = new UserSession
+        {
+            MembershipId = membershipId,
+            Device = device,
+            CreatedAtUtc = now,
+            LastSeenAtUtc = now,
+            ExpiresAtUtc = now + SessionLifetimes.Absolute,
+        };
+        db.UserSessions.Add(session);
+        await db.SaveChangesAsync(cancellationToken);
+        return session;
+    }
+
+    /// <summary>The account's active membership in the tenant, if it has one.</summary>
+    public Task<Guid?> FindMembershipAsync(Guid userId, CancellationToken cancellationToken) => db.Memberships
+        .Where(membership => membership.UserId == userId)
+        .Select(membership => (Guid?)membership.Id)
+        .SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>When the live session was last seen, or <see langword="null"/> when it isn't live.</summary>
+    public async Task<DateTime?> FindLastSeenAsync(Guid sessionId, Guid userId, CancellationToken cancellationToken)
+    {
+        var now = Now;
+        return await Live(userId, now)
+            .Where(session => session.Id == sessionId)
+            .Select(session => (DateTime?)session.LastSeenAtUtc)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public Task MarkSeenAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var now = Now;
+        return db.UserSessions
+            .Where(session => session.Id == sessionId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.LastSeenAtUtc, now), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<UserSession>> ListAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var now = Now;
+        return await Live(userId, now)
+            .OrderByDescending(session => session.LastSeenAtUtc)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Revokes one of the account's live sessions; <see langword="false"/> when it has none with that id.</summary>
+    public async Task<bool> RevokeAsync(Guid sessionId, Guid userId, CancellationToken cancellationToken)
+    {
+        var now = Now;
+        return await Live(userId, now)
+            .Where(session => session.Id == sessionId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.RevokedAtUtc, now), cancellationToken) > 0;
+    }
+
+    public async Task RevokeOthersAsync(Guid keptSessionId, Guid userId, CancellationToken cancellationToken)
+    {
+        var now = Now;
+        await Live(userId, now)
+            .Where(session => session.Id != keptSessionId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.RevokedAtUtc, now), cancellationToken);
+    }
+
+    private IQueryable<UserSession> Live(Guid userId, DateTime now) => db.UserSessions
+        .Where(session => session.RevokedAtUtc == null && session.ExpiresAtUtc > now
+            && session.LastSeenAtUtc > now - SessionLifetimes.IdleEnd)
+        .Where(session => db.Memberships.Any(membership =>
+            membership.Id == session.MembershipId && membership.UserId == userId));
+}
