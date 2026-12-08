@@ -4,6 +4,7 @@ using Demo.Api.Endpoints;
 using Demo.Api.Health;
 using Demo.Api.Middleware;
 using Demo.Api.OpenApi;
+using Demo.Api.Security;
 using Demo.Api.Telemetry;
 using Demo.Api.Tenancy;
 using Demo.Data;
@@ -23,6 +24,7 @@ builder.Services.ConfigureHttpJsonOptions(options => JsonDefaults.Apply(options.
 builder.Services.AddApiProblemDetails();
 builder.Services.AddValidation();
 builder.Services.AddTenantSignIn();
+builder.Services.AddCsrfDefences();
 builder.Services.AddApiHealthChecks();
 builder.Services.AddApiDocuments();
 builder.Services.AddApiTelemetry(builder.Configuration);
@@ -36,6 +38,7 @@ app.UseRouting();
 app.UseMiddleware<HostResolutionMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseCsrfDefences();
 
 app.MapApiHealthChecks();
 app.MapOpenApi(ApiDocuments.RoutePattern);

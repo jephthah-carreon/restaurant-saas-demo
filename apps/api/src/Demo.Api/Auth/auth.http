@@ -1,9 +1,16 @@
 # Sign-in and "Your sessions" on a tenant host, through Caddy. Set email and password for a seeded non-demo account in
 # your private http-client environment file; never commit them. The client keeps the session cookie between requests.
+# Every write needs Origin (this client sends no Sec-Fetch-Site) and X-XSRF-TOKEN: run "Get a token" first, and again
+# after signing in or out, then set xsrfToken in the same private file to the __Host-XSRF-TOKEN cookie it set.
 @baseUrl = https://demo-tenant.demo.localhost
+
+### Get a token for writes: 204 and the __Host-XSRF-TOKEN cookie
+GET {{baseUrl}}/api/auth/csrf-token
 
 ### Sign in: 200 { sessionId, expiresAt } and a host-only cookie; any failure is 401 auth.sign_in_failed
 POST {{baseUrl}}/api/auth/sign-in
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
 Content-Type: application/json
 
 {
@@ -13,6 +20,8 @@ Content-Type: application/json
 
 ### Wrong password: 401, the same body as an unknown email or no membership in this tenant
 POST {{baseUrl}}/api/auth/sign-in
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
 Content-Type: application/json
 
 {
@@ -22,6 +31,8 @@ Content-Type: application/json
 
 ### Missing email: 400 validation problem
 POST {{baseUrl}}/api/auth/sign-in
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
 Content-Type: application/json
 
 {
@@ -34,9 +45,24 @@ GET {{baseUrl}}/api/auth/sessions
 
 ### Sign out one session: 204; another member's or tenant's session id is 404
 DELETE {{baseUrl}}/api/auth/sessions/00000000-0000-0000-0000-000000000000
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
 
 ### Sign out everywhere else: 204; other sessions here end at once, in other tenants within 5 minutes
 POST {{baseUrl}}/api/auth/sessions/sign-out-others
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
 
 ### Sign out this browser: 204, also when already signed out
 POST {{baseUrl}}/api/auth/sign-out
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### A write without the token: 403 csrf.token_invalid
+POST {{baseUrl}}/api/auth/sign-out
+Origin: {{baseUrl}}
+
+### A write from a sibling tenant host: 403 csrf.origin_refused
+POST {{baseUrl}}/api/auth/sign-out
+Origin: https://other-tenant.demo.localhost
+X-XSRF-TOKEN: {{xsrfToken}}
