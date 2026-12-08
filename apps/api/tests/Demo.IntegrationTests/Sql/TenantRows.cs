@@ -28,4 +28,25 @@ internal static class TenantRows
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return tenant.Id;
     }
+
+    /// <summary>Saves a host name for a tenant as the platform API login.</summary>
+    public static async Task AddHostAsync(SqlServerFixture sql, Guid tenantId, string host, bool isPrimary = true)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        db.TenantHosts.Add(new TenantHost { Host = host, TenantId = tenantId, IsPrimary = isPrimary });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Saves a store in the tenant's scope as the tenant API login.</summary>
+    public static async Task AddStoreAsync(SqlServerFixture sql, Guid tenantId, string slug)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        db.Stores.Add(new Store { Slug = slug, Name = $"Store {slug}", TimeZone = "America/New_York" });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
 }
