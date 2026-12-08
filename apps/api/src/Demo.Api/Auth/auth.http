@@ -1,0 +1,42 @@
+# Sign-in and "Your sessions" on a tenant host, through Caddy. Set email and password for a seeded non-demo account in
+# your private http-client environment file; never commit them. The client keeps the session cookie between requests.
+@baseUrl = https://demo-tenant.demo.localhost
+
+### Sign in: 200 { sessionId, expiresAt } and a host-only cookie; any failure is 401 auth.sign_in_failed
+POST {{baseUrl}}/api/auth/sign-in
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Wrong password: 401, the same body as an unknown email or no membership in this tenant
+POST {{baseUrl}}/api/auth/sign-in
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "not-the-password"
+}
+
+### Missing email: 400 validation problem
+POST {{baseUrl}}/api/auth/sign-in
+Content-Type: application/json
+
+{
+  "email": "",
+  "password": "{{password}}"
+}
+
+### Your sessions in this tenant, most recently active first; 401 when signed out
+GET {{baseUrl}}/api/auth/sessions
+
+### Sign out one session: 204; another member's or tenant's session id is 404
+DELETE {{baseUrl}}/api/auth/sessions/00000000-0000-0000-0000-000000000000
+
+### Sign out everywhere else: 204; other sessions here end at once, in other tenants within 5 minutes
+POST {{baseUrl}}/api/auth/sessions/sign-out-others
+
+### Sign out this browser: 204, also when already signed out
+POST {{baseUrl}}/api/auth/sign-out
