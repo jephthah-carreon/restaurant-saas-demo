@@ -1,0 +1,45 @@
+using Demo.Api.Configuration;
+using Demo.Data.Tenancy;
+using Demo.Platform.Tenancy;
+using Microsoft.Extensions.Options;
+
+namespace Demo.Api.Tenancy;
+
+/// <summary>
+/// An endpoint that names a kind of host answers 404 on any other kind, and on a tenant host no tenant owns. On a
+/// tenant's host, the request is scoped to that tenant.
+/// </summary>
+internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<AppOptions> options)
+{
+    private readonly string _baseDomain = options.Value.BaseDomain;
+
+    public async Task InvokeAsync(HttpContext context, ITenantHostLookup lookup, TenantContext tenant)
+    {
+        if (context.GetEndpoint()?.Metadata.GetMetadata<HostRequirement>() is not { } requirement)
+        {
+            await next(context);
+            return;
+        }
+
+        // Request.Host decodes punycode, and throws on a malformed label; the raw header keeps the ASCII form stored.
+        var host = RequestHost.Classify(new HostString(context.Request.Headers.Host.ToString()).Host, _baseDomain);
+        if (host.Kind != requirement.Kind)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        if (host.Kind == HostKind.Tenant)
+        {
+            if (await lookup.FindTenantAsync(host.Name, context.RequestAborted) is not { } tenantId)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            tenant.Use(tenantId);
+        }
+
+        await next(context);
+    }
+}
