@@ -2,6 +2,7 @@ using Demo.Data;
 using Demo.Data.Conventions;
 using Demo.Platform.Access;
 using Demo.Platform.Data;
+using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -162,6 +163,23 @@ public sealed class DemoDbContextModelTests : IDisposable
             [(nameof(TenantHost.Host), true, null), (nameof(TenantHost.TenantId), true, "[IsPrimary] = 1")],
             ignoreOrder: true);
         tenantKey.DeleteBehavior.ShouldBe(DeleteBehavior.NoAction);
+    }
+
+    [Fact]
+    public void User_sessions_are_tenant_operations_rows_of_one_membership_without_standard_columns()
+    {
+        var sessions = Model.FindEntityType(typeof(UserSession))!;
+        var membershipKey = sessions.GetForeignKeys().Single(key => key.PrincipalEntityType.ClrType == typeof(Membership));
+
+        sessions.GetSchema().ShouldBe(Schemas.Operations);
+        typeof(ITenantOwned).IsAssignableFrom(sessions.ClrType).ShouldBeTrue();
+        typeof(IHasStandardColumns).IsAssignableFrom(sessions.ClrType).ShouldBeFalse();
+        membershipKey.Properties.Select(property => property.Name)
+            .ShouldBe([nameof(UserSession.TenantId), nameof(UserSession.MembershipId)]);
+        membershipKey.DeleteBehavior.ShouldBe(DeleteBehavior.NoAction);
+        sessions.GetIndexes().Select(index => string.Join(",", index.Properties.Select(property => property.Name)))
+            .ShouldContain($"{nameof(UserSession.TenantId)},{nameof(UserSession.MembershipId)}");
+        sessions.FindProperty(nameof(UserSession.Device))!.GetMaxLength().ShouldBe(UserSession.MaxDeviceLength);
     }
 
     [Fact]
