@@ -8,7 +8,7 @@ namespace Demo.IntegrationTests.Sql;
 public sealed class RlsCoverageTests(SqlServerFixture sql)
 {
     /// <summary>Platform catalog tables, read before a tenant is known; the tenant they describe isn't their owner.</summary>
-    private static readonly string[] _catalogTables = ["[platform].[TenantPlacement]"];
+    private static readonly string[] _catalogTables = ["[platform].[TenantHost]", "[platform].[TenantPlacement]"];
 
     private const string TablesOutsideThePolicy = """
         SELECT QUOTENAME(s.name) + N'.' + QUOTENAME(t.name)

@@ -21,6 +21,8 @@ public sealed class DemoDbContext(DbContextOptions<DemoDbContext> options, ITena
 
     public DbSet<TenantPlacement> TenantPlacements => Set<TenantPlacement>();
 
+    public DbSet<TenantHost> TenantHosts => Set<TenantHost>();
+
     public DbSet<Store> Stores => Set<Store>();
 
     public DbSet<Role> Roles => Set<Role>();
