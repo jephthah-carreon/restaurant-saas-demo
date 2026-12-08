@@ -20,6 +20,7 @@ internal static class TestEndpoints
         endpoints.MapGet("/test/throw", Ok () => throw new InvalidOperationException("Test failure."));
         endpoints.MapGet("/test/request", (HttpContext context) =>
             TypedResults.Ok(new RequestProbe(context.Request.Scheme, context.Connection.RemoteIpAddress?.ToString())));
+        endpoints.MapGet("/test/signed-in", (HttpContext context) => TypedResults.Ok(context.User.Identity?.IsAuthenticated == true));
         endpoints.MapGet("/test/docs/storefront", () => TypedResults.NoContent()).WithGroupName("storefront");
         endpoints.MapGet("/test/docs/auth", () => TypedResults.NoContent()).WithGroupName("auth");
 
