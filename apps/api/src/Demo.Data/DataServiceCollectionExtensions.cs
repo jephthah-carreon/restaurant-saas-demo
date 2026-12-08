@@ -1,5 +1,6 @@
 using Demo.Data.Connections;
 using Demo.Data.Interceptors;
+using Demo.Data.Tenancy;
 using Demo.Platform.Actors;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -10,12 +11,14 @@ namespace Demo.Data;
 
 public static class DataServiceCollectionExtensions
 {
-    /// <summary>Registers the connection factory, the tenant catalog, Identity's store options and <see cref="DemoDbContext"/>.</summary>
+    /// <summary>Registers the connection factory, the tenant catalog, the tenant host lookup, Identity's store options and <see cref="DemoDbContext"/>.</summary>
     public static IServiceCollection AddDemoData(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IDbConnectionFactory, SqlConnectionFactory>();
         services.TryAddSingleton<ITenantCatalog, TenantCatalog>();
+        services.AddHybridCache();
+        services.TryAddSingleton<ITenantHostLookup, TenantHostLookup>();
         services.TryAddScoped<ICurrentActor, SystemActor>();
         services.TryAddScoped<TenantContext>();
         services.TryAddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
