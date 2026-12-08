@@ -1,4 +1,5 @@
 using Demo.Api.Endpoints;
+using Demo.Api.Security;
 using Demo.Data;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Builder;
@@ -15,7 +16,7 @@ internal static class TestEndpoints
 
     public static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/test/json/echo", (JsonProbe probe) => TypedResults.Ok(probe));
+        endpoints.MapPost("/test/json/echo", (JsonProbe probe) => TypedResults.Ok(probe)).DisableCsrfDefences();
         endpoints.MapGet("/test/json/sample", () => TypedResults.Ok(new JsonProbe(3, ProbeStatus.OnHold, SampleInstant, null)));
         endpoints.MapGet("/test/throw", Ok () => throw new InvalidOperationException("Test failure."));
         endpoints.MapGet("/test/request", (HttpContext context) =>
@@ -28,6 +29,7 @@ internal static class TestEndpoints
         foreach (var group in new[] { groups.Storefront, groups.Backoffice, groups.Auth, groups.Platform, groups.Webhooks })
         {
             group.MapGet("/probe", NoContent () => TypedResults.NoContent());
+            group.MapMethods("/probe", ["POST", "PUT", "PATCH", "DELETE"], NoContent () => TypedResults.NoContent());
         }
 
         groups.Backoffice.MapGet("/test/scope", async (ITenantContext tenant, DemoDbContext db, CancellationToken cancellationToken) =>

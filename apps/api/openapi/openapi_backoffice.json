@@ -69,6 +69,20 @@
         }
       }
     },
+    "/api/auth/csrf-token": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Get a token for writes",
+        "description": "Sets the __Host-XSRF-TOKEN cookie. Every write sends its value in the X-XSRF-TOKEN header; the token belongs to the signed-in user, so sign-in and sign-out clear it.",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/auth/sessions": {
       "get": {
         "tags": [
