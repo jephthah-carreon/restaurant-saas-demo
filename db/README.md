@@ -21,6 +21,8 @@ The app logins can't create, alter or drop tables.
 
 **Accounts:** the `identity` tables hold one account per person, shared by every tenant they belong to, so they have no `TenantId` and the policy doesn't cover them: the tenant API login can read and change any account. Tenant code reaches an account only through its `app.Membership` row (D7.1).
 
+**Sessions:** `ops.UserSession` holds one row per sign-in on a tenant host, under the policy, so a tenant host sees only its own sessions. The tenant API login can't delete in `ops`: it revokes a session by setting `RevokedAtUtc`, and the worker's `ExpiredSessionsJob` deletes rows that ended more than a day ago, as the jobs login.
+
 **A new tenant table:** a table with a `TenantId` column joins the policy in the migration that creates it, with `TenantRls.AddTable` after `CreateTable` (and `TenantRls.RemoveTable` before `DropTable` in `Down`). `RlsCoverageTests` fails until it does, unless the table is listed there as a platform catalog table. The catalog tables, `platform.TenantPlacement` and `platform.TenantHost`, are read to find a tenant before one is known, so they stay outside the policy; only the platform API login writes them.
 
 **Changing a table under the policy:** the policy is schema-bound, so a migration that alters or drops a column the predicate reads, or drops the table, calls `TenantRls.RemoveTable` first and `TenantRls.AddTable` after.
