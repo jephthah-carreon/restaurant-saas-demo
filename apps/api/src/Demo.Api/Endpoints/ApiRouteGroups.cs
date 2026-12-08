@@ -1,8 +1,10 @@
 using Demo.Api.OpenApi;
+using Demo.Api.Tenancy;
+using Demo.Platform.Tenancy;
 
 namespace Demo.Api.Endpoints;
 
-/// <summary>The route groups every API endpoint is mapped into.</summary>
+/// <summary>The route groups every API endpoint is mapped into, each tied to the kind of host it answers on.</summary>
 internal sealed record ApiRouteGroups(
     RouteGroupBuilder Storefront,
     RouteGroupBuilder Backoffice,
@@ -11,9 +13,9 @@ internal sealed record ApiRouteGroups(
     RouteGroupBuilder Webhooks)
 {
     public static ApiRouteGroups Map(IEndpointRouteBuilder endpoints) => new(
-        Storefront: endpoints.MapGroup("/api/storefront/{storeSlug}").WithGroupName(ApiDocuments.Storefront),
-        Backoffice: endpoints.MapGroup("/api/backoffice").WithGroupName(ApiDocuments.Backoffice),
-        Auth: endpoints.MapGroup("/api/auth").WithGroupName(ApiGroupNames.Auth),
-        Platform: endpoints.MapGroup("/api/platform").WithGroupName(ApiDocuments.Platform),
-        Webhooks: endpoints.MapGroup("/api/webhooks").ExcludeFromDescription());
+        Storefront: endpoints.MapGroup("/api/storefront/{storeSlug}").WithGroupName(ApiDocuments.Storefront).RequireTenantHost(),
+        Backoffice: endpoints.MapGroup("/api/backoffice").WithGroupName(ApiDocuments.Backoffice).RequireTenantHost(),
+        Auth: endpoints.MapGroup("/api/auth").WithGroupName(ApiGroupNames.Auth).RequireTenantHost(),
+        Platform: endpoints.MapGroup("/api/platform").WithGroupName(ApiDocuments.Platform).RequireHost(HostKind.Platform),
+        Webhooks: endpoints.MapGroup("/api/webhooks").ExcludeFromDescription().RequireHost(HostKind.Landing));
 }
