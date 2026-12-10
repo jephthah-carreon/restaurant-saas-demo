@@ -6,7 +6,6 @@ using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -57,20 +56,17 @@ public sealed class SignInTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_cookie_is_http_only_secure_lax_and_for_this_host_only()
+    public async Task The_cookie_is_host_prefixed_http_only_secure_lax_and_for_this_host_only()
     {
         var email = SignInRows.NewEmail("cookie");
         await SignInRows.AddMemberAsync(sql, _tenantA, await SignInRows.AddAccountAsync(sql, email, _password));
-        using var client = sql.Api.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = new Uri($"https://{_hostA}"),
-            HandleCookies = false,
-        });
+        using var client = SignInRows.Browser(sql.Api, _hostA);
 
         using var response = await SignInRows.SignInAsync(client, email, _password);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var cookie = response.Headers.GetValues("Set-Cookie").ShouldHaveSingleItem().ToLowerInvariant();
+        var cookie = response.Headers.GetValues("Set-Cookie")
+            .Where(cookie => cookie.StartsWith("__Host-session=", StringComparison.Ordinal)).ShouldHaveSingleItem().ToLowerInvariant();
         cookie.ShouldContain("; httponly");
         cookie.ShouldContain("; secure");
         cookie.ShouldContain("; samesite=lax");
@@ -91,11 +87,7 @@ public sealed class SignInTests(SqlServerFixture sql) : IAsyncLifetime
     public async Task Every_failure_gets_the_same_401_and_no_session(string failure)
     {
         var (email, password) = await FailingSignInAsync(failure);
-        using var client = sql.Api.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = new Uri($"https://{_hostA}"),
-            HandleCookies = false,
-        });
+        using var client = SignInRows.Browser(sql.Api, _hostA);
 
         using var response = await SignInRows.SignInAsync(client, email, password);
 
