@@ -146,15 +146,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
-      # Compose needs values to read the file; only Caddy starts, so SQL Server and the logins never use them.
-      MSSQL_SA_PASSWORD: unused-in-ci
-      DEMO_TENANT_API_PASSWORD: unused-in-ci
-      DEMO_PLATFORM_API_PASSWORD: unused-in-ci
-      DEMO_JOBS_PASSWORD: unused-in-ci
-      DEMO_MIGRATOR_PASSWORD: unused-in-ci
       APP_SERVING: static
+      MSSQL_PID: Express
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -176,18 +171,34 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter @demo/e2e exec playwright install --with-deps chromium
 
-      - name: Serve the built apps through Caddy
-        run: docker compose -f docker-compose.yml -f deploy/docker-compose.static.yml up -d --no-deps --wait caddy
+      - name: Generate the stack's passwords
+        run: |
+          for name in MSSQL_SA_PASSWORD DEMO_TENANT_API_PASSWORD DEMO_PLATFORM_API_PASSWORD DEMO_JOBS_PASSWORD DEMO_MIGRATOR_PASSWORD; do
+            value="$(openssl rand -hex 16)Aa1!"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Start the stack, serving the built apps
+        run: docker compose -f docker-compose.yml -f deploy/docker-compose.static.yml up -d --wait caddy
+
+      - name: Seed the smoke tenants
+        env:
+          SQLCMDPASSWORD: ${{ env.MSSQL_SA_PASSWORD }}
+        run: |
+          docker compose exec -T -e SQLCMDPASSWORD sql \
+            /opt/mssql-tools18/bin/sqlcmd -C -I -S localhost -U sa -d Demo -b -v APP_BASE_DOMAIN="${APP_BASE_DOMAIN:-demo.localhost}" \
+            -i /dev/stdin < e2e/fixtures/smoke-tenants.sql
 
       - name: Playwright
         run: pnpm e2e
 
-      - name: Caddy logs
-        if: ${{ failure() }}
-        run: docker compose logs caddy
+      - name: Stack logs
+        if: ${{ (failure() || cancelled()) && env.MSSQL_SA_PASSWORD != '' }}
+        run: docker compose logs
 
       - name: Upload the Playwright report
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report

@@ -10,4 +10,4 @@ Playwright tests that run against the whole local stack, through Caddy on the re
 - `fixtures/smoke-tenants.sql`: the two tenants `tests/security/` needs; `docs/agent-checks.md` has the command.
 - `tests/<area>/<feature>.spec.ts`: one file per feature; `tests/smoke/` opens each app's home page, `tests/serving/` checks static mode's cache headers and fallback (it runs only with `APP_SERVING=static`), and `tests/security/` checks that tenant hosts keep their cookies and refuse each other's writes.
 
-CI builds the apps and runs the suite against Caddy in static mode (`deploy/docker-compose.static.yml`), with only Caddy started.
+CI builds the apps, starts the stack with Caddy in static mode (`deploy/docker-compose.static.yml`), seeds the smoke tenants and runs the suite.
