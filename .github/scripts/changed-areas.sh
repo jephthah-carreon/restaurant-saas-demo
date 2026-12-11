@@ -42,7 +42,8 @@ while IFS= read -r -d '' path; do
 
   case "$path" in
     apps/landing/* | apps/storefront/* | apps/backoffice/* | apps/admin/* | packages/* | e2e/* | \
-      deploy/caddy/* | deploy/docker-compose.static.yml | docker-compose.yml | \
+      deploy/caddy/* | deploy/docker-compose.static.yml | docker-compose.yml | apps/api/* | db/* | \
+      Directory.* | global.json | dotnet-tools.json | .editorconfig | .dockerignore | \
       package.json | pnpm-* | .nvmrc | tsconfig*.json)
       e2e=true
       ;;

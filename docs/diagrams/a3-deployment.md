@@ -34,7 +34,7 @@ flowchart LR
     end
     subgraph ci[CI: GitHub Actions]
         citests[Integration tests<br/>Testcontainers: SQL Server Express<br/>on the Compose file's image]:::ours
-        cie2e[E2E: Caddy from Compose<br/>serves the built apps to Playwright]:::ours
+        cie2e[E2E: Caddy and what it depends on, from Compose<br/>serves the built apps, smoke tenants seeded]:::ours
         ghcr[From M6: API and worker images<br/>pushed to GHCR by commit SHA]:::ours
     end
     subgraph prod[Production from M6: IONOS VPS behind Cloudflare]
@@ -68,5 +68,5 @@ flowchart LR
 ## As built at M0
 
 - **Local:** [`docker-compose.yml`](../../docker-compose.yml) runs SQL Server (`MSSQL_PID`, Developer by default), Mailpit, the Aspire dashboard, the migrate one-shot (the EF Core migration bundle, which the API and worker wait for), the API, the worker and Caddy. The Vite dev servers run on the host (`pnpm dev`), outside Compose, and Caddy proxies to them. The worker doesn't send email yet, and the Stripe CLI arrives with payments.
-- **CI:** [`.github/workflows/pr.yml`](../../.github/workflows/pr.yml) runs three jobs side by side, each only when its area changed. The .NET job builds and tests, including the integration tests (Testcontainers on SQL Server Express), and builds the API, worker and migrate images without pushing them. The web job lints, type-checks, tests and builds the apps. The E2E job runs Playwright against the built apps, served by Caddy from Compose (`--no-deps`).
+- **CI:** [`.github/workflows/pr.yml`](../../.github/workflows/pr.yml) runs three jobs side by side, each only when its area changed. The .NET job builds and tests, including the integration tests (Testcontainers on SQL Server Express), and builds the API, worker and migrate images without pushing them. The web job lints, type-checks, tests and builds the apps. The E2E job starts Caddy and the services it depends on from Compose (SQL Server Express, migrations and the API; Caddy serves the built apps), seeds two smoke tenants and runs Playwright against them.
 - **Production:** not built. The hosting choice is [ADR-0016](../adr/0016-hosting.md), Proposed until go-live (M6).

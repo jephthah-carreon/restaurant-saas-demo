@@ -60,6 +60,20 @@ pnpm e2e
 
 `APP_BASE_DOMAIN` changes the hosts. Playwright reads it from the shell, not from `.env`, so export the value Caddy gets from `.env` before `pnpm e2e`. With Caddy in static mode, run `APP_SERVING=static pnpm e2e` to include `tests/serving/`. A failed test keeps its trace and screenshot in `e2e/test-results/`; `e2e/playwright-report/` has the HTML report. Both are gitignored.
 
+For a second stack beside this one (another Compose project with Caddy on another port), set `APP_HTTPS_PORT` to its port, and `E2E_IGNORE_HTTPS_ERRORS=1`: its Caddy has its own root, which Chrome doesn't trust.
+
+### Host, cookie and CSRF smoke
+
+`tests/security/cross-host.spec.ts` checks, in Chrome, that a cookie one tenant host sets is never sent to another, and that a POST from a sibling tenant host is refused even though the browser sends the first host's cookies with it (all tenant hosts are the same site, so SameSite doesn't stop it; D5.7). It runs against two tenants, `smoke-a` and `smoke-b`. Add them once per database, from the repo root in bash (Git Bash on Windows; it reads the `sa` password from `.env`, quoted or not, and adds only what is missing):
+
+```bash
+SQLCMDPASSWORD="$(sed -n 's/^MSSQL_SA_PASSWORD=//p' .env | tr -d '\r' | sed -E "s/^(['\"])(.*)\1\$/\2/")" MSYS_NO_PATHCONV=1 docker compose exec -T -e SQLCMDPASSWORD sql \
+  /opt/mssql-tools18/bin/sqlcmd -C -I -S localhost -U sa -d Demo -b -v APP_BASE_DOMAIN="${APP_BASE_DOMAIN:-demo.localhost}" \
+  -i /dev/stdin < e2e/fixtures/smoke-tenants.sql
+```
+
+`MSYS_NO_PATHCONV=1` stops Git Bash on Windows from rewriting the container paths; other shells ignore it. It prints the smoke tenants' host names, which must match the base domain the tests use. The API remembers an unknown host for 30 seconds, so a run straight after seeding can still get 404: wait, or restart `api`.
+
 ## Evidence
 
 The PR's Screenshots section holds a screenshot per persona and width the change touches, and says which checks ran. Report a check that couldn't run as not run, with the reason.

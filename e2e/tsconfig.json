@@ -1,7 +1,8 @@
 {
   "extends": "@demo/config/tsconfig/base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    "lib": ["ES2023", "DOM"]
   },
   "include": ["playwright.config.ts", "support/**/*.ts", "tests/**/*.ts"]
 }
