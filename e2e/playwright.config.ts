@@ -10,8 +10,8 @@ export default defineConfig({
   use: {
     baseURL: landingUrl,
     channel: process.env.CI ? undefined : 'chrome',
-    // Locally Chrome trusts Caddy's root (deploy/trust-local-ca.ps1); CI runners don't have it.
-    ignoreHTTPSErrors: !!process.env.CI,
+    // Locally Chrome trusts Caddy's root (deploy/trust-local-ca.ps1); CI runners and throwaway stacks don't have it.
+    ignoreHTTPSErrors: !!process.env.CI || !!process.env.E2E_IGNORE_HTTPS_ERRORS,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
