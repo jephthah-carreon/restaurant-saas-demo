@@ -150,6 +150,21 @@ public sealed class DemoDbContextModelTests : IDisposable
     }
 
     [Fact]
+    public void Tenant_hosts_are_a_platform_catalog_with_unique_hosts_and_one_primary_per_tenant()
+    {
+        var hosts = Model.FindEntityType(typeof(TenantHost))!;
+        var tenantKey = hosts.GetForeignKeys().Single(key => key.PrincipalEntityType.ClrType == typeof(Tenant));
+
+        hosts.GetSchema().ShouldBe(Schemas.Platform);
+        hosts.GetDeclaredQueryFilters().ShouldBeEmpty();
+        hosts.FindProperty(nameof(TenantHost.Host))!.IsUnicode().ShouldBe(false);
+        hosts.GetIndexes().Select(index => (index.Properties[0].Name, index.IsUnique, index.GetFilter())).ShouldBe(
+            [(nameof(TenantHost.Host), true, null), (nameof(TenantHost.TenantId), true, "[IsPrimary] = 1")],
+            ignoreOrder: true);
+        tenantKey.DeleteBehavior.ShouldBe(DeleteBehavior.NoAction);
+    }
+
+    [Fact]
     public void Tenant_owned_indexes_lead_with_the_tenant()
     {
         var indexes = EntityTypes<ITenantOwned>()
