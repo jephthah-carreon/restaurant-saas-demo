@@ -48,7 +48,7 @@ public sealed class RowLevelSecurityMigrationTests(SqlServerFixture sql)
             await migrator.MigrateAsync(cancellationToken: cancellationToken);
             var reapplied = await RlsObjectsAsync(connectionString);
 
-            applied.ShouldBe("1,1,15,4,40");
+            applied.ShouldBe("1,1,18,4,40");
             storeOnly.ShouldBe("1,1,3,4,40");
             rolledBack.ShouldBe("0,0,0,0,0");
             reapplied.ShouldBe(applied);

@@ -33,6 +33,8 @@ public sealed class DemoDbContext(DbContextOptions<DemoDbContext> options, ITena
 
     public DbSet<MembershipStore> MembershipStores => Set<MembershipStore>();
 
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+
     /// <summary>The scope's tenant, or <see langword="null"/> when none is set.</summary>
     internal Guid? ScopeTenantId => tenant.TenantId;
 

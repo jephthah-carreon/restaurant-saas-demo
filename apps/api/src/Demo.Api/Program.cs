@@ -1,3 +1,4 @@
+using Demo.Api.Auth;
 using Demo.Api.Configuration;
 using Demo.Api.Endpoints;
 using Demo.Api.Health;
@@ -20,6 +21,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDemoData();
 builder.Services.ConfigureHttpJsonOptions(options => JsonDefaults.Apply(options.SerializerOptions));
 builder.Services.AddApiProblemDetails();
+builder.Services.AddValidation();
+builder.Services.AddTenantSignIn();
 builder.Services.AddApiHealthChecks();
 builder.Services.AddApiDocuments();
 builder.Services.AddApiTelemetry(builder.Configuration);
@@ -31,10 +34,12 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRouting();
 app.UseMiddleware<HostResolutionMiddleware>();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapApiHealthChecks();
 app.MapOpenApi(ApiDocuments.RoutePattern);
-ApiRouteGroups.Map(app);
+AuthEndpoints.Map(ApiRouteGroups.Map(app).Auth);
 
 app.Run();
 
