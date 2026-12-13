@@ -21,20 +21,20 @@ RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
     && dotnet ef migrations bundle --project apps/api/src/Demo.Data --startup-project apps/api/src/Demo.Data \
         --configuration Release --output /bundle/efbundle
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled-extra AS api
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra AS api
 WORKDIR /app
 COPY --from=publish-api /app .
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Demo.Api.dll"]
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0.15-noble-chiseled-extra AS worker
+FROM mcr.microsoft.com/dotnet/runtime:10.0.16-noble-chiseled-extra AS worker
 WORKDIR /app
 COPY --from=publish-worker /app .
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Demo.Worker.dll"]
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0.15-noble-chiseled-extra AS migrate
+FROM mcr.microsoft.com/dotnet/runtime:10.0.16-noble-chiseled-extra AS migrate
 WORKDIR /app
 COPY --from=bundle-migrations /bundle/efbundle .
 USER $APP_UID
