@@ -97,13 +97,9 @@ public sealed class SessionCheckTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task Another_tenants_session_cookie_gets_404_on_this_host()
     {
-        using var client = _api.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = new Uri($"https://{_hostA}"),
-            HandleCookies = false,
-        });
+        using var client = SignInRows.Browser(_api, _hostA);
         using var signIn = await SignInRows.SignInAsync(client, _email, _password);
-        var cookie = signIn.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+        var cookie = SignInRows.SessionCookie(signIn);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"https://{_hostB}/api/auth/sessions");
         request.Headers.Add("Cookie", cookie);

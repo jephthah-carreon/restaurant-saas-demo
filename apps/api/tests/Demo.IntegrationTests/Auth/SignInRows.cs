@@ -1,11 +1,14 @@
+using System.Net;
 using System.Net.Http.Json;
 using Demo.Data;
+using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -75,14 +78,15 @@ internal static class SignInRows
         (await change(users, (await users.FindByIdAsync(userId.ToString()))!)).Succeeded.ShouldBeTrue();
     }
 
-    /// <summary>A browser on one host: its own cookie jar, no redirects.</summary>
-    public static HttpClient Browser(WebApplicationFactory<Program> api, string host) =>
-        api.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = new Uri($"https://{host}"),
-            AllowAutoRedirect = false,
-            HandleCookies = true,
-        });
+    /// <summary>The browser app on one host: its own cookie jar, no redirects, writes sent as the app sends them.</summary>
+    public static HttpClient Browser(WebApplicationFactory<Program> api, string host) => Browser(api, host, new CookieContainer());
+
+    public static HttpClient Browser(WebApplicationFactory<Program> api, string host, CookieContainer cookies) =>
+        api.CreateDefaultClient(new Uri($"https://{host}"), new BrowserAppHandler(cookies), new CookieContainerHandler(cookies));
+
+    /// <summary>The sign-in cookie a response sets, as a <c>Cookie</c> header value.</summary>
+    public static string SessionCookie(HttpResponseMessage response) =>
+        response.Headers.GetValues("Set-Cookie").Single(cookie => cookie.StartsWith("__Host-session=", StringComparison.Ordinal)).Split(";")[0];
 
     public static async Task<HttpResponseMessage> SignInAsync(HttpClient browser, string email, string password)
     {

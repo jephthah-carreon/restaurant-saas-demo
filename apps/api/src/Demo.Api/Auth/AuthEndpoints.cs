@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using Demo.Api.Security;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
@@ -23,6 +25,9 @@ internal static class AuthEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         endpoints.MapPost("/sign-out", SignOutAsync)
             .WithSummary("Sign out this browser");
+        endpoints.MapGet("/csrf-token", IssueCsrfToken)
+            .WithSummary("Get a token for writes")
+            .WithDescription("Sets the __Host-XSRF-TOKEN cookie. Every write sends its value in the X-XSRF-TOKEN header; the token belongs to the signed-in user, so sign-in and sign-out clear it.");
 
         var sessions = endpoints.MapGroup("/sessions").RequireAuthorization().ProducesProblem(StatusCodes.Status401Unauthorized);
         sessions.MapGet("/", ListSessionsAsync)
@@ -74,6 +79,7 @@ internal static class AuthEndpoints
         var session = await sessions.StartAsync(
             membershipId, DeviceLabel.FromUserAgent(context.Request.Headers.UserAgent), cancellationToken);
         await IssueCookieAsync(signIn, user, tenant.TenantId!.Value, session.Id);
+        CsrfDefences.ClearToken(context);
         return TypedResults.Ok(new SignInResponse(session.Id, ToOffset(session.ExpiresAtUtc)));
     }
 
@@ -86,6 +92,13 @@ internal static class AuthEndpoints
         }
 
         await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+        CsrfDefences.ClearToken(context);
+        return TypedResults.NoContent();
+    }
+
+    private static NoContent IssueCsrfToken(IAntiforgery antiforgery, HttpContext context)
+    {
+        CsrfDefences.IssueToken(antiforgery, context);
         return TypedResults.NoContent();
     }
 
@@ -117,6 +130,7 @@ internal static class AuthEndpoints
         if (sessionId == current.SessionId)
         {
             await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+            CsrfDefences.ClearToken(context);
         }
 
         return TypedResults.NoContent();

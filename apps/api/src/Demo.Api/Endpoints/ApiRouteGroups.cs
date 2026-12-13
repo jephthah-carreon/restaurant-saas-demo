@@ -1,4 +1,5 @@
 using Demo.Api.OpenApi;
+using Demo.Api.Security;
 using Demo.Api.Tenancy;
 using Demo.Platform.Tenancy;
 
@@ -17,5 +18,5 @@ internal sealed record ApiRouteGroups(
         Backoffice: endpoints.MapGroup("/api/backoffice").WithGroupName(ApiDocuments.Backoffice).RequireTenantHost(),
         Auth: endpoints.MapGroup("/api/auth").WithGroupName(ApiGroupNames.Auth).RequireTenantHost(),
         Platform: endpoints.MapGroup("/api/platform").WithGroupName(ApiDocuments.Platform).RequireHost(HostKind.Platform),
-        Webhooks: endpoints.MapGroup("/api/webhooks").ExcludeFromDescription().RequireHost(HostKind.Landing));
+        Webhooks: endpoints.MapGroup("/api/webhooks").ExcludeFromDescription().RequireHost(HostKind.Landing).DisableCsrfDefences());
 }

@@ -1,9 +1,14 @@
 import createClient, { type ClientOptions } from 'openapi-fetch';
+import { csrfFetch } from './csrf';
 import type { paths } from './generated/platform';
 
 export type PlatformPaths = paths;
 
-/** Typed client for the platform API document; paths carry their full `/api/...` prefix. */
+/** Typed client for the platform API document; paths carry their full `/api/...` prefix. Writes carry the antiforgery header. */
 export function createPlatformClient(options: ClientOptions = {}) {
-  return createClient<paths>({ baseUrl: globalThis.location?.origin, ...options });
+  return createClient<paths>({
+    baseUrl: globalThis.location?.origin,
+    ...options,
+    fetch: csrfFetch(options.fetch),
+  });
 }
