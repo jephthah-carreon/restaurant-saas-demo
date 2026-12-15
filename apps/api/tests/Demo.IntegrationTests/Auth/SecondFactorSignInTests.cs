@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Demo.Api.Auth;
+using Demo.Api.Security;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -155,6 +156,22 @@ public sealed class SecondFactorSignInTests(SqlServerFixture sql) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task Wrong_codes_sent_at_once_all_count_toward_the_lockout()
+    {
+        using var browser = await PasswordStepAsync(_hostA);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5)
+            .Select(_ => SignInRows.SecondFactorAsync(browser, new { code = WrongCode() })));
+
+        responses.ShouldAllBe(response => response.StatusCode == HttpStatusCode.Unauthorized);
+        (await SignInRows.LockoutAsync(sql, _userId)).LockoutEnd.ShouldNotBeNull();
+        foreach (var response in responses)
+        {
+            response.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task The_second_step_without_the_password_step_fails()
     {
         using var browser = SignInRows.Browser(_api, _hostA);
@@ -187,10 +204,37 @@ public sealed class SecondFactorSignInTests(SqlServerFixture sql) : IAsyncLifeti
             Content = JsonContent.Create(new { code = Code() }),
         };
         request.Headers.Add("Cookie", SignInRows.Cookie(step, "__Host-two-factor"));
+        using var backOnA = SignInRows.Browser(_api, _hostA);
+        using var control = new HttpRequestMessage(HttpMethod.Post, "/api/auth/sign-in/second-factor")
+        {
+            Content = JsonContent.Create(new { code = Code() }),
+        };
+        control.Headers.Add("Cookie", SignInRows.Cookie(step, "__Host-two-factor"));
 
         using var response = await onB.SendAsync(request, TestContext.Current.CancellationToken);
+        var sessionsAfterB = await SignInRows.SessionRowsAsync(sql);
+        using var controlResponse = await backOnA.SendAsync(control, TestContext.Current.CancellationToken);
 
         await ShouldBeSecondFactorFailureAsync(response);
+        sessionsAfterB.ShouldBeEmpty();
+        controlResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task A_cross_site_second_step_is_refused()
+    {
+        using var browser = await PasswordStepAsync(_hostA);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/sign-in/second-factor")
+        {
+            Content = JsonContent.Create(new { code = Code() }),
+        };
+        request.Options.Set(BrowserAppHandler.AsIs, true);
+        request.Headers.Add("Sec-Fetch-Site", "cross-site");
+
+        using var response = await browser.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await response.ReadProblemAsync()).GetProperty("code").GetString().ShouldBe(CsrfDefences.OriginRefusedCode);
         (await SignInRows.SessionRowsAsync(sql)).ShouldBeEmpty();
     }
 
@@ -245,8 +289,7 @@ public sealed class SecondFactorSignInTests(SqlServerFixture sql) : IAsyncLifeti
 
     private string Code() => SignInRows.CodeFor(_key, _time.GetUtcNow());
 
-    private string WrongCode() => ((int.Parse(Code(), System.Globalization.CultureInfo.InvariantCulture) + 500_000) % 1_000_000)
-        .ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
+    private string WrongCode() => SignInRows.WrongCodeFor(_key, _time.GetUtcNow());
 
     private static async Task ShouldBeSecondFactorFailureAsync(HttpResponseMessage response)
     {

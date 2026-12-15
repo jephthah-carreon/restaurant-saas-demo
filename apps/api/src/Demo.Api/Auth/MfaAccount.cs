@@ -53,11 +53,11 @@ internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> si
         (await users.GetAuthenticatorKeyAsync(user) is null ? 0 : 1) + (await users.GetPasskeysAsync(user)).Count;
 
     /// <summary>Makes <paramref name="key"/> the active authenticator key and turns MFA on, in one write.</summary>
-    public async Task<IdentityResult> TurnOnAuthenticatorAsync(User user, string key, CancellationToken cancellationToken)
+    public async Task<MethodAdded> TurnOnAuthenticatorAsync(User user, string key, CancellationToken cancellationToken)
     {
         await ((IUserAuthenticatorKeyStore<User>)store).SetAuthenticatorKeyAsync(user, key, cancellationToken);
         await Tokens.RemoveTokenAsync(user, AuthenticatorCodes.LoginProvider, PendingKeyName, cancellationToken);
-        return await MethodAddedAsync(user);
+        return await MethodAddedAsync(user, cancellationToken);
     }
 
     /// <summary>Removes the authenticator; when it was the <paramref name="lastMethod"/>, MFA goes off and the recovery codes are voided.</summary>
@@ -69,10 +69,10 @@ internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> si
     }
 
     /// <summary>Adds the passkey and turns MFA on, in one write.</summary>
-    public async Task<IdentityResult> AddPasskeyAsync(User user, UserPasskeyInfo passkey, CancellationToken cancellationToken)
+    public async Task<MethodAdded> AddPasskeyAsync(User user, UserPasskeyInfo passkey, CancellationToken cancellationToken)
     {
         await WithoutSavingAsync(() => ((IUserPasskeyStore<User>)store).AddOrUpdatePasskeyAsync(user, passkey, cancellationToken));
-        return await MethodAddedAsync(user);
+        return await MethodAddedAsync(user, cancellationToken);
     }
 
     /// <summary>Removes the passkey; when it was the <paramref name="lastMethod"/>, MFA goes off and the recovery codes are voided.</summary>
@@ -81,10 +81,6 @@ internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> si
         await WithoutSavingAsync(() => ((IUserPasskeyStore<User>)store).RemovePasskeyAsync(user, credentialId, cancellationToken));
         return await MethodRemovedAsync(user, lastMethod, cancellationToken);
     }
-
-    /// <summary>New recovery codes when the account has none left; otherwise none, and the existing ones stay.</summary>
-    public async Task<IReadOnlyList<string>> CodesIfNoneLeftAsync(User user) =>
-        await users.CountRecoveryCodesAsync(user) > 0 ? [] : await NewCodesAsync(user) ?? [];
 
     /// <summary>10 new recovery codes, voiding the old ones; null when the account changed under the request.</summary>
     public async Task<IReadOnlyList<string>?> NewCodesAsync(User user) =>
@@ -100,10 +96,20 @@ internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> si
 
     private IUserAuthenticationTokenStore<User> Tokens => (IUserAuthenticationTokenStore<User>)store;
 
-    private Task<IdentityResult> MethodAddedAsync(User user)
+    /// <summary>Turns MFA on, with 10 new recovery codes when the account has none left, in the method's write.</summary>
+    private async Task<MethodAdded> MethodAddedAsync(User user, CancellationToken cancellationToken)
     {
         user.TwoFactorEnabled = true;
-        return SaveWithNewStampAsync(user);
+        IReadOnlyList<string> codes = await users.CountRecoveryCodesAsync(user) > 0
+            ? []
+            : [.. Enumerable.Range(0, RecoveryCodeCount).Select(_ => RecoveryCodes.New())];
+        if (codes.Count > 0)
+        {
+            await ((IUserTwoFactorRecoveryCodeStore<User>)store).ReplaceCodesAsync(user, codes, cancellationToken);
+        }
+
+        var result = await SaveWithNewStampAsync(user);
+        return new MethodAdded(result.Succeeded, result.Succeeded ? codes : []);
     }
 
     private async Task<IdentityResult> MethodRemovedAsync(User user, bool lastMethod, CancellationToken cancellationToken)
@@ -144,3 +150,6 @@ internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> si
         }
     }
 }
+
+/// <summary>Whether a method was added, and the recovery codes issued with it (none when the account still had some).</summary>
+internal sealed record MethodAdded(bool Succeeded, IReadOnlyList<string> RecoveryCodes);

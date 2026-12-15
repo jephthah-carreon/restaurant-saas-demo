@@ -104,6 +104,13 @@ internal static class SignInRows
     public static string CodeFor(string key, DateTimeOffset at) =>
         Totp.Compute(Totp.DecodeKey(key), Totp.StepAt(at)).ToString("D6", CultureInfo.InvariantCulture);
 
+    /// <summary>A 6-digit code the key gives for none of the steps from 2 before to 2 after <paramref name="at"/>.</summary>
+    public static string WrongCodeFor(string key, DateTimeOffset at)
+    {
+        var near = Enumerable.Range(-2, 5).Select(offset => CodeFor(key, at + TimeSpan.FromSeconds(30 * offset))).ToHashSet();
+        return Enumerable.Range(0, 6).Select(digit => new string((char)('0' + digit), 6)).First(code => !near.Contains(code));
+    }
+
     public static Task SetLockoutEndAsync(SqlServerFixture sql, Guid userId, DateTimeOffset? end) =>
         ChangeAccountAsync(sql, userId, (users, user) => users.SetLockoutEndDateAsync(user, end));
 

@@ -31,4 +31,13 @@ public sealed class RecoveryCodesTests
     [Fact]
     public void A_stored_value_that_is_not_a_hash_never_matches() =>
         RecoveryCodes.Matches("ABCDE-12345", "ABCDE-12345").ShouldBeFalse();
+
+    [Fact]
+    public void New_codes_have_identity_shape_without_confusable_characters()
+    {
+        var codes = Enumerable.Range(0, 200).Select(_ => RecoveryCodes.New()).ToList();
+
+        codes.ShouldAllBe(code => System.Text.RegularExpressions.Regex.IsMatch(code, "^[23456789BCDFGHJKMNPQRTVWXY]{5}-[23456789BCDFGHJKMNPQRTVWXY]{5}$"));
+        codes.Distinct().Count().ShouldBe(200);
+    }
 }

@@ -145,13 +145,14 @@ internal static class MfaEndpoints
                 CodeInvalidCode);
         }
 
-        if (!(await mfa.TurnOnAuthenticatorAsync(user, key, cancellationToken)).Succeeded)
+        var added = await mfa.TurnOnAuthenticatorAsync(user, key, cancellationToken);
+        if (!added.Succeeded)
         {
             return AccountChanged();
         }
 
         await mfa.ReissueCookieAsync(context.User, user);
-        return TypedResults.Ok(new RecoveryCodesResponse(await mfa.CodesIfNoneLeftAsync(user)));
+        return TypedResults.Ok(new RecoveryCodesResponse(added.RecoveryCodes));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> TurnOffAuthenticatorAsync(
@@ -250,13 +251,14 @@ internal static class MfaEndpoints
 
         var passkey = attestation.Passkey;
         passkey.Name = string.IsNullOrWhiteSpace(request.Name) ? "Passkey" : request.Name.Trim();
-        if (!(await mfa.AddPasskeyAsync(user, passkey, cancellationToken)).Succeeded)
+        var added = await mfa.AddPasskeyAsync(user, passkey, cancellationToken);
+        if (!added.Succeeded)
         {
             return AccountChanged();
         }
 
         await mfa.ReissueCookieAsync(context.User, user);
-        return TypedResults.Ok(new PasskeyAddedResponse(ToResponse(passkey), await mfa.CodesIfNoneLeftAsync(user)));
+        return TypedResults.Ok(new PasskeyAddedResponse(ToResponse(passkey), added.RecoveryCodes));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> RemovePasskeyAsync(

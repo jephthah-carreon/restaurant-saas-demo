@@ -7,7 +7,7 @@
 ### Get a token for writes: 204 and the __Host-XSRF-TOKEN cookie
 GET {{baseUrl}}/api/auth/csrf-token
 
-### Sign in: 200 { sessionId, expiresAt } and a host-only cookie; any failure is 401 auth.sign_in_failed
+### Sign in: 200 { sessionId, expiresAt, mfaSetupRequired } and a host-only cookie (mfaSetupRequired: this restaurant requires MFA and you have none, so only "Your MFA" works until you add a method); 202 { methods } and a 5-minute __Host-two-factor cookie when the account has MFA; any failure is 401 auth.sign_in_failed
 POST {{baseUrl}}/api/auth/sign-in
 Origin: {{baseUrl}}
 X-XSRF-TOKEN: {{xsrfToken}}
@@ -18,7 +18,7 @@ Content-Type: application/json
   "password": "{{password}}"
 }
 
-### Wrong password: 401, the same body as an unknown email or no membership in this tenant
+### Wrong password: 401, the same body as an unknown email or no membership in this tenant; 5 failures (passwords and codes together) lock the account for 15 minutes, with the same 401
 POST {{baseUrl}}/api/auth/sign-in
 Origin: {{baseUrl}}
 X-XSRF-TOKEN: {{xsrfToken}}
@@ -95,7 +95,7 @@ DELETE {{baseUrl}}/api/auth/mfa/authenticator
 Origin: {{baseUrl}}
 X-XSRF-TOKEN: {{xsrfToken}}
 
-### Finish an MFA sign-in after the 202: 200 { sessionId, expiresAt }; any failure is 401 auth.second_factor_failed
+### Finish an MFA sign-in after the 202, on the same host within 5 minutes: 200 { sessionId, expiresAt, mfaSetupRequired }; send { code } or { recoveryCode }; any failure is 401 auth.second_factor_failed and counts toward the lockout
 POST {{baseUrl}}/api/auth/sign-in/second-factor
 Origin: {{baseUrl}}
 X-XSRF-TOKEN: {{xsrfToken}}

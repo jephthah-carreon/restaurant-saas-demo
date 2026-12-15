@@ -52,6 +52,26 @@ public sealed class LockoutTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Five_wrong_passwords_sent_at_once_all_count_toward_the_lockout()
+    {
+        var browsers = Enumerable.Range(0, 5).Select(_ => SignInRows.Browser(_api, _host)).ToList();
+
+        var responses = await Task.WhenAll(browsers.Select(browser => SignInRows.SignInAsync(browser, _email, "Wrong-password-1!")));
+
+        responses.ShouldAllBe(response => response.StatusCode == HttpStatusCode.Unauthorized);
+        (await SignInRows.LockoutAsync(sql, _userId)).LockoutEnd.ShouldNotBeNull();
+        foreach (var response in responses)
+        {
+            response.Dispose();
+        }
+
+        foreach (var browser in browsers)
+        {
+            browser.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task Four_wrong_passwords_do_not_lock_and_a_right_one_starts_the_count_again()
     {
         await WrongPasswordsAsync(4);
@@ -138,7 +158,5 @@ public sealed class LockoutTests(SqlServerFixture sql) : IAsyncLifetime
         }
     }
 
-    private string WrongCode(string key) =>
-        ((int.Parse(SignInRows.CodeFor(key, _time.GetUtcNow()), System.Globalization.CultureInfo.InvariantCulture) + 500_000) % 1_000_000)
-            .ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
+    private string WrongCode(string key) => SignInRows.WrongCodeFor(key, _time.GetUtcNow());
 }

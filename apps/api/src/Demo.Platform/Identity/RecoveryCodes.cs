@@ -9,6 +9,16 @@ namespace Demo.Platform.Identity;
 /// </summary>
 public static class RecoveryCodes
 {
+    // Identity's alphabet and shape (XXXXX-XXXXX): no 0/O, 1/I/L, so codes read back without mistakes.
+    private const string Alphabet = "23456789BCDFGHJKMNPQRTVWXY";
+
+    /// <summary>A new random code such as <c>BCDFG-23456</c>.</summary>
+    public static string New()
+    {
+        var characters = RandomNumberGenerator.GetItems<char>(Alphabet, 10);
+        return string.Concat(characters.AsSpan(0, 5), "-", characters.AsSpan(5));
+    }
+
     public static string Hash(string code) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Normalise(code))));
 

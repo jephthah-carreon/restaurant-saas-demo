@@ -67,6 +67,7 @@ internal static class AuthEndpoints
         SignInManager<User> signIn,
         SessionStore sessions,
         UnknownAccountPassword unknownAccount,
+        FailedAttempts failedAttempts,
         MfaAccount mfa,
         IOptions<IdentityOptions> identityOptions,
         ITenantContext tenant,
@@ -76,16 +77,18 @@ internal static class AuthEndpoints
         var users = signIn.UserManager;
         var user = await users.FindByEmailAsync(request.Email);
 
-        // These are refused without checking the password; checking a throwaway one keeps their timing like a wrong password's.
+        // These are refused without checking the password; checking a throwaway one and counting a failure for no account
+        // keep their timing like a wrong password's.
         if (user is null || user.PasswordHash is null || !await signIn.CanSignInAsync(user) || await users.IsLockedOutAsync(user))
         {
             unknownAccount.Check(request.Password);
+            await failedAttempts.CountAsync(Guid.NewGuid(), cancellationToken);
             return SignInFailed();
         }
 
         if (!await users.CheckPasswordAsync(user, request.Password))
         {
-            await users.AccessFailedAsync(user);
+            await failedAttempts.CountAsync(user.Id, cancellationToken);
             return SignInFailed();
         }
 
@@ -114,6 +117,7 @@ internal static class AuthEndpoints
         SignInManager<User> signIn,
         SessionStore sessions,
         AuthenticatorCodes codes,
+        FailedAttempts failedAttempts,
         IOptions<IdentityOptions> identityOptions,
         ITenantContext tenant,
         HttpContext context,
@@ -138,7 +142,7 @@ internal static class AuthEndpoints
             : (await users.RedeemTwoFactorRecoveryCodeAsync(user, request.RecoveryCode!)).Succeeded;
         if (!verified)
         {
-            await users.AccessFailedAsync(user);
+            await failedAttempts.CountAsync(user.Id, cancellationToken);
             return SecondFactorFailed();
         }
 
