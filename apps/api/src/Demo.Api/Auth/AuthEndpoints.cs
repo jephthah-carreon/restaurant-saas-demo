@@ -158,12 +158,13 @@ internal static class AuthEndpoints
         PasskeySignInRequest request,
         SignInManager<User> signIn,
         SessionStore sessions,
+        UsedPasskeyChallenges usedChallenges,
         ITenantContext tenant,
         HttpContext context,
         CancellationToken cancellationToken)
     {
         var users = signIn.UserManager;
-        if (await PasskeyJson.AssertAsync(signIn, request.Credential) is not { } assertion
+        if (await PasskeyJson.AssertAsync(signIn, usedChallenges, request.Credential) is not { } assertion
             || !await signIn.CanSignInAsync(assertion.User)
             || await users.IsLockedOutAsync(assertion.User)
             || await sessions.FindMembershipAsync(assertion.User.Id, cancellationToken) is not { } membershipId

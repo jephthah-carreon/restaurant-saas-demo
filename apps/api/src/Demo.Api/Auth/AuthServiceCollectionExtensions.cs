@@ -67,6 +67,7 @@ internal static class AuthServiceCollectionExtensions
         services.AddScoped<UnknownAccountPassword>();
         services.AddScoped<AuthenticatorCodes>();
         services.AddScoped<FailedAttempts>();
+        services.AddSingleton<UsedPasskeyChallenges>();
         services.AddScoped<MfaAccount>();
 
         return services;

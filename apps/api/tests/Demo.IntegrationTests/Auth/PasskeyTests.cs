@@ -167,6 +167,31 @@ public sealed class PasskeyTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_assertion_replayed_with_its_ceremony_cookie_cannot_sign_in_again()
+    {
+        using var browser = await SignedInBrowserAsync(_hostA);
+        (await AddPasskeyAsync(browser, _hostA, _authenticator, name: null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var victim = SignInRows.Browser(_api, _hostA);
+        using var optionsResponse = await PostWithOriginAsync(victim, _hostA, "/api/auth/passkey/options", null);
+        var ceremonyCookie = SignInRows.Cookie(optionsResponse, "__Host-two-factor");
+        var keptAtZero = _authenticator.Get(await ReadAsync(optionsResponse), Origin(_hostA), signCount: 0);
+        using var first = await PostWithOriginAsync(victim, _hostA, "/api/auth/passkey/sign-in", new { credential = keptAtZero });
+        using var attacker = SignInRows.Browser(_api, _hostA);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/passkey/sign-in")
+        {
+            Content = JsonContent.Create(new { credential = keptAtZero }),
+        };
+        request.Headers.Add("Origin", Origin(_hostA));
+        request.Headers.Add("Cookie", ceremonyCookie);
+
+        using var replay = await attacker.SendAsync(request, TestContext.Current.CancellationToken);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ShouldBeProblemAsync(replay, HttpStatusCode.Unauthorized, "auth.sign_in_failed");
+        (await SignInRows.SessionRowsAsync(sql)).Count.ShouldBe(2);
+    }
+
+    [Fact]
     public async Task A_passkey_made_for_another_origin_is_refused()
     {
         using var browser = await SignedInBrowserAsync(_hostA);
