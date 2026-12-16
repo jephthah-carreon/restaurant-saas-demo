@@ -12,6 +12,9 @@ internal sealed class MembershipConfiguration : IEntityTypeConfiguration<Members
         builder.ToTable(nameof(Membership), Schemas.App);
 
         builder.Property(membership => membership.DisplayName).HasMaxLength(200);
+        builder.Property(membership => membership.DemoPersonaKey).HasMaxLength(Membership.MaxDemoPersonaKeyLength).IsUnicode(false);
+        builder.HasIndex(membership => new { membership.TenantId, membership.DemoPersonaKey }).IsUnique()
+            .HasFilter($"[{nameof(Membership.DemoPersonaKey)}] IS NOT NULL");
 
         // Archived rows count too: adding a removed person back restores their row, so they keep one history.
         builder.HasIndex(membership => new { membership.TenantId, membership.UserId }).IsUnique();

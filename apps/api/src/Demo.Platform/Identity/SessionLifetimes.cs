@@ -9,6 +9,9 @@ public static class SessionLifetimes
     /// <summary>A session ends this long after sign-in, however active it stays.</summary>
     public static readonly TimeSpan Absolute = TimeSpan.FromDays(7);
 
+    /// <summary>A demo persona's session ends this long after sign-in (D7.5 (3)).</summary>
+    public static readonly TimeSpan DemoAbsolute = TimeSpan.FromHours(2);
+
     /// <summary>How often a session's account is checked for a changed security stamp.</summary>
     public static readonly TimeSpan StampCheck = TimeSpan.FromMinutes(5);
 

@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Identity;
 namespace Demo.Api.PlatformAuth;
 
 /// <summary>
-/// Ends a platform session 8 hours after sign-in however active it stays, and checks the account's security stamp every
+/// Ends a platform session 8 hours after sign-in (a demo admin's after 2) however active it stays, and checks the account's security stamp every
 /// 5 minutes, so a sign-out or an MFA change reaches the account's other browsers. The session counts only on the admin
 /// host. Answers 401 and 403 instead of redirecting.
 /// </summary>
@@ -24,7 +24,7 @@ internal sealed class PlatformCookieEvents(
         }
 
         var now = timeProvider.GetUtcNow();
-        if (PlatformSession.SignedInAt(context.Principal!) is not { } signedInAt || now - signedInAt >= PlatformAuthentication.Absolute)
+        if (PlatformSession.SignedInAt(context.Principal!) is not { } signedInAt || now - signedInAt >= PlatformSession.Absolute(context.Principal!))
         {
             await SignOutAsync(context);
             return;
@@ -67,6 +67,12 @@ internal static class PlatformSession
     public static DateTimeOffset? SignedInAt(ClaimsPrincipal principal) => ReadTime(principal, PlatformClaimTypes.SignedInAt);
 
     public static DateTimeOffset? MfaAt(ClaimsPrincipal principal) => ReadTime(principal, PlatformClaimTypes.MfaAt);
+
+    public static bool IsDemo(ClaimsPrincipal principal) => principal.HasClaim(PlatformClaimTypes.Demo, PlatformClaimTypes.DemoValue);
+
+    /// <summary>How long after sign-in the session ends: 2 hours for a demo admin (D7.5 (3)), otherwise 8.</summary>
+    public static TimeSpan Absolute(ClaimsPrincipal principal) =>
+        IsDemo(principal) ? SessionLifetimes.DemoAbsolute : PlatformAuthentication.Absolute;
 
     public static bool MfaSetupRequired(ClaimsPrincipal principal) => principal.HasClaim(PlatformClaimTypes.MfaSetup, Auth.MfaSetupPolicy.RequiredValue);
 

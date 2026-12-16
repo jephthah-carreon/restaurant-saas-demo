@@ -11,4 +11,7 @@ public static class TenantClaimTypes
 
     /// <summary>On a session that must set up MFA before anything else; its value is <c>required</c>.</summary>
     public const string MfaSetup = "mfa_setup";
+
+    /// <summary>On a demo persona's session (D7.2 (1)): the session's id, which tells visitors sharing the persona apart.</summary>
+    public const string DemoSession = "demo_session";
 }

@@ -2,6 +2,7 @@ using Demo.Api.Access;
 using Demo.Api.Audit;
 using Demo.Api.Auth;
 using Demo.Api.Configuration;
+using Demo.Api.DemoSignIn;
 using Demo.Api.Endpoints;
 using Demo.Api.Health;
 using Demo.Api.Middleware;
@@ -23,6 +24,8 @@ if (HealthProbe.IsRequested(args))
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddAppOptions(builder.Configuration);
+builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
+builder.Services.AddScoped<DemoStaffCleanup>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDemoData();
 builder.Services.AddOutboxDispatcher();
@@ -63,6 +66,8 @@ SecuritySettingsEndpoints.Map(routeGroups.Backoffice);
 MeEndpoints.Map(routeGroups.Backoffice);
 PlatformAuthEndpoints.Map(routeGroups.Platform);
 PlatformTenantEndpoints.Map(routeGroups.Platform);
+DemoSignInEndpoints.MapTenant(routeGroups.Auth);
+DemoSignInEndpoints.MapPlatform(routeGroups.Platform);
 
 app.Run();
 

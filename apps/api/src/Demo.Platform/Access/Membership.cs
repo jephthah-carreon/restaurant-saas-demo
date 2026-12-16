@@ -10,6 +10,8 @@ namespace Demo.Platform.Access;
 /// </summary>
 public sealed class Membership : IHasStandardColumns, ITenantOwned, IArchivable
 {
+    public const int MaxDemoPersonaKeyLength = 32;
+
     public Guid Id { get; init; }
 
     public Guid TenantId { get; init; }
@@ -28,6 +30,12 @@ public sealed class Membership : IHasStandardColumns, ITenantOwned, IArchivable
 
     /// <summary>Whether the member works in every store; otherwise only in the stores listed in <see cref="MembershipStore"/>.</summary>
     public bool AllStores { get; set; }
+
+    /// <summary>
+    /// The fixed key a demo persona signs in by, such as <c>owner</c> (D7.2 (3)); unique in the tenant and
+    /// <see langword="null"/> for every other member.
+    /// </summary>
+    public string? DemoPersonaKey { get; set; }
 
     public DateTime? ArchivedAtUtc { get; set; }
 

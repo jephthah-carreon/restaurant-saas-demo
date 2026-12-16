@@ -57,6 +57,8 @@ public static class ErrorCatalogue
     public static ErrorDefinition StepUpRequired { get; } = new("auth.step_up_required", "Confirm it's you", 403);
 
     /// <summary>Demo accounts are shared, so their MFA can't be changed.</summary>
+    public static ErrorDefinition DemoPersona { get; } = new("auth.demo_persona", "Not available for demo accounts", 403);
+
     public static ErrorDefinition MfaDemoPersona { get; } = new("mfa.demo_persona", "Not available for demo accounts", 403);
 
     /// <summary>An authenticator app is already on.</summary>
@@ -113,7 +115,7 @@ public static class ErrorCatalogue
         MalformedJson, ValidationFailed, Unauthenticated, Forbidden, NotFound, Conflict, RateLimited, Rejected, ServerError,
         PermissionDenied, AllStoresRequired,
         SignInFailed, SecondFactorFailed, MfaSetupRequired, StepUpRequired,
-        MfaDemoPersona, MfaAuthenticatorOn, MfaCodeInvalid, MfaOff, MfaRequiredByTenant, MfaPasskeyLimit, MfaPasskeyInvalid,
+        DemoPersona, MfaDemoPersona, MfaAuthenticatorOn, MfaCodeInvalid, MfaOff, MfaRequiredByTenant, MfaPasskeyLimit, MfaPasskeyInvalid,
         CsrfOriginRefused, CsrfTokenInvalid,
         SettingsSharedTenant,
         InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, InviteSharedTenant, GrantRefused,

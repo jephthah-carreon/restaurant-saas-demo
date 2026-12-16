@@ -113,6 +113,11 @@ namespace Demo.Data.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("DemoPersonaKey")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -143,6 +148,10 @@ namespace Demo.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "DemoPersonaKey")
+                        .IsUnique()
+                        .HasFilter("[DemoPersonaKey] IS NOT NULL");
 
                     b.HasIndex("TenantId", "RoleId");
 
@@ -487,6 +496,9 @@ namespace Demo.Data.Migrations
                         .HasColumnType("nvarchar(256)");
 
                     b.Property<bool>("EmailConfirmed")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDemo")
                         .HasColumnType("bit");
 
                     b.Property<bool>("LockoutEnabled")

@@ -225,6 +225,11 @@ internal static class AuthEndpoints
     {
         var current = SignedInSession(context.User, signIn);
         var live = await sessions.ListAsync(current.UserId, cancellationToken);
+        if (IsDemoSession(context.User))
+        {
+            live = [.. live.Where(session => session.Id == current.SessionId)];
+        }
+
         return TypedResults.Ok(new SessionListResponse(live
             .Select(session => new SessionResponse(
                 session.Id,
@@ -240,7 +245,8 @@ internal static class AuthEndpoints
         Guid sessionId, SignInManager<User> signIn, SessionStore sessions, HttpContext context, CancellationToken cancellationToken)
     {
         var current = SignedInSession(context.User, signIn);
-        if (!await sessions.RevokeAsync(sessionId, current.UserId, cancellationToken))
+        if ((IsDemoSession(context.User) && sessionId != current.SessionId)
+            || !await sessions.RevokeAsync(sessionId, current.UserId, cancellationToken))
         {
             return TypedResults.NotFound();
         }
@@ -258,6 +264,11 @@ internal static class AuthEndpoints
         SignInManager<User> signIn, SessionStore sessions, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
     {
         var current = SignedInSession(context.User, signIn);
+        if (IsDemoSession(context.User))
+        {
+            return ApiProblems.For(ErrorCatalogue.DemoPersona, "Demo accounts are shared, so they can't sign out other sessions.");
+        }
+
         if (await signIn.UserManager.FindByIdAsync(current.UserId.ToString()) is not { } user)
         {
             return TypedResults.NotFound();
@@ -274,7 +285,7 @@ internal static class AuthEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<SignInResponse> StartSessionAsync(
+    internal static async Task<SignInResponse> StartSessionAsync(
         SignInManager<User> signIn,
         SessionStore sessions,
         User user,
@@ -282,7 +293,8 @@ internal static class AuthEndpoints
         ITenantContext tenant,
         HttpContext context,
         CancellationToken cancellationToken,
-        bool mfaSetupRequired = false)
+        bool mfaSetupRequired = false,
+        bool demo = false)
     {
         if (CurrentSession(context.User, signIn) is { } previous)
         {
@@ -290,8 +302,11 @@ internal static class AuthEndpoints
         }
 
         var session = await sessions.StartAsync(
-            membershipId, DeviceLabel.FromUserAgent(context.Request.Headers.UserAgent), cancellationToken);
-        await IssueCookieAsync(signIn, user, tenant.TenantId!.Value, session.Id, mfaSetupRequired);
+            membershipId,
+            DeviceLabel.FromUserAgent(context.Request.Headers.UserAgent),
+            demo ? SessionLifetimes.DemoAbsolute : SessionLifetimes.Absolute,
+            cancellationToken);
+        await IssueCookieAsync(signIn, user, tenant.TenantId!.Value, session.Id, mfaSetupRequired, demo);
         CsrfDefences.ClearToken(context);
         return new SignInResponse(session.Id, ToOffset(session.ExpiresAtUtc), mfaSetupRequired);
     }
@@ -306,13 +321,16 @@ internal static class AuthEndpoints
     }
 
     internal static Task IssueCookieAsync(
-        SignInManager<User> signIn, User user, Guid tenantId, Guid sessionId, bool mfaSetupRequired = false) =>
+        SignInManager<User> signIn, User user, Guid tenantId, Guid sessionId, bool mfaSetupRequired = false, bool demo = false) =>
         signIn.SignInWithClaimsAsync(user, new AuthenticationProperties { IsPersistent = true },
         [
             new Claim(TenantClaimTypes.TenantId, tenantId.ToString()),
             new Claim(TenantClaimTypes.SessionId, sessionId.ToString()),
             .. mfaSetupRequired ? [new Claim(TenantClaimTypes.MfaSetup, MfaSetupPolicy.RequiredValue)] : Array.Empty<Claim>(),
+            .. demo ? [new Claim(TenantClaimTypes.DemoSession, sessionId.ToString())] : Array.Empty<Claim>(),
         ]);
+
+    private static bool IsDemoSession(ClaimsPrincipal principal) => principal.HasClaim(claim => claim.Type == TenantClaimTypes.DemoSession);
 
     private static ProblemHttpResult SignInFailed() => ApiProblems.For(
         ErrorCatalogue.SignInFailed, "The email or password is incorrect, or you don't have access to this restaurant.");

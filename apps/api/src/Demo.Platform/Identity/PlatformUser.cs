@@ -13,6 +13,9 @@ public sealed class PlatformUser : IdentityUser<Guid>, IHasStandardColumns
 
     public required string DisplayName { get; set; }
 
+    /// <summary>A temporary identity for one visitor's demo sign-in (D1.2m), deleted 24 hours after it was made.</summary>
+    public bool IsDemo { get; set; }
+
     public DateTime CreatedAtUtc { get; private set; }
 
     public Guid? CreatedBy { get; private set; }

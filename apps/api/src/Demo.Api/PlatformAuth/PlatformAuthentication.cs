@@ -45,4 +45,9 @@ internal static class PlatformClaimTypes
 
     /// <summary>Present on a session whose account has no MFA yet: it may only set MFA up.</summary>
     public const string MfaSetup = "platform:mfa_setup";
+
+    /// <summary>On a demo admin's session (D1.2m): 2 hours long, step-up counted as done.</summary>
+    public const string Demo = "platform:demo";
+
+    public const string DemoValue = "true";
 }
