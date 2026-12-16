@@ -59,6 +59,7 @@ internal static class TestEndpoints
             .AllowAnonymousAccess();
         groups.Backoffice.MapGet("/test/needs-reports", () => TypedResults.NoContent()).RequirePermission(Permissions.Reports.Read);
         groups.Backoffice.MapGet("/test/undeclared", () => TypedResults.NoContent());
+        groups.Platform.MapGet("/test/undeclared", () => TypedResults.NoContent());
         groups.Backoffice.MapGroup("/test/nested").RequirePermission(Permissions.Reports.Read)
             .MapGet("/", () => TypedResults.NoContent()).RequirePermission(Permissions.Menus.Read);
 

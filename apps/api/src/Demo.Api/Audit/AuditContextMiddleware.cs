@@ -37,7 +37,7 @@ internal sealed class AuditContextMiddleware(RequestDelegate next)
             UserAgent: userAgent.Length == 0 ? null : userAgent[..Math.Min(userAgent.Length, UserAgentLength)],
             TraceId: Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier);
 
-        if (userId is null || EndpointAccessMiddleware.IsOtherTenantsSession(context.User, tenant)
+        if (userId is null || tenant.TenantId is null || EndpointAccessMiddleware.IsOtherTenantsSession(context.User, tenant)
             || await members.GetAsync(context.RequestAborted) is not { } member)
         {
             return anonymous;
