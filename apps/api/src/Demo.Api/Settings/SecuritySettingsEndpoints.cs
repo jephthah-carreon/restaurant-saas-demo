@@ -1,7 +1,6 @@
 using Demo.Api.Access;
 using Demo.Data;
 using Demo.Platform.Access;
-using Demo.Platform.Errors;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -61,7 +60,7 @@ internal static class SecuritySettingsEndpoints
         switch (await AccessAsync(db, members, tenant, cancellationToken))
         {
             case ChangeAccess.NoPermission:
-                return Problem(StatusCodes.Status403Forbidden, "Permission denied", NoPermissionReason, ErrorCatalogue.PermissionDenied.Code);
+                return AccessProblems.PermissionDenied(NoPermissionReason);
             case ChangeAccess.SharedTenant:
                 return Problem(StatusCodes.Status409Conflict, "Shared demo restaurant", SharedTenantReason, SharedTenantCode);
         }

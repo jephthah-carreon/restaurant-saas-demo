@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using Demo.Platform.Access;
-using Demo.Platform.Errors;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -114,21 +113,9 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
         user.Identity?.IsAuthenticated == true
         && (!Guid.TryParse(user.FindFirst(TenantClaimTypes.TenantId)?.Value, out var sessionTenant) || sessionTenant != tenant.TenantId);
 
-    private static ProblemHttpResult Denied(string? permission)
-    {
-        var error = ErrorCatalogue.PermissionDenied;
-        var extensions = new Dictionary<string, object?> { ["code"] = error.Code };
-        if (permission is not null)
-        {
-            extensions["permission"] = permission;
-        }
-
-        return TypedResults.Problem(
-            statusCode: error.Status,
-            title: error.Title,
-            detail: permission is null
-                ? "This endpoint declares no access rule, so it is refused."
-                : $"Your role doesn't include the {permission} permission.",
-            extensions: extensions);
-    }
+    private static ProblemHttpResult Denied(string? permission) => AccessProblems.PermissionDenied(
+        permission is null
+            ? "This endpoint declares no access rule, so it is refused."
+            : $"Your role doesn't include the {permission} permission.",
+        permission);
 }

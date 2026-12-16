@@ -121,6 +121,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your permissions and stores in this restaurant
+         * @description Your effective permissions, your stores and a version that changes whenever either does. The API decides every request itself; use this to show or hide what you can do. It can lag a role change by up to 30 seconds.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -1160,6 +1217,41 @@ export interface components {
             };
         };
         JsonElement: unknown;
+        /** @description What you may do in this restaurant. */
+        MeResponse: {
+            /**
+             * Format: uuid
+             * @description Your membership here; the audit log names you by it.
+             */
+            membershipId: string;
+            /** @description Your name in this restaurant. */
+            displayName: string;
+            /** @description Your role. */
+            role: components["schemas"]["MeRole"];
+            /** @description Your effective permission keys, sorted. */
+            permissions: string[];
+            /** @description The stores you work in. */
+            stores: components["schemas"]["MeStores"];
+            /** @description Changes whenever your role, permissions or stores change. */
+            version: string;
+        };
+        /** @description Your role. */
+        MeRole: {
+            /**
+             * Format: uuid
+             * @description The role's id.
+             */
+            id: string;
+            /** @description The role's name. */
+            name: string;
+        };
+        /** @description The stores you work in. */
+        MeStores: {
+            /** @description Whether you work in every store, including ones added later. */
+            allStores: boolean;
+            /** @description Your stores, when you don't work in all of them. */
+            storeIds: string[];
+        };
         /**
          * @description A way to give the second factor.
          * @enum {unknown}

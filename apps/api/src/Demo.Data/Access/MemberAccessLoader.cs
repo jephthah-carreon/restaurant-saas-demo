@@ -4,23 +4,35 @@ using Microsoft.Extensions.Logging;
 
 namespace Demo.Data.Access;
 
+/// <summary>A member's access as stored: what the cache keeps, before the role's permissions are worked out in code.</summary>
+public sealed record StoredMemberAccess(
+    Guid MembershipId,
+    string DisplayName,
+    Guid RoleId,
+    string RoleName,
+    string? SystemKey,
+    IReadOnlyList<string> StoredKeys,
+    bool AllStores,
+    IReadOnlyList<Guid> StoreIds);
+
 public static partial class MemberAccessLoader
 {
     /// <summary>
-    /// The account's active membership in the scope tenant with its effective permissions and stores, or
-    /// <see langword="null"/> when it has none. Three key seeks: the membership with its role, the role's stored keys
-    /// (custom roles only) and the member's stores (store-scoped members only). Stored keys the role no longer grants (removed from the catalogue, or
-    /// reserved) are ignored and logged, D8.3 (3).
+    /// The account's active membership in the scope tenant, as stored, or <see langword="null"/> when it has none. Three
+    /// key seeks: the membership with its role, the role's stored keys (custom roles only) and the member's stores
+    /// (store-scoped members only).
     /// </summary>
-    public static async Task<MemberAccess?> LoadMemberAccessAsync(
-        this DemoDbContext db, Guid userId, ILogger logger, CancellationToken cancellationToken)
+    public static async Task<StoredMemberAccess?> LoadStoredMemberAccessAsync(
+        this DemoDbContext db, Guid userId, CancellationToken cancellationToken)
     {
         var member = await db.Memberships
             .Where(membership => membership.UserId == userId)
             .Join(db.Roles, membership => membership.RoleId, role => role.Id, (membership, role) => new
             {
                 membership.Id,
+                membership.DisplayName,
                 membership.RoleId,
+                RoleName = role.Name,
                 membership.AllStores,
                 role.SystemKey,
             })
@@ -36,25 +48,37 @@ public static partial class MemberAccessLoader
                 .Select(permission => permission.PermissionKey)
                 .ToListAsync(cancellationToken)
             : [];
-        var stores = member.AllStores
-            ? StoreScope.All
-            : await StoreListAsync(db, member.Id, cancellationToken);
-        var permissions = RolePermissions.Effective(member.SystemKey, storedKeys);
-        var ignored = storedKeys.Where(key => !permissions.Contains(key)).ToList();
-        if (ignored.Count > 0)
-        {
-            LogIgnoredKeys(logger, member.RoleId, string.Join(", ", ignored));
-        }
-
-        return new MemberAccess(member.Id, member.RoleId, permissions, stores);
+        var storeIds = member.AllStores
+            ? []
+            : await db.MembershipStores.Where(link => link.MembershipId == member.Id)
+                .Select(link => link.StoreId)
+                .ToListAsync(cancellationToken);
+        return new StoredMemberAccess(
+            member.Id, member.DisplayName, member.RoleId, member.RoleName, member.SystemKey, storedKeys, member.AllStores, storeIds);
     }
 
-    private static async Task<StoreScope> StoreListAsync(DemoDbContext db, Guid membershipId, CancellationToken cancellationToken)
+    /// <summary>
+    /// The member's effective access: a system role's permissions from code, a custom role's stored keys the catalogue
+    /// still grants. Stored keys it no longer grants (removed, or reserved) are ignored, D8.3 (3).
+    /// </summary>
+    public static MemberAccess ToMemberAccess(this StoredMemberAccess stored)
     {
-        var storeIds = await db.MembershipStores.Where(link => link.MembershipId == membershipId)
-            .Select(link => link.StoreId)
-            .ToListAsync(cancellationToken);
-        return storeIds.Count == 0 ? StoreScope.None : StoreScope.Only(storeIds);
+        var permissions = RolePermissions.Effective(stored.SystemKey, stored.StoredKeys);
+        var stores = stored.AllStores ? StoreScope.All
+            : stored.StoreIds.Count == 0 ? StoreScope.None
+            : StoreScope.Only(stored.StoreIds);
+        return new MemberAccess(stored.MembershipId, stored.DisplayName, stored.RoleId, stored.RoleName, permissions, stores);
+    }
+
+    /// <summary>Logs the stored keys the role no longer grants, once per load rather than on every request.</summary>
+    public static void ReportIgnoredKeys(this StoredMemberAccess stored, ILogger logger)
+    {
+        var permissions = RolePermissions.Effective(stored.SystemKey, stored.StoredKeys);
+        var ignored = stored.StoredKeys.Where(key => !permissions.Contains(key)).ToList();
+        if (ignored.Count > 0)
+        {
+            LogIgnoredKeys(logger, stored.RoleId, string.Join(", ", ignored));
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Role {RoleId} stores permission keys it no longer grants: {Keys}")]
