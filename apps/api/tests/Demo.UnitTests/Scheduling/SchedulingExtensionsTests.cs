@@ -31,6 +31,17 @@ public sealed class SchedulingExtensionsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_job_scheduled_to_run_at_start_runs_before_its_first_interval()
+    {
+        await using var provider = BuildProvider([], runAtStart: true);
+        var service = provider.GetRequiredService<IHostedService>();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+
+        (await _runs.WaitAsync(_wait, TestContext.Current.CancellationToken)).ShouldBeTrue();
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task Without_configuration_the_default_interval_applies()
     {
         await using var provider = BuildProvider([]);
@@ -58,7 +69,7 @@ public sealed class SchedulingExtensionsTests : IDisposable
 
     public void Dispose() => _runs.Dispose();
 
-    private ServiceProvider BuildProvider(Dictionary<string, string?> settings)
+    private ServiceProvider BuildProvider(Dictionary<string, string?> settings, bool runAtStart = false)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         return new ServiceCollection()
@@ -67,7 +78,7 @@ public sealed class SchedulingExtensionsTests : IDisposable
             .AddSingleton<TimeProvider>(_time)
             .AddSingleton<IAppLock, FreeAppLock>()
             .AddSingleton(_runs)
-            .AddScheduledJob<SignalJob>(configuration, _defaultInterval)
+            .AddScheduledJob<SignalJob>(configuration, _defaultInterval, runAtStart)
             .BuildServiceProvider();
     }
 

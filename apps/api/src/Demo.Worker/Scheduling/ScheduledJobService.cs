@@ -5,12 +5,15 @@ using Demo.Platform.Audit;
 
 namespace Demo.Worker.Scheduling;
 
-/// <summary>Runs <typeparamref name="TJob"/> every interval, skipping a run while another holds the job's lock.</summary>
+/// <summary>
+/// Runs <typeparamref name="TJob"/> every interval, and first at start when the schedule says so, skipping a run while
+/// another holds the job's lock.
+/// </summary>
 internal sealed partial class ScheduledJobService<TJob>(
     IServiceScopeFactory scopeFactory,
     IAppLock appLock,
     TimeProvider timeProvider,
-    TimeSpan interval,
+    JobSchedule schedule,
     ILogger<ScheduledJobService<TJob>> logger) : BackgroundService
     where TJob : class, IJob
 {
@@ -20,7 +23,7 @@ internal sealed partial class ScheduledJobService<TJob>(
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
-        _timer = new PeriodicTimer(interval, timeProvider);
+        _timer = new PeriodicTimer(schedule.Interval, timeProvider);
         return base.StartAsync(cancellationToken);
     }
 
@@ -32,6 +35,11 @@ internal sealed partial class ScheduledJobService<TJob>(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (schedule.RunAtStart)
+        {
+            await RunOnceAsync(stoppingToken);
+        }
+
         while (await _timer!.WaitForNextTickAsync(stoppingToken))
         {
             await RunOnceAsync(stoppingToken);
