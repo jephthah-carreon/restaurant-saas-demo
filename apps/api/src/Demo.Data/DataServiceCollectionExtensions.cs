@@ -32,6 +32,8 @@ public static class DataServiceCollectionExtensions
         services.TryAddScoped<StandardColumnsInterceptor>();
         services.TryAddSingleton<StoreScopeInterceptor>();
         services.TryAddScoped<AuditInterceptor>();
+        services.TryAddScoped<IAuditWriter, AuditWriter>();
+        services.TryAddScoped<BulkAudit>();
         services.Configure<IdentityOptions>(options => DemoDbContextOptions.ConfigureIdentityStore(options.Stores));
 
         services.AddDbContext<DemoDbContext>((provider, options) => DemoDbContextOptions

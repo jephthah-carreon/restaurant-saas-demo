@@ -37,6 +37,12 @@ public sealed class AuditLogEntry
     /// <summary>The row's key without its tenant, with the parts of a composite key joined by <c>/</c>.</summary>
     public string? EntityKey { get; set; }
 
-    /// <summary>The changed fields as JSON: before and after, or only "changed" for personal data.</summary>
+    /// <summary>
+    /// JSON: a row change's fields (before and after, or only "changed" for personal data), or a business-intent entry's
+    /// details, such as the rows a bulk change touched.
+    /// </summary>
     public string? Changes { get; set; }
+
+    /// <summary>Why, in the actor's words, for entries that need one: a refund, a manual discount, a support step-up.</summary>
+    public string? Reason { get; set; }
 }

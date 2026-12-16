@@ -1,3 +1,4 @@
+using Demo.Data.Audit;
 using Demo.Platform.Audit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -15,9 +16,10 @@ internal sealed class AuditLogEntryConfiguration : IEntityTypeConfiguration<Audi
         builder.Property(entry => entry.IpAddress).HasMaxLength(45).IsUnicode(false);
         builder.Property(entry => entry.UserAgent).HasMaxLength(512);
         builder.Property(entry => entry.TraceId).HasMaxLength(64).IsUnicode(false);
-        builder.Property(entry => entry.Action).HasMaxLength(100).IsUnicode(false);
-        builder.Property(entry => entry.EntityType).HasMaxLength(100).IsUnicode(false);
-        builder.Property(entry => entry.EntityKey).HasMaxLength(200);
+        builder.Property(entry => entry.Action).HasMaxLength(AuditLimits.Action).IsUnicode(false);
+        builder.Property(entry => entry.EntityType).HasMaxLength(AuditLimits.EntityType).IsUnicode(false);
+        builder.Property(entry => entry.EntityKey).HasMaxLength(AuditLimits.EntityKey);
+        builder.Property(entry => entry.Reason).HasMaxLength(AuditLimits.Reason);
 
         builder.HasIndex(entry => new { entry.TenantId, entry.OccurredAtUtc });
         builder.HasIndex(entry => new { entry.TenantId, entry.EntityType, entry.EntityKey });
