@@ -96,6 +96,7 @@ services:
       RateLimits__DemoSignInPerIpPerMinute: 100
       RateLimits__DemoSignInPerIpPerHour: 300
       RateLimits__DemoAdminPerIpPerHour: 30
+      DataProtection__KeysPath: /keys
       ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_tenant_api;Password=${DEMO_TENANT_API_PASSWORD:?Set DEMO_TENANT_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       ConnectionStrings__DemoPlatform: Server=sql,1433;Database=Demo;User Id=demo_platform_api;Password=${DEMO_PLATFORM_API_PASSWORD:?Set DEMO_PLATFORM_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       SigningKeys__AuditChain__CurrentKeyId: k1
@@ -103,6 +104,8 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
     expose:
       - '8080'
+    volumes:
+      - api-keys:/keys
     networks:
       - default
       - edge
@@ -167,6 +170,7 @@ networks:
         - subnet: ${EDGE_SUBNET:-172.29.10.0/24}
 
 volumes:
+  api-keys:
   sql-data:
   caddy-data:
   caddy-config:

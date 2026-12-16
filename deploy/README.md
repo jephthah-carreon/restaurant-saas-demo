@@ -27,6 +27,8 @@ Every port is published on `127.0.0.1` only, so nothing is reachable from the ne
 
 **Rate limits:** the API limits requests per client address (D21.2): 300 a minute overall, 10 a minute at each sign-in step, demo persona sign-in 10 a minute and 30 an hour, demo admin sign-in 3 an hour. Past a limit it answers 429 `request.rate_limited` with `Retry-After`. Those are the code defaults; this Compose file sets 10 times as many (`RateLimits__*` on `api`) so repeated end-to-end runs from one machine don't trip them. The counters are in memory and reset when the API restarts.
 
+**Cookie keys:** the API's Data Protection keys, which encrypt the session, second-step and antiforgery cookies, are kept in the `api-keys` volume (`DataProtection__KeysPath`), so rebuilding or recreating the `api` container keeps everyone signed in. Removing the volume signs everyone out. Production (M6) also needs the keys protected at rest.
+
 The API reports healthy once `/health/live` answers (`dotnet Demo.Api.dll --probe`, since the image has no shell or curl); Caddy starts after that. The worker has no healthcheck: its log shows a heartbeat each interval.
 
 The API and the worker send traces, metrics and logs to the Aspire dashboard over OTLP. Caddy and the API share the `edge` network (`EDGE_SUBNET` in `.env`, default `172.29.10.0/24`); the API trusts `X-Forwarded-For` and `X-Forwarded-Proto` from that subnet only.
