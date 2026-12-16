@@ -216,6 +216,10 @@ namespace Demo.Data.Migrations
                     b.Property<DateTime>("OccurredAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<Guid?>("SupportSessionId")
                         .HasColumnType("uniqueidentifier");
 

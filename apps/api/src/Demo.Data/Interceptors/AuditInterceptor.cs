@@ -94,8 +94,7 @@ public sealed class AuditInterceptor(AuditContextHolder audit, TimeProvider time
             return;
         }
 
-        var actor = audit.Current ?? throw new AuditContextMissingException(
-            $"Saving a {changed[0].Metadata.ClrType.Name} needs an audit context, and none is set for this scope.");
+        var actor = AuditEntries.Require(audit, $"Saving a {changed[0].Metadata.ClrType.Name}");
         var now = timeProvider.GetUtcNow().UtcDateTime;
         foreach (var entry in changed)
         {
@@ -105,24 +104,14 @@ public sealed class AuditInterceptor(AuditContextHolder audit, TimeProvider time
                 continue;
             }
 
-            var logEntry = new AuditLogEntry
-            {
-                Id = SequentialIds.New(),
-                TenantId = (Guid?)entry.Property(nameof(ITenantOwned.TenantId)).CurrentValue,
-                OccurredAtUtc = now,
-                ActorType = actor.ActorType,
-                ActorId = actor.ActorId,
-                ActorName = actor.ActorName,
-                UserId = actor.UserId,
-                SupportSessionId = actor.SupportSessionId,
-                IpAddress = actor.IpAddress,
-                UserAgent = actor.UserAgent,
-                TraceId = actor.TraceId,
-                Action = $"{ActionSubject(entry.Metadata)}.{Verb(entry)}",
-                EntityType = entry.Metadata.ClrType.Name,
-                EntityKey = KeyOf(entry),
-                Changes = AuditChanges.ToJson(fields),
-            };
+            var logEntry = AuditEntries.Create(
+                actor,
+                (Guid?)entry.Property(nameof(ITenantOwned.TenantId)).CurrentValue,
+                now,
+                $"{ActionSubject(entry.Metadata)}.{Verb(entry)}",
+                entry.Metadata.ClrType.Name,
+                KeyOf(entry),
+                AuditChanges.ToJson(fields));
             db.AuditLog.Add(logEntry);
             _pending.Add(logEntry);
         }
