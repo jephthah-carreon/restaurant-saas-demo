@@ -3,7 +3,6 @@ using Demo.IntegrationTests.Sql;
 using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Demo.IntegrationTests.Auth;
@@ -44,10 +43,27 @@ public sealed class PlatformAccountTests(SqlServerFixture sql) : IAsyncLifetime
         var users = scope.ServiceProvider.GetRequiredService<UserManager<PlatformUser>>();
         var email = SignInRows.NewEmail("staff");
 
-        var exception = await Should.ThrowAsync<DbUpdateException>(() =>
+        var exception = await Should.ThrowAsync<SqlException>(() =>
             users.CreateAsync(new PlatformUser { UserName = email, Email = email, DisplayName = "Staff" }));
 
-        exception.InnerException.ShouldBeOfType<SqlException>().Number.ShouldBe(229);
+        exception.Number.ShouldBe(229);
+    }
+
+    [Theory]
+    [InlineData(DbLogin.TenantApi, "PlatformUser")]
+    [InlineData(DbLogin.TenantApi, "PlatformUserToken")]
+    [InlineData(DbLogin.TenantApi, "PlatformUserPasskey")]
+    [InlineData(DbLogin.Jobs, "PlatformUser")]
+    [InlineData(DbLogin.Jobs, "PlatformUserToken")]
+    [InlineData(DbLogin.Jobs, "PlatformUserPasskey")]
+    public async Task Only_the_platform_login_can_read_platform_staff_credentials(DbLogin login, string table)
+    {
+        await using var connection = await sql.OpenAsync(login);
+        await using var command = new SqlCommand($"SELECT COUNT(*) FROM [platform].[{table}]", connection);
+
+        var exception = await Should.ThrowAsync<SqlException>(() => command.ExecuteScalarAsync(TestContext.Current.CancellationToken));
+
+        exception.Number.ShouldBe(229);
     }
 
     [Fact]

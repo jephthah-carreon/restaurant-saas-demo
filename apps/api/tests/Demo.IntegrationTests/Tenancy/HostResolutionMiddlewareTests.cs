@@ -44,19 +44,25 @@ public sealed class HostResolutionMiddlewareTests
     [InlineData("admin.demo.localhost", HostKind.Platform, DatabaseLogin.Platform)]
     [InlineData("xn--caf-dma.demo.localhost", HostKind.Tenant, DatabaseLogin.App)]
     [InlineData("demo.localhost", HostKind.Landing, DatabaseLogin.App)]
-    [InlineData("admin.demo.localhost", HostKind.Tenant, DatabaseLogin.App)]
-    public async Task Only_a_request_served_on_the_admin_host_uses_the_platform_login(string host, HostKind required, DatabaseLogin expected)
+    [InlineData("admin.demo.localhost", HostKind.Tenant, DatabaseLogin.Platform)]
+    [InlineData("admin.demo.localhost", null, DatabaseLogin.Platform)]
+    [InlineData("xn--caf-dma.demo.localhost", null, DatabaseLogin.App)]
+    public async Task Every_request_on_the_admin_host_uses_the_platform_login(string host, HostKind? required, DatabaseLogin expected)
     {
         await InvokeAsync(host, required);
 
         _login.Login.ShouldBe(expected);
     }
 
-    private async Task<HttpContext> InvokeAsync(string host, HostKind required)
+    private async Task<HttpContext> InvokeAsync(string host, HostKind? required)
     {
         var context = new DefaultHttpContext();
         context.Request.Headers.Host = host;
-        context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new HostRequirement(required)), "test"));
+        if (required is { } kind)
+        {
+            context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new HostRequirement(kind)), "test"));
+        }
+
         var middleware = new HostResolutionMiddleware(
             _ => Task.CompletedTask, Options.Create(new AppOptions { BaseDomain = "demo.localhost" }));
 

@@ -16,23 +16,23 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
 
     public async Task InvokeAsync(HttpContext context, ITenantHostLookup lookup, TenantContext tenant, DatabaseLoginContext login)
     {
+        // Request.Host decodes punycode, and throws on a malformed label; the raw header keeps the ASCII form stored.
+        var host = RequestHost.Classify(new HostString(context.Request.Headers.Host.ToString()).Host, _baseDomain);
+        if (host.Kind == HostKind.Platform)
+        {
+            login.UsePlatform();
+        }
+
         if (context.GetEndpoint()?.Metadata.GetMetadata<HostRequirement>() is not { } requirement)
         {
             await next(context);
             return;
         }
 
-        // Request.Host decodes punycode, and throws on a malformed label; the raw header keeps the ASCII form stored.
-        var host = RequestHost.Classify(new HostString(context.Request.Headers.Host.ToString()).Host, _baseDomain);
         if (host.Kind != requirement.Kind)
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
-        }
-
-        if (host.Kind == HostKind.Platform)
-        {
-            login.UsePlatform();
         }
 
         if (host.Kind == HostKind.Tenant)

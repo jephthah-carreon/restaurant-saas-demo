@@ -102,6 +102,41 @@ public sealed class PlatformStepUpTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Wrong_codes_while_locked_do_not_extend_the_lockout()
+    {
+        using var browser = await SignedInAsync();
+        _time.Advance(TimeSpan.FromMinutes(10));
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            using var wrong = await StepUpAsync(browser, new { code = SignInRows.WrongCodeFor(_key, _time.GetUtcNow()) });
+        }
+
+        var locked = await PlatformRows.LockoutAsync(sql, _userId);
+        _time.Advance(TimeSpan.FromMinutes(1));
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            using var whileLocked = await StepUpAsync(browser, new { code = SignInRows.WrongCodeFor(_key, _time.GetUtcNow()) });
+            await ProblemResponse.ShouldBeAsync(whileLocked, HttpStatusCode.BadRequest, ErrorCatalogue.MfaCodeInvalid.Code);
+        }
+
+        (await PlatformRows.LockoutAsync(sql, _userId)).ShouldBe(locked);
+    }
+
+    [Fact]
+    public async Task A_code_used_for_step_up_cannot_be_used_again()
+    {
+        using var browser = await SignedInAsync();
+        _time.Advance(TimeSpan.FromMinutes(10));
+        var code = SignInRows.CodeFor(_key, _time.GetUtcNow());
+
+        using var first = await StepUpAsync(browser, new { code });
+        using var replay = await StepUpAsync(browser, new { code });
+
+        first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await ProblemResponse.ShouldBeAsync(replay, HttpStatusCode.BadRequest, ErrorCatalogue.MfaCodeInvalid.Code);
+    }
+
+    [Fact]
     public async Task Step_up_needs_a_platform_session()
     {
         using var browser = PlatformRows.Browser(_api);

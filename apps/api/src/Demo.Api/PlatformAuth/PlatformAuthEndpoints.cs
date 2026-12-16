@@ -212,10 +212,15 @@ internal static class PlatformAuthEndpoints
         }
 
         using var turn = await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(user.Id), cancellationToken);
-        if (await users.IsLockedOutAsync(user) || !await VerifyAsync(users, codes, user, request))
+        if (await users.IsLockedOutAsync(user))
+        {
+            return StepUpRefused();
+        }
+
+        if (!await VerifyAsync(users, codes, user, request))
         {
             await failedAttempts.CountAsync<PlatformUser>(user.Id, cancellationToken);
-            return ApiProblems.For(ErrorCatalogue.MfaCodeInvalid, "The code is incorrect or has expired.");
+            return StepUpRefused();
         }
 
         await users.ResetAccessFailedCountAsync(user);
@@ -223,6 +228,9 @@ internal static class PlatformAuthEndpoints
         CsrfDefences.ClearToken(context);
         return TypedResults.NoContent();
     }
+
+    private static ProblemHttpResult StepUpRefused() =>
+        ApiProblems.For(ErrorCatalogue.MfaCodeInvalid, "The code is incorrect or has expired.");
 
     private static async Task<Results<Ok<AuthenticatorSetupResponse>, UnauthorizedHttpResult, ProblemHttpResult>> SetUpAuthenticatorAsync(
         UserManager<PlatformUser> users, PlatformMfa mfa, HttpContext context)

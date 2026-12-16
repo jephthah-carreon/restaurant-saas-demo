@@ -13,6 +13,8 @@ namespace Demo.IntegrationTests.PlatformAuth;
 [Collection(SqlServerCollectionDefinition.Name)]
 public sealed class PlatformTenantListTests(SqlServerFixture sql) : IAsyncLifetime
 {
+    private const string TenantsPath = "/api/platform/tenants";
+
     private readonly string _password = SignInRows.NewPassword();
     private string _email = string.Empty;
     private string _key = string.Empty;
@@ -40,7 +42,7 @@ public sealed class PlatformTenantListTests(SqlServerFixture sql) : IAsyncLifeti
         using var browser = PlatformRows.Browser(sql.Api);
         await PlatformRows.SignedInAsync(browser, _email, _password, SignInRows.CodeFor(_key, DateTimeOffset.UtcNow));
 
-        using var response = await browser.GetAsync("/api/platform/tenants", TestContext.Current.CancellationToken);
+        using var response = await browser.GetAsync(TenantsPath, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
@@ -52,6 +54,50 @@ public sealed class PlatformTenantListTests(SqlServerFixture sql) : IAsyncLifeti
                 Stores: tenant.GetProperty("storeCount").GetInt32()))
             .ToList();
         tenants.ShouldBe([(alpha, "alpha", "active", 1), (zulu, "zulu", "active", 2)]);
+    }
+
+    [Fact]
+    public async Task Without_a_platform_session_the_list_needs_sign_in()
+    {
+        using var browser = PlatformRows.Browser(sql.Api);
+
+        using var response = await browser.GetAsync(TenantsPath, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task A_tenant_session_cookie_sent_to_the_admin_host_is_not_a_platform_session()
+    {
+        var tenantId = await TenantRows.AddPlacedTenantAsync(sql, "cafe");
+        var tenantHost = $"t-{Guid.NewGuid():N}.demo.localhost";
+        await TenantRows.AddHostAsync(sql, tenantId, tenantHost);
+        var email = SignInRows.NewEmail("owner");
+        var password = SignInRows.NewPassword();
+        await SignInRows.AddOwnerAsync(sql, tenantId, await SignInRows.AddAccountAsync(sql, email, password));
+        using var tenantBrowser = SignInRows.Browser(sql.Api, tenantHost);
+        using var signIn = await SignInRows.SignInAsync(tenantBrowser, email, password);
+        signIn.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var admin = sql.Api.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { BaseAddress = new Uri($"https://{PlatformRows.AdminHost}") });
+        using var request = new HttpRequestMessage(HttpMethod.Get, TenantsPath);
+        request.Headers.Add("Cookie", SignInRows.SessionCookie(signIn));
+
+        using var response = await admin.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task The_list_is_not_served_on_a_tenant_host()
+    {
+        var tenantId = await TenantRows.AddPlacedTenantAsync(sql, "bistro");
+        var tenantHost = $"t-{Guid.NewGuid():N}.demo.localhost";
+        await TenantRows.AddHostAsync(sql, tenantId, tenantHost);
+        using var browser = SignInRows.Browser(sql.Api, tenantHost);
+
+        using var response = await browser.GetAsync(TenantsPath, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private async Task ArchiveStoreAsync(Guid tenantId, string slug)

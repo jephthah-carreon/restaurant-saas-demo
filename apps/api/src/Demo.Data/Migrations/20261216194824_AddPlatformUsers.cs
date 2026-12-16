@@ -8,6 +8,11 @@ namespace Demo.Data.Migrations
     /// <inheritdoc />
     public partial class AddPlatformUsers : Migration
     {
+        // Password hashes and authenticator secrets stay out of reach of the tenant and jobs logins, which can read the
+        // rest of the platform schema.
+        private static readonly string[] _staffTables = ["PlatformUser", "PlatformUserToken", "PlatformUserPasskey"];
+        private static readonly string[] _rolesWithoutStaffAccess = ["app_tenant_api", "app_jobs"];
+
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
@@ -107,6 +112,14 @@ namespace Demo.Data.Migrations
                 schema: "platform",
                 table: "PlatformUserPasskey",
                 column: "UserId");
+
+            foreach (var table in _staffTables)
+            {
+                foreach (var role in _rolesWithoutStaffAccess)
+                {
+                    migrationBuilder.Sql($"DENY SELECT, INSERT, UPDATE, DELETE ON [platform].[{table}] TO [{role}];");
+                }
+            }
         }
 
         /// <inheritdoc />
