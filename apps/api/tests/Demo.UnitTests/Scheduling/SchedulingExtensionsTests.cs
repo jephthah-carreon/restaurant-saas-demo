@@ -1,5 +1,6 @@
 using Demo.Data.Locking;
 using Demo.Jobs;
+using Demo.Platform.Audit;
 using Demo.Worker.Scheduling;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -61,6 +62,7 @@ public sealed class SchedulingExtensionsTests : IDisposable
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         return new ServiceCollection()
+            .AddScoped<AuditContextHolder>()
             .AddLogging()
             .AddSingleton<TimeProvider>(_time)
             .AddSingleton<IAppLock, FreeAppLock>()

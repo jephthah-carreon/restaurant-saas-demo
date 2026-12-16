@@ -1,0 +1,42 @@
+namespace Demo.Platform.Audit;
+
+/// <summary>
+/// One row of the append-only audit log (D1.2l, D1.2n): who did what to which row, with the changed fields. Personal
+/// data is recorded as changed, never with its values (D9.5 (3)).
+/// </summary>
+public sealed class AuditLogEntry
+{
+    public Guid Id { get; set; }
+
+    /// <summary>The tenant the entry belongs to; <see langword="null"/> for platform-only events.</summary>
+    public Guid? TenantId { get; set; }
+
+    public DateTime OccurredAtUtc { get; set; }
+
+    public ActorType ActorType { get; set; }
+
+    public Guid? ActorId { get; set; }
+
+    public required string ActorName { get; set; }
+
+    public Guid? UserId { get; set; }
+
+    public Guid? SupportSessionId { get; set; }
+
+    public string? IpAddress { get; set; }
+
+    public string? UserAgent { get; set; }
+
+    public string? TraceId { get; set; }
+
+    /// <summary>What happened, such as <c>store.updated</c> or <c>order.refunded</c>.</summary>
+    public required string Action { get; set; }
+
+    public string? EntityType { get; set; }
+
+    /// <summary>The row's key without its tenant, with the parts of a composite key joined by <c>/</c>.</summary>
+    public string? EntityKey { get; set; }
+
+    /// <summary>The changed fields as JSON: before and after, or only "changed" for personal data.</summary>
+    public string? Changes { get; set; }
+}

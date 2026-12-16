@@ -3,6 +3,7 @@ using Demo.Api.Endpoints;
 using Demo.Api.Security;
 using Demo.Data;
 using Demo.Platform.Access;
+using Demo.Platform.Audit;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -64,9 +65,17 @@ internal static class TestEndpoints
             await db.SaveChangesAsync(cancellationToken);
             return TypedResults.NoContent();
         });
+        groups.Backoffice.MapGet("/test/audit-context", (AuditContextHolder audit) =>
+            TypedResults.Ok(new AuditContextProbe(audit.Current?.ActorType.ToString(), audit.Current?.ActorId)))
+            .AllowAnonymousAccess();
         groups.Backoffice.MapPut("/test/tenant-wide", () => TypedResults.NoContent()).RequireSignedIn().RequireAllStores();
     }
 }
+
+/// <summary>The request's audit context, as the audit context middleware set it.</summary>
+/// <param name="ActorType">Who acted.</param>
+/// <param name="ActorId">Their membership, when they are staff.</param>
+public sealed record AuditContextProbe(string? ActorType, Guid? ActorId);
 
 /// <summary>A body that exercises every JSON rule.</summary>
 /// <param name="Count">A number that must be sent as a JSON number.</param>

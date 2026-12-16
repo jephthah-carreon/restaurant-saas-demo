@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Demo.Data.Locking;
 using Demo.Jobs;
+using Demo.Platform.Audit;
 
 namespace Demo.Worker.Scheduling;
 
@@ -50,6 +51,8 @@ internal sealed partial class ScheduledJobService<TJob>(
             }
 
             await using var scope = scopeFactory.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<AuditContextHolder>()
+                .Use(AuditContext.System($"job:{_jobName}", activity?.TraceId.ToString()));
             await scope.ServiceProvider.GetRequiredService<TJob>().RunAsync(cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
