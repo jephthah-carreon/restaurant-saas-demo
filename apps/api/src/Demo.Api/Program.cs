@@ -42,7 +42,9 @@ app.UseCsrfDefences();
 
 app.MapApiHealthChecks();
 app.MapOpenApi(ApiDocuments.RoutePattern);
-AuthEndpoints.Map(ApiRouteGroups.Map(app).Auth);
+var routeGroups = ApiRouteGroups.Map(app);
+AuthEndpoints.Map(routeGroups.Auth);
+MfaEndpoints.Map(routeGroups.Auth);
 
 app.Run();
 

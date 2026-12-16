@@ -66,3 +66,41 @@ Origin: {{baseUrl}}
 POST {{baseUrl}}/api/auth/sign-out
 Origin: https://other-tenant.demo.localhost
 X-XSRF-TOKEN: {{xsrfToken}}
+
+### Your MFA: authenticator on, recovery codes left, passkeys, whether this restaurant requires MFA; never cached
+GET {{baseUrl}}/api/auth/mfa
+
+### Start setting up an authenticator app: 200 { sharedKey, authenticatorUri }, inactive until confirmed; 409 mfa.authenticator_on
+POST {{baseUrl}}/api/auth/mfa/authenticator/setup
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Turn it on with the app's current code: 200 { recoveryCodes } (10 when the account had none); 400 mfa.code_invalid
+POST {{baseUrl}}/api/auth/mfa/authenticator/confirm
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "code": "{{authenticatorCode}}"
+}
+
+### New recovery codes, old ones void: 200 { recoveryCodes }; 409 mfa.off without MFA
+POST {{baseUrl}}/api/auth/mfa/recovery-codes
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Turn the authenticator off: 204; 409 mfa.required_by_tenant when it is the last method and MFA is required
+DELETE {{baseUrl}}/api/auth/mfa/authenticator
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Finish an MFA sign-in after the 202: 200 { sessionId, expiresAt }; any failure is 401 auth.second_factor_failed
+POST {{baseUrl}}/api/auth/sign-in/second-factor
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "code": "{{authenticatorCode}}"
+}

@@ -11,12 +11,73 @@
           "Auth"
         ],
         "summary": "Sign in to this restaurant",
-        "description": "Needs the account's password and a membership in the host's tenant. Every failure gets the same answer.",
+        "description": "Needs the account's password and a membership in the host's tenant. Every failure gets the same answer, and 5 failures in a row lock the account for 15 minutes. An account with MFA gets 202 and the methods it can use: send a code to /sign-in/second-factor within 5 minutes, or sign in with a passkey instead.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorRequiredResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sign-in/second-factor": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Finish signing in with an authenticator code or a recovery code",
+        "description": "Needs the password step on this host in the last 5 minutes. Each code works once; wrong codes count toward the lockout. Every failure gets the same answer.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorRequest"
               }
             }
           },
@@ -186,10 +247,292 @@
           }
         }
       }
+    },
+    "/api/auth/mfa": {
+      "get": {
+        "tags": [
+          "Your MFA"
+        ],
+        "summary": "Your MFA methods",
+        "description": "Whether an authenticator app is on, how many recovery codes are left, your passkeys, and whether this restaurant requires MFA for all staff.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/mfa/authenticator/setup": {
+      "post": {
+        "tags": [
+          "Your MFA"
+        ],
+        "summary": "Start setting up an authenticator app",
+        "description": "Returns a new secret to add to the app, as text and as an otpauth:// link for a QR code. It stays inactive until a code from it is confirmed; setting up again replaces it.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticatorSetupResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/mfa/authenticator/confirm": {
+      "post": {
+        "tags": [
+          "Your MFA"
+        ],
+        "summary": "Turn the authenticator app on with a code from it",
+        "description": "Makes the secret from setup active. When the account has no recovery codes, returns 10 new ones: they are shown only this once. Your other sessions end within 5 minutes.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmAuthenticatorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/mfa/authenticator": {
+      "delete": {
+        "tags": [
+          "Your MFA"
+        ],
+        "summary": "Turn the authenticator app off",
+        "description": "Without a passkey left, MFA goes off and the recovery codes stop working. Refused when it is your last method and this restaurant requires MFA. Your other sessions end within 5 minutes.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/mfa/recovery-codes": {
+      "post": {
+        "tags": [
+          "Your MFA"
+        ],
+        "summary": "Get 10 new recovery codes",
+        "description": "The old codes stop working. The new ones are shown only this once.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AuthenticatorSetupResponse": {
+        "required": [
+          "sharedKey",
+          "authenticatorUri"
+        ],
+        "type": "object",
+        "properties": {
+          "sharedKey": {
+            "type": "string",
+            "description": "The secret to type into the app, in lowercase groups of 4."
+          },
+          "authenticatorUri": {
+            "type": "string",
+            "description": "The same secret as an otpauth:// link, for a QR code."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A new authenticator secret, inactive until a code from it is confirmed."
+      },
+      "ConfirmAuthenticatorRequest": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "type": "string",
+            "description": "The 6-digit code the app shows now."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A code from the authenticator app being set up."
+      },
       "HttpValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -236,6 +579,71 @@
         },
         "additionalProperties": false
       },
+      "MfaMethod": {
+        "enum": [
+          "authenticator",
+          "recoveryCode",
+          "passkey"
+        ],
+        "description": "A way to give the second factor."
+      },
+      "MfaStatusResponse": {
+        "required": [
+          "authenticator",
+          "recoveryCodesLeft",
+          "passkeys",
+          "requiredByTenant"
+        ],
+        "type": "object",
+        "properties": {
+          "authenticator": {
+            "type": "boolean",
+            "description": "Whether an authenticator app is on."
+          },
+          "recoveryCodesLeft": {
+            "type": "integer",
+            "description": "How many unused recovery codes you have.",
+            "format": "int32"
+          },
+          "passkeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PasskeyResponse"
+            },
+            "description": "Your passkeys, oldest first."
+          },
+          "requiredByTenant": {
+            "type": "boolean",
+            "description": "Whether this restaurant requires MFA for all staff."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Your MFA methods."
+      },
+      "PasskeyResponse": {
+        "required": [
+          "id",
+          "name",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The credential's id, base64url-encoded."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name you gave it."
+          },
+          "createdAt": {
+            "description": "When it was added.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One of your passkeys."
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -272,6 +680,63 @@
           }
         },
         "additionalProperties": false
+      },
+      "RecoveryCodesResponse": {
+        "required": [
+          "recoveryCodes"
+        ],
+        "type": "object",
+        "properties": {
+          "recoveryCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The codes; empty when the account kept the ones it had."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Recovery codes, shown only this once; each works once in place of a second factor."
+      },
+      "SecondFactorRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "maxLength": 6,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The 6-digit code the authenticator app shows now."
+          },
+          "recoveryCode": {
+            "maxLength": 32,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One of the account's recovery codes, such as `ABCDE-12345`; each works once."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An authenticator code or a recovery code, exactly one of them."
+      },
+      "SecondFactorRequiredResponse": {
+        "required": [
+          "methods"
+        ],
+        "type": "object",
+        "properties": {
+          "methods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MfaMethod"
+            },
+            "description": "The ways this account can give it. `passkey` means signing in with a passkey instead."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The password was right; the account has MFA, so a second factor is needed within 5 minutes."
       },
       "SessionListResponse": {
         "required": [
@@ -374,6 +839,9 @@
   "tags": [
     {
       "name": "Auth"
+    },
+    {
+      "name": "Your MFA"
     }
   ]
 }

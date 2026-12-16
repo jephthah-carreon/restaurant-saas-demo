@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using Demo.Data;
+using Demo.Data.Identity;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
@@ -27,15 +29,16 @@ internal static class SignInRows
     public static string NewEmail(string name) => $"{name}-{Guid.NewGuid():N}@example.test";
 
     /// <summary>Creates an account; without a password, like a demo persona's.</summary>
-    public static async Task<Guid> AddAccountAsync(SqlServerFixture sql, string email, string? password, bool twoFactor = false)
+    public static async Task<Guid> AddAccountAsync(SqlServerFixture sql, string email, string? password)
     {
         await using var services = sql.CreateServices(TimeProvider.System, services => services
             .AddLogging()
             .AddIdentityCore<User>()
-            .AddEntityFrameworkStores<DemoDbContext>());
+            .AddEntityFrameworkStores<DemoDbContext>()
+            .AddUserStore<DemoUserStore>());
         await using var scope = services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
-        var user = new User { UserName = email, Email = email, TwoFactorEnabled = twoFactor };
+        var user = new User { UserName = email, Email = email };
         var created = password is null ? await users.CreateAsync(user) : await users.CreateAsync(user, password);
         created.Succeeded.ShouldBeTrue(string.Join("; ", created.Errors.Select(error => error.Code)));
         return user.Id;
@@ -60,6 +63,88 @@ internal static class SignInRows
                 setters => setters.SetProperty(membership => membership.ArchivedAtUtc, DateTime.UtcNow),
                 TestContext.Current.CancellationToken));
 
+    /// <summary>Turns on an authenticator app for the account and returns its secret.</summary>
+    public static async Task<string> AddAuthenticatorAsync(SqlServerFixture sql, Guid userId)
+    {
+        string key = string.Empty;
+        await ChangeAccountAsync(sql, userId, async (users, user) =>
+        {
+            (await users.ResetAuthenticatorKeyAsync(user)).Succeeded.ShouldBeTrue();
+            key = (await users.GetAuthenticatorKeyAsync(user))!;
+            return await users.SetTwoFactorEnabledAsync(user, true);
+        });
+        return key;
+    }
+
+    /// <summary>Gives the account 10 new recovery codes and returns them.</summary>
+    public static async Task<IReadOnlyList<string>> AddRecoveryCodesAsync(SqlServerFixture sql, Guid userId)
+    {
+        IReadOnlyList<string> codes = [];
+        await ChangeAccountAsync(sql, userId, async (users, user) =>
+        {
+            codes = (await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10))!.ToList();
+            return IdentityResult.Success;
+        });
+        return codes;
+    }
+
+    /// <summary>The authenticator code for the secret at a time.</summary>
+    public static string CodeFor(string key, DateTimeOffset at) =>
+        Totp.Compute(Totp.DecodeKey(key), Totp.StepAt(at)).ToString("D6", CultureInfo.InvariantCulture);
+
+    public static Task SetLockoutEndAsync(SqlServerFixture sql, Guid userId, DateTimeOffset? end) =>
+        ChangeAccountAsync(sql, userId, (users, user) => users.SetLockoutEndDateAsync(user, end));
+
+    /// <summary>The account's lockout end and failure count, as stored.</summary>
+    public static async Task<(DateTimeOffset? LockoutEnd, int AccessFailedCount)> LockoutAsync(SqlServerFixture sql, Guid userId)
+    {
+        await using var connection = await sql.OpenAsync();
+        await using var command = new SqlCommand(
+            "SELECT LockoutEnd, AccessFailedCount FROM [identity].[User] WHERE Id = @id", connection);
+        command.Parameters.AddWithValue("@id", userId);
+        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+        (await reader.ReadAsync(TestContext.Current.CancellationToken)).ShouldBeTrue();
+        return (reader.IsDBNull(0) ? null : reader.GetDateTimeOffset(0), reader.GetInt32(1));
+    }
+
+    public static async Task<HttpResponseMessage> SecondFactorAsync(HttpClient browser, object body) =>
+        await browser.PostAsJsonAsync("/api/auth/sign-in/second-factor", body, TestContext.Current.CancellationToken);
+
+    /// <summary>The cookie a response sets, as a <c>Cookie</c> header value.</summary>
+    public static string Cookie(HttpResponseMessage response, string name) =>
+        response.Headers.GetValues("Set-Cookie").Single(cookie => cookie.StartsWith(name + "=", StringComparison.Ordinal)).Split(";")[0];
+
+    public static Task MakeDemoPersonaAsync(SqlServerFixture sql, Guid userId) =>
+        ChangeAccountAsync(sql, userId, (users, user) =>
+        {
+            user.IsDemoPersona = true;
+            return users.UpdateAsync(user);
+        });
+
+    /// <summary>Sets the tenant's "Require MFA for all staff" setting, adding its settings row when it has none.</summary>
+    public static Task RequireStaffMfaAsync(SqlServerFixture sql, Guid tenantId, bool required) =>
+        InTenantAsync(sql, tenantId, async db =>
+        {
+            var settings = await db.TenantSettings.SingleOrDefaultAsync(TestContext.Current.CancellationToken);
+            if (settings is null)
+            {
+                settings = new TenantSettings();
+                db.TenantSettings.Add(settings);
+            }
+
+            settings.RequireStaffMfa = required;
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+
+    /// <summary>Whether the account has MFA on, as stored.</summary>
+    public static async Task<bool> TwoFactorEnabledAsync(SqlServerFixture sql, Guid userId)
+    {
+        await using var connection = await sql.OpenAsync();
+        await using var command = new SqlCommand("SELECT TwoFactorEnabled FROM [identity].[User] WHERE Id = @id", connection);
+        command.Parameters.AddWithValue("@id", userId);
+        return (bool)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
+
     public static Task UpdateSecurityStampAsync(SqlServerFixture sql, Guid userId) =>
         ChangeAccountAsync(sql, userId, (users, user) => users.UpdateSecurityStampAsync(user));
 
@@ -72,7 +157,8 @@ internal static class SignInRows
         await using var services = sql.CreateServices(TimeProvider.System, services => services
             .AddLogging()
             .AddIdentityCore<User>()
-            .AddEntityFrameworkStores<DemoDbContext>());
+            .AddEntityFrameworkStores<DemoDbContext>()
+            .AddUserStore<DemoUserStore>());
         await using var scope = services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
         (await change(users, (await users.FindByIdAsync(userId.ToString()))!)).Succeeded.ShouldBeTrue();
