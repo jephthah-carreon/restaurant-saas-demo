@@ -209,6 +209,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@demo/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@demo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -368,6 +371,9 @@ importers:
 
   apps/storefront:
     dependencies:
+      '@demo/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@demo/ui':
         specifier: workspace:*
         version: link:../../packages/ui

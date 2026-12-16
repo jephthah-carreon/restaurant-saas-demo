@@ -63,3 +63,8 @@ GET {{baseUrl}}/api/platform/tenants
 POST {{baseUrl}}/api/platform/auth/sign-out
 Origin: {{baseUrl}}
 X-XSRF-TOKEN: {{xsrfToken}}
+
+### Demo sign-in as a temporary platform admin (Demo:Enabled): 200 { mfaSetupRequired: false } and a 2-hour session as "Demo admin #1234"; 404 with demo off
+POST {{baseUrl}}/api/platform/auth/demo
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}

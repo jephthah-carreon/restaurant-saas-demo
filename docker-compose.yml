@@ -89,6 +89,7 @@ services:
     environment:
       App__BaseDomain: ${APP_BASE_DOMAIN:-demo.localhost}
       App__TrustedProxyNetwork: ${EDGE_SUBNET:-172.29.10.0/24}
+      Demo__Enabled: ${DEMO_ENABLED:-true}
       ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_tenant_api;Password=${DEMO_TENANT_API_PASSWORD:?Set DEMO_TENANT_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       ConnectionStrings__DemoPlatform: Server=sql,1433;Database=Demo;User Id=demo_platform_api;Password=${DEMO_PLATFORM_API_PASSWORD:?Set DEMO_PLATFORM_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       SigningKeys__AuditChain__CurrentKeyId: k1

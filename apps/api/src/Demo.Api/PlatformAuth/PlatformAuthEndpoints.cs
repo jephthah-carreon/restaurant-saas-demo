@@ -191,7 +191,7 @@ internal static class PlatformAuthEndpoints
             user.Email ?? string.Empty,
             user.DisplayName,
             PlatformSession.MfaSetupRequired(principal),
-            PlatformSession.SignedInAt(principal)!.Value + PlatformAuthentication.Absolute,
+            PlatformSession.SignedInAt(principal)!.Value + PlatformSession.Absolute(principal),
             PlatformSession.MfaAt(principal) + PlatformAuthentication.StepUpWindow));
     }
 

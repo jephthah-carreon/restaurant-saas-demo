@@ -140,3 +140,8 @@ Content-Type: application/json
 {
   "credential": {}
 }
+
+### Demo sign-in as a persona (owner, manager, reports or auditor; Demo:Enabled): 200 { sessionId, expiresAt (2 h), mfaSetupRequired: false }; 404 for any other key or with demo off
+POST {{baseUrl}}/api/auth/demo/owner
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}

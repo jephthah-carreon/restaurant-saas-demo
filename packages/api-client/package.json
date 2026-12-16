@@ -7,7 +7,8 @@
     "./storefront": "./src/storefront.ts",
     "./backoffice": "./src/backoffice.ts",
     "./platform": "./src/platform.ts",
-    "./errors": "./src/errors.ts"
+    "./errors": "./src/errors.ts",
+    "./demo": "./src/demo.ts"
   },
   "scripts": {
     "generate": "node scripts/generate.mjs",

@@ -6,7 +6,6 @@ using Demo.Platform.Tenancy;
 using Demo.Seed;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Demo.IntegrationTests.Seed;
@@ -15,7 +14,6 @@ namespace Demo.IntegrationTests.Seed;
 [Collection(SqlServerCollectionDefinition.Name)]
 public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
 {
-    private const string BaseDomain = "demo.localhost";
     private readonly string _ownerPassword = $"Aa1!{Guid.NewGuid():N}";
     private readonly string _adminPassword = $"Aa1!{Guid.NewGuid():N}";
 
@@ -56,12 +54,13 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
 
         var members = await MembersAsync();
 
-        members.Where(member => member.IsDemoPersona).Select(member => (member.Tenant, member.Email, member.Role, member.DisplayName)).ShouldBe([
-            ("harbor-grill", "owner@harbor-grill.example.test", "Owner", "Mia Chen"),
-            ("harbor-grill", "manager@harbor-grill.example.test", "Manager", "Diego Ramirez"),
-            ("harbor-grill", "reports@harbor-grill.example.test", "Reports", "Priya Patel"),
-            ("harbor-grill", "auditor@harbor-grill.example.test", "Auditor", "Sam Okafor"),
-            ("sunrise", "owner@sunrise.example.test", "Owner", "Olivia Nguyen")], ignoreOrder: true);
+        members.Where(member => member.IsDemoPersona).Select(member => (member.Tenant, member.Email, member.Role, member.DisplayName, member.DemoPersonaKey)).ShouldBe([
+            ("harbor-grill", "owner@harbor-grill.example.test", "Owner", "Mia Chen", "owner"),
+            ("harbor-grill", "manager@harbor-grill.example.test", "Manager", "Diego Ramirez", "manager"),
+            ("harbor-grill", "reports@harbor-grill.example.test", "Reports", "Priya Patel", "reports"),
+            ("harbor-grill", "auditor@harbor-grill.example.test", "Auditor", "Sam Okafor", "auditor"),
+            ("sunrise", "owner@sunrise.example.test", "Owner", "Olivia Nguyen", "owner")], ignoreOrder: true);
+        members.Where(member => !member.IsDemoPersona).ShouldAllBe(member => member.DemoPersonaKey == null);
         members.Where(member => member.IsDemoPersona).ShouldAllBe(member => !member.HasPassword && member.EmailConfirmed && member.AllStores);
     }
 
@@ -177,6 +176,24 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_rerun_gives_persona_keys_to_memberships_seeded_without_them()
+    {
+        await SeedAsync();
+        var tenantId = await TenantIdAsync("harbor-grill");
+        await ArchiveAsync(tenantId, db => db.Memberships.Where(member => member.DemoPersonaKey != null).ToListAsync(Ct),
+            members => members.ForEach(member => member.DemoPersonaKey = null));
+
+        await SeedAsync();
+
+        (await MembersAsync()).Where(member => member.Tenant == "harbor-grill" && member.IsDemoPersona)
+            .Select(member => (member.Email, member.DemoPersonaKey)).OrderBy(member => member.Email).ShouldBe([
+                ("auditor@harbor-grill.example.test", "auditor"),
+                ("manager@harbor-grill.example.test", "manager"),
+                ("owner@harbor-grill.example.test", "owner"),
+                ("reports@harbor-grill.example.test", "reports")]);
+    }
+
+    [Fact]
     public async Task Seed_slugs_stay_clear_of_the_smoke_tenants()
     {
         var fixture = await File.ReadAllTextAsync(SqlServerFixture.RepositoryFile("e2e/fixtures/smoke-tenants.sql"), Ct);
@@ -208,13 +225,7 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
         (password is null ? await users.CreateAsync(user) : await users.CreateAsync(user, password)).Succeeded.ShouldBeTrue();
     }
 
-    private async Task<Guid> TenantIdAsync(string slug)
-    {
-        await using var services = Services(DbLogin.PlatformApi);
-        await using var scope = services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Tenants
-            .Where(tenant => tenant.Slug == slug).Select(tenant => tenant.Id).SingleAsync(Ct);
-    }
+    private Task<Guid> TenantIdAsync(string slug) => SeedRows.TenantIdAsync(sql, slug);
 
     private async Task ArchiveAsync<T>(Guid tenantId, Func<DemoDbContext, Task<T>> find, Action<T> archive)
     {
@@ -229,38 +240,16 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
 
     private async Task SeedAsync() => await SeedAsync(_ownerPassword, _adminPassword);
 
-    private async Task SeedAsync(string? ownerPassword, string? adminPassword)
-    {
-        await using var services = Services(settings:
-        [
-            new("Seed:BaseDomain", BaseDomain),
-            new("Seed:UsOwnerPassword", ownerPassword),
-            new("Seed:PlatformAdminPassword", adminPassword),
-        ]);
-        await services.GetRequiredService<DemoSeeder>().RunAsync(Ct);
-    }
+    private async Task SeedAsync(string? ownerPassword, string? adminPassword) => await SeedRows.SeedAsync(sql, ownerPassword, adminPassword);
 
-    private ServiceProvider Services(DbLogin login = DbLogin.TenantApi, KeyValuePair<string, string?>[]? settings = null) =>
-        sql.CreateServices(TimeProvider.System, services =>
-        {
-            var configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection([
-                    new("ConnectionStrings:Demo", sql.ConnectionStringFor(login)),
-                    new("ConnectionStrings:DemoPlatform", sql.ConnectionStringFor(DbLogin.PlatformApi)),
-                    .. TestSigningKeys.Settings,
-                    .. settings ?? []])
-                .Build();
-            services.AddSingleton<IConfiguration>(configuration);
-            services.AddScoped<AuditContextHolder>();
-            services.AddDemoSeed(configuration);
-        }, login);
+    private ServiceProvider Services(DbLogin login = DbLogin.TenantApi) => SeedRows.Services(sql, login);
 
     private async Task<List<Member>> MembersAsync()
     {
         await using var connection = await sql.OpenAsync(DbLogin.PlatformApi);
         await using var command = new Microsoft.Data.SqlClient.SqlCommand("""
             SELECT t.Slug, u.Email, r.Name, m.DisplayName, u.IsDemoPersona, CAST(CASE WHEN u.PasswordHash IS NULL THEN 0 ELSE 1 END AS bit),
-                   u.EmailConfirmed, m.AllStores
+                   u.EmailConfirmed, m.AllStores, m.DemoPersonaKey
             FROM app.Membership AS m
             JOIN [identity].[User] AS u ON u.Id = m.UserId
             JOIN app.Role AS r ON r.TenantId = m.TenantId AND r.Id = m.RoleId
@@ -271,7 +260,8 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
         while (await reader.ReadAsync(Ct))
         {
             members.Add(new Member(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
-                reader.GetBoolean(4), reader.GetBoolean(5), reader.GetBoolean(6), reader.GetBoolean(7)));
+                reader.GetBoolean(4), reader.GetBoolean(5), reader.GetBoolean(6), reader.GetBoolean(7),
+                reader.IsDBNull(8) ? null : reader.GetString(8)));
         }
 
         return members;
@@ -288,5 +278,6 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     private sealed record Member(
-        string Tenant, string Email, string Role, string DisplayName, bool IsDemoPersona, bool HasPassword, bool EmailConfirmed, bool AllStores);
+        string Tenant, string Email, string Role, string DisplayName, bool IsDemoPersona, bool HasPassword, bool EmailConfirmed, bool AllStores,
+        string? DemoPersonaKey);
 }

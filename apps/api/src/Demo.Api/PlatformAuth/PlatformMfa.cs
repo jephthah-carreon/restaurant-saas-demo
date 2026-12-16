@@ -65,15 +65,24 @@ internal sealed class PlatformMfa(
         return IssueAsync(user, now, mfaGiven ? now : null, mfaSetupRequired: !mfaGiven);
     }
 
+    /// <summary>Starts a demo admin's session (D1.2m): full, 2 hours long, with step-up always counted as done.</summary>
+    public Task StartDemoSessionAsync(PlatformUser user)
+    {
+        var now = timeProvider.GetUtcNow();
+        return IssueAsync(user, now, now, mfaSetupRequired: false, demo: true);
+    }
+
     /// <summary>Reissues this browser's cookie with MFA given now, keeping its sign-in time.</summary>
     public Task RecordMfaAsync(ClaimsPrincipal current, PlatformUser user) =>
-        IssueAsync(user, PlatformSession.SignedInAt(current) ?? timeProvider.GetUtcNow(), timeProvider.GetUtcNow(), mfaSetupRequired: false);
+        IssueAsync(user, PlatformSession.SignedInAt(current) ?? timeProvider.GetUtcNow(), timeProvider.GetUtcNow(), mfaSetupRequired: false,
+            PlatformSession.IsDemo(current));
 
-    private Task IssueAsync(PlatformUser user, DateTimeOffset signedInAt, DateTimeOffset? mfaAt, bool mfaSetupRequired) =>
+    private Task IssueAsync(PlatformUser user, DateTimeOffset signedInAt, DateTimeOffset? mfaAt, bool mfaSetupRequired, bool demo = false) =>
         signIn.SignInWithClaimsAsync(user, new Microsoft.AspNetCore.Authentication.AuthenticationProperties { IsPersistent = true },
         [
             PlatformSession.Time(PlatformClaimTypes.SignedInAt, signedInAt),
             .. mfaAt is { } at ? [PlatformSession.Time(PlatformClaimTypes.MfaAt, at)] : Array.Empty<Claim>(),
             .. mfaSetupRequired ? [new Claim(PlatformClaimTypes.MfaSetup, MfaSetupPolicy.RequiredValue)] : Array.Empty<Claim>(),
+            .. demo ? [new Claim(PlatformClaimTypes.Demo, PlatformClaimTypes.DemoValue)] : Array.Empty<Claim>(),
         ]);
 }

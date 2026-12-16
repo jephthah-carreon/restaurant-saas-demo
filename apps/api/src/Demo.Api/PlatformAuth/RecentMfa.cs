@@ -43,8 +43,8 @@ internal static class RecentMfa
     {
         protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, RecentMfaRequirement requirement)
         {
-            if (PlatformSession.MfaAt(context.User) is { } mfaAt
-                && timeProvider.GetUtcNow() - mfaAt <= PlatformAuthentication.StepUpWindow)
+            if (PlatformSession.IsDemo(context.User)
+                || (PlatformSession.MfaAt(context.User) is { } mfaAt && timeProvider.GetUtcNow() - mfaAt <= PlatformAuthentication.StepUpWindow))
             {
                 context.Succeed(requirement);
             }

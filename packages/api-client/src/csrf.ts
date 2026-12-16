@@ -6,7 +6,8 @@ export const csrfHeader = 'X-XSRF-TOKEN';
 type Fetch = (input: Request) => Promise<Response>;
 
 const tokenCookie = '__Host-XSRF-TOKEN';
-const tokenPath = '/api/auth/csrf-token';
+/** Where a tenant host hands out the token; the admin host has its own (see the platform client). */
+export const tenantTokenPath = '/api/auth/csrf-token';
 const tokenInvalidCode: ErrorCode = 'csrf.token_invalid';
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
 
@@ -16,7 +17,10 @@ const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
  * more with a new one. Working at the fetch level means the retry is the request every middleware built, and
  * middlewares only see its final response.
  */
-export function csrfFetch(fetch: Fetch = (input) => globalThis.fetch(input)): Fetch {
+export function csrfFetch(
+  fetch: Fetch = (input) => globalThis.fetch(input),
+  tokenPath: string = tenantTokenPath,
+): Fetch {
   let fetching: Promise<void> | undefined;
 
   async function fetchToken(url: string) {

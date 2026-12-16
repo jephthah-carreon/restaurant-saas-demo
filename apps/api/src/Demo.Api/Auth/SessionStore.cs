@@ -12,7 +12,7 @@ internal sealed class SessionStore(DemoDbContext db, TimeProvider timeProvider)
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
-    public async Task<UserSession> StartAsync(Guid membershipId, string device, CancellationToken cancellationToken)
+    public async Task<UserSession> StartAsync(Guid membershipId, string device, TimeSpan lifetime, CancellationToken cancellationToken)
     {
         var now = Now;
         var session = new UserSession
@@ -21,12 +21,19 @@ internal sealed class SessionStore(DemoDbContext db, TimeProvider timeProvider)
             Device = device,
             CreatedAtUtc = now,
             LastSeenAtUtc = now,
-            ExpiresAtUtc = now + SessionLifetimes.Absolute,
+            ExpiresAtUtc = now + lifetime,
         };
         db.UserSessions.Add(session);
         await db.SaveChangesAsync(cancellationToken);
         return session;
     }
+
+    /// <summary>The active membership of the tenant's demo persona with this key, if its account is a demo persona.</summary>
+    public Task<DemoPersonaMember?> FindDemoPersonaAsync(string key, CancellationToken cancellationToken) => db.Memberships
+        .Where(membership => membership.DemoPersonaKey == key)
+        .Join(db.Users.Where(user => user.IsDemoPersona), membership => membership.UserId, user => user.Id,
+            (membership, user) => new DemoPersonaMember(membership.Id, user.Id))
+        .SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>The account's active membership in the tenant, if it has one.</summary>
     public Task<Guid?> FindMembershipAsync(Guid userId, CancellationToken cancellationToken) => db.Memberships
@@ -84,3 +91,5 @@ internal sealed class SessionStore(DemoDbContext db, TimeProvider timeProvider)
         .Where(session => db.Memberships.Any(membership =>
             membership.Id == session.MembershipId && membership.UserId == userId));
 }
+
+internal sealed record DemoPersonaMember(Guid MembershipId, Guid UserId);
