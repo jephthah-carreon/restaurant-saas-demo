@@ -1,5 +1,6 @@
 import { expect, type Page, type Response, test } from '@playwright/test';
 import { tenantUrl } from '../../support/hosts';
+import { signInAsPersona, statusFromPage } from '../../support/personas';
 import { trackSentRequests } from '../../support/sent-cookies';
 
 const hostA = tenantUrl('smoke-a');
@@ -128,4 +129,37 @@ test('on its own host, a POST is refused without the antiforgery header and acce
   // The refusal cleared the readable token, so fetch a new one.
   await page.evaluate(async () => (await fetch('/api/auth/csrf-token')).status);
   expect(await signOutFromPage(page, true)).toEqual({ status: 204, code: undefined });
+});
+
+test("a signed-in persona's session cookie is not sent to a sibling tenant host", async ({
+  page,
+  context,
+}) => {
+  const signedIn = tenantUrl('harbor-grill');
+  const sibling = tenantUrl('sunrise');
+  await signInAsPersona(page, 'harbor-grill', 'owner');
+  const session = (await context.cookies(signedIn)).find(
+    (cookie) => cookie.name === '__Host-session',
+  );
+  expect(session?.domain).toBe(new URL(signedIn).hostname);
+
+  const sent = await trackSentRequests(page);
+  await page.goto(sibling);
+  expect(await statusFromPage(page, '/api/auth/sessions')).toBe(401);
+
+  const cookiesSentToSibling = sent()
+    .filter((request) => new URL(request.url).origin === sibling)
+    .flatMap((request) => request.cookies);
+  expect(cookiesSentToSibling.filter((cookie) => cookie.name === '__Host-session')).toEqual([]);
+});
+
+test('a sign-out on a sibling tenant host leaves the persona signed in', async ({ page }) => {
+  const signedIn = tenantUrl('harbor-grill');
+  await signInAsPersona(page, 'harbor-grill', 'owner');
+
+  await openWithAntiforgeryCookies(page, tenantUrl('sunrise'));
+  expect(await signOutFromPage(page, true)).toEqual({ status: 204, code: undefined });
+
+  await page.goto(signedIn);
+  expect(await statusFromPage(page, '/api/auth/sessions')).toBe(200);
 });
