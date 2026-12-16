@@ -14,13 +14,13 @@ The product talks to outside services: email now, then payments, image processin
 
 - **Rules:**
   - Vendor types never appear in an interface's methods.
-  - Every method takes a `CancellationToken`, except work that must finish once it starts, such as payment captures and outbox delivery, which uses the host's stopping token.
+  - Every method takes a `CancellationToken`. Callers pass the request's token, except for work that must finish once it starts, such as payment captures and outbox delivery, which gets the host's stopping token instead.
   - Inputs and outputs are `sealed record`s.
   - HTTP calls without a vendor SDK are typed clients registered with `AddHttpClient<T>()`.
 - **Where things live:**
   - Platform interfaces (`IEmailSender`, `ISigningKeyProvider`, and later `IPaymentGateway`, `IBlobStore`, `IHumanVerifier`, `IImageProcessor`, `ITextFilter`) live in `Demo.Platform`.
-  - Restaurant-specific ones (such as `ITaxCalculator`) live in `Demo.Features`.
-  - Implementations live in `Demo.Integrations`, one folder per vendor. It is the only project that references vendor SDKs, and only the API and worker hosts reference it. Architecture tests enforce both rules.
+  - Restaurant-specific ones will live in `Demo.Features`, starting with `ITaxCalculator` in M3.
+  - Vendor implementations live in `Demo.Integrations`, one folder per vendor. Implementations that call no outside service stay with their interface, such as `ConfiguredSigningKeys` reading keys from configuration. It is the only project that references vendor SDKs, and only the API and worker hosts reference it. Architecture tests enforce both rules.
   - The host picks the implementation from configuration (`Email:Provider`, and later `Payments:Provider` and `HumanCheck:Provider`).
 - **As built in M1, email:**
   - Features queue mail in an outbox.

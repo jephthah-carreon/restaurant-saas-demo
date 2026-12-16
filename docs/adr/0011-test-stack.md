@@ -14,18 +14,18 @@ The riskiest parts of this product are the ones a mock can't show: tenant isolat
 
 - **.NET:**
   - xUnit v3 on Microsoft Testing Platform, with Shouldly assertions.
-  - `WebApplicationFactory` for API tests, and one SQL Server container per run (Testcontainers), reset between test classes with Respawn.
+  - `WebApplicationFactory` for API tests, and one SQL Server container per run (Testcontainers), reset with Respawn before each test that needs a clean database.
   - Tests connect through the same four database logins the app uses, so row-level security is exercised.
-  - `FakeTimeProvider` covers lifetimes, expiry and clock changes.
-  - ArchUnitNET architecture tests enforce module references, banned `IgnoreQueryFilters`, bulk writes outside the audit wrapper, declared endpoint access and catalogued problem codes.
+  - `FakeTimeProvider` covers lifetimes and expiry. Daylight-saving cases for the US and AU stores join with trading-day code (M3).
+  - ArchUnitNET architecture tests enforce module references, banned `IgnoreQueryFilters`, bulk writes outside the audit wrapper and catalogued problem codes. An integration test checks that every mapped endpoint declares its access.
 - **Named suites for key decisions:**
   - the isolation sweep, also run as a single-store member ([ADR-0004](0004-tenancy-and-row-level-security.md)),
   - row-level security coverage and pooled-connection leaks,
   - the generated permission matrix, published by CI ([ADR-0006](0006-permission-catalogue.md)),
   - audit fail-closed behaviour and the hash-chain verifier ([ADR-0012](0012-audit-hash-chain.md)),
   - the error-code catalogue.
-- **Web:** Vitest and Testing Library for components, hooks and the API client, and Playwright end-to-end tests against the full Compose stack behind Caddy, at desktop size and 360 px.
-- **Gates on every PR:** format, lint, type checks, the committed OpenAPI documents and API client being current, then unit, integration, architecture and end-to-end tests. Test method names may use underscores; CA1707 is off for test projects only.
+- **Web:** Vitest and Testing Library for the apps' components, Node's own test runner for the API client, and Playwright end-to-end tests against the full Compose stack behind Caddy, at desktop size and 360 px.
+- **Gates on each PR, for the areas it changes:** format, lint, type checks, `pnpm audit`, the committed OpenAPI documents and API client being current, then unit, integration, architecture and end-to-end tests. Test method names may use underscores; CA1707 is off for test projects only.
 - **Decided, arriving with the code they guard:**
   - property-based money tests with CsCheck (M3),
   - Stryker.NET mutation testing on money, pricing and permissions, nightly and reported, not gating at first,

@@ -16,9 +16,9 @@ Two managers can edit the same menu item, store hours or role at the same moment
 - A stale `If-Match` answers **412**, and a missing one answers **428**. `If-Match: *` is refused. The UI's conflict dialog offers "reload" or "compare", never an overwrite.
 - **Order transitions** send `expectedStatus`. An illegal transition and a lost race answer 409 with different codes, and a retry to the state the order is already in answers 200. Refunds and cancelling a paid order also need an `Idempotency-Key`.
 - **Counters** use a single conditional `UPDATE … WHERE Used < Max`, or a unique constraint, in the same transaction as the order.
-- `ExecuteUpdate` ignores concurrency tokens, so code using it checks the rows affected. The database runs with read committed snapshot isolation, as Azure SQL does by default.
+- `ExecuteUpdate` ignores concurrency tokens, so code using it checks the rows affected. The database uses read committed snapshot isolation, as Azure SQL does by default.
 
-**As of M1:** the `rowversion` column (`RowVersion`) is on every table through the standard-columns convention, and `TenantId` is a concurrency token. No endpoint edits a record yet, so nothing sends ETags or checks `If-Match`, and read committed snapshot isolation isn't switched on yet. The record becomes Accepted with the first edit endpoints.
+**As of M1:** the `rowversion` column (`RowVersion`) is on every editable entity through the standard-columns convention (append-only tables such as the audit log, sessions and the outbox don't need one), and `TenantId` is a concurrency token. The only edit so far is the security settings toggle, an idempotent toggle that D5.2 exempts, so nothing sends ETags or checks `If-Match` yet, and read committed snapshot isolation isn't switched on yet. The record becomes Accepted with the first edit endpoints.
 
 ## Options considered
 
@@ -35,3 +35,4 @@ Two managers can edit the same menu item, store hours or role at the same moment
 ## Consequences
 
 - A suite of 17 concurrency tests (R8) arrives with the edit endpoints, including checks that "compare" shows the field differences and that a save after reload succeeds.
+- Revisit if a screen needs field-level merging instead of record-level conflicts.

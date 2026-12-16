@@ -13,7 +13,7 @@ Many restaurants share one deployment. One restaurant's data must never reach an
 **One shared database and shared tables, with `TenantId` on every tenant-owned row.** Isolation comes in five layers:
 
 1. **Resolution:** the host name picks the tenant, and the session's tenant must match it, or the request gets 404.
-2. **EF Core named query filters** on every `ITenantOwned` entity. Platform code may turn off only the tenant filter by name. A bare `IgnoreQueryFilters()` is banned by an architecture test. With no tenant set, a query on a tenant table throws instead of returning everything.
+2. **EF Core named query filters** on every `ITenantOwned` entity. Only the data layer's own extensions turn a filter off, each by name: platform code turns off the tenant filter, and `IncludeArchived()` the archived one. A bare `IgnoreQueryFilters()` is banned by an architecture test. With no tenant set, a query on a tenant table throws instead of returning everything.
 3. **The save interceptor** stamps `TenantId` on new rows and refuses writes to another tenant's rows. `TenantId` is a concurrency token, so a detached update matches only in its own tenant.
 4. **Tests:** an isolation sweep calls every tenant-host endpoint with another tenant's IDs, including as a single-store member. Further tests check that every `TenantId` table is under the security policy, and that a pooled connection can't leak one tenant's context to the next.
 5. **SQL Server row-level security:** each connection sets `SESSION_CONTEXT('TenantId')` read-only when it opens. The policy `platform.TenantIsolation` filters rows and blocks inserts and updates that cross tenants. It fails closed when no tenant is set.
@@ -22,7 +22,7 @@ Many restaurants share one deployment. One restaurant's data must never reach an
 
 **Store scope** works inside a tenant. A member works in all stores or in a list. Store-owned rows are filtered the same way, and another store's data answers 404.
 
-**Hybrid seam:** a tenant catalog holds a placement for each tenant (database key, region). One connection factory resolves every connection from that catalog. IDs are sequential GUIDs generated in the app, so they stay unique across databases.
+**Hybrid seam:** a tenant catalog holds a placement for each tenant (database key, region). One connection factory opens every connection, EF Core's and raw SQL's alike. Today every placement is the main database; routing by placement arrives with the first second database (the performance tenant, M5). IDs are sequential GUIDs generated in the app, so they stay unique across databases.
 
 ## Options considered
 

@@ -25,7 +25,7 @@ Each feature is a vertical slice: its endpoints, handlers and request and respon
 
 ## Trade-offs
 
-- A cross-cutting rule has to be attached to each route group or endpoint, rather than living in one pipeline. Architecture tests make up for that: every endpoint must declare its access, problem responses go through the catalogue, and bulk writes go through the audit wrapper.
+- A cross-cutting rule has to be attached to each route group or endpoint, rather than living in one pipeline. Tests make up for that: an integration test requires every endpoint to declare its access, and architecture tests require problem responses to go through the catalogue and bulk writes through the audit wrapper.
 - Static handler methods can't be swapped out in tests. That is intended: handlers are tested against a real database, not mocked.
 
 ## Consequences
