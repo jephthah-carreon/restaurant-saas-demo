@@ -1,4 +1,5 @@
 using Demo.Api.Access;
+using Demo.Api.Audit;
 using Demo.Api.Auth;
 using Demo.Api.Configuration;
 using Demo.Api.Endpoints;
@@ -41,6 +42,7 @@ app.UseRouting();
 app.UseMiddleware<HostResolutionMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAuditContext();
 app.UseCsrfDefences();
 app.UseEndpointAccess();
 

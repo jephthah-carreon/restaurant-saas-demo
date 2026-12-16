@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Demo.Data.Locking;
 using Demo.Jobs;
+using Demo.Platform.Audit;
 using Demo.Worker.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -22,6 +23,8 @@ public sealed class ScheduledJobServiceTests : IDisposable
     public ScheduledJobServiceTests() =>
         _services = new ServiceCollection()
             .AddSingleton(_runs)
+            .AddScoped<AuditContextHolder>()
+            .AddScoped<AuditedJob>()
             .AddScoped<CountingJob>()
             .AddScoped<FailingJob>()
             .AddScoped<FailingOnceJob>()
@@ -163,6 +166,29 @@ public sealed class ScheduledJobServiceTests : IDisposable
         public Task<bool> WaitAsync(TimeSpan timeout) => _signal.WaitAsync(timeout, TestContext.Current.CancellationToken);
 
         public void Dispose() => _signal.Dispose();
+    }
+
+    [Fact]
+    public async Task Each_run_is_audited_as_system_work_named_for_the_job()
+    {
+        using var service = CreateService<AuditedJob>();
+
+        await service.RunOnceAsync(TestContext.Current.CancellationToken);
+
+        AuditedJob.Seen.ShouldNotBeNull();
+        AuditedJob.Seen.ActorType.ShouldBe(ActorType.System);
+        AuditedJob.Seen.ActorName.ShouldBe("job:AuditedJob");
+    }
+
+    private sealed class AuditedJob(AuditContextHolder audit) : IJob
+    {
+        public static IAuditContext? Seen { get; private set; }
+
+        public Task RunAsync(CancellationToken cancellationToken)
+        {
+            Seen = audit.Current;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class CountingJob(JobRuns runs) : IJob

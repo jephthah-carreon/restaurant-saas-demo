@@ -136,7 +136,7 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
         await next(context);
     }
 
-    private static bool IsOtherTenantsSession(ClaimsPrincipal user, ITenantContext tenant) =>
+    internal static bool IsOtherTenantsSession(ClaimsPrincipal user, ITenantContext tenant) =>
         user.Identity?.IsAuthenticated == true
         && (!Guid.TryParse(user.FindFirst(TenantClaimTypes.TenantId)?.Value, out var sessionTenant) || sessionTenant != tenant.TenantId);
 

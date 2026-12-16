@@ -1,10 +1,12 @@
 using System.Text.RegularExpressions;
 using Demo.Data;
 using Demo.IntegrationTests.Hosting;
+using Demo.Platform.Audit;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Respawn;
 using Testcontainers.MsSql;
 
@@ -106,8 +108,20 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
             .Build());
         services.AddSingleton(timeProvider);
         configure?.Invoke(services);
+        services.TryAddScoped(_ => SeedingAudit());
         services.AddDemoData();
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+    }
+
+    /// <summary>
+    /// The audit context test services start with, as a seed script would have: the rows they write are audited as system
+    /// work. A test of the fail-closed rule registers its own, empty <see cref="AuditContextHolder"/>.
+    /// </summary>
+    public static AuditContextHolder SeedingAudit()
+    {
+        var holder = new AuditContextHolder();
+        holder.Use(AuditContext.System("integration-test seed"));
+        return holder;
     }
 
     /// <summary>Deletes every row. The policy is off while Respawn runs as <c>sa</c>, which it would otherwise hide rows from.</summary>

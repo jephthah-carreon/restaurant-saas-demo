@@ -1,8 +1,10 @@
+using Demo.Data.Audit;
 using Demo.Data.Connections;
 using Demo.Data.Interceptors;
 using Demo.Data.Tenancy;
 using Demo.Platform.Access;
 using Demo.Platform.Actors;
+using Demo.Platform.Audit;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,7 +22,8 @@ public static class DataServiceCollectionExtensions
         services.TryAddSingleton<ITenantCatalog, TenantCatalog>();
         services.AddHybridCache();
         services.TryAddSingleton<ITenantHostLookup, TenantHostLookup>();
-        services.TryAddScoped<ICurrentActor, SystemActor>();
+        services.TryAddScoped<AuditContextHolder>();
+        services.TryAddScoped<ICurrentActor, AuditActor>();
         services.TryAddScoped<TenantContext>();
         services.TryAddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
         services.TryAddScoped<StoreScopeContext>();
@@ -28,6 +31,7 @@ public static class DataServiceCollectionExtensions
         services.TryAddSingleton<TenantStampingInterceptor>();
         services.TryAddScoped<StandardColumnsInterceptor>();
         services.TryAddSingleton<StoreScopeInterceptor>();
+        services.TryAddScoped<AuditInterceptor>();
         services.Configure<IdentityOptions>(options => DemoDbContextOptions.ConfigureIdentityStore(options.Stores));
 
         services.AddDbContext<DemoDbContext>((provider, options) => DemoDbContextOptions
@@ -35,7 +39,8 @@ public static class DataServiceCollectionExtensions
             .AddInterceptors(
                 provider.GetRequiredService<TenantStampingInterceptor>(),
                 provider.GetRequiredService<StoreScopeInterceptor>(),
-                provider.GetRequiredService<StandardColumnsInterceptor>()));
+                provider.GetRequiredService<StandardColumnsInterceptor>(),
+                provider.GetRequiredService<AuditInterceptor>()));
 
         return services;
     }

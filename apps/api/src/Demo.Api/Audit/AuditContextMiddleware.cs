@@ -1,0 +1,52 @@
+using System.Diagnostics;
+using Demo.Api.Access;
+using Demo.Platform.Audit;
+using Demo.Platform.Identity;
+using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.Identity;
+
+namespace Demo.Api.Audit;
+
+/// <summary>
+/// Sets each request's audit context once, after authentication (D5.5 (8)): the signed-in staff member with their
+/// name at the time, or an anonymous caller, with the IP address, user agent and trace id.
+/// </summary>
+internal sealed class AuditContextMiddleware(RequestDelegate next)
+{
+    private const int UserAgentLength = 512;
+
+    public async Task InvokeAsync(
+        HttpContext context, AuditContextHolder audit, IMemberAccessProvider members, ITenantContext tenant, UserManager<User> users)
+    {
+        audit.Use(await ContextForAsync(context, members, tenant, users));
+        await next(context);
+    }
+
+    private static async Task<AuditContext> ContextForAsync(
+        HttpContext context, IMemberAccessProvider members, ITenantContext tenant, UserManager<User> users)
+    {
+        Guid? userId = Guid.TryParse(users.GetUserId(context.User), out var id) ? id : null;
+        var userAgent = context.Request.Headers.UserAgent.ToString();
+        var anonymous = new AuditContext(
+            ActorType.Anonymous,
+            ActorId: null,
+            ActorName: "Anonymous",
+            UserId: userId,
+            IpAddress: context.Connection.RemoteIpAddress?.ToString(),
+            UserAgent: userAgent.Length == 0 ? null : userAgent[..Math.Min(userAgent.Length, UserAgentLength)],
+            TraceId: Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier);
+
+        if (userId is null || EndpointAccessMiddleware.IsOtherTenantsSession(context.User, tenant)
+            || await members.GetAsync(context.RequestAborted) is not { } member)
+        {
+            return anonymous;
+        }
+
+        return anonymous with { ActorType = ActorType.StaffMember, ActorId = member.MembershipId, ActorName = member.DisplayName };
+    }
+}
+
+internal static class AuditContextApplicationBuilderExtensions
+{
+    public static IApplicationBuilder UseAuditContext(this IApplicationBuilder app) => app.UseMiddleware<AuditContextMiddleware>();
+}

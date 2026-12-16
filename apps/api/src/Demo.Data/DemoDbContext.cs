@@ -1,5 +1,6 @@
 using Demo.Data.Conventions;
 using Demo.Platform.Access;
+using Demo.Platform.Audit;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -37,6 +38,8 @@ public sealed class DemoDbContext(
     public DbSet<UserSession> UserSessions => Set<UserSession>();
 
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
+
+    public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 
     /// <summary>The scope's tenant, or <see langword="null"/> when none is set.</summary>
     internal Guid? ScopeTenantId => tenant.TenantId;
