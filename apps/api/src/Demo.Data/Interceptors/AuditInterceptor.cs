@@ -19,6 +19,8 @@ namespace Demo.Data.Interceptors;
 /// </summary>
 public sealed class AuditInterceptor(AuditContextHolder audit, TimeProvider timeProvider) : SaveChangesInterceptor
 {
+    private readonly List<AuditLogEntry> _pending = [];
+
     private static readonly HashSet<string> _bookkeeping =
     [
         nameof(ITenantOwned.TenantId),
@@ -26,6 +28,7 @@ public sealed class AuditInterceptor(AuditContextHolder audit, TimeProvider time
         nameof(IHasStandardColumns.CreatedBy),
         nameof(IHasStandardColumns.UpdatedAtUtc),
         nameof(IHasStandardColumns.UpdatedBy),
+        nameof(IHasStandardColumns.RowVersion),
     ];
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
@@ -41,6 +44,36 @@ public sealed class AuditInterceptor(AuditContextHolder audit, TimeProvider time
     {
         Capture(eventData.Context);
         return ValueTask.FromResult(result);
+    }
+
+    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
+    {
+        _pending.Clear();
+        return result;
+    }
+
+    public override ValueTask<int> SavedChangesAsync(
+        SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    {
+        _pending.Clear();
+        return ValueTask.FromResult(result);
+    }
+
+    /// <summary>A failed save leaves its rows tracked for a retry; its audit entries are taken back, so a retry writes them once.</summary>
+    public override void SaveChangesFailed(DbContextErrorEventData eventData) => Forget(eventData.Context);
+
+    public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Forget(eventData.Context);
+        return Task.CompletedTask;
+    }
+
+    public override void SaveChangesCanceled(DbContextEventData eventData) => Forget(eventData.Context);
+
+    public override Task SaveChangesCanceledAsync(DbContextEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Forget(eventData.Context);
+        return Task.CompletedTask;
     }
 
     internal static bool IsAudited(IEntityType entityType) =>
@@ -72,7 +105,7 @@ public sealed class AuditInterceptor(AuditContextHolder audit, TimeProvider time
                 continue;
             }
 
-            db.AuditLog.Add(new AuditLogEntry
+            var logEntry = new AuditLogEntry
             {
                 Id = SequentialIds.New(),
                 TenantId = (Guid?)entry.Property(nameof(ITenantOwned.TenantId)).CurrentValue,
@@ -89,28 +122,48 @@ public sealed class AuditInterceptor(AuditContextHolder audit, TimeProvider time
                 EntityType = entry.Metadata.ClrType.Name,
                 EntityKey = KeyOf(entry),
                 Changes = AuditChanges.ToJson(fields),
-            });
+            };
+            db.AuditLog.Add(logEntry);
+            _pending.Add(logEntry);
         }
     }
 
+    private void Forget(DbContext? context)
+    {
+        if (context is not null)
+        {
+            foreach (var logEntry in _pending)
+            {
+                context.Entry(logEntry).State = EntityState.Detached;
+            }
+        }
+
+        _pending.Clear();
+    }
+
+    /// <summary>
+    /// The fields to record. A changed row lists each modified field; one whose original value equals its new value was
+    /// updated without being loaded first (<c>Update</c>, <c>Attach</c>), so its before value is unknown, and it is still
+    /// recorded, so the write leaves a trace.
+    /// </summary>
     private static List<FieldChange> FieldsOf(EntityEntry entry) => entry.Properties
-        .Where(property => !property.Metadata.IsPrimaryKey()
-            && !property.Metadata.IsConcurrencyToken
-            && !_bookkeeping.Contains(property.Metadata.Name))
-        .Where(property => entry.State != EntityState.Modified
-            || (property.IsModified && !Equals(property.OriginalValue, property.CurrentValue)))
+        .Where(property => !property.Metadata.IsPrimaryKey() && !_bookkeeping.Contains(property.Metadata.Name))
+        .Where(property => entry.State != EntityState.Modified || property.IsModified)
         .Select(property => new FieldChange(
             property.Metadata.Name,
             entry.State == EntityState.Added ? null : property.OriginalValue,
             entry.State == EntityState.Deleted ? null : property.CurrentValue,
-            property.Metadata.PropertyInfo?.GetCustomAttribute<PersonalDataAttribute>() is not null))
+            property.Metadata.PropertyInfo?.GetCustomAttribute<PersonalDataAttribute>() is not null,
+            BeforeKnown: entry.State != EntityState.Modified
+                || !property.Metadata.GetValueComparer().Equals(property.OriginalValue, property.CurrentValue)))
         .ToList();
 
     private static string Verb(EntityEntry entry)
     {
         if (entry.State == EntityState.Modified
             && entry.Metadata.FindProperty(nameof(IArchivable.ArchivedAtUtc)) is not null
-            && entry.Property(nameof(IArchivable.ArchivedAtUtc)) is { IsModified: true } archived)
+            && entry.Property(nameof(IArchivable.ArchivedAtUtc)) is { IsModified: true } archived
+            && (archived.OriginalValue is null) != (archived.CurrentValue is null))
         {
             return archived.CurrentValue is null ? "restored" : "archived";
         }

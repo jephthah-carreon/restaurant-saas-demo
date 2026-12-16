@@ -9,7 +9,8 @@ namespace Demo.Api.Audit;
 
 /// <summary>
 /// Sets each request's audit context once, after authentication (D5.5 (8)): the signed-in staff member with their
-/// name at the time, or an anonymous caller, with the IP address, user agent and trace id.
+/// name at the time (as cached with their access, so a rename shows within 30 seconds), or an anonymous caller, with
+/// the IP address, user agent and trace id.
 /// </summary>
 internal sealed class AuditContextMiddleware(RequestDelegate next)
 {

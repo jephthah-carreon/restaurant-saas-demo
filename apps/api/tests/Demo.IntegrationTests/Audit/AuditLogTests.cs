@@ -182,6 +182,115 @@ public sealed class AuditLogTests(SqlServerFixture sql) : IAsyncLifetime
             .SingleAsync(TestContext.Current.CancellationToken))).ShouldBe("austin");
     }
 
+    [Fact]
+    public async Task A_row_updated_without_being_loaded_is_still_audited()
+    {
+        var storeId = await AddStoreAsync("tulsa");
+        await InTenantAsync(async db =>
+        {
+            var loaded = await db.Stores.AsNoTracking().SingleAsync(row => row.Id == storeId, TestContext.Current.CancellationToken);
+            loaded.Name = "Tulsa Downtown";
+            db.Stores.Update(loaded);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+
+        var entries = await EntriesAsync();
+        var entry = entries.Single(row => row.Action == "store.updated");
+        Field(entry, "Name").GetProperty("after").GetString().ShouldBe("Tulsa Downtown");
+        Field(entry, "Name").GetProperty("beforeUnknown").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Setting_a_field_to_the_value_it_has_writes_nothing()
+    {
+        var storeId = await AddStoreAsync("omaha");
+        await InTenantAsync(async db =>
+        {
+            (await db.Stores.SingleAsync(row => row.Id == storeId, TestContext.Current.CancellationToken)).Name = "omaha";
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+
+        (await EntriesAsync()).ShouldNotContain(row => row.Action == "store.updated");
+    }
+
+    [Fact]
+    public async Task Restoring_an_archived_row_is_named()
+    {
+        var storeId = await AddStoreAsync("reno");
+        await SetArchivedAsync(storeId, DateTime.UtcNow);
+        await SetArchivedAsync(storeId, null);
+
+        (await EntriesAsync()).Select(row => row.Action).ShouldBe(["store.created", "store.archived", "store.restored"]);
+    }
+
+    [Fact]
+    public async Task A_save_retried_after_a_failure_audits_the_row_once()
+    {
+        await AddStoreAsync("boise");
+        await InTenantAsync(async db =>
+        {
+            var store = new Store { Slug = "boise", Name = "Second", TimeZone = "America/Boise" };
+            db.Stores.Add(store);
+            await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
+            store.Slug = "boise-two";
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+
+        (await EntriesAsync()).Count(row => row.Action == "store.created").ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Signing_in_writes_no_audit_entry()
+    {
+        var email = SignInRows.NewEmail("signin");
+        var userId = await SignInRows.AddAccountAsync(sql, email, _password);
+        await SignInRows.AddOwnerAsync(sql, _tenant, userId);
+        var before = (await EntriesAsync()).Count;
+        using var browser = SignInRows.Browser(sql.Api, _host);
+
+        await SignInRows.SignedInAsync(browser, email, _password);
+
+        (await EntriesAsync()).Count.ShouldBe(before);
+    }
+
+    [Fact]
+    public async Task A_member_is_audited_as_staff_and_a_caller_without_a_session_as_anonymous()
+    {
+        var email = SignInRows.NewEmail("visitor");
+        var userId = await SignInRows.AddAccountAsync(sql, email, _password);
+        var membershipId = await SignInRows.AddOwnerAsync(sql, _tenant, userId);
+        using var home = SignInRows.Browser(sql.Api, _host);
+        using var signIn = await SignInRows.SignInAsync(home, email, _password);
+        using var stranger = SignInRows.Browser(sql.Api, _host);
+        var cookie = SignInRows.SessionCookie(signIn);
+
+        var member = await ProbeAsync(home, cookie);
+        var nobody = await ProbeAsync(stranger, cookie: null);
+
+        member.GetProperty("actorType").GetString().ShouldBe(nameof(ActorType.StaffMember));
+        member.GetProperty("actorId").GetGuid().ShouldBe(membershipId);
+        nobody.GetProperty("actorType").GetString().ShouldBe(nameof(ActorType.Anonymous));
+    }
+
+    private static async Task<JsonElement> ProbeAsync(HttpClient browser, string? cookie)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/backoffice/test/audit-context");
+        if (cookie is not null)
+        {
+            request.Headers.Add("Cookie", cookie);
+        }
+
+        using var response = await browser.SendAsync(request, TestContext.Current.CancellationToken);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+    }
+
+    private Task SetArchivedAsync(Guid storeId, DateTime? archivedAtUtc) => InTenantAsync(async db =>
+    {
+        var store = await db.Stores.IgnoreQueryFilters([QueryFilters.Archived]).SingleAsync(row => row.Id == storeId, TestContext.Current.CancellationToken);
+        store.ArchivedAtUtc = archivedAtUtc;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    });
+
     private static JsonElement Field(AuditLogEntry entry, string name) =>
         JsonDocument.Parse(entry.Changes!).RootElement.EnumerateArray().Single(field => field.GetProperty("field").GetString() == name);
 

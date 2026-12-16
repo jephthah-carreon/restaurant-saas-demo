@@ -3,6 +3,7 @@ using Demo.Data;
 using Demo.Platform.Access;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Demo.Api.Settings;
@@ -82,7 +83,7 @@ internal static class SecuritySettingsEndpoints
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception) when (IsConflict(exception))
         {
             return TypedResults.Problem(
                 statusCode: StatusCodes.Status409Conflict,
@@ -92,6 +93,10 @@ internal static class SecuritySettingsEndpoints
 
         return TypedResults.Ok(new SecuritySettingsResponse(settings.RequireStaffMfa, CanChange: true, ReadOnlyReason: null));
     }
+
+    /// <summary>Another save got there first: a changed row version, or the settings row added twice. Anything else is a fault.</summary>
+    private static bool IsConflict(DbUpdateException exception) =>
+        exception is DbUpdateConcurrencyException || exception.InnerException is SqlException { Number: 2601 or 2627 };
 
     private static async Task<bool> RequireStaffMfaAsync(DemoDbContext db, CancellationToken cancellationToken) =>
         await db.TenantSettings.Select(settings => settings.RequireStaffMfa).SingleOrDefaultAsync(cancellationToken);

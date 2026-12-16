@@ -48,7 +48,7 @@ public sealed class AuditContextHolder
     public IAuditContext? Current { get; private set; }
 
     /// <exception cref="InvalidOperationException">The scope's audit context is already set.</exception>
-    public void Use(IAuditContext context)
+    public void Use(AuditContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         if (Current is not null)

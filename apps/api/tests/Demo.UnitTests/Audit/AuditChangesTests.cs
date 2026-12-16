@@ -38,4 +38,15 @@ public sealed class AuditChangesTests
         field.GetProperty("before").ValueKind.ShouldBe(JsonValueKind.Null);
         field.GetProperty("after").GetString().ShouldBe("monday");
     }
+
+    [Fact]
+    public void A_field_written_without_loading_the_row_says_its_before_is_unknown()
+    {
+        var json = AuditChanges.ToJson([new FieldChange("Name", "Same", "Same", IsPersonal: false, BeforeKnown: false)]);
+
+        var field = JsonDocument.Parse(json).RootElement.EnumerateArray().Single();
+        field.GetProperty("after").GetString().ShouldBe("Same");
+        field.GetProperty("beforeUnknown").GetBoolean().ShouldBeTrue();
+        field.TryGetProperty("before", out _).ShouldBeFalse();
+    }
 }
