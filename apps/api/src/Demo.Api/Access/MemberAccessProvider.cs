@@ -1,6 +1,6 @@
-using Demo.Data;
 using Demo.Data.Access;
 using Demo.Platform.Access;
+using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
 
 namespace Demo.Api.Access;
@@ -12,8 +12,8 @@ public interface IMemberAccessProvider
     Task<MemberAccess?> GetAsync(CancellationToken cancellationToken);
 }
 
-internal sealed class MemberAccessProvider(IHttpContextAccessor http, UserManager<Demo.Platform.Identity.User> users, DemoDbContext db,
-    ILogger<MemberAccessProvider> logger)
+internal sealed class MemberAccessProvider(
+    IHttpContextAccessor http, UserManager<Demo.Platform.Identity.User> users, ITenantContext tenant, IMemberAccessCache cache)
     : IMemberAccessProvider
 {
     private Task<MemberAccess?>? _loaded;
@@ -28,7 +28,7 @@ internal sealed class MemberAccessProvider(IHttpContextAccessor http, UserManage
             return null;
         }
 
-        return await db.LoadMemberAccessAsync(userId, logger, cancellationToken);
+        return tenant.TenantId is { } tenantId ? await cache.GetAsync(tenantId, userId, cancellationToken) : null;
     }
 }
 
@@ -37,6 +37,7 @@ internal static class MemberAccessServiceCollectionExtensions
     public static IServiceCollection AddEndpointAccess(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
+        services.AddSingleton<IMemberAccessCache, MemberAccessCache>();
         services.AddScoped<IMemberAccessProvider, MemberAccessProvider>();
         return services;
     }

@@ -115,6 +115,47 @@
         }
       }
     },
+    "/api/backoffice/me": {
+      "get": {
+        "tags": [
+          "You"
+        ],
+        "summary": "Your permissions and stores in this restaurant",
+        "description": "Your effective permissions, your stores and a version that changes whenever either does. The API decides every request itself; use this to show or hide what you can do. It can lag a role change by up to 30 seconds.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -970,6 +1011,92 @@
         "additionalProperties": false
       },
       "JsonElement": { },
+      "MeResponse": {
+        "required": [
+          "membershipId",
+          "displayName",
+          "role",
+          "permissions",
+          "stores",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "description": "Your membership here; the audit log names you by it.",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Your name in this restaurant."
+          },
+          "role": {
+            "description": "Your role.",
+            "$ref": "#/components/schemas/MeRole"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Your effective permission keys, sorted."
+          },
+          "stores": {
+            "description": "The stores you work in.",
+            "$ref": "#/components/schemas/MeStores"
+          },
+          "version": {
+            "type": "string",
+            "description": "Changes whenever your role, permissions or stores change."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What you may do in this restaurant."
+      },
+      "MeRole": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The role's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The role's name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Your role."
+      },
+      "MeStores": {
+        "required": [
+          "allStores",
+          "storeIds"
+        ],
+        "type": "object",
+        "properties": {
+          "allStores": {
+            "type": "boolean",
+            "description": "Whether you work in every store, including ones added later."
+          },
+          "storeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Your stores, when you don't work in all of them."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The stores you work in."
+      },
       "MfaMethod": {
         "enum": [
           "authenticator",
@@ -1312,6 +1439,9 @@
   "tags": [
     {
       "name": "Settings"
+    },
+    {
+      "name": "You"
     },
     {
       "name": "Auth"

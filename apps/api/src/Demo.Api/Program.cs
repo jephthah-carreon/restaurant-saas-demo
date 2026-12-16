@@ -50,6 +50,7 @@ var routeGroups = ApiRouteGroups.Map(app);
 AuthEndpoints.Map(routeGroups.Auth);
 MfaEndpoints.Map(routeGroups.Auth);
 SecuritySettingsEndpoints.Map(routeGroups.Backoffice);
+MeEndpoints.Map(routeGroups.Backoffice);
 
 app.Run();
 
