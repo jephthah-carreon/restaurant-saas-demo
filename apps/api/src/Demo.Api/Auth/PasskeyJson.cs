@@ -1,5 +1,6 @@
 using System.Buffers.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Identity;
 
@@ -52,7 +53,9 @@ internal static class PasskeyJson
         try
         {
             var result = await signIn.PerformPasskeyAssertionAsync(credential.GetRawText());
-            return result.Succeeded && usedChallenges.TryUse(ChallengeOf(credential)) ? new Asserted(result.User, result.Passkey) : null;
+            return result.Succeeded && ChallengeOf(credential) is { } challenge && usedChallenges.TryUse(challenge)
+                ? new Asserted(result.User, result.Passkey)
+                : null;
         }
         catch (InvalidOperationException)
         {
@@ -61,13 +64,30 @@ internal static class PasskeyJson
         }
     }
 
-    /// <summary>The challenge in a checked credential's client data.</summary>
-    private static string ChallengeOf(JsonElement credential)
+    /// <summary>
+    /// The challenge in a checked credential's client data, read as Identity reads it (names in any case, the last of
+    /// duplicates), so a decoy property can't stand in for the signed one; null when it can't be read.
+    /// </summary>
+    private static string? ChallengeOf(JsonElement credential)
     {
-        var clientData = Base64Url.DecodeFromChars(credential.GetProperty("response").GetProperty("clientDataJSON").GetString());
-        using var document = JsonDocument.Parse(clientData);
-        return document.RootElement.GetProperty("challenge").GetString()!;
+        try
+        {
+            var response = credential.Deserialize<CredentialJson>(_identityReading)?.Response?.ClientDataJson;
+            return response is null ? null : JsonSerializer.Deserialize<ClientDataJson>(Base64Url.DecodeFromChars(response), _identityReading)?.Challenge;
+        }
+        catch (Exception exception) when (exception is JsonException or FormatException)
+        {
+            return null;
+        }
     }
+
+    private static readonly JsonSerializerOptions _identityReading = new(JsonSerializerDefaults.Web);
+
+    private sealed record CredentialJson(ResponseJson? Response);
+
+    private sealed record ResponseJson([property: JsonPropertyName("clientDataJSON")] string? ClientDataJson);
+
+    private sealed record ClientDataJson(string? Challenge);
 
     public sealed record Attested(UserPasskeyInfo Passkey, PasskeyUserEntity UserEntity);
 
