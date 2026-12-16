@@ -1,5 +1,7 @@
 using System.Net;
+using Demo.Api.Auth;
 using Demo.IntegrationTests.Sql;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +51,33 @@ public sealed class LockoutTests(SqlServerFixture sql) : IAsyncLifetime
         using var right = await SignInRows.SignInAsync(browser, _email, _password);
         right.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await SignInRows.SessionRowsAsync(sql)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_sign_in_for_an_unknown_email_waits_for_its_turn_like_a_known_one()
+    {
+        using var browser = SignInRows.Browser(_api, _host);
+        var unknown = SignInRows.NewEmail("nobody");
+        var attemptLock = _api.Services.GetRequiredService<SignInAttemptLock>();
+        var key = SignInAttemptLock.ForEmail(_api.Services.GetRequiredService<ILookupNormalizer>().NormalizeEmail(unknown));
+
+        using (await SignInRows.SignInAsync(browser, SignInRows.NewEmail("warm-up"), "Wrong-password-1!"))
+        {
+        }
+
+        Task<HttpResponseMessage> pending;
+        using (await attemptLock.AcquireAsync(key, TestContext.Current.CancellationToken))
+        {
+            pending = SignInRows.SignInAsync(browser, unknown, "Wrong-password-1!");
+            using var other = SignInRows.Browser(_api, _host);
+            using var otherEmail = await SignInRows.SignInAsync(other, SignInRows.NewEmail("other"), "Wrong-password-1!")
+                .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            otherEmail.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            pending.IsCompleted.ShouldBeFalse();
+        }
+
+        using var response = await pending;
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]

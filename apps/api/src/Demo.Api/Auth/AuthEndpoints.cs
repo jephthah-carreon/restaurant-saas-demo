@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Json;
 using Demo.Api.Security;
-using Demo.Data;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Antiforgery;
@@ -70,7 +69,6 @@ internal static class AuthEndpoints
         UnknownAccountPassword unknownAccount,
         FailedAttempts failedAttempts,
         SignInAttemptLock attemptLock,
-        DemoDbContext db,
         MfaAccount mfa,
         IOptions<IdentityOptions> identityOptions,
         ITenantContext tenant,
@@ -78,12 +76,8 @@ internal static class AuthEndpoints
         CancellationToken cancellationToken)
     {
         var users = signIn.UserManager;
+        using var turn = await attemptLock.AcquireAsync(SignInAttemptLock.ForEmail(users.NormalizeEmail(request.Email)), cancellationToken);
         var user = await users.FindByEmailAsync(request.Email);
-        using var turn = user is null ? null : await attemptLock.AcquireAsync(user.Id, cancellationToken);
-        if (user is not null)
-        {
-            await db.Entry(user).ReloadAsync(cancellationToken);
-        }
 
         // These are refused without checking the password; checking a throwaway one and counting a failure for no account
         // keep their timing like a wrong password's.
@@ -135,7 +129,7 @@ internal static class AuthEndpoints
         var users = signIn.UserManager;
         var pending = (await context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme)).Principal;
         using var turn = Guid.TryParse(pending?.FindFirstValue(ClaimTypes.Name), out var pendingUserId)
-            ? await attemptLock.AcquireAsync(pendingUserId, cancellationToken)
+            ? await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(pendingUserId), cancellationToken)
             : null;
         if (pending is null
             || !Guid.TryParse(pending.FindFirstValue(TenantClaimTypes.TenantId), out var pendingTenant)

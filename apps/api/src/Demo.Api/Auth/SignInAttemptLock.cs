@@ -2,22 +2,30 @@ namespace Demo.Api.Auth;
 
 /// <summary>
 /// Runs one sign-in attempt at a time per account, so each attempt reads the lockout state the previous one left and a
-/// burst gets no more guesses checked than attempts made one by one. In memory: the API runs as one instance (D11.1).
+/// burst gets no more guesses checked than attempts made one by one. The password step takes its turn by email whether
+/// or not an account has it, so queueing doesn't tell which emails have accounts. In memory: the API runs as one
+/// instance (D11.1).
 /// </summary>
 internal sealed class SignInAttemptLock
 {
-    private readonly Dictionary<Guid, Entry> _entries = [];
+    private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
 
-    /// <summary>Waits for the account's turn; disposing the result lets the next attempt in.</summary>
-    public async Task<IDisposable> AcquireAsync(Guid userId, CancellationToken cancellationToken)
+    /// <summary>The turn for a password attempt, by Identity's normalised email.</summary>
+    public static string ForEmail(string normalizedEmail) => "email:" + normalizedEmail;
+
+    /// <summary>The turn for a second-factor attempt, by account.</summary>
+    public static string ForUser(Guid userId) => "user:" + userId.ToString("N");
+
+    /// <summary>Waits for the key's turn; disposing the result lets the next attempt in.</summary>
+    public async Task<IDisposable> AcquireAsync(string key, CancellationToken cancellationToken)
     {
         Entry entry;
         lock (_entries)
         {
-            if (!_entries.TryGetValue(userId, out entry!))
+            if (!_entries.TryGetValue(key, out entry!))
             {
                 entry = new Entry();
-                _entries[userId] = entry;
+                _entries[key] = entry;
             }
 
             entry.Users++;
@@ -29,20 +37,20 @@ internal sealed class SignInAttemptLock
         }
         catch
         {
-            Leave(userId, entry);
+            Leave(key, entry);
             throw;
         }
 
-        return new Turn(this, userId, entry);
+        return new Turn(this, key, entry);
     }
 
-    private void Leave(Guid userId, Entry entry)
+    private void Leave(string key, Entry entry)
     {
         lock (_entries)
         {
             if (--entry.Users == 0)
             {
-                _entries.Remove(userId);
+                _entries.Remove(key);
                 entry.Gate.Dispose();
             }
         }
@@ -55,7 +63,7 @@ internal sealed class SignInAttemptLock
         public int Users { get; set; }
     }
 
-    private sealed class Turn(SignInAttemptLock owner, Guid userId, Entry entry) : IDisposable
+    private sealed class Turn(SignInAttemptLock owner, string key, Entry entry) : IDisposable
     {
         private bool _disposed;
 
@@ -68,7 +76,7 @@ internal sealed class SignInAttemptLock
 
             _disposed = true;
             entry.Gate.Release();
-            owner.Leave(userId, entry);
+            owner.Leave(key, entry);
         }
     }
 }
