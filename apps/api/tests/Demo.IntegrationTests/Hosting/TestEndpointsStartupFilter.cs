@@ -3,6 +3,8 @@ using System.Security.Claims;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 
 namespace Demo.IntegrationTests.Hosting;
 
@@ -17,10 +19,23 @@ internal sealed class TestEndpointsStartupFilter : IStartupFilter
     /// <summary>Signs the request in: a tenant id gives the session that tenant's claim; any other value, no tenant claim.</summary>
     public const string SignedInTenantHeader = "X-Test-Signed-In-Tenant";
 
+    /// <summary>On every response: the route pattern of the endpoint that handled the request; absent when none matched.</summary>
+    public const string MatchedRouteHeader = "X-Test-Matched-Route";
+
     public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
     {
         app.Use((context, nextMiddleware) =>
         {
+            context.Response.OnStarting(() =>
+            {
+                if (context.GetEndpoint() is RouteEndpoint { RoutePattern.RawText: { } route })
+                {
+                    context.Response.Headers[MatchedRouteHeader] = route;
+                }
+
+                return Task.CompletedTask;
+            });
+
             if (IPAddress.TryParse(context.Request.Headers[RemoteIpHeader], out var address))
             {
                 context.Connection.RemoteIpAddress = address;
