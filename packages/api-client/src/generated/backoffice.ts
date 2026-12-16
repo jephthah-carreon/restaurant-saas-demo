@@ -12,7 +12,7 @@ export interface paths {
         put?: never;
         /**
          * Invite someone to join this restaurant
-         * @description Adds the member and emails them a link, valid for 7 days and usable once, from this host. The role and stores must be within yours. A shared demo restaurant's mail stays in the app.
+         * @description Adds the member and emails them a link, valid for 7 days and usable once, from this host. The role and stores must be within yours. A shared demo restaurant can't invite.
          */
         post: {
             parameters: {
@@ -1401,7 +1401,7 @@ export interface paths {
         put?: never;
         /**
          * Email a password-reset link
-         * @description Always 202, whether or not the email has an account in this restaurant; when it has, a link valid for 30 minutes is emailed. A demo persona's mail stays in the app.
+         * @description Always 202, whether or not the email has an account in this restaurant; when it has, a link valid for 30 minutes is emailed, at most once in 5 minutes. Demo personas can't be reset.
          */
         post: {
             parameters: {
@@ -1482,6 +1482,15 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1552,11 +1561,12 @@ export interface components {
          *     - `invite.wrong_account` (403): Invite is for another account
          *     - `invite.already_member` (409): Already a member
          *     - `invite.pending` (409): Invite already sent
+         *     - `invite.shared_tenant` (409): Shared demo restaurant
          *     - `permission.grant_refused` (403): Can't give that access
          *     - `password.reset_invalid` (400): Reset link not valid
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;

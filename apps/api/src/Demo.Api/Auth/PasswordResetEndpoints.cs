@@ -25,7 +25,7 @@ internal static class PasswordResetEndpoints
             .AllowAnonymousAccess()
             .WithSummary("Email a password-reset link")
             .WithDescription("Always 202, whether or not the email has an account in this restaurant; when it has, a link valid for "
-                + "30 minutes is emailed. A demo persona's mail stays in the app.")
+                + "30 minutes is emailed, at most once in 5 minutes. Demo personas can't be reset.")
             .ProducesValidationProblem();
         reset.MapPost("/confirm", ConfirmAsync)
             .AllowAnonymousAccess()
@@ -33,7 +33,8 @@ internal static class PasswordResetEndpoints
             .WithDescription("Works once, within 30 minutes, on the host the link came from. Signs out every session of the account; "
                 + "sign in again afterwards, with MFA if the account has it.")
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status400BadRequest);
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static async Task<Accepted> RequestAsync(
@@ -41,16 +42,21 @@ internal static class PasswordResetEndpoints
         DemoDbContext db,
         UserManager<User> users,
         SessionStore sessions,
+        PasswordResets resets,
         IEmailOutbox emails,
         ITenantContext tenant,
         TimeProvider timeProvider,
         HttpContext context,
         CancellationToken cancellationToken)
     {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         var user = await users.FindByEmailAsync(request.Email);
-        if (user?.Email is not null && await sessions.FindMembershipAsync(user.Id, cancellationToken) is not null)
+        // Demo personas are shared, so nobody resets them (as with MFA). A link sent in the last few minutes isn't sent
+        // again, so repeated requests can't use up the day's mail (D19.2 (5)).
+        if (user?.Email is not null && !user.IsDemoPersona
+            && await sessions.FindMembershipAsync(user.Id, cancellationToken) is not null
+            && !await resets.SentSinceAsync(user.Id, now - PasswordResets.Cooldown, cancellationToken))
         {
-            var now = timeProvider.GetUtcNow().UtcDateTime;
             var (token, hash) = AccountTokens.New();
             db.PasswordResets.Add(new PasswordReset
             {
@@ -61,13 +67,12 @@ internal static class PasswordResetEndpoints
                 CreatedAtUtc = now,
                 ExpiresAtUtc = now + AccountTokens.PasswordResetLifetime,
             });
-            var link = $"https://{context.Request.Host}/reset-password#token={token}";
             emails.Enqueue(new EmailMessage(
                 user.Email,
                 "Reset your password",
-                $"Someone asked to reset the password for this email.\n\nSet a new one within 30 minutes: {link}\n\n"
-                    + "If it wasn't you, ignore this email; your password stays the same.",
-                Demo: user.IsDemoPersona));
+                "Someone asked to reset the password for this email.\n\n"
+                    + $"Set a new one within 30 minutes: {AccountLinks.For(context, "reset-password", token)}\n\n"
+                    + "If it wasn't you, ignore this email; your password stays the same."));
             await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -93,30 +98,32 @@ internal static class PasswordResetEndpoints
             return ResetInvalid();
         }
 
-        var failures = new List<string>();
-        foreach (var validator in users.PasswordValidators)
-        {
-            var result = await validator.ValidateAsync(users, user, request.NewPassword);
-            failures.AddRange(result.Errors.Select(error => error.Description));
-        }
-
+        var failures = await InviteEndpoints.PasswordFailuresAsync(users, user, request.NewPassword);
         if (failures.Count > 0)
         {
             return ApiProblems.Validation(nameof(request.NewPassword), failures);
         }
 
-        // Claimed first, in its own statement, so two requests with one link can't both reset.
+        // The claim, the new password and the ended links and sessions are saved together, so a failure leaves the link
+        // usable and the password as it was.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (!await resets.ClaimAsync(reset.Id, now, cancellationToken))
         {
             return ResetInvalid();
         }
 
+        await db.Entry(user).ReloadAsync(cancellationToken);
         user.PasswordHash = users.PasswordHasher.HashPassword(user, request.NewPassword);
         user.LockoutEnd = null;
         user.AccessFailedCount = 0;
-        await users.UpdateSecurityStampAsync(user);
+        if (!(await users.UpdateSecurityStampAsync(user)).Succeeded)
+        {
+            return ApiProblems.For(ErrorCatalogue.Conflict, "The account changed at the same moment. Try the link again.");
+        }
+
         await resets.ForgetOthersAsync(user.Id, now, cancellationToken);
         await sessions.RevokeOthersAsync(Guid.Empty, user.Id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }
 
@@ -127,6 +134,12 @@ internal static class PasswordResetEndpoints
 /// <summary>Marks reset links used. The system writes these rows, so they aren't audited.</summary>
 internal sealed class PasswordResets(DemoDbContext db)
 {
+    public static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(5);
+
+    /// <summary>Whether the account was sent a link in this restaurant that is still unused and newer than <paramref name="sinceUtc"/>.</summary>
+    public Task<bool> SentSinceAsync(Guid userId, DateTime sinceUtc, CancellationToken cancellationToken) =>
+        db.PasswordResets.AnyAsync(reset => reset.UserId == userId && reset.UsedAtUtc == null && reset.CreatedAtUtc > sinceUtc, cancellationToken);
+
     /// <summary>Marks the link used; <see langword="false"/> when another request used it first.</summary>
     public async Task<bool> ClaimAsync(Guid resetId, DateTime nowUtc, CancellationToken cancellationToken) =>
         await db.PasswordResets

@@ -138,13 +138,80 @@ public sealed class PasswordResetTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_demo_personas_reset_mail_stays_in_the_app()
+    public async Task A_demo_persona_cant_be_reset()
     {
         await SignInRows.MakeDemoPersonaAsync(sql, _userId);
 
-        await RequestAsync(SignInRows.Browser(_api, _host), _email);
+        using var requested = await RequestAsync(SignInRows.Browser(_api, _host), _email);
 
-        (await InviteRows.QueuedEmailAsync(sql, _email)).Demo.ShouldBeTrue();
+        requested.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await InviteRows.QueuedEmailCountAsync(sql)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_second_request_within_five_minutes_sends_no_second_link()
+    {
+        using var browser = SignInRows.Browser(_api, _host);
+        await RequestAsync(browser, _email);
+        _time.Advance(TimeSpan.FromMinutes(4));
+
+        (await RequestAsync(browser, _email)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await InviteRows.QueuedEmailCountAsync(sql)).ShouldBe(1);
+
+        _time.Advance(TimeSpan.FromMinutes(2));
+        await RequestAsync(browser, _email);
+        (await InviteRows.QueuedEmailCountAsync(sql)).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_reset_ends_the_other_open_link_and_clears_lockout()
+    {
+        using var browser = SignInRows.Browser(_api, _host);
+        await RequestAsync(browser, _email);
+        _time.Advance(TimeSpan.FromMinutes(6));
+        await RequestAsync(browser, _email);
+        var tokens = await InviteRows.QueuedTokensAsync(sql, _email);
+        await SignInRows.LockOutAsync(sql, _userId);
+        var newPassword = SignInRows.NewPassword();
+
+        (await ConfirmAsync(browser, tokens[1], newPassword)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        await InviteTests.ShouldBeProblemAsync(
+            await ConfirmAsync(browser, tokens[0], SignInRows.NewPassword()), HttpStatusCode.BadRequest, "password.reset_invalid");
+        (await SignInRows.LockoutAsync(sql, _userId)).ShouldBe((null, 0));
+        await SignInRows.SignedInAsync(browser, _email, newPassword);
+    }
+
+    [Fact]
+    public async Task Two_confirms_with_one_link_set_only_one_password()
+    {
+        using var browser = SignInRows.Browser(_api, _host);
+        await RequestAsync(browser, _email);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, _email)).Body);
+        using var other = SignInRows.Browser(_api, _host);
+        await other.GetAsync("/api/auth/csrf-token", TestContext.Current.CancellationToken);
+        var passwords = new[] { SignInRows.NewPassword(), SignInRows.NewPassword() };
+
+        var answers = await Task.WhenAll(ConfirmAsync(browser, token, passwords[0]), ConfirmAsync(other, token, passwords[1]));
+
+        answers.Count(answer => answer.StatusCode == HttpStatusCode.NoContent).ShouldBe(1);
+        var winner = passwords[Array.FindIndex(answers, answer => answer.StatusCode == HttpStatusCode.NoContent)];
+        await SignInRows.SignedInAsync(SignInRows.Browser(_api, _host), _email, winner);
+    }
+
+    [Fact]
+    public async Task A_session_on_another_restaurant_ends_at_its_next_stamp_check()
+    {
+        using var elsewhere = SignInRows.Browser(_api, _otherHost);
+        await SignInRows.SignedInAsync(elsewhere, _email, _password);
+        using var browser = SignInRows.Browser(_api, _host);
+        await RequestAsync(browser, _email);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, _email)).Body);
+        (await ConfirmAsync(browser, token, SignInRows.NewPassword())).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        _time.Advance(TimeSpan.FromMinutes(6));
+
+        (await SignInRows.ListSessionsAsync(elsewhere)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     private static Task<HttpResponseMessage> RequestAsync(HttpClient browser, string email) =>

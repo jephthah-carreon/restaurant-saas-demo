@@ -9,6 +9,7 @@ using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Demo.Api.Auth;
@@ -19,6 +20,8 @@ namespace Demo.Api.Auth;
 /// </summary>
 internal static class InviteEndpoints
 {
+    private const string OpenInviteIndex = "IX_Invite_Open";
+
     public static void MapBackoffice(RouteGroupBuilder backoffice)
     {
         backoffice.MapPost("/staff/invites", InviteAsync)
@@ -26,7 +29,7 @@ internal static class InviteEndpoints
             .RequirePermission(Permissions.Staff.Write)
             .WithSummary("Invite someone to join this restaurant")
             .WithDescription("Adds the member and emails them a link, valid for 7 days and usable once, from this host. The role and "
-                + "stores must be within yours. A shared demo restaurant's mail stays in the app.")
+                + "stores must be within yours. A shared demo restaurant can't invite.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -69,19 +72,23 @@ internal static class InviteEndpoints
     {
         var access = await members.GetAsync(cancellationToken)
             ?? throw new InvalidOperationException("A staff.write endpoint ran without a member.");
+        if (await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.IsSeeded).SingleAsync(cancellationToken))
+        {
+            return ApiProblems.For(ErrorCatalogue.InviteSharedTenant, "This is a shared demo restaurant, so it can't invite people.");
+        }
+
         var normalizedEmail = users.NormalizeEmail(request.Email);
         var now = timeProvider.GetUtcNow().UtcDateTime;
-
         if (await users.FindByEmailAsync(request.Email) is { } existing
             && await db.Memberships.IncludeArchived().AnyAsync(membership => membership.UserId == existing.Id, cancellationToken))
         {
             return ApiProblems.For(ErrorCatalogue.InviteAlreadyMember, "That email already belongs to a member here.");
         }
 
-        if (await db.Invites.AnyAsync(
-            invite => invite.NormalizedEmail == normalizedEmail && invite.AcceptedAtUtc == null && invite.RevokedAtUtc == null
-                && invite.ExpiresAtUtc > now,
-            cancellationToken))
+        var unaccepted = await db.Invites
+            .Where(invite => invite.NormalizedEmail == normalizedEmail && invite.AcceptedAtUtc == null && invite.RevokedAtUtc == null)
+            .ToListAsync(cancellationToken);
+        if (unaccepted.Any(invite => invite.ExpiresAtUtc > now))
         {
             return ApiProblems.For(ErrorCatalogue.InvitePending, "That email already has an open invite here.");
         }
@@ -112,6 +119,10 @@ internal static class InviteEndpoints
                     [new("missing", check.Missing)]);
         }
 
+        // An expired invite gives way to the new one: it and the member it made are ended first, so the person has one
+        // record and the open-invite index never sees two.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await RevokeAsync(db, unaccepted, now, cancellationToken);
         db.Memberships.Add(new Membership
         {
             Id = membershipId,
@@ -131,15 +142,23 @@ internal static class InviteEndpoints
             ExpiresAtUtc = now + AccountTokens.InviteLifetime,
         };
         db.Invites.Add(invite);
-        var link = $"https://{context.Request.Host}/accept-invite#token={token}";
         emails.Enqueue(new EmailMessage(
             request.Email,
             $"{access.DisplayName} invited you to join their team",
-            $"You've been invited to join as {request.DisplayName}.\n\nAccept within 7 days: {link}\n\nIf you weren't expecting this, ignore this email.",
-            Demo: await IsSharedDemoAsync(db, tenant, cancellationToken)));
-        await db.SaveChangesAsync(cancellationToken);
+            $"You've been invited to join as {request.DisplayName}.\n\nAccept within 7 days: {AccountLinks.For(context, "accept-invite", token)}"
+                + "\n\nIf you weren't expecting this, ignore this email."));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 } sql
+            && sql.Message.Contains(OpenInviteIndex, StringComparison.Ordinal))
+        {
+            return ApiProblems.For(ErrorCatalogue.InvitePending, "That email already has an open invite here.");
+        }
 
-        return TypedResults.Created((string?)null, new InviteResponse(invite.Id, membershipId, new DateTimeOffset(invite.ExpiresAtUtc, TimeSpan.Zero)));
+        return TypedResults.Created((string?)null, new InviteResponse(invite.Id, membershipId, AsInstant(invite.ExpiresAtUtc)));
     }
 
     private static async Task<Results<Ok<InviteLookupResponse>, ProblemHttpResult>> LookupAsync(
@@ -149,15 +168,13 @@ internal static class InviteEndpoints
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
-        if (await OpenInviteAsync(db, request.Token, timeProvider, cancellationToken) is not { } invite)
+        if (await OpenInviteAsync(db, request.Token, timeProvider, cancellationToken) is not { } open)
         {
             return InviteInvalid();
         }
 
-        var displayName = await db.Memberships.Where(membership => membership.Id == invite.MembershipId)
-            .Select(membership => membership.DisplayName).SingleAsync(cancellationToken);
         return TypedResults.Ok(new InviteLookupResponse(
-            invite.Email, displayName, new DateTimeOffset(invite.ExpiresAtUtc, TimeSpan.Zero), await users.FindByEmailAsync(invite.Email) is not null));
+            open.Invite.Email, open.Member.DisplayName, AsInstant(open.Invite.ExpiresAtUtc), await users.FindByEmailAsync(open.Invite.Email) is not null));
     }
 
     private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> AcceptAsync(
@@ -166,61 +183,73 @@ internal static class InviteEndpoints
         UserManager<User> users,
         FailedAttempts failedAttempts,
         UnknownAccountPassword unknownAccount,
+        SignInAttemptLock attemptLock,
         TimeProvider timeProvider,
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        if (await OpenInviteAsync(db, request.Token, timeProvider, cancellationToken) is not { } invite)
+        if (await OpenInviteAsync(db, request.Token, timeProvider, cancellationToken) is not { } open)
         {
             return InviteInvalid();
         }
 
+        var invite = open.Invite;
         if (context.User.Identity?.IsAuthenticated == true
-            && !string.Equals(users.NormalizeEmail(context.User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
-                ?? await EmailOfAsync(users, context.User)), invite.NormalizedEmail, StringComparison.Ordinal))
+            && (await users.GetUserAsync(context.User))?.NormalizedEmail != invite.NormalizedEmail)
         {
             return ApiProblems.For(ErrorCatalogue.InviteWrongAccount, "This invite is for another email. Sign out, then open the link again.");
         }
 
+        // Accepting with an existing account checks its password, so it takes the same turns as sign-in (D7.3 (5)).
+        using var emailTurn = await attemptLock.AcquireAsync(SignInAttemptLock.ForEmail(invite.NormalizedEmail), cancellationToken);
         var user = await users.FindByEmailAsync(invite.Email);
-        if (user is null)
+        var isNew = user is null;
+        using var accountTurn = user is null ? null : await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(user.Id), cancellationToken);
+        if (user is not null)
         {
-            user = new User { Id = SequentialIds.New(), UserName = invite.Email, Email = invite.Email, EmailConfirmed = true };
-            var created = await users.CreateAsync(user, request.Password);
-            if (!created.Succeeded)
+            await db.Entry(user).ReloadAsync(cancellationToken);
+            if (user.PasswordHash is null || await users.IsLockedOutAsync(user) || !await users.CheckPasswordAsync(user, request.Password))
             {
-                return ApiProblems.Validation(nameof(request.Password), created.Errors.Select(error => error.Description));
+                if (user.PasswordHash is null)
+                {
+                    unknownAccount.Check(request.Password);
+                }
+
+                await failedAttempts.CountAsync(user.Id, cancellationToken);
+                return ApiProblems.For(ErrorCatalogue.SignInFailed, "That isn't the password for this email's account.");
+            }
+
+            if (await db.Memberships.IncludeArchived().AnyAsync(membership => membership.UserId == user.Id, cancellationToken))
+            {
+                return ApiProblems.For(ErrorCatalogue.InviteAlreadyMember, "This account is already a member here.");
             }
         }
-        else if (user.PasswordHash is null || await users.IsLockedOutAsync(user) || !await users.CheckPasswordAsync(user, request.Password))
+        else
         {
-            if (user.PasswordHash is null)
+            user = new User { Id = SequentialIds.New(), UserName = invite.Email, Email = invite.Email };
+            var weak = await PasswordFailuresAsync(users, user, request.Password);
+            if (weak.Count > 0)
             {
-                unknownAccount.Check(request.Password);
+                return ApiProblems.Validation(nameof(request.Password), weak);
             }
-
-            await failedAttempts.CountAsync(user.Id, cancellationToken);
-            return ApiProblems.For(ErrorCatalogue.SignInFailed, "That isn't the password for this email's account.");
         }
 
-        if (await db.Memberships.IncludeArchived().AnyAsync(membership => membership.UserId == user.Id, cancellationToken))
-        {
-            return ApiProblems.For(ErrorCatalogue.InviteAlreadyMember, "This account is already a member here.");
-        }
-
-        var membership = await db.Memberships.SingleAsync(row => row.Id == invite.MembershipId, cancellationToken);
-        membership.UserId = user.Id;
-        invite.AcceptedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
-        if (!user.EmailConfirmed)
-        {
-            user.EmailConfirmed = true;
-        }
-
+        // The account, its link to the member and the used invite are saved together, or not at all.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            if (isNew && !(await users.CreateAsync(user, request.Password)).Succeeded)
+            {
+                return InviteInvalid();
+            }
+
+            user.EmailConfirmed = true;
+            open.Member.UserId = user.Id;
+            invite.AcceptedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateException)
         {
             return InviteInvalid();
         }
@@ -228,19 +257,62 @@ internal static class InviteEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<string?> EmailOfAsync(UserManager<User> users, System.Security.Claims.ClaimsPrincipal principal) =>
-        await users.GetUserAsync(principal) is { } user ? user.Email : null;
+    /// <summary>The password rules' failures for a new password.</summary>
+    internal static async Task<List<string>> PasswordFailuresAsync(UserManager<User> users, User user, string password)
+    {
+        var failures = new List<string>();
+        foreach (var validator in users.PasswordValidators)
+        {
+            var result = await validator.ValidateAsync(users, user, password);
+            failures.AddRange(result.Errors.Select(error => error.Description));
+        }
 
-    private static async Task<Invite?> OpenInviteAsync(DemoDbContext db, string token, TimeProvider timeProvider, CancellationToken cancellationToken)
+        return failures;
+    }
+
+    private static async Task RevokeAsync(DemoDbContext db, List<Invite> invites, DateTime now, CancellationToken cancellationToken)
+    {
+        if (invites.Count == 0)
+        {
+            return;
+        }
+
+        var memberIds = invites.Select(invite => invite.MembershipId).ToList();
+        foreach (var member in await db.Memberships
+            .Where(membership => memberIds.Contains(membership.Id) && membership.UserId == null)
+            .ToListAsync(cancellationToken))
+        {
+            member.ArchivedAtUtc = now;
+        }
+
+        foreach (var invite in invites)
+        {
+            invite.RevokedAtUtc = now;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The invite with this token and its member, when it can still be accepted: not used, revoked or expired, and its
+    /// member not removed.
+    /// </summary>
+    private static async Task<(Invite Invite, Membership Member)?> OpenInviteAsync(
+        DemoDbContext db, string token, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         var hash = AccountTokens.Hash(token);
         var invite = await db.Invites.SingleOrDefaultAsync(invite => invite.TokenHash == hash, cancellationToken);
-        return invite is not null && invite.IsOpen(timeProvider.GetUtcNow().UtcDateTime) ? invite : null;
+        if (invite is null || !invite.IsOpen(timeProvider.GetUtcNow().UtcDateTime))
+        {
+            return null;
+        }
+
+        var member = await db.Memberships.SingleOrDefaultAsync(
+            membership => membership.Id == invite.MembershipId && membership.UserId == null, cancellationToken);
+        return member is null ? null : (invite, member);
     }
 
-    /// <summary>A shared demo restaurant's mail stays in the app (D7.4 (6)).</summary>
-    private static Task<bool> IsSharedDemoAsync(DemoDbContext db, ITenantContext tenant, CancellationToken cancellationToken) =>
-        db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.IsSeeded).SingleAsync(cancellationToken);
+    private static DateTimeOffset AsInstant(DateTime utc) => new(utc, TimeSpan.Zero);
 
     private static ProblemHttpResult InviteInvalid() =>
         ApiProblems.For(ErrorCatalogue.InviteInvalid, "This invite link can't be used. Ask for a new invite.");

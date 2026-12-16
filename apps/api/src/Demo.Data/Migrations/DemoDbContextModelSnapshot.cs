@@ -84,7 +84,10 @@ namespace Demo.Data.Migrations
 
                     b.HasIndex("TenantId", "MembershipId");
 
-                    b.HasIndex("TenantId", "NormalizedEmail");
+                    b.HasIndex("TenantId", "NormalizedEmail")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Invite_Open")
+                        .HasFilter("[AcceptedAtUtc] IS NULL AND [RevokedAtUtc] IS NULL");
 
                     b.HasIndex("TenantId", "TokenHash")
                         .IsUnique();

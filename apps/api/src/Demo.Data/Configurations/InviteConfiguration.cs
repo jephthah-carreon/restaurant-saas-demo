@@ -15,7 +15,11 @@ internal sealed class InviteConfiguration : IEntityTypeConfiguration<Invite>
         builder.Property(invite => invite.TokenHash).HasMaxLength(32).IsFixedLength();
 
         builder.HasIndex(invite => new { invite.TenantId, invite.TokenHash }).IsUnique();
-        builder.HasIndex(invite => new { invite.TenantId, invite.NormalizedEmail });
+        // One open invite per email; a new one revokes an expired one first.
+        builder.HasIndex(invite => new { invite.TenantId, invite.NormalizedEmail })
+            .IsUnique()
+            .HasFilter("[AcceptedAtUtc] IS NULL AND [RevokedAtUtc] IS NULL")
+            .HasDatabaseName("IX_Invite_Open");
         builder.HasIndex(invite => new { invite.TenantId, invite.MembershipId });
         builder.HasOne<Membership>().WithMany()
             .HasForeignKey(invite => new { invite.TenantId, invite.MembershipId })

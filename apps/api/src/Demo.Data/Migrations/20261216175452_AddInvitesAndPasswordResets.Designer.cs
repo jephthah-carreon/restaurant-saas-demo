@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Demo.Data.Migrations
 {
     [DbContext(typeof(DemoDbContext))]
-    [Migration("20261216174212_AddInvitesAndPasswordResets")]
+    [Migration("20261216175452_AddInvitesAndPasswordResets")]
     partial class AddInvitesAndPasswordResets
     {
         /// <inheritdoc />
@@ -87,7 +87,10 @@ namespace Demo.Data.Migrations
 
                     b.HasIndex("TenantId", "MembershipId");
 
-                    b.HasIndex("TenantId", "NormalizedEmail");
+                    b.HasIndex("TenantId", "NormalizedEmail")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Invite_Open")
+                        .HasFilter("[AcceptedAtUtc] IS NULL AND [RevokedAtUtc] IS NULL");
 
                     b.HasIndex("TenantId", "TokenHash")
                         .IsUnique();

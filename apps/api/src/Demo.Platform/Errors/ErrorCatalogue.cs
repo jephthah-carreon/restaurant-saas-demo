@@ -95,6 +95,9 @@ public static class ErrorCatalogue
     /// <summary>The email already has an open invite to this restaurant.</summary>
     public static ErrorDefinition InvitePending { get; } = new("invite.pending", "Invite already sent", 409);
 
+    /// <summary>The restaurant is a shared demo, so it can't invite people (D7.4 (6)).</summary>
+    public static ErrorDefinition InviteSharedTenant { get; } = new("invite.shared_tenant", "Shared demo restaurant", 409);
+
     /// <summary>The grant ceiling refused the role or stores the invite would give (D1.3d, D6.4); <c>missing</c> lists the keys.</summary>
     public static ErrorDefinition GrantRefused { get; } = new("permission.grant_refused", "Can't give that access", 403);
 
@@ -110,7 +113,7 @@ public static class ErrorCatalogue
         MfaDemoPersona, MfaAuthenticatorOn, MfaCodeInvalid, MfaOff, MfaRequiredByTenant, MfaPasskeyLimit, MfaPasskeyInvalid,
         CsrfOriginRefused, CsrfTokenInvalid,
         SettingsSharedTenant,
-        InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, GrantRefused,
+        InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, InviteSharedTenant, GrantRefused,
         PasswordResetInvalid,
     ];
 

@@ -83,16 +83,18 @@ namespace Demo.Data.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "IX_Invite_Open",
+                schema: "app",
+                table: "Invite",
+                columns: new[] { "TenantId", "NormalizedEmail" },
+                unique: true,
+                filter: "[AcceptedAtUtc] IS NULL AND [RevokedAtUtc] IS NULL");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Invite_TenantId_MembershipId",
                 schema: "app",
                 table: "Invite",
                 columns: new[] { "TenantId", "MembershipId" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Invite_TenantId_NormalizedEmail",
-                schema: "app",
-                table: "Invite",
-                columns: new[] { "TenantId", "NormalizedEmail" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Invite_TenantId_TokenHash",

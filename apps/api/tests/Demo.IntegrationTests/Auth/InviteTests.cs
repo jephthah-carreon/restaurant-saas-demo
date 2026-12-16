@@ -162,15 +162,128 @@ public sealed class InviteTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_shared_demo_restaurants_invite_mail_stays_in_the_app()
+    public async Task A_shared_demo_restaurant_cant_invite()
     {
         await TenantRows.MarkSeededAsync(sql, _tenant);
-        var email = NewAddress("demo");
         using var owner = await SignedInAsync(_owner);
 
-        (await InviteAsync(owner, email, _cookRole)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        await ShouldBeProblemAsync(await InviteAsync(owner, NewAddress("demo"), _cookRole), HttpStatusCode.Conflict, "invite.shared_tenant");
+        (await InviteRows.QueuedEmailCountAsync(sql)).ShouldBe(0);
+    }
 
-        (await InviteRows.QueuedEmailAsync(sql, email)).Demo.ShouldBeTrue();
+    [Fact]
+    public async Task An_invite_whose_member_was_removed_cant_be_used()
+    {
+        var email = NewAddress("removed");
+        using var owner = await SignedInAsync(_owner);
+        using var invited = await InviteAsync(owner, email, _cookRole);
+        var membershipId = (await invited.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken))
+            .GetProperty("membershipId").GetGuid();
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, email)).Body);
+        await SignInRows.ArchiveMemberAsync(sql, _tenant, membershipId);
+        using var browser = SignInRows.Browser(_api, _host);
+
+        await ShouldBeProblemAsync(await PostAsync(browser, "/api/auth/invites/lookup", new { token }), HttpStatusCode.BadRequest, "invite.invalid");
+        await ShouldBeProblemAsync(
+            await PostAsync(browser, "/api/auth/invites/accept", new { token, password = SignInRows.NewPassword() }),
+            HttpStatusCode.BadRequest,
+            "invite.invalid");
+    }
+
+    [Fact]
+    public async Task Two_accepts_with_one_invite_let_only_one_join()
+    {
+        var email = NewAddress("race");
+        using var owner = await SignedInAsync(_owner);
+        (await InviteAsync(owner, email, _cookRole)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, email)).Body);
+        using var first = SignInRows.Browser(_api, _host);
+        using var second = SignInRows.Browser(_api, _host);
+        await first.GetAsync("/api/auth/csrf-token", TestContext.Current.CancellationToken);
+        await second.GetAsync("/api/auth/csrf-token", TestContext.Current.CancellationToken);
+
+        var answers = await Task.WhenAll(
+            PostAsync(first, "/api/auth/invites/accept", new { token, password = SignInRows.NewPassword() }),
+            PostAsync(second, "/api/auth/invites/accept", new { token, password = SignInRows.NewPassword() }));
+
+        answers.Count(answer => answer.StatusCode == HttpStatusCode.NoContent).ShouldBe(1);
+        answers.Single(answer => answer.StatusCode != HttpStatusCode.NoContent).StatusCode
+            .ShouldBeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized);
+        (await InviteRows.AccountCountAsync(sql, email)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_locked_account_cant_accept_even_with_its_password()
+    {
+        var email = NewAddress("locked");
+        var userId = await SignInRows.AddAccountAsync(sql, email, _password);
+        await SignInRows.LockOutAsync(sql, userId);
+        using var owner = await SignedInAsync(_owner);
+        (await InviteAsync(owner, email, _cookRole)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, email)).Body);
+
+        using var accepted = await PostAsync(SignInRows.Browser(_api, _host), "/api/auth/invites/accept", new { token, password = _password });
+
+        await ShouldBeProblemAsync(accepted, HttpStatusCode.Unauthorized, "auth.sign_in_failed");
+    }
+
+    [Fact]
+    public async Task Wrong_passwords_on_accept_count_toward_lockout()
+    {
+        var email = NewAddress("guess");
+        var userId = await SignInRows.AddAccountAsync(sql, email, _password);
+        using var owner = await SignedInAsync(_owner);
+        (await InviteAsync(owner, email, _cookRole)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, email)).Body);
+        using var browser = SignInRows.Browser(_api, _host);
+
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            (await PostAsync(browser, "/api/auth/invites/accept", new { token, password = SignInRows.NewPassword() }))
+                .StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        }
+
+        (await SignInRows.LockoutAsync(sql, userId)).LockoutEnd.ShouldNotBeNull();
+        (await PostAsync(browser, "/api/auth/invites/accept", new { token, password = _password })).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task A_new_invite_after_one_expired_replaces_it_and_its_member()
+    {
+        var email = NewAddress("again");
+        using var owner = await SignedInAsync(_owner);
+        (await InviteAsync(owner, email, _cookRole)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var oldToken = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, email)).Body);
+        _time.Advance(TimeSpan.FromDays(8));
+        using var later = await SignedInAsync(_owner);
+
+        (await InviteAsync(later, email, _cookRole)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        (await InviteRows.MemberCountAsync(sql, _tenant, "New starter")).ShouldBe(1);
+        var tokens = await InviteRows.QueuedTokensAsync(sql, email);
+        tokens.Count.ShouldBe(2);
+        var newToken = tokens.Single(token => token != oldToken);
+        (await PostAsync(SignInRows.Browser(_api, _host), "/api/auth/invites/accept", new { token = newToken, password = SignInRows.NewPassword() }))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task An_unknown_role_or_store_is_rejected_and_stores_beyond_the_inviters_are_refused()
+    {
+        var storeManager = SignInRows.NewEmail("store-manager");
+        var managerId = await SignInRows.AddAccountAsync(sql, storeManager, _password);
+        await TenantRows.AddStoreAsync(sql, _tenant, "main");
+        var membershipId = await SignInRows.AddMemberWithRoleAsync(sql, _tenant, managerId, null, Permissions.Staff.Write, Permissions.Orders.Read);
+        await InviteRows.LimitToFirstStoreAsync(sql, _tenant, membershipId);
+        using var owner = await SignedInAsync(_owner);
+        using var manager = await SignedInAsync(storeManager);
+
+        await ShouldBeProblemAsync(await InviteAsync(owner, NewAddress("no-role"), Guid.NewGuid()), HttpStatusCode.BadRequest, "request.rejected");
+        await ShouldBeProblemAsync(
+            await PostAsync(owner, "/api/backoffice/staff/invites", new { email = NewAddress("no-store"), displayName = "X", roleId = _cookRole, storeIds = new[] { Guid.NewGuid() } }),
+            HttpStatusCode.BadRequest,
+            "request.rejected");
+        await ShouldBeProblemAsync(await InviteAsync(manager, NewAddress("everywhere"), _cookRole), HttpStatusCode.Forbidden, "permission.grant_refused");
     }
 
     private static string NewAddress(string name) => $"{name}-{Guid.NewGuid():N}@bean.test";
@@ -232,6 +345,54 @@ internal static class InviteRows
         var row = (reader.GetString(0), reader.GetBoolean(1));
         (await reader.ReadAsync(TestContext.Current.CancellationToken)).ShouldBeFalse($"More than one email queued to {to}.");
         return row;
+    }
+
+    public static async Task<List<string>> QueuedTokensAsync(SqlServerFixture sql, string to)
+    {
+        await using var connection = await sql.OpenAsync(DbLogin.Jobs);
+        await using var command = new SqlCommand("SELECT TextBody FROM ops.OutgoingEmail WHERE [To] = @to", connection);
+        command.Parameters.AddWithValue("@to", to);
+        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+        var tokens = new List<string>();
+        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+        {
+            tokens.Add(TokenIn(reader.GetString(0)));
+        }
+
+        return tokens;
+    }
+
+    public static async Task<int> AccountCountAsync(SqlServerFixture sql, string email)
+    {
+        await using var connection = await sql.OpenAsync(DbLogin.Jobs);
+        await using var command = new SqlCommand("SELECT COUNT(*) FROM [identity].[User] WHERE Email = @email", connection);
+        command.Parameters.AddWithValue("@email", email);
+        return (int)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
+
+    /// <summary>Live (not removed) members with this name.</summary>
+    public static async Task<int> MemberCountAsync(SqlServerFixture sql, Guid tenantId, string displayName)
+    {
+        await using var connection = await sql.OpenAsync(DbLogin.Jobs);
+        await using var command = new SqlCommand(
+            "SELECT COUNT(*) FROM app.Membership WHERE TenantId = @tenant AND DisplayName = @name AND ArchivedAtUtc IS NULL", connection);
+        command.Parameters.AddWithValue("@tenant", tenantId);
+        command.Parameters.AddWithValue("@name", displayName);
+        return (int)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
+
+    /// <summary>Makes the member work only in the tenant's first store.</summary>
+    public static async Task LimitToFirstStoreAsync(SqlServerFixture sql, Guid tenantId, Guid membershipId)
+    {
+        await using var connection = await sql.OpenAsync(DbLogin.Jobs);
+        await using var command = new SqlCommand("""
+            UPDATE app.Membership SET AllStores = 0 WHERE Id = @member;
+            INSERT INTO app.MembershipStore (TenantId, MembershipId, StoreId)
+            SELECT TOP 1 @tenant, @member, Id FROM app.Store WHERE TenantId = @tenant;
+            """, connection);
+        command.Parameters.AddWithValue("@tenant", tenantId);
+        command.Parameters.AddWithValue("@member", membershipId);
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
     }
 
     public static async Task<int> QueuedEmailCountAsync(SqlServerFixture sql)
