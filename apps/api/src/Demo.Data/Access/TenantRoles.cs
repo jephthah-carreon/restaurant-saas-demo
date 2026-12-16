@@ -1,0 +1,54 @@
+using Demo.Platform.Access;
+using Microsoft.EntityFrameworkCore;
+
+namespace Demo.Data.Access;
+
+/// <summary>The scope tenant's roles: creating the system roles, and the "always at least one Owner" rule (D1.3d).</summary>
+public static class TenantRoles
+{
+    /// <summary>
+    /// Adds the system roles the tenant lacks. A tenant with no roles at all also gets the template roles (the Auditor),
+    /// once: a tenant that later deletes one doesn't get it back.
+    /// </summary>
+    public static async Task ProvisionRolesAsync(this DemoDbContext db, CancellationToken cancellationToken)
+    {
+        var existing = await db.Roles.IncludeArchived()
+            .Select(role => role.SystemKey)
+            .ToListAsync(cancellationToken);
+
+        foreach (var definition in SystemRoles.All.Where(definition => !existing.Contains(definition.Key)))
+        {
+            db.Roles.Add(new Role { Name = definition.Name, IsSystem = true, SystemKey = definition.Key });
+        }
+
+        if (existing.Count == 0)
+        {
+            foreach (var template in CustomRoleTemplates.All)
+            {
+                var role = new Role { Name = template.Name };
+                db.Roles.Add(role);
+                db.RolePermissions.AddRange(template.Permissions.Order(StringComparer.Ordinal)
+                    .Select(key => new RolePermission { RoleId = role.Id, PermissionKey = key }));
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether the member is the tenant's only active Owner who can sign in, so removing or demoting them would leave
+    /// none. Run it inside the transaction that makes the change: it locks the Owner rows it reads until that
+    /// transaction ends, so two Owners demoting each other at once can't both pass.
+    /// </summary>
+    public static async Task<bool> IsLastOwnerAsync(this DemoDbContext db, Guid membershipId, CancellationToken cancellationToken)
+    {
+        var owners = await db.Database.SqlQuery<Guid>($"""
+            SELECT m.Id AS Value
+            FROM app.Membership AS m WITH (UPDLOCK, HOLDLOCK)
+            JOIN app.Role AS r ON r.TenantId = m.TenantId AND r.Id = m.RoleId
+            WHERE m.TenantId = {db.CurrentTenantId} AND r.SystemKey = {SystemRoleKeys.Owner}
+              AND m.ArchivedAtUtc IS NULL AND m.UserId IS NOT NULL
+            """).ToListAsync(cancellationToken);
+        return owners is [var only] && only == membershipId;
+    }
+}
