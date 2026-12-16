@@ -964,6 +964,36 @@
         "additionalProperties": false,
         "description": "A code from the authenticator app being set up."
       },
+      "ErrorCode": {
+        "enum": [
+          "request.malformed_json",
+          "request.invalid",
+          "request.unauthenticated",
+          "request.forbidden",
+          "request.not_found",
+          "request.conflict",
+          "request.rate_limited",
+          "request.rejected",
+          "server.error",
+          "permission.denied",
+          "permission.all_stores_required",
+          "auth.sign_in_failed",
+          "auth.second_factor_failed",
+          "auth.mfa_setup_required",
+          "mfa.demo_persona",
+          "mfa.authenticator_on",
+          "mfa.code_invalid",
+          "mfa.off",
+          "mfa.required_by_tenant",
+          "mfa.passkey_limit",
+          "mfa.passkey_invalid",
+          "csrf.origin_refused",
+          "csrf.token_invalid",
+          "settings.shared_tenant"
+        ],
+        "type": "string",
+        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant"
+      },
       "HttpValidationProblemDetails": {
         "type": "object",
         "properties": {

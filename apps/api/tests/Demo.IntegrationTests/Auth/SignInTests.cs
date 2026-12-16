@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Demo.Api.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Errors;
 using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
@@ -96,7 +96,7 @@ public sealed class SignInTests(SqlServerFixture sql) : IAsyncLifetime
         Summary(problem).ShouldBe(new Dictionary<string, string>
         {
             ["status"] = "401",
-            ["code"] = AuthEndpoints.SignInFailedCode,
+            ["code"] = ErrorCatalogue.SignInFailed.Code,
             ["title"] = "Sign-in failed",
             ["detail"] = "The email or password is incorrect, or you don't have access to this restaurant.",
         });
@@ -134,7 +134,9 @@ public sealed class SignInTests(SqlServerFixture sql) : IAsyncLifetime
             "/api/auth/sign-in", new { email = "", password = _password }, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await response.ReadProblemAsync()).GetProperty("errors").TryGetProperty("Email", out _).ShouldBeTrue();
+        var problem = await response.ReadProblemAsync();
+        problem.GetProperty("errors").TryGetProperty("Email", out _).ShouldBeTrue();
+        problem.GetProperty("code").GetString().ShouldBe(ErrorCatalogue.ValidationFailed.Code);
     }
 
     [Fact]

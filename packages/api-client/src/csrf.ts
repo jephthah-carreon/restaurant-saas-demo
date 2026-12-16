@@ -1,3 +1,5 @@
+import type { ErrorCode } from './errors';
+
 /** The header the API reads the antiforgery token from (D5.7). */
 export const csrfHeader = 'X-XSRF-TOKEN';
 
@@ -5,7 +7,7 @@ type Fetch = (input: Request) => Promise<Response>;
 
 const tokenCookie = '__Host-XSRF-TOKEN';
 const tokenPath = '/api/auth/csrf-token';
-const tokenInvalidCode = 'csrf.token_invalid';
+const tokenInvalidCode: ErrorCode = 'csrf.token_invalid';
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
 
 /**

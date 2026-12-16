@@ -1,10 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Demo.Api.Security;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Errors;
 
 namespace Demo.IntegrationTests.Settings;
 
@@ -150,7 +150,7 @@ public sealed class SecuritySettingsTests(SqlServerFixture sql) : IAsyncLifetime
 
         using var response = await owner.SendAsync(request, TestContext.Current.CancellationToken);
 
-        await ShouldBeProblemAsync(response, HttpStatusCode.Forbidden, CsrfDefences.OriginRefusedCode);
+        await ShouldBeProblemAsync(response, HttpStatusCode.Forbidden, ErrorCatalogue.CsrfOriginRefused.Code);
         (await GetAsync(owner)).GetProperty("requireStaffMfa").GetBoolean().ShouldBeFalse();
     }
 

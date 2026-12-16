@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Demo.Api.Security;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Errors;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -421,7 +421,7 @@ public sealed class PasskeyTests(SqlServerFixture sql) : IAsyncLifetime
 
         using var response = await browser.SendAsync(request, TestContext.Current.CancellationToken);
 
-        await ShouldBeProblemAsync(response, HttpStatusCode.Forbidden, CsrfDefences.OriginRefusedCode);
+        await ShouldBeProblemAsync(response, HttpStatusCode.Forbidden, ErrorCatalogue.CsrfOriginRefused.Code);
     }
 
     [Fact]

@@ -1,10 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Demo.Api.Auth;
-using Demo.Api.Security;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Errors;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -236,7 +235,7 @@ public sealed class SecondFactorSignInTests(SqlServerFixture sql) : IAsyncLifeti
         using var response = await browser.SendAsync(request, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await response.ReadProblemAsync()).GetProperty("code").GetString().ShouldBe(CsrfDefences.OriginRefusedCode);
+        (await response.ReadProblemAsync()).GetProperty("code").GetString().ShouldBe(ErrorCatalogue.CsrfOriginRefused.Code);
         (await SignInRows.SessionRowsAsync(sql)).ShouldBeEmpty();
     }
 
@@ -297,7 +296,7 @@ public sealed class SecondFactorSignInTests(SqlServerFixture sql) : IAsyncLifeti
     {
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         var problem = await response.ReadProblemAsync();
-        problem.GetProperty("code").GetString().ShouldBe(AuthEndpoints.SecondFactorFailedCode);
+        problem.GetProperty("code").GetString().ShouldBe(ErrorCatalogue.SecondFactorFailed.Code);
         problem.GetProperty("detail").GetString()
             .ShouldBe("The code is incorrect or has expired, or the sign-in timed out. Sign in again if it keeps failing.");
         response.Headers.TryGetValues("Set-Cookie", out var cookies).ShouldBeFalse(string.Join(" | ", cookies ?? []));

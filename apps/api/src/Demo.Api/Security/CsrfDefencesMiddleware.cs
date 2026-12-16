@@ -1,3 +1,5 @@
+using Demo.Api.Errors;
+using Demo.Platform.Errors;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.Net.Http.Headers;
 
@@ -25,7 +27,7 @@ internal sealed partial class CsrfDefencesMiddleware(RequestDelegate next, ILogg
         if (OriginRefusal(request) is { } reason)
         {
             LogRefused(logger, request.Method, request.Path, reason);
-            await RefuseAsync(context, CsrfDefences.OriginRefusedCode, "This request didn't come from this site.");
+            await RefuseAsync(context, ErrorCatalogue.CsrfOriginRefused, "This request didn't come from this site.");
             return;
         }
 
@@ -33,7 +35,7 @@ internal sealed partial class CsrfDefencesMiddleware(RequestDelegate next, ILogg
         {
             LogRefused(logger, request.Method, request.Path, "antiforgery token missing or invalid");
             CsrfDefences.ClearToken(context);
-            await RefuseAsync(context, CsrfDefences.TokenInvalidCode, "The security token is missing or out of date. Try again.");
+            await RefuseAsync(context, ErrorCatalogue.CsrfTokenInvalid, "The security token is missing or out of date. Try again.");
             return;
         }
 
@@ -62,13 +64,8 @@ internal sealed partial class CsrfDefencesMiddleware(RequestDelegate next, ILogg
         return "neither Sec-Fetch-Site nor Origin was sent";
     }
 
-    private static Task RefuseAsync(HttpContext context, string code, string detail) =>
-        TypedResults.Problem(
-            statusCode: StatusCodes.Status403Forbidden,
-            title: "Request refused",
-            detail: detail,
-            extensions: new Dictionary<string, object?> { ["code"] = code })
-        .ExecuteAsync(context);
+    private static Task RefuseAsync(HttpContext context, ErrorDefinition error, string detail) =>
+        ApiProblems.For(error, detail).ExecuteAsync(context);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Refused {Method} {Path}: {Reason}")]
     private static partial void LogRefused(ILogger logger, string method, PathString path, string reason);

@@ -1,15 +1,116 @@
 namespace Demo.Platform.Errors;
 
-/// <summary>Every error code the API can report.</summary>
+/// <summary>
+/// Every error code the API can report (D5.8). Problem details carry one in <c>code</c>; clients branch on it, never on
+/// the title or detail. The OpenAPI documents export the list as the <c>ErrorCode</c> schema, so the frontend's types
+/// come from here. A code is never renamed or reused once shipped.
+/// </summary>
 public static class ErrorCatalogue
 {
     /// <summary>The request body is not JSON the endpoint accepts.</summary>
     public static ErrorDefinition MalformedJson { get; } =
         new("request.malformed_json", "The request body is not valid JSON for this endpoint.", 400);
 
+    /// <summary>One or more fields failed validation; <c>errors</c> lists them.</summary>
+    public static ErrorDefinition ValidationFailed { get; } = new("request.invalid", "One or more fields are invalid", 400);
+
+    /// <summary>The request needs a signed-in session, and has none.</summary>
+    public static ErrorDefinition Unauthenticated { get; } = new("request.unauthenticated", "Sign in required", 401);
+
+    /// <summary>The request is refused, for a reason no more specific code names.</summary>
+    public static ErrorDefinition Forbidden { get; } = new("request.forbidden", "Forbidden", 403);
+
+    /// <summary>Nothing is at this address, or it isn't visible to the caller.</summary>
+    public static ErrorDefinition NotFound { get; } = new("request.not_found", "Not found", 404);
+
+    /// <summary>Something changed while the request was saving; trying again usually works.</summary>
+    public static ErrorDefinition Conflict { get; } = new("request.conflict", "Change failed", 409);
+
+    /// <summary>Too many requests from this caller; <c>Retry-After</c> says when to try again.</summary>
+    public static ErrorDefinition RateLimited { get; } = new("request.rate_limited", "Too many requests", 429);
+
+    /// <summary>
+    /// The request was refused for a reason with no code of its own: a value that couldn't be bound, an unsupported method
+    /// or media type. Sent with the status that fits, not always 400.
+    /// </summary>
+    public static ErrorDefinition Rejected { get; } = new("request.rejected", "Request not accepted", 400);
+
+    /// <summary>The server failed; the trace id finds the logs. Sent with 500 or another 5xx.</summary>
+    public static ErrorDefinition ServerError { get; } = new("server.error", "Something went wrong", 500);
+
     /// <summary>The caller's role lacks the permission the endpoint needs; the problem names it (D8.3 (2)).</summary>
     public static ErrorDefinition PermissionDenied { get; } = new("permission.denied", "Permission denied", 403);
 
     /// <summary>The change is tenant-wide, and the caller works in only some stores (D6.4).</summary>
     public static ErrorDefinition AllStoresRequired { get; } = new("permission.all_stores_required", "All stores required", 403);
+
+    /// <summary>The email or password is wrong, or the account has no access to this restaurant.</summary>
+    public static ErrorDefinition SignInFailed { get; } = new("auth.sign_in_failed", "Sign-in failed", 401);
+
+    /// <summary>The second-factor code is wrong or expired, or the pending sign-in timed out.</summary>
+    public static ErrorDefinition SecondFactorFailed { get; } = new("auth.second_factor_failed", "Sign-in failed", 401);
+
+    /// <summary>The restaurant requires MFA, and the member must set it up before doing anything else.</summary>
+    public static ErrorDefinition MfaSetupRequired { get; } = new("auth.mfa_setup_required", "Set up MFA first", 403);
+
+    /// <summary>Demo accounts are shared, so their MFA can't be changed.</summary>
+    public static ErrorDefinition MfaDemoPersona { get; } = new("mfa.demo_persona", "Not available for demo accounts", 403);
+
+    /// <summary>An authenticator app is already on.</summary>
+    public static ErrorDefinition MfaAuthenticatorOn { get; } = new("mfa.authenticator_on", "Authenticator already on", 409);
+
+    /// <summary>The authenticator or recovery code wasn't accepted.</summary>
+    public static ErrorDefinition MfaCodeInvalid { get; } = new("mfa.code_invalid", "Code not accepted", 400);
+
+    /// <summary>The change needs MFA on, and it is off.</summary>
+    public static ErrorDefinition MfaOff { get; } = new("mfa.off", "MFA is off", 409);
+
+    /// <summary>The restaurant requires MFA, so the last method can't be removed.</summary>
+    public static ErrorDefinition MfaRequiredByTenant { get; } = new("mfa.required_by_tenant", "MFA required", 409);
+
+    /// <summary>The account has as many passkeys as it may.</summary>
+    public static ErrorDefinition MfaPasskeyLimit { get; } = new("mfa.passkey_limit", "Passkey limit reached", 409);
+
+    /// <summary>The passkey the browser returned couldn't be verified.</summary>
+    public static ErrorDefinition MfaPasskeyInvalid { get; } = new("mfa.passkey_invalid", "Passkey not added", 400);
+
+    /// <summary>A state-changing request came from another site (D5.7).</summary>
+    public static ErrorDefinition CsrfOriginRefused { get; } = new("csrf.origin_refused", "Request refused", 403);
+
+    /// <summary>The CSRF token is missing or doesn't match the session (D5.7); fetch a fresh one and retry.</summary>
+    public static ErrorDefinition CsrfTokenInvalid { get; } = new("csrf.token_invalid", "Request refused", 403);
+
+    /// <summary>The restaurant is a shared demo, so its settings can't be changed.</summary>
+    public static ErrorDefinition SettingsSharedTenant { get; } = new("settings.shared_tenant", "Shared demo restaurant", 409);
+
+    /// <summary>Every code, in catalogue order.</summary>
+    public static IReadOnlyList<ErrorDefinition> All { get; } =
+    [
+        MalformedJson, ValidationFailed, Unauthenticated, Forbidden, NotFound, Conflict, RateLimited, Rejected, ServerError,
+        PermissionDenied, AllStoresRequired,
+        SignInFailed, SecondFactorFailed, MfaSetupRequired,
+        MfaDemoPersona, MfaAuthenticatorOn, MfaCodeInvalid, MfaOff, MfaRequiredByTenant, MfaPasskeyLimit, MfaPasskeyInvalid,
+        CsrfOriginRefused, CsrfTokenInvalid,
+        SettingsSharedTenant,
+    ];
+
+    private static readonly Dictionary<string, ErrorDefinition> _byCode = All.ToDictionary(error => error.Code);
+
+    /// <summary>The definition with this code; <see langword="null"/> for a code that isn't catalogued.</summary>
+    public static ErrorDefinition? Find(string code) => _byCode.GetValueOrDefault(code);
+
+    /// <summary>
+    /// The general code for a status, for problems no specific code describes (framework 401s, 404s, 500s); the problem
+    /// keeps its own status. Validation problems get <see cref="ValidationFailed"/> instead, since only they list fields.
+    /// </summary>
+    public static ErrorDefinition ForStatus(int status) => status switch
+    {
+        401 => Unauthenticated,
+        403 => Forbidden,
+        404 => NotFound,
+        409 => Conflict,
+        429 => RateLimited,
+        >= 500 => ServerError,
+        _ => Rejected,
+    };
 }

@@ -1205,6 +1205,36 @@ export interface components {
             /** @description The 6-digit code the app shows now. */
             code: string;
         };
+        /**
+         * @description The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:
+         *
+         *     - `request.malformed_json` (400): The request body is not valid JSON for this endpoint.
+         *     - `request.invalid` (400): One or more fields are invalid
+         *     - `request.unauthenticated` (401): Sign in required
+         *     - `request.forbidden` (403): Forbidden
+         *     - `request.not_found` (404): Not found
+         *     - `request.conflict` (409): Change failed
+         *     - `request.rate_limited` (429): Too many requests
+         *     - `request.rejected` (400): Request not accepted
+         *     - `server.error` (500): Something went wrong
+         *     - `permission.denied` (403): Permission denied
+         *     - `permission.all_stores_required` (403): All stores required
+         *     - `auth.sign_in_failed` (401): Sign-in failed
+         *     - `auth.second_factor_failed` (401): Sign-in failed
+         *     - `auth.mfa_setup_required` (403): Set up MFA first
+         *     - `mfa.demo_persona` (403): Not available for demo accounts
+         *     - `mfa.authenticator_on` (409): Authenticator already on
+         *     - `mfa.code_invalid` (400): Code not accepted
+         *     - `mfa.off` (409): MFA is off
+         *     - `mfa.required_by_tenant` (409): MFA required
+         *     - `mfa.passkey_limit` (409): Passkey limit reached
+         *     - `mfa.passkey_invalid` (400): Passkey not added
+         *     - `csrf.origin_refused` (403): Request refused
+         *     - `csrf.token_invalid` (403): Request refused
+         *     - `settings.shared_tenant` (409): Shared demo restaurant
+         * @enum {string}
+         */
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;

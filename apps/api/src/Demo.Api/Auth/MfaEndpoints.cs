@@ -2,6 +2,8 @@ using System.Buffers.Text;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Demo.Api.Access;
+using Demo.Api.Errors;
+using Demo.Platform.Errors;
 using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
@@ -11,13 +13,6 @@ namespace Demo.Api.Auth;
 /// <summary>"Your MFA" on a tenant host: an authenticator app, recovery codes and passkeys for the signed-in account.</summary>
 internal static class MfaEndpoints
 {
-    public const string DemoPersonaCode = "mfa.demo_persona";
-    public const string AuthenticatorOnCode = "mfa.authenticator_on";
-    public const string CodeInvalidCode = "mfa.code_invalid";
-    public const string OffCode = "mfa.off";
-    public const string RequiredByTenantCode = "mfa.required_by_tenant";
-    public const string PasskeyLimitCode = "mfa.passkey_limit";
-    public const string PasskeyInvalidCode = "mfa.passkey_invalid";
     public const int PasskeyLimit = 10;
 
     private const string Issuer = "Restaurant%20Demo";
@@ -111,8 +106,7 @@ internal static class MfaEndpoints
 
         if (await users.GetAuthenticatorKeyAsync(user) is not null)
         {
-            return Problem(StatusCodes.Status409Conflict, "Authenticator already on",
-                "Turn the authenticator app off before setting up another one.", AuthenticatorOnCode);
+            return ApiProblems.For(ErrorCatalogue.MfaAuthenticatorOn, "Turn the authenticator app off before setting up another one.");
         }
 
         var key = users.GenerateNewAuthenticatorKey();
@@ -141,9 +135,7 @@ internal static class MfaEndpoints
 
         if (await mfa.PendingKeyAsync(user) is not { } key || !await codes.VerifyAsync(user, request.Code, key))
         {
-            return Problem(StatusCodes.Status400BadRequest, "Code not accepted",
-                "The code doesn't match the authenticator app being set up, or it has expired. Start the setup again if it keeps failing.",
-                CodeInvalidCode);
+            return ApiProblems.For(ErrorCatalogue.MfaCodeInvalid, "The code doesn't match the authenticator app being set up, or it has expired. Start the setup again if it keeps failing.");
         }
 
         var added = await mfa.TurnOnAuthenticatorAsync(user, key, cancellationToken);
@@ -194,8 +186,7 @@ internal static class MfaEndpoints
 
         if (!user.TwoFactorEnabled)
         {
-            return Problem(StatusCodes.Status409Conflict, "MFA is off",
-                "Recovery codes come with MFA. Set up an authenticator app or a passkey first.", OffCode);
+            return ApiProblems.For(ErrorCatalogue.MfaOff, "Recovery codes come with MFA. Set up an authenticator app or a passkey first.");
         }
 
         return await mfa.NewCodesAsync(user) is { } recoveryCodes
@@ -246,8 +237,7 @@ internal static class MfaEndpoints
         if (await PasskeyJson.AttestAsync(signIn, request.Credential) is not { } attestation
             || attestation.UserEntity.Id != user.Id.ToString())
         {
-            return Problem(StatusCodes.Status400BadRequest, "Passkey not added",
-                "The passkey couldn't be checked, or it is already added. Start again from adding a passkey.", PasskeyInvalidCode);
+            return ApiProblems.For(ErrorCatalogue.MfaPasskeyInvalid, "The passkey couldn't be checked, or it is already added. Start again from adding a passkey.");
         }
 
         var passkey = attestation.Passkey;
@@ -272,7 +262,7 @@ internal static class MfaEndpoints
 
         if (!Base64Url.IsValid(id) || await users.GetPasskeyAsync(user, Base64Url.DecodeFromChars(id)) is not { } passkey)
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Passkey not found");
+            return ApiProblems.For(ErrorCatalogue.NotFound, "That passkey isn't on your account.");
         }
 
         var lastMethod = await mfa.MethodCountAsync(user) == 1;
@@ -300,24 +290,17 @@ internal static class MfaEndpoints
     private static async Task<ProblemHttpResult> RefusedAsync(UserManager<User> users, HttpContext context) =>
         await users.GetUserAsync(context.User) is null
             ? AccountGone()
-            : Problem(StatusCodes.Status403Forbidden, "Not available for demo accounts",
-                "Demo accounts are shared, so their MFA can't be changed.", DemoPersonaCode);
+            : ApiProblems.For(ErrorCatalogue.MfaDemoPersona, "Demo accounts are shared, so their MFA can't be changed.");
 
-    private static ProblemHttpResult PasskeyLimitReached() => Problem(StatusCodes.Status409Conflict, "Passkey limit reached",
-        $"An account can have up to {PasskeyLimit} passkeys. Remove one before adding another.", PasskeyLimitCode);
+    private static ProblemHttpResult PasskeyLimitReached() => ApiProblems.For(ErrorCatalogue.MfaPasskeyLimit, $"An account can have up to {PasskeyLimit} passkeys. Remove one before adding another.");
 
-    private static ProblemHttpResult RequiredByTenant(string detail) => Problem(StatusCodes.Status409Conflict, "MFA required",
-        "This restaurant requires MFA for all staff. " + detail, RequiredByTenantCode);
+    private static ProblemHttpResult RequiredByTenant(string detail) => ApiProblems.For(ErrorCatalogue.MfaRequiredByTenant, "This restaurant requires MFA for all staff. " + detail);
 
-    private static ProblemHttpResult AccountGone() => TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized);
+    private static ProblemHttpResult AccountGone() => ApiProblems.For(ErrorCatalogue.Unauthenticated);
 
-    private static ProblemHttpResult AccountChanged() => TypedResults.Problem(
-        statusCode: StatusCodes.Status409Conflict,
-        title: "Change failed",
-        detail: "Your account changed while saving this. Try again.");
+    private static ProblemHttpResult AccountChanged() =>
+        ApiProblems.For(ErrorCatalogue.Conflict, "Your account changed while saving this. Try again.");
 
-    private static ProblemHttpResult Problem(int status, string title, string detail, string code) => TypedResults.Problem(
-        statusCode: status, title: title, detail: detail, extensions: new Dictionary<string, object?> { ["code"] = code });
 }
 
 /// <summary>Your MFA methods.</summary>

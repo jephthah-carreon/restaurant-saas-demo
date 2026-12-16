@@ -1,3 +1,5 @@
+using Demo.Api.Errors;
+using Demo.Platform.Errors;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
@@ -13,7 +15,6 @@ internal static class MfaSetupPolicy
 {
     public const string SetupAllowed = "MfaSetupAllowed";
     public const string RequiredValue = "required";
-    public const string SetupRequiredCode = "auth.mfa_setup_required";
 
     public static IServiceCollection AddMfaSetupPolicy(this IServiceCollection services)
     {
@@ -53,11 +54,9 @@ internal static class MfaSetupPolicy
             if (authorizeResult.Forbidden
                 && authorizeResult.AuthorizationFailure?.FailedRequirements.OfType<SetupDoneRequirement>().Any() == true)
             {
-                return TypedResults.Problem(
-                        statusCode: StatusCodes.Status403Forbidden,
-                        title: "Set up MFA first",
-                        detail: "This restaurant requires MFA for all staff. Set up an authenticator app or a passkey to continue.",
-                        extensions: new Dictionary<string, object?> { ["code"] = SetupRequiredCode })
+                return ApiProblems.For(
+                        ErrorCatalogue.MfaSetupRequired,
+                        "This restaurant requires MFA for all staff. Set up an authenticator app or a passkey to continue.")
                     .ExecuteAsync(context);
             }
 
