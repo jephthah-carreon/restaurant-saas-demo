@@ -176,6 +176,24 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_rerun_gives_persona_keys_to_memberships_seeded_without_them()
+    {
+        await SeedAsync();
+        var tenantId = await TenantIdAsync("harbor-grill");
+        await ArchiveAsync(tenantId, db => db.Memberships.Where(member => member.DemoPersonaKey != null).ToListAsync(Ct),
+            members => members.ForEach(member => member.DemoPersonaKey = null));
+
+        await SeedAsync();
+
+        (await MembersAsync()).Where(member => member.Tenant == "harbor-grill" && member.IsDemoPersona)
+            .Select(member => (member.Email, member.DemoPersonaKey)).OrderBy(member => member.Email).ShouldBe([
+                ("auditor@harbor-grill.example.test", "auditor"),
+                ("manager@harbor-grill.example.test", "manager"),
+                ("owner@harbor-grill.example.test", "owner"),
+                ("reports@harbor-grill.example.test", "reports")]);
+    }
+
+    [Fact]
     public async Task Seed_slugs_stay_clear_of_the_smoke_tenants()
     {
         var fixture = await File.ReadAllTextAsync(SqlServerFixture.RepositoryFile("e2e/fixtures/smoke-tenants.sql"), Ct);

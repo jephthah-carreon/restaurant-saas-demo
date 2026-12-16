@@ -53,6 +53,7 @@ public sealed class DemoSignInTests(SqlServerFixture sql) : IAsyncLifetime
         var row = (await SignInRows.SessionRowsAsync(sql)).ShouldHaveSingleItem();
         row.Id.ShouldBe(body.GetProperty("sessionId").GetGuid());
         row.ExpiresAtUtc.ShouldBe(row.CreatedAtUtc + TimeSpan.FromHours(2));
+        (await PersonaKeyAsync(row.MembershipId)).ShouldBe(persona);
         (await SignInRows.ListSessionsAsync(browser)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
@@ -199,6 +200,25 @@ public sealed class DemoSignInTests(SqlServerFixture sql) : IAsyncLifetime
         (await DemoAdminCountAsync()).ShouldBe(1);
     }
 
+    [Fact]
+    public async Task The_demo_cleanup_keeps_real_staff_and_demo_admins_younger_than_24_hours()
+    {
+        await SeedRows.SeedAsync(sql, ownerPassword: null, adminPassword: SignInRows.NewPassword());
+        using var first = PlatformRows.Browser(_api);
+        using var young = await first.PostAsync("/api/platform/auth/demo", null, TestContext.Current.CancellationToken);
+        _time.Advance(TimeSpan.FromHours(25));
+        using var second = PlatformRows.Browser(_api);
+        using var recent = await second.PostAsync("/api/platform/auth/demo", null, TestContext.Current.CancellationToken);
+        _time.Advance(TimeSpan.FromHours(23));
+        using var third = PlatformRows.Browser(_api);
+
+        using var fresh = await third.PostAsync("/api/platform/auth/demo", null, TestContext.Current.CancellationToken);
+
+        fresh.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await DemoAdminCountAsync()).ShouldBe(2);
+        (await StaffCountAsync("admin@test-accounts.example.test")).ShouldBe(1);
+    }
+
     private WebApplicationFactory<Program> Api(bool enabled) => sql.Api.WithWebHostBuilder(builder =>
     {
         builder.UseSetting("Demo:Enabled", enabled ? "true" : "false");
@@ -207,6 +227,22 @@ public sealed class DemoSignInTests(SqlServerFixture sql) : IAsyncLifetime
 
     private static Task<HttpResponseMessage> DemoAsync(HttpClient browser, string persona) =>
         browser.PostAsync($"/api/auth/demo/{Uri.EscapeDataString(persona)}", null, TestContext.Current.CancellationToken);
+
+    private async Task<string?> PersonaKeyAsync(Guid membershipId)
+    {
+        await using var connection = await sql.OpenAsync(DbLogin.PlatformApi);
+        await using var command = new SqlCommand("SELECT DemoPersonaKey FROM app.Membership WHERE Id = @id", connection);
+        command.Parameters.AddWithValue("@id", membershipId);
+        return (string?)await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task<int> StaffCountAsync(string email)
+    {
+        await using var connection = await sql.OpenAsync();
+        await using var command = new SqlCommand("SELECT COUNT(*) FROM [platform].PlatformUser WHERE Email = @email AND IsDemo = 0", connection);
+        command.Parameters.AddWithValue("@email", email);
+        return (int)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
 
     private async Task<int> DemoAdminCountAsync()
     {

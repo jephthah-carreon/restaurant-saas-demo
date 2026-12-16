@@ -120,8 +120,10 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
             return;
         }
 
-        if (await db.Memberships.IncludeArchived().AnyAsync(member => member.UserId == user.Id, cancellationToken))
+        var existing = await db.Memberships.IncludeArchived().FirstOrDefaultAsync(member => member.UserId == user.Id, cancellationToken);
+        if (existing is not null)
         {
+            await KeepPersonaKeyAsync(db, existing, personaKey, cancellationToken);
             return;
         }
 
@@ -135,6 +137,19 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
         }
 
         db.Memberships.Add(new Membership { UserId = user.Id, RoleId = roleId, DisplayName = displayName, AllStores = true, DemoPersonaKey = personaKey });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    // Memberships seeded before persona keys existed get their key; a key set by hand is left alone.
+    private static async Task KeepPersonaKeyAsync(DemoDbContext db, Membership member, string? personaKey, CancellationToken cancellationToken)
+    {
+        if (personaKey is null || member.DemoPersonaKey is not null
+            || await db.Memberships.IncludeArchived().AnyAsync(other => other.DemoPersonaKey == personaKey, cancellationToken))
+        {
+            return;
+        }
+
+        member.DemoPersonaKey = personaKey;
         await db.SaveChangesAsync(cancellationToken);
     }
 
