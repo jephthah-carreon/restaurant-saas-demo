@@ -45,6 +45,26 @@ internal static class TestEndpoints
         groups.Backoffice.MapGet("/test/undeclared", () => TypedResults.NoContent());
         groups.Backoffice.MapGroup("/test/nested").RequirePermission(Permissions.Reports.Read)
             .MapGet("/", () => TypedResults.NoContent()).RequirePermission(Permissions.Menus.Read);
+
+        var stores = groups.Backoffice.MapGroup("/test/stores").RequireSignedIn();
+        stores.MapGet("/", async (DemoDbContext db, CancellationToken cancellationToken) =>
+            TypedResults.Ok(await db.Stores.OrderBy(store => store.Slug).Select(store => store.Slug).ToListAsync(cancellationToken)));
+        stores.MapGet("/{id:guid}", async Task<Results<Ok<string>, NotFound>> (Guid id, DemoDbContext db, CancellationToken cancellationToken) =>
+            await db.Stores.Where(store => store.Id == id).Select(store => store.Slug).SingleOrDefaultAsync(cancellationToken) is { } slug
+                ? TypedResults.Ok(slug)
+                : TypedResults.NotFound());
+        stores.MapPut("/{id:guid}", async Task<Results<NoContent, NotFound>> (Guid id, DemoDbContext db, CancellationToken cancellationToken) =>
+        {
+            if (await db.Stores.SingleOrDefaultAsync(store => store.Id == id, cancellationToken) is not { } store)
+            {
+                return TypedResults.NotFound();
+            }
+
+            store.Name = $"{store.Slug} renamed";
+            await db.SaveChangesAsync(cancellationToken);
+            return TypedResults.NoContent();
+        });
+        groups.Backoffice.MapPut("/test/tenant-wide", () => TypedResults.NoContent()).RequireSignedIn().RequireAllStores();
     }
 }
 

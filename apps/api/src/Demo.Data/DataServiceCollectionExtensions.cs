@@ -1,6 +1,7 @@
 using Demo.Data.Connections;
 using Demo.Data.Interceptors;
 using Demo.Data.Tenancy;
+using Demo.Platform.Access;
 using Demo.Platform.Actors;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -22,14 +23,18 @@ public static class DataServiceCollectionExtensions
         services.TryAddScoped<ICurrentActor, SystemActor>();
         services.TryAddScoped<TenantContext>();
         services.TryAddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
+        services.TryAddScoped<StoreScopeContext>();
+        services.TryAddScoped<IStoreScopeContext>(provider => provider.GetRequiredService<StoreScopeContext>());
         services.TryAddSingleton<TenantStampingInterceptor>();
         services.TryAddScoped<StandardColumnsInterceptor>();
+        services.TryAddSingleton<StoreScopeInterceptor>();
         services.Configure<IdentityOptions>(options => DemoDbContextOptions.ConfigureIdentityStore(options.Stores));
 
         services.AddDbContext<DemoDbContext>((provider, options) => DemoDbContextOptions
             .Configure(options, provider.GetRequiredService<IDbConnectionFactory>())
             .AddInterceptors(
                 provider.GetRequiredService<TenantStampingInterceptor>(),
+                provider.GetRequiredService<StoreScopeInterceptor>(),
                 provider.GetRequiredService<StandardColumnsInterceptor>()));
 
         return services;
