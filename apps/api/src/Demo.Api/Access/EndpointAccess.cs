@@ -21,7 +21,7 @@ public enum EndpointAccessKind
 
 /// <summary>
 /// Endpoint metadata: who may call the endpoint (D8.3 (1)). Every API endpoint carries one; an endpoint without it is
-/// refused, and an architecture test fails the build.
+/// refused, and EndpointAccessCoverageTests fails.
 /// </summary>
 public sealed record EndpointAccess(EndpointAccessKind Kind, string? Permission = null);
 

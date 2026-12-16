@@ -12,25 +12,25 @@ Each file records one architecture decision: the problem, what was chosen, the o
 
 ## Index
 
-| ADR                                  | Decision                                                                     | Status                                         |
-| ------------------------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------- |
-| [0001](0001-monorepo.md)             | One monorepo with pnpm workspaces and one .NET solution                      | Accepted                                       |
-| [0002](0002-deployables.md)          | Deployables: one API with route groups, a worker, four static apps           | Accepted                                       |
-| 0003                                 | Vertical slices with concrete handlers; no mediator library                  | Not written yet (M1)                           |
-| 0004                                 | Shared database with `TenantId`, query filters and row-level security        | Not written yet (M1)                           |
-| 0005                                 | ASP.NET Core Identity with a cookie per tenant host                          | Not written yet (M1)                           |
-| 0006                                 | Permission catalogue in code, roles in the database                          | Not written yet (M1)                           |
-| 0007                                 | SignalR and a transactional outbox for realtime updates                      | Not written yet (M4)                           |
-| 0008                                 | Summary tables with incremental refresh, plus a columnstore index            | Not written yet (M5)                           |
-| [0009](0009-jobs-in-the-api-host.md) | Background jobs in the API host                                              | Superseded by [0020](0020-jobs-in-a-worker.md) |
-| [0010](0010-generated-api-client.md) | A generated TypeScript client: openapi-typescript and openapi-fetch          | Accepted                                       |
-| 0011                                 | Test stack and quality gates                                                 | Not written yet (M1)                           |
-| 0012                                 | Audit capture with a per-tenant hash chain                                   | Not written yet (M1)                           |
-| 0013                                 | Optimistic concurrency with ETags on `rowversion`                            | Not written yet (M1)                           |
-| 0014                                 | Money in integer minor units, largest-remainder rounding                     | Not written yet (M3)                           |
-| 0015                                 | Payments through two platform Stripe accounts                                | Not written yet (M4)                           |
-| [0016](0016-hosting.md)              | Hosting: local first, then one VPS behind Cloudflare with SQL Server Express | Proposed                                       |
-| 0017                                 | Outside vendors behind capability interfaces                                 | Not written yet (M1)                           |
-| 0018                                 | Support access through visible, audited sessions                             | Not written yet (M2)                           |
-| 0019                                 | Menu model: master menu with store overrides                                 | Not written yet (M3, M7)                       |
-| [0020](0020-jobs-in-a-worker.md)     | Background jobs as plain classes, run by a worker container                  | Accepted                                       |
+| ADR                                                  | Decision                                                                     | Status                                         |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------- |
+| [0001](0001-monorepo.md)                             | One monorepo with pnpm workspaces and one .NET solution                      | Accepted                                       |
+| [0002](0002-deployables.md)                          | Deployables: one API with route groups, a worker, four static apps           | Accepted                                       |
+| [0003](0003-concrete-handlers.md)                    | Vertical slices with concrete handlers; no mediator library                  | Accepted                                       |
+| [0004](0004-tenancy-and-row-level-security.md)       | Shared database with `TenantId`, query filters and row-level security        | Accepted                                       |
+| [0005](0005-identity-and-tenant-host-cookies.md)     | ASP.NET Core Identity with a cookie per tenant host                          | Accepted                                       |
+| [0006](0006-permission-catalogue.md)                 | Permission catalogue in code, roles in the database                          | Accepted                                       |
+| 0007                                                 | SignalR and a transactional outbox for realtime updates                      | Not written yet (M4)                           |
+| 0008                                                 | Summary tables with incremental refresh, plus a columnstore index            | Not written yet (M5)                           |
+| [0009](0009-jobs-in-the-api-host.md)                 | Background jobs in the API host                                              | Superseded by [0020](0020-jobs-in-a-worker.md) |
+| [0010](0010-generated-api-client.md)                 | A generated TypeScript client: openapi-typescript and openapi-fetch          | Accepted                                       |
+| [0011](0011-test-stack.md)                           | Test stack and quality gates                                                 | Accepted                                       |
+| [0012](0012-audit-hash-chain.md)                     | Audit capture with a per-tenant hash chain                                   | Accepted                                       |
+| [0013](0013-etags-on-rowversion.md)                  | Optimistic concurrency with ETags on `rowversion`                            | Proposed                                       |
+| 0014                                                 | Money in integer minor units, largest-remainder rounding                     | Not written yet (M3)                           |
+| 0015                                                 | Payments through two platform Stripe accounts                                | Not written yet (M4)                           |
+| [0016](0016-hosting.md)                              | Hosting: local first, then one VPS behind Cloudflare with SQL Server Express | Proposed                                       |
+| [0017](0017-vendors-behind-capability-interfaces.md) | Outside vendors behind capability interfaces                                 | Accepted                                       |
+| 0018                                                 | Support access through visible, audited sessions                             | Not written yet (M2)                           |
+| 0019                                                 | Menu model: master menu with store overrides                                 | Not written yet (M3, M7)                       |
+| [0020](0020-jobs-in-a-worker.md)                     | Background jobs as plain classes, run by a worker container                  | Accepted                                       |
