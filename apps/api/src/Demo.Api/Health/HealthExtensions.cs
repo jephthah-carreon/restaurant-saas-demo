@@ -14,8 +14,10 @@ internal static class HealthExtensions
 
     public static IEndpointRouteBuilder MapApiHealthChecks(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapHealthChecks("/health/live", new() { Predicate = _ => false });
-        endpoints.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains(ReadyTag) });
+        endpoints.MapHealthChecks("/health/live", new() { Predicate = _ => false })
+            .DisableRateLimiting();
+        endpoints.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains(ReadyTag) })
+            .DisableRateLimiting();
 
         return endpoints;
     }

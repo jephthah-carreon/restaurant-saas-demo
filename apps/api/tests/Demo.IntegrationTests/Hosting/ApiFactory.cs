@@ -13,6 +13,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     private const string UnreachableSqlServer =
         "Server=tcp:127.0.0.1,1;User Id=sa;Password=unused;Connect Timeout=2;Encrypt=False";
 
+    private static readonly string[] _rateLimitSettings =
+        ["PerIpPerMinute", "SignInPerIpPerMinute", "DemoSignInPerIpPerMinute", "DemoSignInPerIpPerHour", "DemoAdminPerIpPerHour"];
+
     private readonly string _connectionString;
     private readonly string _platformConnectionString;
 
@@ -34,6 +37,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("App:TrustedProxyNetwork", TrustedProxyNetwork);
         builder.UseSetting("ConnectionStrings:Demo", _connectionString);
         builder.UseSetting("ConnectionStrings:DemoPlatform", _platformConnectionString);
+        // Rate-limit tests set their own; every other test runs unlimited (E4 R9).
+        foreach (var limit in _rateLimitSettings)
+        {
+            builder.UseSetting($"RateLimits:{limit}", "1000000");
+        }
         foreach (var (key, value) in TestSigningKeys.Settings)
         {
             builder.UseSetting(key, value);

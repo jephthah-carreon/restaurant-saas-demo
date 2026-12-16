@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Demo.Api.Access;
 using Demo.Api.Errors;
+using Demo.Api.RateLimiting;
 using Demo.Api.Security;
 using Demo.Data;
 using Demo.Platform.Errors;
@@ -24,6 +25,7 @@ internal static class AuthEndpoints
     {
         var endpoints = auth.MapGroup(string.Empty).WithTags("Auth");
         endpoints.MapPost("/sign-in", SignInAsync)
+            .WithRateLimit(RateLimits.SignIn)
             .AllowAnonymousAccess()
             .WithSummary("Sign in to this restaurant")
             .WithDescription("Needs the account's password and a membership in the host's tenant. Every failure gets the same answer, "
@@ -32,6 +34,7 @@ internal static class AuthEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         endpoints.MapPost("/sign-in/second-factor", SecondFactorAsync)
+            .WithRateLimit(RateLimits.SignIn)
             .AllowAnonymousAccess()
             .WithSummary("Finish signing in with an authenticator code or a recovery code")
             .WithDescription("Needs the password step on this host in the last 5 minutes. Each code works once; wrong codes count "
@@ -39,12 +42,14 @@ internal static class AuthEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         endpoints.MapPost("/passkey/options", PasskeyRequestOptionsAsync)
+            .WithRateLimit(RateLimits.SignIn)
             .AllowAnonymousAccess()
             .WithSummary("Start signing in with a passkey")
             .WithDescription("WebAuthn request options for navigator.credentials.get, for any passkey on the bare domain. Send the result "
                 + "to /passkey/sign-in within 5 minutes. Replaces a password step waiting for its second factor in this browser.")
             .NeverCached();
         endpoints.MapPost("/passkey/sign-in", PasskeySignInAsync)
+            .WithRateLimit(RateLimits.SignIn)
             .AllowAnonymousAccess()
             .WithSummary("Sign in to this restaurant with a passkey")
             .WithDescription("A passkey is a complete sign-in on its own: no password and no second factor. Needs a membership in the "

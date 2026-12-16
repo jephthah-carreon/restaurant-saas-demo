@@ -2,6 +2,8 @@
 # http-client environment file; never commit them. The client keeps the session cookie between requests. Every write
 # needs Origin and X-XSRF-TOKEN: run "Get a token" first, and again after signing in, stepping up or signing out, then
 # set xsrfToken in the same private file to the __Host-XSRF-TOKEN cookie it set.
+# Rate limits (D21.2): sign-in steps 10 a minute per address, demo admin sign-in 3 an hour; past a limit, 429 request.rate_limited
+# with Retry-After. The local Compose stack allows 10 times as many.
 @baseUrl = https://admin.demo.localhost
 
 ### Get a token for writes: 204 and the __Host-XSRF-TOKEN cookie

@@ -1,0 +1,211 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Demo.IntegrationTests.Auth;
+using Demo.IntegrationTests.Hosting;
+using Demo.IntegrationTests.PlatformAuth;
+using Demo.IntegrationTests.Seed;
+using Demo.IntegrationTests.Sql;
+using Demo.Platform.Errors;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Options;
+
+namespace Demo.IntegrationTests.RateLimiting;
+
+/// <summary>
+/// Rate limits (D21.2): a coarse per-IP limit on every request, and tighter per-IP limits on real and demo sign-in.
+/// A refused request gets 429, <c>Retry-After</c> and the catalogued <c>request.rate_limited</c> problem.
+/// </summary>
+[Collection(SqlServerCollectionDefinition.Name)]
+public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
+{
+    private const string ClientIp = "198.51.100.7";
+    private const string OtherIp = "198.51.100.8";
+
+    private readonly List<WebApplicationFactory<Program>> _apis = [];
+
+    public async ValueTask InitializeAsync()
+    {
+        await sql.ResetAsync();
+        await SeedRows.SeedAsync(sql);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var api in _apis)
+        {
+            await api.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Real_sign_in_past_its_limit_is_refused_with_retry_after_and_rate_limited()
+    {
+        var api = Api(("RateLimits:SignInPerIpPerMinute", "2"));
+        using var browser = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), ClientIp);
+
+        using var first = await SignInRows.SignInAsync(browser, "nobody@example.test", "wrong");
+        using var second = await SignInRows.SignInAsync(browser, "nobody@example.test", "wrong");
+        using var third = await SignInRows.SignInAsync(browser, "nobody@example.test", "wrong");
+
+        first.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        second.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        await ShouldBeRateLimitedAsync(third, maxRetryAfterSeconds: 60);
+    }
+
+    [Fact]
+    public async Task Sign_in_limits_count_each_client_address_and_each_sign_in_step_separately()
+    {
+        var api = Api(("RateLimits:SignInPerIpPerMinute", "1"));
+        using var client = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), ClientIp);
+        using var other = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), OtherIp);
+
+        using var used = await SignInRows.SignInAsync(client, "nobody@example.test", "wrong");
+        using var otherAddress = await SignInRows.SignInAsync(other, "nobody@example.test", "wrong");
+        using var secondFactor = await client.PostAsJsonAsync("/api/auth/sign-in/second-factor", new { code = "000000" }, Ct);
+        using var refused = await SignInRows.SignInAsync(client, "nobody@example.test", "wrong");
+
+        used.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        otherAddress.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        secondFactor.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
+        refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+    }
+
+    [Theory]
+    [InlineData("/api/auth/sign-in/second-factor")]
+    [InlineData("/api/auth/passkey/options")]
+    [InlineData("/api/auth/passkey/sign-in")]
+    public async Task Every_tenant_sign_in_step_is_limited(string path)
+    {
+        var api = Api(("RateLimits:SignInPerIpPerMinute", "1"));
+        using var browser = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), ClientIp);
+
+        using var first = await browser.PostAsJsonAsync(path, new { }, Ct);
+        using var second = await browser.PostAsJsonAsync(path, new { }, Ct);
+
+        first.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
+        await ShouldBeRateLimitedAsync(second, maxRetryAfterSeconds: 60);
+    }
+
+    [Theory]
+    [InlineData("/api/platform/auth/sign-in")]
+    [InlineData("/api/platform/auth/sign-in/second-factor")]
+    public async Task Platform_sign_in_steps_are_limited_on_the_admin_host(string path)
+    {
+        var api = Api(("RateLimits:SignInPerIpPerMinute", "1"));
+        using var browser = From(PlatformRows.Browser(api), ClientIp);
+
+        using var first = await browser.PostAsJsonAsync(path, new { email = "nobody@example.test", password = "wrong" }, Ct);
+        using var second = await browser.PostAsJsonAsync(path, new { email = "nobody@example.test", password = "wrong" }, Ct);
+
+        first.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
+        await ShouldBeRateLimitedAsync(second, maxRetryAfterSeconds: 60);
+    }
+
+    [Fact]
+    public async Task Persona_sign_in_is_limited_per_minute()
+    {
+        var api = Api(("Demo:Enabled", "true"), ("RateLimits:DemoSignInPerIpPerMinute", "1"));
+        using var browser = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), ClientIp);
+
+        using var first = await browser.PostAsync("/api/auth/demo/owner", null, Ct);
+        using var second = await browser.PostAsync("/api/auth/demo/manager", null, Ct);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ShouldBeRateLimitedAsync(second, maxRetryAfterSeconds: 60);
+    }
+
+    [Fact]
+    public async Task Persona_sign_in_is_also_limited_per_hour()
+    {
+        var api = Api(("Demo:Enabled", "true"), ("RateLimits:DemoSignInPerIpPerMinute", "5"), ("RateLimits:DemoSignInPerIpPerHour", "2"));
+        using var browser = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), ClientIp);
+
+        using var first = await browser.PostAsync("/api/auth/demo/owner", null, Ct);
+        using var second = await browser.PostAsync("/api/auth/demo/owner", null, Ct);
+        using var third = await browser.PostAsync("/api/auth/demo/owner", null, Ct);
+
+        second.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ShouldBeRateLimitedAsync(third, maxRetryAfterSeconds: 3600, minRetryAfterSeconds: 61);
+    }
+
+    [Fact]
+    public async Task Platform_demo_sign_in_is_limited_per_hour()
+    {
+        var api = Api(("Demo:Enabled", "true"), ("RateLimits:DemoAdminPerIpPerHour", "1"));
+        using var browser = From(PlatformRows.Browser(api), ClientIp);
+        using var other = From(PlatformRows.Browser(api), OtherIp);
+
+        using var first = await browser.PostAsync("/api/platform/auth/demo", null, Ct);
+        using var second = await browser.PostAsync("/api/platform/auth/demo", null, Ct);
+        using var otherAddress = await other.PostAsync("/api/platform/auth/demo", null, Ct);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.OK);
+        otherAddress.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ShouldBeRateLimitedAsync(second, maxRetryAfterSeconds: 3600, minRetryAfterSeconds: 61);
+    }
+
+    [Fact]
+    public async Task Every_request_counts_toward_the_coarse_per_address_limit_but_health_probes_do_not()
+    {
+        var api = Api(("RateLimits:PerIpPerMinute", "2"));
+        using var browser = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), ClientIp);
+        using var other = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), OtherIp);
+
+        using var first = await browser.GetAsync("/api/auth/csrf-token", Ct);
+        using var second = await browser.GetAsync("/api/auth/csrf-token", Ct);
+        using var third = await browser.GetAsync("/api/auth/csrf-token", Ct);
+        using var otherAddress = await other.GetAsync("/api/auth/csrf-token", Ct);
+        using var live = await browser.GetAsync("/health/live", Ct);
+
+        second.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        otherAddress.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        live.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ShouldBeRateLimitedAsync(third, maxRetryAfterSeconds: 60);
+    }
+
+    [Theory]
+    [InlineData("PerIpPerMinute")]
+    [InlineData("SignInPerIpPerMinute")]
+    [InlineData("DemoSignInPerIpPerMinute")]
+    [InlineData("DemoSignInPerIpPerHour")]
+    [InlineData("DemoAdminPerIpPerHour")]
+    public void A_limit_below_one_stops_the_api_from_starting(string setting)
+    {
+        var api = Api(($"RateLimits:{setting}", "0"));
+
+        Should.Throw<OptionsValidationException>(() => api.CreateClient()).Message.ShouldContain(setting);
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static HttpClient From(HttpClient client, string ip)
+    {
+        client.DefaultRequestHeaders.Add(TestEndpointsStartupFilter.RemoteIpHeader, ip);
+        return client;
+    }
+
+    private static async Task ShouldBeRateLimitedAsync(HttpResponseMessage response, int maxRetryAfterSeconds, int minRetryAfterSeconds = 1)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        var retryAfter = response.Headers.RetryAfter?.Delta?.TotalSeconds;
+        retryAfter.ShouldNotBeNull();
+        retryAfter.Value.ShouldBeInRange(minRetryAfterSeconds, maxRetryAfterSeconds);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        problem.GetProperty("code").GetString().ShouldBe(ErrorCatalogue.RateLimited.Code);
+        problem.GetProperty("status").GetInt32().ShouldBe(429);
+    }
+
+    private WebApplicationFactory<Program> Api(params (string Key, string Value)[] settings)
+    {
+        var api = sql.Api.WithWebHostBuilder(builder =>
+        {
+            foreach (var (key, value) in settings)
+            {
+                builder.UseSetting(key, value);
+            }
+        });
+        _apis.Add(api);
+        return api;
+    }
+}

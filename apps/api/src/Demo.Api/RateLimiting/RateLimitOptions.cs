@@ -1,0 +1,29 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Demo.Api.RateLimiting;
+
+/// <summary>Settings from the <c>RateLimits</c> section (D21.2). Defaults are the demo profile's starting values.</summary>
+public sealed class RateLimitOptions
+{
+    public const string SectionName = "RateLimits";
+
+    /// <summary>Requests per minute from one client address, across the whole API.</summary>
+    [Range(1, int.MaxValue)]
+    public int PerIpPerMinute { get; set; } = 300;
+
+    /// <summary>Attempts per minute at each real sign-in step from one client address; Identity lockout guards the account.</summary>
+    [Range(1, int.MaxValue)]
+    public int SignInPerIpPerMinute { get; set; } = 10;
+
+    /// <summary>Demo persona sign-ins per minute from one client address.</summary>
+    [Range(1, int.MaxValue)]
+    public int DemoSignInPerIpPerMinute { get; set; } = 10;
+
+    /// <summary>Demo persona sign-ins per hour from one client address.</summary>
+    [Range(1, int.MaxValue)]
+    public int DemoSignInPerIpPerHour { get; set; } = 30;
+
+    /// <summary>Temporary demo admin identities per hour from one client address.</summary>
+    [Range(1, int.MaxValue)]
+    public int DemoAdminPerIpPerHour { get; set; } = 3;
+}

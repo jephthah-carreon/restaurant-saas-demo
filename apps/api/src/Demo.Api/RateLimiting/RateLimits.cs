@@ -1,0 +1,70 @@
+using System.Globalization;
+using System.Threading.RateLimiting;
+using Demo.Api.Errors;
+using Demo.Platform.Errors;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
+
+namespace Demo.Api.RateLimiting;
+
+/// <summary>
+/// In-memory rate limits keyed by client address (D21.2): a coarse limit on every request, and tighter ones that sign-in
+/// endpoints opt into. A refused request gets 429, <c>Retry-After</c> and <c>request.rate_limited</c>.
+/// </summary>
+internal static class RateLimits
+{
+    public const string SignIn = "sign-in";
+    public const string DemoSignIn = "demo-sign-in";
+    public const string DemoAdmin = "demo-admin";
+
+    private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan _hour = TimeSpan.FromHours(1);
+
+    public static IServiceCollection AddRateLimits(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<RateLimitOptions>()
+            .Bind(configuration.GetSection(RateLimitOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>((limiter, settings) =>
+        {
+            var limits = settings.Value;
+            limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                RateLimitPartition.GetFixedWindowLimiter(ClientAddress(context), _ => Window(limits.PerIpPerMinute, _minute)));
+            limiter.AddPolicy(SignIn, context => RateLimitPartition.GetFixedWindowLimiter(
+                $"{ClientAddress(context)}|{context.GetEndpoint()?.DisplayName}", _ => Window(limits.SignInPerIpPerMinute, _minute)));
+            limiter.AddPolicy(DemoSignIn, context => RateLimitPartition.Get(ClientAddress(context), _ => RateLimiter.CreateChained(
+                new FixedWindowRateLimiter(Window(limits.DemoSignInPerIpPerMinute, _minute)),
+                new FixedWindowRateLimiter(Window(limits.DemoSignInPerIpPerHour, _hour)))));
+            limiter.AddPolicy(DemoAdmin, context => RateLimitPartition.GetFixedWindowLimiter(
+                ClientAddress(context), _ => Window(limits.DemoAdminPerIpPerHour, _hour)));
+            limiter.OnRejected = RejectAsync;
+        });
+
+        return services.AddRateLimiter(_ => { });
+    }
+
+    /// <summary>Applies a sign-in policy and documents its 429.</summary>
+    public static RouteHandlerBuilder WithRateLimit(this RouteHandlerBuilder endpoint, string policy) =>
+        endpoint.RequireRateLimiting(policy).ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+    private static FixedWindowRateLimiterOptions Window(int permits, TimeSpan window) =>
+        new() { PermitLimit = permits, Window = window, QueueLimit = 0, AutoReplenishment = true };
+
+    // Behind the trusted proxy this is the visitor's address (UseForwardedHeaders runs first).
+    private static string ClientAddress(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    private static async ValueTask RejectAsync(OnRejectedContext rejected, CancellationToken cancellationToken)
+    {
+        var context = rejected.HttpContext;
+        if (rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.Response.Headers.RetryAfter =
+                Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        }
+
+        await ApiProblems.For(ErrorCatalogue.RateLimited, "Too many requests from this address. Try again in a moment.")
+            .ExecuteAsync(context);
+    }
+}
