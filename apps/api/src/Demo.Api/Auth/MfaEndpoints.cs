@@ -124,7 +124,7 @@ internal static class MfaEndpoints
         ConfirmAuthenticatorRequest request,
         UserManager<User> users,
         MfaAccount mfa,
-        AuthenticatorCodes codes,
+        AuthenticatorCodes<User> codes,
         HttpContext context,
         CancellationToken cancellationToken)
     {

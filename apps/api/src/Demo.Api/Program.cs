@@ -6,6 +6,7 @@ using Demo.Api.Endpoints;
 using Demo.Api.Health;
 using Demo.Api.Middleware;
 using Demo.Api.OpenApi;
+using Demo.Api.PlatformAuth;
 using Demo.Api.Security;
 using Demo.Api.Settings;
 using Demo.Api.Telemetry;
@@ -29,6 +30,8 @@ builder.Services.ConfigureHttpJsonOptions(options => JsonDefaults.Apply(options.
 builder.Services.AddApiProblemDetails();
 builder.Services.AddValidation();
 builder.Services.AddTenantSignIn();
+builder.Services.AddPlatformSignIn();
+builder.Services.AddRecentMfaPolicy();
 builder.Services.AddCsrfDefences();
 builder.Services.AddEndpointAccess();
 builder.Services.AddApiHealthChecks();
@@ -58,6 +61,8 @@ PasswordResetEndpoints.Map(routeGroups.Auth);
 InviteEndpoints.MapBackoffice(routeGroups.Backoffice);
 SecuritySettingsEndpoints.Map(routeGroups.Backoffice);
 MeEndpoints.Map(routeGroups.Backoffice);
+PlatformAuthEndpoints.Map(routeGroups.Platform);
+PlatformTenantEndpoints.Map(routeGroups.Platform);
 
 app.Run();
 

@@ -21,7 +21,7 @@ internal static class MfaSetupPolicy
         services.AddAuthorizationBuilder()
             .SetDefaultPolicy(new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
-                .AddRequirements(new SetupDoneRequirement())
+                .AddRequirements(_tenantSetupDone)
                 .Build())
             .AddPolicy(SetupAllowed, policy => policy.RequireAuthenticatedUser());
         services.AddSingleton<IAuthorizationHandler, SetupDoneHandler>();
@@ -29,13 +29,27 @@ internal static class MfaSetupPolicy
         return services;
     }
 
-    private sealed class SetupDoneRequirement : IAuthorizationRequirement;
+    private static readonly SetupDoneRequirement _tenantSetupDone = new(
+        TenantClaimTypes.MfaSetup,
+        "This restaurant requires MFA for all staff. Set up an authenticator app or a passkey to continue.");
+
+    /// <summary>
+    /// Refuses a session whose principal carries <paramref name="claimType"/> with 403 <c>auth.mfa_setup_required</c> and
+    /// <paramref name="detail"/>.
+    /// </summary>
+    public static AuthorizationPolicyBuilder RequireMfaSetupDone(this AuthorizationPolicyBuilder policy, string claimType, string detail) =>
+        policy.AddRequirements(new SetupDoneRequirement(claimType, detail));
+
+    private sealed record SetupDoneRequirement(string ClaimType, string Detail) : IRefusalRequirement
+    {
+        public ErrorDefinition Error => ErrorCatalogue.MfaSetupRequired;
+    }
 
     private sealed class SetupDoneHandler : AuthorizationHandler<SetupDoneRequirement>
     {
         protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, SetupDoneRequirement requirement)
         {
-            if (!context.User.HasClaim(TenantClaimTypes.MfaSetup, RequiredValue))
+            if (!context.User.HasClaim(requirement.ClaimType, RequiredValue))
             {
                 context.Succeed(requirement);
             }
@@ -52,15 +66,20 @@ internal static class MfaSetupPolicy
             RequestDelegate next, HttpContext context, AuthorizationPolicy policy, PolicyAuthorizationResult authorizeResult)
         {
             if (authorizeResult.Forbidden
-                && authorizeResult.AuthorizationFailure?.FailedRequirements.OfType<SetupDoneRequirement>().Any() == true)
+                && authorizeResult.AuthorizationFailure?.FailedRequirements.OfType<IRefusalRequirement>().FirstOrDefault() is { } refusal)
             {
-                return ApiProblems.For(
-                        ErrorCatalogue.MfaSetupRequired,
-                        "This restaurant requires MFA for all staff. Set up an authenticator app or a passkey to continue.")
-                    .ExecuteAsync(context);
+                return ApiProblems.For(refusal.Error, refusal.Detail).ExecuteAsync(context);
             }
 
             return _default.HandleAsync(next, context, policy, authorizeResult);
         }
     }
+}
+
+/// <summary>An authorization requirement whose failure is answered with its own error code instead of a bare 403.</summary>
+internal interface IRefusalRequirement : IAuthorizationRequirement
+{
+    ErrorDefinition Error { get; }
+
+    string Detail { get; }
 }

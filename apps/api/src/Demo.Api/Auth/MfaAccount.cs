@@ -15,7 +15,7 @@ namespace Demo.Api.Auth;
 internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> signIn, IUserStore<User> store, DemoDbContext db)
 {
     public const int RecoveryCodeCount = 10;
-    public const string PendingKeyName = "PendingAuthenticatorKey";
+    public const string PendingKeyName = AuthenticatorCodes.PendingKeyName;
 
     public async Task<IReadOnlyList<MfaMethod>> MethodsAsync(User user)
     {
