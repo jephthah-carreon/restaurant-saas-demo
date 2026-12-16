@@ -18,12 +18,14 @@ public sealed class DemoUserStore(DemoDbContext context, IdentityErrorDescriber?
 
     public override Task ReplaceCodesAsync(User user, IEnumerable<string> recoveryCodes, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(recoveryCodes);
-        return base.ReplaceCodesAsync(user, recoveryCodes.Select(RecoveryCodes.Hash).ToList(), cancellationToken);
+        return base.ReplaceCodesAsync(user, recoveryCodes.Select(code => RecoveryCodes.Hash(user.Id, code)).ToList(), cancellationToken);
     }
 
     public override async Task<bool> RedeemCodeAsync(User user, string code, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(code);
         var stored = await GetTokenAsync(user, InternalLoginProvider, RecoveryCodesTokenName, cancellationToken) ?? string.Empty;
         var hashes = stored.Split(';', StringSplitOptions.RemoveEmptyEntries);
@@ -31,7 +33,7 @@ public sealed class DemoUserStore(DemoDbContext context, IdentityErrorDescriber?
         string? used = null;
         foreach (var hash in hashes)
         {
-            if (RecoveryCodes.Matches(hash, code))
+            if (RecoveryCodes.Matches(hash, user.Id, code))
             {
                 used ??= hash;
             }

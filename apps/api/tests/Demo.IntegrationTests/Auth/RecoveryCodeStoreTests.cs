@@ -33,7 +33,7 @@ public sealed class RecoveryCodeStoreTests(SqlServerFixture sql) : IAsyncLifetim
         foreach (var code in codes)
         {
             stored.ShouldNotContain(code);
-            stored.ShouldContain(RecoveryCodes.Hash(code));
+            stored.ShouldContain(RecoveryCodes.Hash(user.Id, code));
         }
 
         (await users.CountRecoveryCodesAsync(user)).ShouldBe(10);
@@ -51,7 +51,7 @@ public sealed class RecoveryCodeStoreTests(SqlServerFixture sql) : IAsyncLifetim
         (await users.RedeemTwoFactorRecoveryCodeAsync(user, $"  {code.ToLowerInvariant()} ")).Succeeded.ShouldBeTrue();
         (await users.RedeemTwoFactorRecoveryCodeAsync(user, code)).Succeeded.ShouldBeFalse();
         (await users.CountRecoveryCodesAsync(user)).ShouldBe(9);
-        (await StoredCodesAsync(user.Id)).ShouldNotContain(RecoveryCodes.Hash(code));
+        (await StoredCodesAsync(user.Id)).ShouldNotContain(RecoveryCodes.Hash(user.Id, code));
     }
 
     [Fact]

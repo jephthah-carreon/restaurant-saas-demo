@@ -4,10 +4,20 @@ namespace Demo.UnitTests.Identity;
 
 public sealed class RecoveryCodesTests
 {
+    private static readonly Guid _account = Guid.NewGuid();
+
+    [Fact]
+    public void The_same_code_hashes_differently_for_two_accounts() =>
+        RecoveryCodes.Hash(Guid.NewGuid(), "ABCDE-12345").ShouldNotBe(RecoveryCodes.Hash(Guid.NewGuid(), "ABCDE-12345"));
+
+    [Fact]
+    public void A_code_does_not_match_the_hash_of_another_account() =>
+        RecoveryCodes.Matches(RecoveryCodes.Hash(Guid.NewGuid(), "ABCDE-12345"), _account, "ABCDE-12345").ShouldBeFalse();
+
     [Fact]
     public void A_hash_is_uppercase_hex_sha256_and_not_the_code()
     {
-        var hash = RecoveryCodes.Hash("ABCDE-12345");
+        var hash = RecoveryCodes.Hash(_account, "ABCDE-12345");
 
         hash.Length.ShouldBe(64);
         hash.ShouldMatch("^[0-9A-F]{64}$");
@@ -19,18 +29,18 @@ public sealed class RecoveryCodesTests
     [InlineData("  ABCDE-12345 ")]
     [InlineData("Abcde-12345\t")]
     public void A_code_matches_whatever_its_case_and_surrounding_spaces(string typed) =>
-        RecoveryCodes.Matches(RecoveryCodes.Hash("ABCDE-12345"), typed).ShouldBeTrue();
+        RecoveryCodes.Matches(RecoveryCodes.Hash(_account, "ABCDE-12345"), _account, typed).ShouldBeTrue();
 
     [Theory]
     [InlineData("ABCDE-12346")]
     [InlineData("ABCDE12345")]
     [InlineData("")]
     public void Another_code_does_not_match(string typed) =>
-        RecoveryCodes.Matches(RecoveryCodes.Hash("ABCDE-12345"), typed).ShouldBeFalse();
+        RecoveryCodes.Matches(RecoveryCodes.Hash(_account, "ABCDE-12345"), _account, typed).ShouldBeFalse();
 
     [Fact]
     public void A_stored_value_that_is_not_a_hash_never_matches() =>
-        RecoveryCodes.Matches("ABCDE-12345", "ABCDE-12345").ShouldBeFalse();
+        RecoveryCodes.Matches("ABCDE-12345", _account, "ABCDE-12345").ShouldBeFalse();
 
     [Fact]
     public void New_codes_have_identity_shape_without_confusable_characters()

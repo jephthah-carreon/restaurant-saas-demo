@@ -4,8 +4,9 @@ using System.Text;
 namespace Demo.Platform.Identity;
 
 /// <summary>
-/// One-time MFA recovery codes are kept only as SHA-256 hashes, so a copy of the database holds no working codes. The
-/// codes are random (about 50 bits), so a fast hash is enough; sign-in lockout limits guessing.
+/// One-time MFA recovery codes are kept only as SHA-256 hashes salted with the account id, so a copy of the database
+/// holds no working codes and one pass can't crack every account's at once. The codes are random (about 47 bits), so a
+/// fast hash is enough; sign-in lockout limits guessing.
 /// </summary>
 public static class RecoveryCodes
 {
@@ -19,15 +20,18 @@ public static class RecoveryCodes
         return string.Concat(characters.AsSpan(0, 5), "-", characters.AsSpan(5));
     }
 
-    public static string Hash(string code) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Normalise(code))));
+    public static string Hash(Guid userId, string code) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(userId.ToString("N") + ":" + Normalise(code))));
 
-    /// <summary>Whether <paramref name="typed"/> is the code behind <paramref name="hash"/>, compared in constant time.</summary>
-    public static bool Matches(string hash, string typed)
+    /// <summary>
+    /// Whether <paramref name="typed"/> is the code behind <paramref name="hash"/> for this account, compared in constant
+    /// time.
+    /// </summary>
+    public static bool Matches(string hash, Guid userId, string typed)
     {
         ArgumentNullException.ThrowIfNull(hash);
         return CryptographicOperations.FixedTimeEquals(
-            Encoding.ASCII.GetBytes(hash), Encoding.ASCII.GetBytes(Hash(typed)));
+            Encoding.ASCII.GetBytes(hash), Encoding.ASCII.GetBytes(Hash(userId, typed)));
     }
 
     private static string Normalise(string code)
