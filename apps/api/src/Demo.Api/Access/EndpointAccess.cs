@@ -1,7 +1,10 @@
+using System.Security.Claims;
 using Demo.Platform.Access;
 using Demo.Platform.Errors;
+using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Demo.Api.Access;
 
@@ -25,7 +28,10 @@ public sealed record EndpointAccess(EndpointAccessKind Kind, string? Permission 
 
 public static class EndpointAccessExtensions
 {
-    /// <summary>Lets in signed-in staff whose role holds the permission; others get 403 <c>permission.denied</c>.</summary>
+    /// <summary>
+    /// Lets in signed-in staff whose role holds the permission; others get 403 <c>permission.denied</c>. Declared on a
+    /// group and again on an endpoint, the member needs every permission declared.
+    /// </summary>
     public static TBuilder RequirePermission<TBuilder>(this TBuilder builder, string permission)
         where TBuilder : IEndpointConventionBuilder
     {
@@ -34,7 +40,10 @@ public static class EndpointAccessExtensions
             throw new ArgumentException($"'{permission}' is not a permission in the catalogue.", nameof(permission));
         }
 
-        return builder.RequireAuthorization().WithMetadata(new EndpointAccess(EndpointAccessKind.Permission, permission));
+        return builder.RequireAuthorization()
+            .WithMetadata(new EndpointAccess(EndpointAccessKind.Permission, permission))
+            .WithMetadata(new ProducesResponseTypeMetadata(StatusCodes.Status401Unauthorized, typeof(ProblemDetails), ["application/problem+json"]))
+            .WithMetadata(new ProducesResponseTypeMetadata(StatusCodes.Status403Forbidden, typeof(ProblemDetails), ["application/problem+json"]));
     }
 
     /// <summary>Lets in any signed-in staff member, under the default policy or the one named.</summary>
@@ -50,42 +59,76 @@ public static class EndpointAccessExtensions
         where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(new AllowAnonymousAttribute(), new EndpointAccess(EndpointAccessKind.Anonymous));
 
-    /// <summary>Refuses the group's endpoints that declare no access, and checks the declared permission.</summary>
-    internal static RouteGroupBuilder EnforceEndpointAccess(this RouteGroupBuilder group)
-    {
-        group.AddEndpointFilter<EndpointAccessFilter>();
-        return group;
-    }
+    /// <summary>Makes the group's endpoints subject to <see cref="EndpointAccessMiddleware"/>: undeclared ones are refused.</summary>
+    internal static RouteGroupBuilder EnforceEndpointAccess(this RouteGroupBuilder group) =>
+        group.WithMetadata(EndpointAccessEnforced.Instance);
+
+    /// <summary>Runs each enforced endpoint's access check after authorization and before the request body is read.</summary>
+    internal static IApplicationBuilder UseEndpointAccess(this IApplicationBuilder app) => app.UseMiddleware<EndpointAccessMiddleware>();
 }
 
-/// <summary>Enforces each endpoint's <see cref="EndpointAccess"/>, after authentication and the authorization policy.</summary>
-internal sealed class EndpointAccessFilter(IMemberAccessProvider members) : IEndpointFilter
+/// <summary>Endpoint metadata: the endpoint belongs to an API group, so it must declare its access.</summary>
+internal sealed class EndpointAccessEnforced
 {
-    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    public static EndpointAccessEnforced Instance { get; } = new();
+}
+
+/// <summary>
+/// Enforces each API endpoint's <see cref="EndpointAccess"/>. It runs as middleware, after authentication and the
+/// authorization policy but before the endpoint binds its parameters, so a caller without the permission gets 403 even
+/// when the body is malformed. A session from another tenant passes through to the tenant filter, which answers 404.
+/// </summary>
+internal sealed class EndpointAccessMiddleware(RequestDelegate next)
+{
+    public async Task InvokeAsync(HttpContext context, IMemberAccessProvider members, ITenantContext tenant)
     {
-        var access = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EndpointAccess>();
-        switch (access?.Kind)
+        var endpoint = context.GetEndpoint();
+        if (endpoint?.Metadata.GetMetadata<EndpointAccessEnforced>() is null || IsOtherTenantsSession(context.User, tenant))
         {
-            case EndpointAccessKind.Anonymous:
-            case EndpointAccessKind.SignedIn:
-                return await next(context);
-            case EndpointAccessKind.Permission:
-                var member = await members.GetAsync(context.HttpContext.RequestAborted);
-                return member?.Has(access.Permission!) == true ? await next(context) : Denied(access.Permission);
-            default:
-                return Denied(permission: null);
+            await next(context);
+            return;
         }
+
+        var declared = endpoint.Metadata.GetOrderedMetadata<EndpointAccess>();
+        if (declared.Count == 0)
+        {
+            await Denied(permission: null).ExecuteAsync(context);
+            return;
+        }
+
+        var required = declared.Where(access => access.Kind == EndpointAccessKind.Permission).Select(access => access.Permission!).ToList();
+        if (required.Count > 0)
+        {
+            var member = await members.GetAsync(context.RequestAborted);
+            if (required.FirstOrDefault(permission => member?.Has(permission) != true) is { } missing)
+            {
+                await Denied(missing).ExecuteAsync(context);
+                return;
+            }
+        }
+
+        await next(context);
     }
+
+    private static bool IsOtherTenantsSession(ClaimsPrincipal user, ITenantContext tenant) =>
+        user.Identity?.IsAuthenticated == true
+        && (!Guid.TryParse(user.FindFirst(TenantClaimTypes.TenantId)?.Value, out var sessionTenant) || sessionTenant != tenant.TenantId);
 
     private static ProblemHttpResult Denied(string? permission)
     {
         var error = ErrorCatalogue.PermissionDenied;
+        var extensions = new Dictionary<string, object?> { ["code"] = error.Code };
+        if (permission is not null)
+        {
+            extensions["permission"] = permission;
+        }
+
         return TypedResults.Problem(
             statusCode: error.Status,
             title: error.Title,
             detail: permission is null
                 ? "This endpoint declares no access rule, so it is refused."
                 : $"Your role doesn't include the {permission} permission.",
-            extensions: new Dictionary<string, object?> { ["code"] = error.Code, ["permission"] = permission });
+            extensions: extensions);
     }
 }

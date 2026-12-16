@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Demo.Api.Access;
 using Demo.IntegrationTests.Hosting;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +11,7 @@ namespace Demo.IntegrationTests.Access;
 /// D8.3 (1): every API endpoint declares a permission, "any signed-in staff" or anonymous. A missing declaration fails
 /// this test, and so the build in CI.
 /// </summary>
-public sealed class EndpointAccessCoverageTests(ApiFactory factory)
+public sealed partial class EndpointAccessCoverageTests(ApiFactory factory)
 {
     [Fact]
     public void Every_api_endpoint_declares_its_access()
@@ -54,7 +55,10 @@ public sealed class EndpointAccessCoverageTests(ApiFactory factory)
         .OfType<RouteEndpoint>()
         .Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith("/api/", StringComparison.Ordinal) == true)
         .Where(endpoint => !endpoint.RoutePattern.RawText!.StartsWith("/api/openapi", StringComparison.Ordinal))
-        .Where(endpoint => !endpoint.RoutePattern.RawText!.Contains("/test/", StringComparison.Ordinal));
+        .Where(endpoint => !TestRoute().IsMatch(endpoint.RoutePattern.RawText!));
+
+    [GeneratedRegex(@"^/api/[a-z]+(/\{storeSlug\})?/test/")]
+    private static partial Regex TestRoute();
 
     private static string Describe(RouteEndpoint endpoint) =>
         $"{string.Join(",", endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])} {endpoint.RoutePattern.RawText}";

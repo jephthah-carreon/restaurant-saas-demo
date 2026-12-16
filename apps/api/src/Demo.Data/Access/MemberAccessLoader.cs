@@ -1,16 +1,19 @@
 using Demo.Platform.Access;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Demo.Data.Access;
 
-public static class MemberAccessLoader
+public static partial class MemberAccessLoader
 {
     /// <summary>
     /// The account's active membership in the scope tenant with its effective permissions and stores, or
     /// <see langword="null"/> when it has none. Three key seeks: the membership with its role, the role's stored keys
-    /// (custom roles only) and the member's stores (store-scoped members only).
+    /// (custom roles only) and the member's stores (store-scoped members only). Stored keys the role no longer grants (removed from the catalogue, or
+    /// reserved) are ignored and logged, D8.3 (3).
     /// </summary>
-    public static async Task<MemberAccess?> LoadMemberAccessAsync(this DemoDbContext db, Guid userId, CancellationToken cancellationToken)
+    public static async Task<MemberAccess?> LoadMemberAccessAsync(
+        this DemoDbContext db, Guid userId, ILogger logger, CancellationToken cancellationToken)
     {
         var member = await db.Memberships
             .Where(membership => membership.UserId == userId)
@@ -36,7 +39,14 @@ public static class MemberAccessLoader
         var stores = member.AllStores
             ? StoreScope.All
             : await StoreListAsync(db, member.Id, cancellationToken);
-        return new MemberAccess(member.Id, member.RoleId, RolePermissions.Effective(member.SystemKey, storedKeys), stores);
+        var permissions = RolePermissions.Effective(member.SystemKey, storedKeys);
+        var ignored = storedKeys.Where(key => !permissions.Contains(key)).ToList();
+        if (ignored.Count > 0)
+        {
+            LogIgnoredKeys(logger, member.RoleId, string.Join(", ", ignored));
+        }
+
+        return new MemberAccess(member.Id, member.RoleId, permissions, stores);
     }
 
     private static async Task<StoreScope> StoreListAsync(DemoDbContext db, Guid membershipId, CancellationToken cancellationToken)
@@ -46,4 +56,7 @@ public static class MemberAccessLoader
             .ToListAsync(cancellationToken);
         return storeIds.Count == 0 ? StoreScope.None : StoreScope.Only(storeIds);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Role {RoleId} stores permission keys it no longer grants: {Keys}")]
+    private static partial void LogIgnoredKeys(ILogger logger, Guid roleId, string keys);
 }

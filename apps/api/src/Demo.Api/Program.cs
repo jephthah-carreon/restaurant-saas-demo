@@ -42,6 +42,7 @@ app.UseMiddleware<HostResolutionMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseCsrfDefences();
+app.UseEndpointAccess();
 
 app.MapApiHealthChecks();
 app.MapOpenApi(ApiDocuments.RoutePattern);

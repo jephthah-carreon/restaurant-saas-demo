@@ -12,7 +12,8 @@ public interface IMemberAccessProvider
     Task<MemberAccess?> GetAsync(CancellationToken cancellationToken);
 }
 
-internal sealed class MemberAccessProvider(IHttpContextAccessor http, UserManager<Demo.Platform.Identity.User> users, DemoDbContext db)
+internal sealed class MemberAccessProvider(IHttpContextAccessor http, UserManager<Demo.Platform.Identity.User> users, DemoDbContext db,
+    ILogger<MemberAccessProvider> logger)
     : IMemberAccessProvider
 {
     private Task<MemberAccess?>? _loaded;
@@ -27,7 +28,7 @@ internal sealed class MemberAccessProvider(IHttpContextAccessor http, UserManage
             return null;
         }
 
-        return await db.LoadMemberAccessAsync(userId, cancellationToken);
+        return await db.LoadMemberAccessAsync(userId, logger, cancellationToken);
     }
 }
 

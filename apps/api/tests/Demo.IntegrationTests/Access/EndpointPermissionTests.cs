@@ -14,6 +14,7 @@ public sealed class EndpointPermissionTests(SqlServerFixture sql) : IAsyncLifeti
     private const string NeedsReports = "/api/backoffice/test/needs-reports";
     private const string Undeclared = "/api/backoffice/test/undeclared";
     private const string Settings = "/api/backoffice/settings/security";
+    private const string Nested = "/api/backoffice/test/nested";
 
     private readonly string _host = $"perm-{Guid.NewGuid():N}.demo.localhost";
     private readonly string _password = SignInRows.NewPassword();
@@ -94,6 +95,55 @@ public sealed class EndpointPermissionTests(SqlServerFixture sql) : IAsyncLifeti
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         problem.GetProperty("code").GetString().ShouldBe("permission.denied");
+        problem.TryGetProperty("permission", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_caller_without_the_permission_gets_403_even_with_a_malformed_body()
+    {
+        using var manager = await MemberAsync(SystemRoleKeys.Manager);
+        using var body = new StringContent("{ not json", System.Text.Encoding.UTF8, "application/json");
+
+        using var response = await manager.PutAsync(Settings, body, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken))
+            .GetProperty("code").GetString().ShouldBe("permission.denied");
+    }
+
+    [Fact]
+    public async Task A_permission_on_a_group_and_one_on_its_endpoint_are_both_needed()
+    {
+        using var menusOnly = await MemberAsync(null, Permissions.Menus.Read);
+        using var reports = await MemberAsync(SystemRoleKeys.Reports);
+
+        using var refused = await menusOnly.GetAsync(Nested, TestContext.Current.CancellationToken);
+        using var allowed = await reports.GetAsync(Nested, TestContext.Current.CancellationToken);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await refused.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken))
+            .GetProperty("permission").GetString().ShouldBe(Permissions.Reports.Read);
+        allowed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task A_session_from_another_restaurant_gets_404_not_403()
+    {
+        var otherHost = $"perm-other-{Guid.NewGuid():N}.demo.localhost";
+        var otherTenant = await TenantRows.AddPlacedTenantAsync(sql, "perm-other");
+        await TenantRows.AddHostAsync(sql, otherTenant, otherHost);
+        var email = SignInRows.NewEmail("member");
+        var userId = await SignInRows.AddAccountAsync(sql, email, _password);
+        await SignInRows.AddMemberWithRoleAsync(sql, _tenant, userId, SystemRoleKeys.Owner);
+        using var home = SignInRows.Browser(sql.Api, _host);
+        using var signIn = await SignInRows.SignInAsync(home, email, _password);
+        using var other = SignInRows.Browser(sql.Api, otherHost);
+        using var request = new HttpRequestMessage(HttpMethod.Get, NeedsReports);
+        request.Headers.Add("Cookie", SignInRows.SessionCookie(signIn));
+
+        using var response = await other.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
