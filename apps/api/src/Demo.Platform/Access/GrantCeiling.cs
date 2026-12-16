@@ -13,6 +13,9 @@ public sealed class StoreScope
 
     public static StoreScope All { get; } = new(allStores: true, FrozenSet<Guid>.Empty);
 
+    /// <summary>A store-scoped member whose stores have all been taken away: they see no store data.</summary>
+    public static StoreScope None { get; } = new(allStores: false, FrozenSet<Guid>.Empty);
+
     public bool AllStores { get; }
 
     /// <summary>The stores, when <see cref="AllStores"/> is false.</summary>

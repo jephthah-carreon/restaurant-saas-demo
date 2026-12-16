@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using Demo.Api.Access;
 using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
@@ -25,7 +26,7 @@ internal static class MfaEndpoints
     {
         var mfa = auth.MapGroup("/mfa")
             .WithTags("Your MFA")
-            .RequireAuthorization(MfaSetupPolicy.SetupAllowed)
+            .RequireSignedIn(MfaSetupPolicy.SetupAllowed)
             .NeverCached()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 

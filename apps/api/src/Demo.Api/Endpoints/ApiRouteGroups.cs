@@ -1,3 +1,4 @@
+using Demo.Api.Access;
 using Demo.Api.OpenApi;
 using Demo.Api.Security;
 using Demo.Api.Tenancy;
@@ -14,9 +15,9 @@ internal sealed record ApiRouteGroups(
     RouteGroupBuilder Webhooks)
 {
     public static ApiRouteGroups Map(IEndpointRouteBuilder endpoints) => new(
-        Storefront: endpoints.MapGroup("/api/storefront/{storeSlug}").WithGroupName(ApiDocuments.Storefront).RequireTenantHost(),
-        Backoffice: endpoints.MapGroup("/api/backoffice").WithGroupName(ApiDocuments.Backoffice).RequireTenantHost(),
-        Auth: endpoints.MapGroup("/api/auth").WithGroupName(ApiGroupNames.Auth).RequireTenantHost(),
-        Platform: endpoints.MapGroup("/api/platform").WithGroupName(ApiDocuments.Platform).RequireHost(HostKind.Platform),
-        Webhooks: endpoints.MapGroup("/api/webhooks").ExcludeFromDescription().RequireHost(HostKind.Landing).DisableCsrfDefences());
+        Storefront: endpoints.MapGroup("/api/storefront/{storeSlug}").WithGroupName(ApiDocuments.Storefront).RequireTenantHost().EnforceEndpointAccess(),
+        Backoffice: endpoints.MapGroup("/api/backoffice").WithGroupName(ApiDocuments.Backoffice).RequireTenantHost().EnforceEndpointAccess(),
+        Auth: endpoints.MapGroup("/api/auth").WithGroupName(ApiGroupNames.Auth).RequireTenantHost().EnforceEndpointAccess(),
+        Platform: endpoints.MapGroup("/api/platform").WithGroupName(ApiDocuments.Platform).RequireHost(HostKind.Platform).EnforceEndpointAccess(),
+        Webhooks: endpoints.MapGroup("/api/webhooks").ExcludeFromDescription().RequireHost(HostKind.Landing).DisableCsrfDefences().EnforceEndpointAccess());
 }
