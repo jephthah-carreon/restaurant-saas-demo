@@ -12,7 +12,8 @@ namespace Demo.Data;
 /// The application's tables, including ASP.NET Core Identity's user store in the <c>identity</c> schema. Connections come
 /// from <see cref="Connections.IDbConnectionFactory"/>.
 /// </summary>
-public sealed class DemoDbContext(DbContextOptions<DemoDbContext> options, ITenantContext tenant)
+public sealed class DemoDbContext(
+    DbContextOptions<DemoDbContext> options, ITenantContext tenant, IStoreScopeContext? storeScope = null)
     : IdentityUserContext<User, Guid>(options)
 {
     private const int EnumLength = 32;
@@ -44,6 +45,15 @@ public sealed class DemoDbContext(DbContextOptions<DemoDbContext> options, ITena
     internal Guid CurrentTenantId => tenant.TenantId ?? throw new InvalidOperationException(
         "No tenant is set for this scope; platform code must call IgnoreTenantFilter().");
 
+    /// <summary>The scope's store scope; every store when none was set.</summary>
+    internal StoreScope StoreScope => storeScope?.Current ?? StoreScope.All;
+
+    /// <summary>Whether the <see cref="QueryFilters.StoreScope"/> filter lets every store through, read when each query runs.</summary>
+    internal bool AllStoresInScope => StoreScope.AllStores;
+
+    /// <summary>The stores the <see cref="QueryFilters.StoreScope"/> filter lets through when the scope lists stores.</summary>
+    internal IReadOnlyCollection<Guid> StoresInScope => StoreScope.StoreIds;
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<DateTime>().HaveColumnType("datetime2").HaveConversion<UtcDateTimeConverter>();
@@ -68,5 +78,6 @@ public sealed class DemoDbContext(DbContextOptions<DemoDbContext> options, ITena
         builder.ApplyConfigurationsFromAssembly(typeof(DemoDbContext).Assembly);
         StandardColumns.Apply(builder);
         TenantOwnership.Apply(builder, () => CurrentTenantId);
+        StoreOwnership.Apply(builder, () => AllStoresInScope, () => StoresInScope);
     }
 }

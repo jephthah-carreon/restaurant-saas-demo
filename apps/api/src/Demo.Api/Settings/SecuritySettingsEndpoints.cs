@@ -13,6 +13,7 @@ internal static class SecuritySettingsEndpoints
     public const string SharedTenantCode = "settings.shared_tenant";
 
     private const string NoPermissionReason = "Your role can't change security settings.";
+    private const string SomeStoresReason = "Security settings cover every store, and you work in only some of them.";
     private const string SharedTenantReason = "This is a shared demo restaurant, so its security settings can't be changed.";
 
     public static void Map(RouteGroupBuilder backoffice)
@@ -28,8 +29,9 @@ internal static class SecuritySettingsEndpoints
             .WithDescription("Whether staff must use MFA, and whether you can change it; when you can't, the reason to show.");
         settings.MapPut("/", PutAsync)
             .RequirePermission(Permissions.Settings.Write)
+            .RequireAllStores()
             .WithSummary("Change this restaurant's security settings")
-            .WithDescription("Needs settings.write (the Owner, by default). Requiring MFA applies to each member at their next sign-in: members without MFA must set "
+            .WithDescription("Needs settings.write (the Owner, by default) and access to every store. Requiring MFA applies to each member at their next sign-in: members without MFA must set "
                 + "it up before doing anything else. Read-only in a shared demo restaurant.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -45,6 +47,7 @@ internal static class SecuritySettingsEndpoints
             access switch
             {
                 ChangeAccess.NoPermission => NoPermissionReason,
+                ChangeAccess.SomeStores => SomeStoresReason,
                 ChangeAccess.SharedTenant => SharedTenantReason,
                 _ => null,
             }));
@@ -61,6 +64,8 @@ internal static class SecuritySettingsEndpoints
         {
             case ChangeAccess.NoPermission:
                 return AccessProblems.PermissionDenied(NoPermissionReason);
+            case ChangeAccess.SomeStores:
+                return AccessProblems.AllStoresRequired();
             case ChangeAccess.SharedTenant:
                 return Problem(StatusCodes.Status409Conflict, "Shared demo restaurant", SharedTenantReason, SharedTenantCode);
         }
@@ -91,13 +96,22 @@ internal static class SecuritySettingsEndpoints
     private static async Task<bool> RequireStaffMfaAsync(DemoDbContext db, CancellationToken cancellationToken) =>
         await db.TenantSettings.Select(settings => settings.RequireStaffMfa).SingleOrDefaultAsync(cancellationToken);
 
-    /// <summary>Whether the member can change the settings: with settings.write, and not in a shared demo restaurant.</summary>
+    /// <summary>
+    /// Whether the member can change the settings: with settings.write, working in every store, and not in a shared demo
+    /// restaurant.
+    /// </summary>
     private static async Task<ChangeAccess> AccessAsync(
         DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, CancellationToken cancellationToken)
     {
-        if ((await members.GetAsync(cancellationToken))?.Has(Permissions.Settings.Write) != true)
+        var member = await members.GetAsync(cancellationToken);
+        if (member?.Has(Permissions.Settings.Write) != true)
         {
             return ChangeAccess.NoPermission;
+        }
+
+        if (!member.Stores.AllStores)
+        {
+            return ChangeAccess.SomeStores;
         }
 
         var isSeeded = await db.Tenants
@@ -111,6 +125,7 @@ internal static class SecuritySettingsEndpoints
     {
         Allowed,
         NoPermission,
+        SomeStores,
         SharedTenant,
     }
 

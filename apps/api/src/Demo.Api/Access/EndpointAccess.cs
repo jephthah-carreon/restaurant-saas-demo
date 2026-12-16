@@ -58,12 +58,28 @@ public static class EndpointAccessExtensions
         where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(new AllowAnonymousAttribute(), new EndpointAccess(EndpointAccessKind.Anonymous));
 
+    /// <summary>
+    /// Marks a tenant-wide change: a member who works in only some stores gets 403 <c>permission.all_stores_required</c>
+    /// (D6.4). Reads of tenant-wide data stay open to them.
+    /// </summary>
+    public static TBuilder RequireAllStores<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder =>
+        builder.RequireAuthorization()
+            .WithMetadata(AllStoresRequired.Instance)
+            .WithMetadata(new ProducesResponseTypeMetadata(StatusCodes.Status403Forbidden, typeof(ProblemDetails), ["application/problem+json"]));
+
     /// <summary>Makes the group's endpoints subject to <see cref="EndpointAccessMiddleware"/>: undeclared ones are refused.</summary>
     internal static RouteGroupBuilder EnforceEndpointAccess(this RouteGroupBuilder group) =>
         group.WithMetadata(EndpointAccessEnforced.Instance);
 
     /// <summary>Runs each enforced endpoint's access check after authorization and before the request body is read.</summary>
     internal static IApplicationBuilder UseEndpointAccess(this IApplicationBuilder app) => app.UseMiddleware<EndpointAccessMiddleware>();
+}
+
+/// <summary>Endpoint metadata: the endpoint changes tenant-wide data, so the caller needs every store.</summary>
+internal sealed class AllStoresRequired
+{
+    public static AllStoresRequired Instance { get; } = new();
 }
 
 /// <summary>Endpoint metadata: the endpoint belongs to an API group, so it must declare its access.</summary>
@@ -76,10 +92,13 @@ internal sealed class EndpointAccessEnforced
 /// Enforces each API endpoint's <see cref="EndpointAccess"/>. It runs as middleware, after authentication and the
 /// authorization policy but before the endpoint binds its parameters, so a caller without the permission gets 403 even
 /// when the body is malformed. A session from another tenant passes through to the tenant filter, which answers 404.
+/// For signed-in staff it also sets the scope's stores to the member's (none without a membership), so the store scope
+/// filter and the save check see them (D6.4).
 /// </summary>
 internal sealed class EndpointAccessMiddleware(RequestDelegate next)
 {
-    public async Task InvokeAsync(HttpContext context, IMemberAccessProvider members, ITenantContext tenant)
+    public async Task InvokeAsync(
+        HttpContext context, IMemberAccessProvider members, ITenantContext tenant, StoreScopeContext storeScope)
     {
         var endpoint = context.GetEndpoint();
         if (endpoint?.Metadata.GetMetadata<EndpointAccessEnforced>() is null || IsOtherTenantsSession(context.User, tenant))
@@ -95,13 +114,20 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
             return;
         }
 
-        var required = declared.Where(access => access.Kind == EndpointAccessKind.Permission).Select(access => access.Permission!).ToList();
-        if (required.Count > 0)
+        if (context.User.Identity?.IsAuthenticated == true && declared.Any(access => access.Kind != EndpointAccessKind.Anonymous))
         {
             var member = await members.GetAsync(context.RequestAborted);
+            storeScope.Use(member?.Stores ?? StoreScope.None);
+            var required = declared.Where(access => access.Kind == EndpointAccessKind.Permission).Select(access => access.Permission!);
             if (required.FirstOrDefault(permission => member?.Has(permission) != true) is { } missing)
             {
                 await Denied(missing).ExecuteAsync(context);
+                return;
+            }
+
+            if (endpoint.Metadata.GetMetadata<AllStoresRequired>() is not null && member?.Stores.AllStores != true)
+            {
+                await AccessProblems.AllStoresRequired().ExecuteAsync(context);
                 return;
             }
         }

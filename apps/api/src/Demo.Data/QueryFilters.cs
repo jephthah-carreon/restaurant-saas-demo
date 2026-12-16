@@ -8,4 +8,7 @@ public static class QueryFilters
 
     /// <summary>Hides archived rows.</summary>
     public const string Archived = nameof(Archived);
+
+    /// <summary>Hides rows of stores outside a store-scoped member's stores (D6.4).</summary>
+    public const string StoreScope = nameof(StoreScope);
 }

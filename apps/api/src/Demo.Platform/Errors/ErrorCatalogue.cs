@@ -9,4 +9,7 @@ public static class ErrorCatalogue
 
     /// <summary>The caller's role lacks the permission the endpoint needs; the problem names it (D8.3 (2)).</summary>
     public static ErrorDefinition PermissionDenied { get; } = new("permission.denied", "Permission denied", 403);
+
+    /// <summary>The change is tenant-wide, and the caller works in only some stores (D6.4).</summary>
+    public static ErrorDefinition AllStoresRequired { get; } = new("permission.all_stores_required", "All stores required", 403);
 }
