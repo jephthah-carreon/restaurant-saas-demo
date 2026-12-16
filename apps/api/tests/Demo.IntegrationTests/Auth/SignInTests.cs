@@ -83,7 +83,6 @@ public sealed class SignInTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData("archived membership")]
     [InlineData("no password")]
     [InlineData("locked out")]
-    [InlineData("two-factor on")]
     public async Task Every_failure_gets_the_same_401_and_no_session(string failure)
     {
         var (email, password) = await FailingSignInAsync(failure);
@@ -112,7 +111,6 @@ public sealed class SignInTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData("archived membership")]
     [InlineData("no password")]
     [InlineData("locked out")]
-    [InlineData("two-factor on")]
     public async Task Every_failure_checks_one_password_like_a_wrong_password_does(string failure)
     {
         var hasher = new CountingPasswordHasher();
@@ -213,9 +211,6 @@ public sealed class SignInTests(SqlServerFixture sql) : IAsyncLifetime
                 var lockedOut = await SignInRows.AddAccountAsync(sql, email, _password);
                 await SignInRows.AddMemberAsync(sql, _tenantA, lockedOut);
                 await SignInRows.LockOutAsync(sql, lockedOut);
-                break;
-            case "two-factor on":
-                await SignInRows.AddMemberAsync(sql, _tenantA, await SignInRows.AddAccountAsync(sql, email, _password, twoFactor: true));
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(failure), failure, null);

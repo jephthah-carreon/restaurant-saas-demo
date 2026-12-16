@@ -8,4 +8,7 @@ public static class TenantClaimTypes
 
     /// <summary>The id of the session's row, which each request checks.</summary>
     public const string SessionId = "sid";
+
+    /// <summary>On a session that must set up MFA before anything else; its value is <c>required</c>.</summary>
+    public const string MfaSetup = "mfa_setup";
 }

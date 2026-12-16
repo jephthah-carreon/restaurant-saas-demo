@@ -7,7 +7,7 @@
 ### Get a token for writes: 204 and the __Host-XSRF-TOKEN cookie
 GET {{baseUrl}}/api/auth/csrf-token
 
-### Sign in: 200 { sessionId, expiresAt } and a host-only cookie; any failure is 401 auth.sign_in_failed
+### Sign in: 200 { sessionId, expiresAt, mfaSetupRequired } and a host-only cookie (mfaSetupRequired: this restaurant requires MFA and you have none, so only "Your MFA" works until you add a method); 202 { methods } and a 5-minute __Host-two-factor cookie when the account has MFA; any failure is 401 auth.sign_in_failed
 POST {{baseUrl}}/api/auth/sign-in
 Origin: {{baseUrl}}
 X-XSRF-TOKEN: {{xsrfToken}}
@@ -18,7 +18,7 @@ Content-Type: application/json
   "password": "{{password}}"
 }
 
-### Wrong password: 401, the same body as an unknown email or no membership in this tenant
+### Wrong password: 401, the same body as an unknown email or no membership in this tenant; 5 failures (passwords and codes together) lock the account for 15 minutes, with the same 401
 POST {{baseUrl}}/api/auth/sign-in
 Origin: {{baseUrl}}
 X-XSRF-TOKEN: {{xsrfToken}}
@@ -66,3 +66,77 @@ Origin: {{baseUrl}}
 POST {{baseUrl}}/api/auth/sign-out
 Origin: https://other-tenant.demo.localhost
 X-XSRF-TOKEN: {{xsrfToken}}
+
+### Your MFA: authenticator on, recovery codes left, passkeys, whether this restaurant requires MFA; never cached
+GET {{baseUrl}}/api/auth/mfa
+
+### Start setting up an authenticator app: 200 { sharedKey, authenticatorUri }, inactive until confirmed; 409 mfa.authenticator_on
+POST {{baseUrl}}/api/auth/mfa/authenticator/setup
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Turn it on with the app's current code: 200 { recoveryCodes } (10 when the account had none); 400 mfa.code_invalid
+POST {{baseUrl}}/api/auth/mfa/authenticator/confirm
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "code": "{{authenticatorCode}}"
+}
+
+### New recovery codes, old ones void: 200 { recoveryCodes }; 409 mfa.off without MFA
+POST {{baseUrl}}/api/auth/mfa/recovery-codes
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Turn the authenticator off: 204; 409 mfa.required_by_tenant when it is the last method and MFA is required
+DELETE {{baseUrl}}/api/auth/mfa/authenticator
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Finish an MFA sign-in after the 202, on the same host within 5 minutes: 200 { sessionId, expiresAt, mfaSetupRequired }; send { code } or { recoveryCode }; any failure is 401 auth.second_factor_failed and counts toward the lockout
+POST {{baseUrl}}/api/auth/sign-in/second-factor
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "code": "{{authenticatorCode}}"
+}
+
+### Start adding a passkey: 200 WebAuthn creation options (rp.id is the bare domain); 409 mfa.passkey_limit at 10
+POST {{baseUrl}}/api/auth/mfa/passkeys/options
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Add the passkey the browser created: 200 { passkey, recoveryCodes }; 400 mfa.passkey_invalid (use a browser: needs a real authenticator)
+POST {{baseUrl}}/api/auth/mfa/passkeys
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "credential": {},
+  "name": "Work laptop"
+}
+
+### Remove a passkey by its base64url id: 204; 404 when it isn't yours; 409 mfa.required_by_tenant for the last method
+DELETE {{baseUrl}}/api/auth/mfa/passkeys/AAAAAAAAAAAAAAAAAAAAAA
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Start a passkey sign-in: 200 WebAuthn request options; never cached
+POST {{baseUrl}}/api/auth/passkey/options
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Sign in with the passkey the browser returned: 200 { sessionId, expiresAt }; any failure is 401 auth.sign_in_failed
+POST {{baseUrl}}/api/auth/passkey/sign-in
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "credential": {}
+}

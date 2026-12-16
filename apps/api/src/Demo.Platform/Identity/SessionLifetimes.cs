@@ -21,4 +21,7 @@ public static class SessionLifetimes
     /// <see cref="LastSeenUpdate"/>.
     /// </summary>
     public static readonly TimeSpan IdleEnd = Idle + LastSeenUpdate;
+
+    /// <summary>How long a correct password waits for the second factor of an account with MFA.</summary>
+    public static readonly TimeSpan SecondFactor = TimeSpan.FromMinutes(5);
 }

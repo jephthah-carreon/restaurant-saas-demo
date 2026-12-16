@@ -1,12 +1,15 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using System.Text.Json;
 using Demo.Api.Security;
+using Demo.Data;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 
 namespace Demo.Api.Auth;
 
@@ -14,13 +17,33 @@ namespace Demo.Api.Auth;
 internal static class AuthEndpoints
 {
     public const string SignInFailedCode = "auth.sign_in_failed";
+    public const string SecondFactorFailedCode = "auth.second_factor_failed";
 
     public static void Map(RouteGroupBuilder auth)
     {
         var endpoints = auth.MapGroup(string.Empty).WithTags("Auth");
         endpoints.MapPost("/sign-in", SignInAsync)
             .WithSummary("Sign in to this restaurant")
-            .WithDescription("Needs the account's password and a membership in the host's tenant. Every failure gets the same answer.")
+            .WithDescription("Needs the account's password and a membership in the host's tenant. Every failure gets the same answer, "
+                + "and 5 failures in a row lock the account for 15 minutes. An account with MFA gets 202 and the methods it can use: "
+                + "send a code to /sign-in/second-factor within 5 minutes, or sign in with a passkey instead.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        endpoints.MapPost("/sign-in/second-factor", SecondFactorAsync)
+            .WithSummary("Finish signing in with an authenticator code or a recovery code")
+            .WithDescription("Needs the password step on this host in the last 5 minutes. Each code works once; wrong codes count "
+                + "toward the lockout. Every failure gets the same answer.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        endpoints.MapPost("/passkey/options", PasskeyRequestOptionsAsync)
+            .WithSummary("Start signing in with a passkey")
+            .WithDescription("WebAuthn request options for navigator.credentials.get, for any passkey on the bare domain. Send the result "
+                + "to /passkey/sign-in within 5 minutes. Replaces a password step waiting for its second factor in this browser.")
+            .NeverCached();
+        endpoints.MapPost("/passkey/sign-in", PasskeySignInAsync)
+            .WithSummary("Sign in to this restaurant with a passkey")
+            .WithDescription("A passkey is a complete sign-in on its own: no password and no second factor. Needs a membership in the "
+                + "host's tenant. Every failure gets the same answer.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         endpoints.MapPost("/sign-out", SignOutAsync)
@@ -40,47 +63,134 @@ internal static class AuthEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    private static async Task<Results<Ok<SignInResponse>, ProblemHttpResult>> SignInAsync(
+    private static async Task<Results<Ok<SignInResponse>, Accepted<SecondFactorRequiredResponse>, ProblemHttpResult>> SignInAsync(
         SignInRequest request,
         SignInManager<User> signIn,
         SessionStore sessions,
         UnknownAccountPassword unknownAccount,
+        FailedAttempts failedAttempts,
+        SignInAttemptLock attemptLock,
+        DemoDbContext db,
+        MfaAccount mfa,
+        IOptions<IdentityOptions> identityOptions,
         ITenantContext tenant,
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        var user = await signIn.UserManager.FindByEmailAsync(request.Email);
-        if (user is null)
+        var users = signIn.UserManager;
+        using var turn = await attemptLock.AcquireAsync(SignInAttemptLock.ForEmail(users.NormalizeEmail(request.Email)), cancellationToken);
+        var user = await users.FindByEmailAsync(request.Email);
+
+        // An account also takes its own turn, shared with the second step, and is read again: this request may have
+        // loaded it before its turn (the session cookie's stamp check).
+        using var accountTurn = user is null ? null : await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(user.Id), cancellationToken);
+        if (user is not null)
+        {
+            await db.Entry(user).ReloadAsync(cancellationToken);
+        }
+
+        // These are refused without checking the password; checking a throwaway one and counting a failure for no account
+        // keep their timing like a wrong password's.
+        if (user is null || user.PasswordHash is null || !await signIn.CanSignInAsync(user) || await users.IsLockedOutAsync(user))
         {
             unknownAccount.Check(request.Password);
+            await failedAttempts.CountAsync(Guid.NewGuid(), cancellationToken);
             return SignInFailed();
         }
 
-        var password = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: false);
-
-        // Identity answers these without verifying a password; checking one keeps their timing like a wrong password's.
-        if (password.IsLockedOut || password.IsNotAllowed || user.PasswordHash is null)
+        if (!await users.CheckPasswordAsync(user, request.Password))
         {
-            unknownAccount.Check(request.Password);
+            await failedAttempts.CountAsync(user.Id, cancellationToken);
+            return SignInFailed();
         }
 
-        // An account with two-factor sign-in on can't sign in with a password alone.
-        if (!password.Succeeded || user.TwoFactorEnabled
+        if (await sessions.FindMembershipAsync(user.Id, cancellationToken) is not { } membershipId)
+        {
+            return SignInFailed();
+        }
+
+        // With MFA on, only the second factor clears the failure count, so a known password can't buy more code guesses.
+        if (user.TwoFactorEnabled)
+        {
+            var pending = PendingSecondFactor(user.Id, tenant.TenantId!.Value, await users.GetSecurityStampAsync(user), identityOptions.Value);
+            await context.SignInAsync(IdentityConstants.TwoFactorUserIdScheme, pending);
+            return TypedResults.Accepted((string?)null, new SecondFactorRequiredResponse(await mfa.MethodsAsync(user)));
+        }
+
+        // Without MFA, a restaurant that requires it gets a session that can only set MFA up, until a method is added.
+        await users.ResetAccessFailedCountAsync(user);
+        var mfaSetupRequired = await mfa.RequiredByTenantAsync(cancellationToken);
+        return TypedResults.Ok(await StartSessionAsync(
+            signIn, sessions, user, membershipId, tenant, context, cancellationToken, mfaSetupRequired));
+    }
+
+    private static async Task<Results<Ok<SignInResponse>, ProblemHttpResult>> SecondFactorAsync(
+        SecondFactorRequest request,
+        SignInManager<User> signIn,
+        SessionStore sessions,
+        AuthenticatorCodes codes,
+        FailedAttempts failedAttempts,
+        SignInAttemptLock attemptLock,
+        IOptions<IdentityOptions> identityOptions,
+        ITenantContext tenant,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var users = signIn.UserManager;
+        var pending = (await context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme)).Principal;
+        using var turn = Guid.TryParse(pending?.FindFirstValue(ClaimTypes.Name), out var pendingUserId)
+            ? await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(pendingUserId), cancellationToken)
+            : null;
+        if (pending is null
+            || !Guid.TryParse(pending.FindFirstValue(TenantClaimTypes.TenantId), out var pendingTenant)
+            || pendingTenant != tenant.TenantId
+            || await users.FindByIdAsync(pending.FindFirstValue(ClaimTypes.Name) ?? string.Empty) is not { } user
+            || pending.FindFirstValue(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType) != await users.GetSecurityStampAsync(user)
+            || !await signIn.CanSignInAsync(user)
+            || await users.IsLockedOutAsync(user)
             || await sessions.FindMembershipAsync(user.Id, cancellationToken) is not { } membershipId)
         {
+            return SecondFactorFailed();
+        }
+
+        var verified = request.Code is { } code
+            ? await codes.VerifyAsync(user, code)
+            : (await users.RedeemTwoFactorRecoveryCodeAsync(user, request.RecoveryCode!)).Succeeded;
+        if (!verified)
+        {
+            await failedAttempts.CountAsync(user.Id, cancellationToken);
+            return SecondFactorFailed();
+        }
+
+        await users.ResetAccessFailedCountAsync(user);
+        await context.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+        return TypedResults.Ok(await StartSessionAsync(signIn, sessions, user, membershipId, tenant, context, cancellationToken));
+    }
+
+    private static async Task<Ok<JsonElement>> PasskeyRequestOptionsAsync(SignInManager<User> signIn) =>
+        TypedResults.Ok(PasskeyJson.Parse(await signIn.MakePasskeyRequestOptionsAsync(null)));
+
+    private static async Task<Results<Ok<SignInResponse>, ProblemHttpResult>> PasskeySignInAsync(
+        PasskeySignInRequest request,
+        SignInManager<User> signIn,
+        SessionStore sessions,
+        UsedPasskeyChallenges usedChallenges,
+        ITenantContext tenant,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var users = signIn.UserManager;
+        if (await PasskeyJson.AssertAsync(signIn, usedChallenges, request.Credential) is not { } assertion
+            || !await signIn.CanSignInAsync(assertion.User)
+            || await users.IsLockedOutAsync(assertion.User)
+            || await sessions.FindMembershipAsync(assertion.User.Id, cancellationToken) is not { } membershipId
+            || !(await users.AddOrUpdatePasskeyAsync(assertion.User, assertion.Passkey)).Succeeded)
+        {
             return SignInFailed();
         }
 
-        if (CurrentSession(context.User, signIn) is { } previous)
-        {
-            await sessions.RevokeAsync(previous.SessionId, previous.UserId, cancellationToken);
-        }
-
-        var session = await sessions.StartAsync(
-            membershipId, DeviceLabel.FromUserAgent(context.Request.Headers.UserAgent), cancellationToken);
-        await IssueCookieAsync(signIn, user, tenant.TenantId!.Value, session.Id);
-        CsrfDefences.ClearToken(context);
-        return TypedResults.Ok(new SignInResponse(session.Id, ToOffset(session.ExpiresAtUtc)));
+        await users.ResetAccessFailedCountAsync(assertion.User);
+        return TypedResults.Ok(await StartSessionAsync(signIn, sessions, assertion.User, membershipId, tenant, context, cancellationToken));
     }
 
     private static async Task<NoContent> SignOutAsync(
@@ -92,6 +202,7 @@ internal static class AuthEndpoints
         }
 
         await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+        await context.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
         CsrfDefences.ClearToken(context);
         return TypedResults.NoContent();
     }
@@ -158,11 +269,44 @@ internal static class AuthEndpoints
         return TypedResults.NoContent();
     }
 
-    private static Task IssueCookieAsync(SignInManager<User> signIn, User user, Guid tenantId, Guid sessionId) =>
+    private static async Task<SignInResponse> StartSessionAsync(
+        SignInManager<User> signIn,
+        SessionStore sessions,
+        User user,
+        Guid membershipId,
+        ITenantContext tenant,
+        HttpContext context,
+        CancellationToken cancellationToken,
+        bool mfaSetupRequired = false)
+    {
+        if (CurrentSession(context.User, signIn) is { } previous)
+        {
+            await sessions.RevokeAsync(previous.SessionId, previous.UserId, cancellationToken);
+        }
+
+        var session = await sessions.StartAsync(
+            membershipId, DeviceLabel.FromUserAgent(context.Request.Headers.UserAgent), cancellationToken);
+        await IssueCookieAsync(signIn, user, tenant.TenantId!.Value, session.Id, mfaSetupRequired);
+        CsrfDefences.ClearToken(context);
+        return new SignInResponse(session.Id, ToOffset(session.ExpiresAtUtc), mfaSetupRequired);
+    }
+
+    private static ClaimsPrincipal PendingSecondFactor(Guid userId, Guid tenantId, string stamp, IdentityOptions options)
+    {
+        var identity = new ClaimsIdentity(IdentityConstants.TwoFactorUserIdScheme);
+        identity.AddClaim(new Claim(ClaimTypes.Name, userId.ToString()));
+        identity.AddClaim(new Claim(TenantClaimTypes.TenantId, tenantId.ToString()));
+        identity.AddClaim(new Claim(options.ClaimsIdentity.SecurityStampClaimType, stamp));
+        return new ClaimsPrincipal(identity);
+    }
+
+    internal static Task IssueCookieAsync(
+        SignInManager<User> signIn, User user, Guid tenantId, Guid sessionId, bool mfaSetupRequired = false) =>
         signIn.SignInWithClaimsAsync(user, new AuthenticationProperties { IsPersistent = true },
         [
             new Claim(TenantClaimTypes.TenantId, tenantId.ToString()),
             new Claim(TenantClaimTypes.SessionId, sessionId.ToString()),
+            .. mfaSetupRequired ? [new Claim(TenantClaimTypes.MfaSetup, MfaSetupPolicy.RequiredValue)] : Array.Empty<Claim>(),
         ]);
 
     private static ProblemHttpResult SignInFailed() => TypedResults.Problem(
@@ -170,6 +314,12 @@ internal static class AuthEndpoints
         title: "Sign-in failed",
         detail: "The email or password is incorrect, or you don't have access to this restaurant.",
         extensions: new Dictionary<string, object?> { ["code"] = SignInFailedCode });
+
+    private static ProblemHttpResult SecondFactorFailed() => TypedResults.Problem(
+        statusCode: StatusCodes.Status401Unauthorized,
+        title: "Sign-in failed",
+        detail: "The code is incorrect or has expired, or the sign-in timed out. Sign in again if it keeps failing.",
+        extensions: new Dictionary<string, object?> { ["code"] = SecondFactorFailedCode });
 
     private static SignedIn SignedInSession(ClaimsPrincipal principal, SignInManager<User> signIn) =>
         CurrentSession(principal, signIn)
@@ -196,10 +346,42 @@ public sealed record SignInRequest
     public required string Password { get; init; }
 }
 
+/// <summary>A passkey, as navigator.credentials.get returned it.</summary>
+public sealed record PasskeySignInRequest
+{
+    /// <summary>The PublicKeyCredential, serialised with toJSON().</summary>
+    public required JsonElement Credential { get; init; }
+}
+
+/// <summary>An authenticator code or a recovery code, exactly one of them.</summary>
+public sealed record SecondFactorRequest : IValidatableObject
+{
+    /// <summary>The 6-digit code the authenticator app shows now.</summary>
+    [MaxLength(6)]
+    public string? Code { get; init; }
+
+    /// <summary>One of the account's recovery codes, such as <c>ABCDE-12345</c>; each works once.</summary>
+    [MaxLength(32)]
+    public string? RecoveryCode { get; init; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if ((Code is null) == (RecoveryCode is null))
+        {
+            yield return new ValidationResult("Send either code or recoveryCode.", [nameof(Code), nameof(RecoveryCode)]);
+        }
+    }
+}
+
+/// <summary>The password was right; the account has MFA, so a second factor is needed within 5 minutes.</summary>
+/// <param name="Methods">The ways this account can give it. <c>passkey</c> means signing in with a passkey instead.</param>
+public sealed record SecondFactorRequiredResponse(IReadOnlyList<MfaMethod> Methods);
+
 /// <summary>The session a sign-in started.</summary>
 /// <param name="SessionId">The session's id, as "Your sessions" lists it.</param>
 /// <param name="ExpiresAt">When the session ends however active it stays; it also ends after 12 hours without use.</param>
-public sealed record SignInResponse(Guid SessionId, DateTimeOffset ExpiresAt);
+/// <param name="MfaSetupRequired">The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint answers 403 <c>auth.mfa_setup_required</c>.</param>
+public sealed record SignInResponse(Guid SessionId, DateTimeOffset ExpiresAt, bool MfaSetupRequired);
 
 /// <summary>Your live sessions in this restaurant, most recently active first.</summary>
 /// <param name="Sessions">The sessions.</param>

@@ -5,6 +5,7 @@ using Demo.Api.Health;
 using Demo.Api.Middleware;
 using Demo.Api.OpenApi;
 using Demo.Api.Security;
+using Demo.Api.Settings;
 using Demo.Api.Telemetry;
 using Demo.Api.Tenancy;
 using Demo.Data;
@@ -42,7 +43,10 @@ app.UseCsrfDefences();
 
 app.MapApiHealthChecks();
 app.MapOpenApi(ApiDocuments.RoutePattern);
-AuthEndpoints.Map(ApiRouteGroups.Map(app).Auth);
+var routeGroups = ApiRouteGroups.Map(app);
+AuthEndpoints.Map(routeGroups.Auth);
+MfaEndpoints.Map(routeGroups.Auth);
+SecuritySettingsEndpoints.Map(routeGroups.Backoffice);
 
 app.Run();
 
