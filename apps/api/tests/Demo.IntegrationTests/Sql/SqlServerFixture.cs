@@ -71,7 +71,7 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
             TablesToIgnore = ["__EFMigrationsHistory"],
         });
 
-        Api = new ApiFactory(ConnectionStringFor(DbLogin.TenantApi));
+        Api = new ApiFactory(ConnectionStringFor(DbLogin.TenantApi), ConnectionStringFor(DbLogin.PlatformApi));
     }
 
     public async ValueTask DisposeAsync()

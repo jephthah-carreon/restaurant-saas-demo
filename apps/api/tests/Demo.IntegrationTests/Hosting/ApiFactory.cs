@@ -14,13 +14,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         "Server=tcp:127.0.0.1,1;User Id=sa;Password=unused;Connect Timeout=2;Encrypt=False";
 
     private readonly string _connectionString;
+    private readonly string _platformConnectionString;
 
     public ApiFactory()
-        : this(UnreachableSqlServer)
+        : this(UnreachableSqlServer, UnreachableSqlServer)
     {
     }
 
-    internal ApiFactory(string connectionString) => _connectionString = connectionString;
+    internal ApiFactory(string connectionString, string platformConnectionString)
+    {
+        _connectionString = connectionString;
+        _platformConnectionString = platformConnectionString;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -28,6 +33,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("App:BaseDomain", "demo.localhost");
         builder.UseSetting("App:TrustedProxyNetwork", TrustedProxyNetwork);
         builder.UseSetting("ConnectionStrings:Demo", _connectionString);
+        builder.UseSetting("ConnectionStrings:DemoPlatform", _platformConnectionString);
         foreach (var (key, value) in TestSigningKeys.Settings)
         {
             builder.UseSetting(key, value);

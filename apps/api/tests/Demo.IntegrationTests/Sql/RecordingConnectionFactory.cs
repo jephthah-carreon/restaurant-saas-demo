@@ -24,7 +24,8 @@ internal sealed class RecordingConnectionFactory(IDbConnectionFactory inner) : I
             new SqlConnectionFactory(provider.GetRequiredService<IConfiguration>())))
         .AddSingleton<IDbConnectionFactory>(provider => provider.GetRequiredService<RecordingConnectionFactory>());
 
-    public DbConnection Create(string databaseKey) => Record(databaseKey, inner.Create(databaseKey));
+    public DbConnection Create(string databaseKey, DatabaseLogin login = DatabaseLogin.App) =>
+        Record(databaseKey, inner.Create(databaseKey, login));
 
     public DbConnection CreateMaster(string databaseKey)
     {
