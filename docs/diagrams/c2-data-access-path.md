@@ -1,0 +1,42 @@
+# C2 Data access path and database logins
+
+How code reaches the database. Nothing opens a connection except the connection factory, and row-level security fails closed when the session context has no tenant.
+
+**Decisions:** D6.1, D6.2, D6.5, D9.1, D5.3, D25.8
+**Key:** blue = our code · grey = SQL logins · yellow = database · dashed = not built yet
+
+```mermaid
+flowchart LR
+    classDef ours fill:#A0C4FB,stroke:#6A8BBF,color:#14315E
+    classDef db fill:#FFE86D,stroke:#CBB333,color:#574900
+    classDef later fill:#FFFFFF,stroke:#CBB333,color:#574900,stroke-dasharray:5 5
+    classDef login fill:#DDDDD8,stroke:#A8A8A0,color:#434339
+    caller[Endpoint or job<br/>tenant set by the host or the job]:::ours
+    factory[Connection factory<br/>the only way to open a connection,<br/>for EF Core, the app lock and health checks]:::ours
+    catalog[Tenant catalog<br/>TenantPlacement: which database]:::ours
+    subgraph logins[Four SQL logins]
+        l1[Tenant API<br/>app and identity read and write<br/>ops without DELETE<br/>audit INSERT and SELECT only<br/>no schema changes]:::login
+        l2[Platform API - in rls_cross_tenant<br/>reads across tenants;<br/>writes platform tables]:::login
+        l3[Jobs - in rls_cross_tenant<br/>email delivery, session cleanup,<br/>retention]:::login
+        l4[Migrations - in rls_cross_tenant<br/>schema changes and data steps,<br/>migration bundle only]:::login
+    end
+    ctx[On connection open:<br/>sp_set_session_context TenantId,<br/>read_only = 1]:::ours
+    subgraph sql[SQL Server]
+        rls[RLS predicate on every TenantId table:<br/>TenantId matches session context<br/>OR IS_MEMBER rls_cross_tenant]:::db
+        main[(Main database<br/>schemas: app, identity, platform,<br/>audit, rpt, ops)]:::db
+        perf[(Performance database<br/>same schema and RLS)]:::later
+    end
+    caller --> factory
+    factory -->|which database| catalog
+    factory -->|login by host and caller| logins
+    logins --> ctx
+    ctx --> rls
+    rls --> main
+    rls -.-> perf
+```
+
+## As built at M1
+
+- [`SqlConnectionFactory`](../../apps/api/src/Demo.Data/Connections/SqlConnectionFactory.cs) is the only code that opens connections; architecture tests fail on any other. [`TenantSessionInterceptor`](../../apps/api/src/Demo.Data/Connections/TenantSessionInterceptor.cs) sets the tenant on each connection.
+- Each process connects as its own login from `ConnectionStrings:Demo`: the API as the tenant API login, the worker as the jobs login and the migrate container as the migrations login. Requests on the admin host switch to the platform API login (`ConnectionStrings:DemoPlatform`). [`db/provision.sql`](../../db/provision.sql) creates the logins and their grants, and [`db/README.md`](../../db/README.md) explains them; the grants per schema are in the [`AddRowLevelSecurity`](../../apps/api/src/Demo.Data/Migrations/20261207174219_AddRowLevelSecurity.cs) migration.
+- The catalog knows one database, `main`. The performance database comes later, and the `rpt` schema has no tables yet.

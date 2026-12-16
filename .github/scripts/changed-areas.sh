@@ -20,7 +20,8 @@ while IFS= read -r -d '' path; do
   esac
 
   case "$path" in
-    apps/api/* | Directory.* | global.json | Demo.slnx | dotnet-tools.json | .dockerignore | .editorconfig | docker-compose.yml)
+    apps/api/* | Directory.* | global.json | Demo.slnx | dotnet-tools.json | .dockerignore | .editorconfig | docker-compose.yml | \
+      docs/diagrams/c1-erd.md)
       dotnet=true
       ;;
   esac

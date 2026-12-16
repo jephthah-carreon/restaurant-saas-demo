@@ -1,0 +1,334 @@
+# C1 Data model (ERD)
+
+Every table in the EF Core model, with its columns, keys and links. The diagram between the markers is generated from the model: [`ErdTests`](../../apps/api/tests/Demo.UnitTests/Data/ErdTests.cs) fails the build when it differs, so it always matches the code. After a model change, run the unit tests with `UPDATE_ERD=1` and commit this file.
+
+**Decisions:** D9.1, D6.2, D6.4, D7.1, D7.5, D8.1, D8.2, D25.4, D10.1
+**Key:** blue = `platform` schema · green = `identity` · yellow = `app` (tenant-owned) · red = `audit` · grey = `ops` · `"null"` = nullable column · links are named by their foreign-key columns
+
+Rules the diagram doesn't draw (D9.1): every table with a `TenantId` sits under row-level security, links between tenant-owned tables include `TenantId`, and their indexes lead with it. Keys are sequential GUIDs assigned in the app. Types are the SQL Server types without their lengths, and `UK` marks single-column unique keys only, so lengths and composite unique keys aren't checked here; the migrations hold them.
+
+<!-- erd:start (generated from the EF model by ErdTests; do not edit) -->
+
+```mermaid
+erDiagram
+    classDef app fill:#FFE86D,stroke:#CBB333,color:#574900
+    classDef audit fill:#F5B7B1,stroke:#C0817B,color:#5B1F1A
+    classDef identity fill:#B3E65F,stroke:#84AC43,color:#2F440B
+    classDef ops fill:#DDDDD8,stroke:#A8A8A0,color:#434339
+    classDef platform fill:#A0C4FB,stroke:#6A8BBF,color:#14315E
+    Invite {
+        uniqueidentifier Id PK
+        datetime2 AcceptedAtUtc "null"
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        nvarchar Email
+        datetime2 ExpiresAtUtc
+        uniqueidentifier MembershipId FK
+        nvarchar NormalizedEmail
+        datetime2 RevokedAtUtc "null"
+        rowversion RowVersion
+        uniqueidentifier TenantId FK
+        binary TokenHash
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    Membership {
+        uniqueidentifier Id PK
+        bit AllStores
+        datetime2 ArchivedAtUtc "null"
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        varchar DemoPersonaKey "null"
+        nvarchar DisplayName
+        uniqueidentifier RoleId FK
+        rowversion RowVersion
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+        uniqueidentifier UserId FK "null"
+    }
+    MembershipStore {
+        uniqueidentifier TenantId PK,FK
+        uniqueidentifier MembershipId PK,FK
+        uniqueidentifier StoreId PK,FK
+    }
+    Role {
+        uniqueidentifier Id PK
+        datetime2 ArchivedAtUtc "null"
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        bit IsSystem
+        nvarchar Name
+        rowversion RowVersion
+        varchar SystemKey "null"
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    RolePermission {
+        uniqueidentifier TenantId PK,FK
+        uniqueidentifier RoleId PK,FK
+        varchar PermissionKey PK
+    }
+    Store {
+        uniqueidentifier Id PK
+        datetime2 ArchivedAtUtc "null"
+        int CloseoutHour
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        nvarchar Name
+        rowversion RowVersion
+        varchar Slug
+        varchar Status
+        uniqueidentifier TenantId FK
+        varchar TimeZone
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    TenantSettings {
+        uniqueidentifier Id PK
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        bit RequireStaffMfa
+        rowversion RowVersion
+        uniqueidentifier TenantId FK,UK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    AuditLog {
+        uniqueidentifier Id PK
+        varchar Action
+        uniqueidentifier ActorId "null"
+        nvarchar ActorName
+        varchar ActorType
+        tinyint ChainVersion
+        nvarchar Changes "null"
+        nvarchar EntityKey "null"
+        varchar EntityType "null"
+        binary Hash
+        varchar IpAddress "null"
+        varchar KeyId
+        datetime2 OccurredAtUtc
+        binary PrevHash
+        nvarchar Reason "null"
+        bigint Seq
+        uniqueidentifier SupportSessionId "null"
+        uniqueidentifier TenantId "null"
+        varchar TraceId "null"
+        nvarchar UserAgent "null"
+        uniqueidentifier UserId "null"
+    }
+    User {
+        uniqueidentifier Id PK
+        int AccessFailedCount
+        nvarchar ConcurrencyStamp "null"
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        nvarchar Email "null"
+        bit EmailConfirmed
+        bit IsDemoPersona
+        bit LockoutEnabled
+        datetimeoffset LockoutEnd "null"
+        nvarchar NormalizedEmail UK "null"
+        nvarchar NormalizedUserName UK "null"
+        nvarchar PasswordHash "null"
+        nvarchar PhoneNumber "null"
+        bit PhoneNumberConfirmed
+        rowversion RowVersion
+        nvarchar SecurityStamp "null"
+        bit TwoFactorEnabled
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+        nvarchar UserName "null"
+    }
+    UserClaim {
+        int Id PK
+        nvarchar ClaimType "null"
+        nvarchar ClaimValue "null"
+        uniqueidentifier UserId FK
+    }
+    UserLogin {
+        nvarchar LoginProvider PK
+        nvarchar ProviderKey PK
+        nvarchar ProviderDisplayName "null"
+        uniqueidentifier UserId FK
+    }
+    UserPasskey {
+        varbinary CredentialId PK
+        nvarchar Data
+        uniqueidentifier UserId FK
+    }
+    UserToken {
+        uniqueidentifier UserId PK,FK
+        nvarchar LoginProvider PK
+        nvarchar Name PK
+        nvarchar Value "null"
+    }
+    OutboxMessage {
+        uniqueidentifier Id PK
+        int Attempts
+        datetime2 CreatedAtUtc
+        datetime2 DeadAtUtc "null"
+        nvarchar LastError "null"
+        varchar MessageType
+        datetime2 NextAttemptAtUtc
+        nvarchar Payload
+        datetime2 ProcessedAtUtc "null"
+        uniqueidentifier TenantId "null"
+        varchar TraceId "null"
+    }
+    OutgoingEmail {
+        uniqueidentifier Id PK
+        int Attempts
+        datetime2 CreatedAtUtc
+        bit Demo
+        nvarchar HtmlBody "null"
+        nvarchar LastError "null"
+        datetime2 NextAttemptAtUtc
+        varchar ProviderMessageId "null"
+        varchar Sender "null"
+        datetime2 SentAtUtc "null"
+        varchar Status
+        nvarchar Subject
+        uniqueidentifier TenantId FK
+        nvarchar TextBody
+        nvarchar To
+    }
+    PasswordReset {
+        uniqueidentifier Id PK
+        datetime2 CreatedAtUtc
+        datetime2 ExpiresAtUtc
+        uniqueidentifier TenantId FK
+        binary TokenHash
+        datetime2 UsedAtUtc "null"
+        uniqueidentifier UserId FK
+    }
+    ProcessedWebhook {
+        varchar Provider PK
+        varchar ExternalEventId PK
+        binary PayloadHash
+        datetime2 ReceivedAtUtc
+    }
+    UserSession {
+        uniqueidentifier Id PK
+        datetime2 CreatedAtUtc
+        nvarchar Device
+        datetime2 ExpiresAtUtc
+        datetime2 LastSeenAtUtc
+        uniqueidentifier MembershipId FK
+        datetime2 RevokedAtUtc "null"
+        uniqueidentifier TenantId FK
+    }
+    PlatformUser {
+        uniqueidentifier Id PK
+        int AccessFailedCount
+        nvarchar ConcurrencyStamp "null"
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        nvarchar DisplayName
+        nvarchar Email "null"
+        bit EmailConfirmed
+        bit IsDemo
+        bit LockoutEnabled
+        datetimeoffset LockoutEnd "null"
+        nvarchar NormalizedEmail UK "null"
+        nvarchar NormalizedUserName UK "null"
+        nvarchar PasswordHash "null"
+        nvarchar PhoneNumber "null"
+        bit PhoneNumberConfirmed
+        rowversion RowVersion
+        nvarchar SecurityStamp "null"
+        bit TwoFactorEnabled
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+        nvarchar UserName "null"
+    }
+    PlatformUserPasskey {
+        varbinary CredentialId PK
+        nvarchar Data
+        uniqueidentifier UserId FK
+    }
+    PlatformUserToken {
+        uniqueidentifier UserId PK,FK
+        nvarchar LoginProvider PK
+        nvarchar Name PK
+        nvarchar Value "null"
+    }
+    Tenant {
+        uniqueidentifier Id PK
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        char Currency
+        bit IsSeeded
+        varchar Market
+        nvarchar Name
+        rowversion RowVersion
+        varchar Slug UK
+        varchar Status
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    TenantHost {
+        uniqueidentifier Id PK
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        varchar Host UK
+        bit IsPrimary
+        rowversion RowVersion
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+        datetime2 VerifiedAtUtc "null"
+    }
+    TenantPlacement {
+        uniqueidentifier TenantId PK,FK
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        varchar DatabaseKey
+        varchar Region
+        rowversion RowVersion
+        varchar State
+        varchar Tier
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    Membership ||--o{ Invite : "TenantId, MembershipId"
+    Membership ||--o{ MembershipStore : "TenantId, MembershipId"
+    Membership ||--o{ UserSession : "TenantId, MembershipId"
+    PlatformUser ||--o{ PlatformUserPasskey : "UserId"
+    PlatformUser ||--o{ PlatformUserToken : "UserId"
+    Role ||--o{ Membership : "TenantId, RoleId"
+    Role ||--o{ RolePermission : "TenantId, RoleId"
+    Store ||--o{ MembershipStore : "TenantId, StoreId"
+    Tenant ||--o{ Invite : "TenantId"
+    Tenant ||--o{ Membership : "TenantId"
+    Tenant ||--o{ MembershipStore : "TenantId"
+    Tenant ||--o{ OutgoingEmail : "TenantId"
+    Tenant ||--o{ PasswordReset : "TenantId"
+    Tenant ||--o{ Role : "TenantId"
+    Tenant ||--o{ RolePermission : "TenantId"
+    Tenant ||--o{ Store : "TenantId"
+    Tenant ||--o{ TenantHost : "TenantId"
+    Tenant ||--o| TenantPlacement : "TenantId"
+    Tenant ||--o| TenantSettings : "TenantId"
+    Tenant ||--o{ UserSession : "TenantId"
+    User |o--o{ Membership : "UserId"
+    User ||--o{ PasswordReset : "UserId"
+    User ||--o{ UserClaim : "UserId"
+    User ||--o{ UserLogin : "UserId"
+    User ||--o{ UserPasskey : "UserId"
+    User ||--o{ UserToken : "UserId"
+    class Invite,Membership,MembershipStore,Role,RolePermission,Store,TenantSettings app
+    class AuditLog audit
+    class User,UserClaim,UserLogin,UserPasskey,UserToken identity
+    class OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops
+    class PlatformUser,PlatformUserPasskey,PlatformUserToken,Tenant,TenantHost,TenantPlacement platform
+```
+
+<!-- erd:end -->
+
+## As built at M1
+
+- **Designed but not built yet:** `PaymentAccount` and the tenant's payment columns (M4). A `Kind` on `TenantHost` was dropped (D25.4).
+- **Built differently from the first board draft:** an invite points at the membership it fills in (`Invite.MembershipId`), so its role and stores live on that membership rather than on the invite and an `InviteStore` table. That membership has no account until the invite is accepted, which is why `Membership.UserId` is nullable. A demo persona is a membership with a `DemoPersonaKey` as well as an account flagged `IsDemoPersona`. Passkeys are Identity's own `UserPasskey` table (schema version 3).
+- Platform staff have their own accounts in `platform.PlatformUser`, apart from restaurant staff. `AuditLog` has no foreign keys.
