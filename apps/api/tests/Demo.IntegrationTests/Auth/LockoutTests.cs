@@ -73,7 +73,8 @@ public sealed class LockoutTests(SqlServerFixture sql) : IAsyncLifetime
             using var otherEmail = await SignInRows.SignInAsync(other, SignInRows.NewEmail("other"), "Wrong-password-1!")
                 .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             otherEmail.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-            pending.IsCompleted.ShouldBeFalse();
+            var first = await Task.WhenAny(pending, Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken));
+            first.ShouldNotBe(pending);
         }
 
         using var response = await pending;
@@ -122,7 +123,8 @@ public sealed class LockoutTests(SqlServerFixture sql) : IAsyncLifetime
             using var otherEmail = await SignInRows.SignInAsync(other, SignInRows.NewEmail("other"), "Wrong-password-1!")
                 .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             otherEmail.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-            pending.IsCompleted.ShouldBeFalse();
+            var first = await Task.WhenAny(pending, Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken));
+            first.ShouldNotBe(pending);
         }
 
         using var response = await pending;
