@@ -18,14 +18,21 @@ public sealed class StoreScope
     /// <summary>The stores, when <see cref="AllStores"/> is false.</summary>
     public FrozenSet<Guid> StoreIds { get; }
 
-    public static StoreScope Only(params IEnumerable<Guid> storeIds) => new(allStores: false, storeIds.ToFrozenSet());
+    /// <exception cref="ArgumentException">No stores: a member works in at least one.</exception>
+    public static StoreScope Only(params IEnumerable<Guid> storeIds)
+    {
+        var stores = storeIds.ToFrozenSet();
+        return stores.Count > 0
+            ? new StoreScope(allStores: false, stores)
+            : throw new ArgumentException("A store scope lists at least one store.", nameof(storeIds));
+    }
 
     /// <summary>Whether every store in <paramref name="other"/> is one of these stores.</summary>
     public bool Covers(StoreScope other) => AllStores || (!other.AllStores && other.StoreIds.IsSubsetOf(StoreIds));
 }
 
 /// <summary>The member making a change: who they are, what they hold and where they work.</summary>
-public sealed record Grantor(Guid MembershipId, IReadOnlySet<string> Permissions, StoreScope Stores);
+public sealed record Grantor(Guid MembershipId, FrozenSet<string> Permissions, StoreScope Stores);
 
 public enum GrantOutcome
 {
@@ -66,8 +73,12 @@ public sealed record GrantCheck(GrantOutcome Outcome, IReadOnlyList<string> Miss
 /// </summary>
 public static class GrantCeiling
 {
-    /// <summary>Whether the grantor may create or edit a role so that it holds <paramref name="keys"/>.</summary>
-    public static GrantCheck CheckRoleEdit(Grantor grantor, IEnumerable<string> keys)
+    /// <summary>
+    /// Whether the grantor may create a role (no <paramref name="currentKeys"/>) or edit one so that it holds
+    /// <paramref name="keys"/>. The grantor must hold the role's current permissions too, so nobody reshapes a role
+    /// above them. System roles take their sets from code: the caller refuses to edit them before asking this.
+    /// </summary>
+    public static GrantCheck CheckRoleEdit(Grantor grantor, IEnumerable<string> currentKeys, IEnumerable<string> keys)
     {
         var wanted = keys.Distinct(StringComparer.Ordinal).ToList();
         if (!grantor.Stores.AllStores)
@@ -96,14 +107,30 @@ public static class GrantCeiling
             return new GrantCheck(GrantOutcome.MissingRequirement, missingRequirements);
         }
 
-        return WithinPermissions(grantor, wanted);
+        return WithinPermissions(grantor, currentKeys.Where(PermissionCatalogue.Contains).Concat(wanted));
     }
 
     /// <summary>Whether the grantor may give a member a role holding <paramref name="rolePermissions"/>, in <paramref name="stores"/>.</summary>
     public static GrantCheck CheckAssign(Grantor grantor, Guid membershipId, IEnumerable<string> rolePermissions, StoreScope stores) =>
         WithinReach(grantor, membershipId, rolePermissions, stores);
 
-    /// <summary>Whether the grantor may edit, archive or reassign a member with their current role and stores.</summary>
+    /// <summary>
+    /// Whether the grantor may move a member from their current role and stores to new ones: the grantor must reach
+    /// the member as they are and the member as they would be.
+    /// </summary>
+    public static GrantCheck CheckReassign(
+        Grantor grantor,
+        Guid membershipId,
+        IEnumerable<string> currentRolePermissions,
+        StoreScope currentStores,
+        IEnumerable<string> newRolePermissions,
+        StoreScope newStores)
+    {
+        var current = CheckEditMember(grantor, membershipId, currentRolePermissions, currentStores);
+        return current.IsAllowed ? CheckAssign(grantor, membershipId, newRolePermissions, newStores) : current;
+    }
+
+    /// <summary>Whether the grantor may edit or archive a member with their current role and stores.</summary>
     public static GrantCheck CheckEditMember(
         Grantor grantor, Guid membershipId, IEnumerable<string> currentRolePermissions, StoreScope currentStores) =>
         WithinReach(grantor, membershipId, currentRolePermissions, currentStores);

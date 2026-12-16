@@ -40,8 +40,14 @@ public static class TenantRoles
     /// none. Run it inside the transaction that makes the change: it locks the Owner rows it reads until that
     /// transaction ends, so two Owners demoting each other at once can't both pass.
     /// </summary>
+    /// <exception cref="InvalidOperationException">No transaction is open, so the lock would end with the read.</exception>
     public static async Task<bool> IsLastOwnerAsync(this DemoDbContext db, Guid membershipId, CancellationToken cancellationToken)
     {
+        if (db.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Check the last Owner inside the transaction that changes the member.");
+        }
+
         var owners = await db.Database.SqlQuery<Guid>($"""
             SELECT m.Id AS Value
             FROM app.Membership AS m WITH (UPDLOCK, HOLDLOCK)

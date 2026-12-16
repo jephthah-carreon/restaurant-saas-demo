@@ -98,7 +98,7 @@ public sealed class TenantRolesTests(SqlServerFixture sql) : IAsyncLifetime
         var first = await AddMemberAsync(_tenantA, SystemRoleKeys.Owner);
         await AddMemberAsync(_tenantA, SystemRoleKeys.Owner);
 
-        (await InTenantAsync(_tenantA, db => db.IsLastOwnerAsync(first, TestContext.Current.CancellationToken))).ShouldBeFalse();
+        (await InTenantAsync(_tenantA, db => IsLastOwnerInTransactionAsync(db, first, TestContext.Current.CancellationToken))).ShouldBeFalse();
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class TenantRolesTests(SqlServerFixture sql) : IAsyncLifetime
         await AddMemberAsync(_tenantA, SystemRoleKeys.Owner, withAccount: false);
         await AddMemberAsync(_tenantB, SystemRoleKeys.Owner);
 
-        (await InTenantAsync(_tenantA, db => db.IsLastOwnerAsync(owner, TestContext.Current.CancellationToken))).ShouldBeTrue();
+        (await InTenantAsync(_tenantA, db => IsLastOwnerInTransactionAsync(db, owner, TestContext.Current.CancellationToken))).ShouldBeTrue();
     }
 
     [Fact]
@@ -121,7 +121,58 @@ public sealed class TenantRolesTests(SqlServerFixture sql) : IAsyncLifetime
         await InTenantAsync(_tenantA, db => db.ProvisionRolesAsync(TestContext.Current.CancellationToken));
         var manager = await AddMemberAsync(_tenantA, SystemRoleKeys.Manager);
 
-        (await InTenantAsync(_tenantA, db => db.IsLastOwnerAsync(manager, TestContext.Current.CancellationToken))).ShouldBeFalse();
+        (await InTenantAsync(_tenantA, db => IsLastOwnerInTransactionAsync(db, manager, TestContext.Current.CancellationToken))).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task The_last_owner_check_refuses_to_run_outside_a_transaction()
+    {
+        var member = await InTenantAsync(_tenantA, async db =>
+        {
+            await db.ProvisionRolesAsync(TestContext.Current.CancellationToken);
+            return Guid.NewGuid();
+        });
+
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            InTenantAsync(_tenantA, db => db.IsLastOwnerAsync(member, TestContext.Current.CancellationToken)));
+    }
+
+    [Fact]
+    public async Task Two_owners_demoting_each_other_at_once_leave_one_owner()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await InTenantAsync(_tenantA, db => db.ProvisionRolesAsync(cancellationToken));
+        var first = await AddMemberAsync(_tenantA, SystemRoleKeys.Owner);
+        var second = await AddMemberAsync(_tenantA, SystemRoleKeys.Owner);
+        await using var scopeA = _api.CreateAsyncScope();
+        await using var scopeB = _api.CreateAsyncScope();
+        scopeA.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenantA);
+        scopeB.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenantA);
+        var dbA = scopeA.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var dbB = scopeB.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var manager = await dbA.Roles.Where(role => role.SystemKey == SystemRoleKeys.Manager).Select(role => role.Id)
+            .SingleAsync(cancellationToken);
+
+        await using var demotingFirst = await dbA.Database.BeginTransactionAsync(cancellationToken);
+        (await dbA.IsLastOwnerAsync(first, cancellationToken)).ShouldBeFalse();
+        var secondCheck = Task.Run(async () =>
+        {
+            await using var demotingSecond = await dbB.Database.BeginTransactionAsync(cancellationToken);
+            return await dbB.IsLastOwnerAsync(second, cancellationToken);
+        }, cancellationToken);
+        await Task.Delay(TimeSpan.FromMilliseconds(300), cancellationToken);
+        secondCheck.IsCompleted.ShouldBeFalse();
+        await dbA.Memberships.Where(membership => membership.Id == first)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(membership => membership.RoleId, manager), cancellationToken);
+        await demotingFirst.CommitAsync(cancellationToken);
+
+        (await secondCheck).ShouldBeTrue();
+    }
+
+    private static async Task<bool> IsLastOwnerInTransactionAsync(DemoDbContext db, Guid membershipId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        return await db.IsLastOwnerAsync(membershipId, cancellationToken);
     }
 
     private async Task<Guid> AddMemberAsync(Guid tenantId, string systemKey, bool archived = false, bool withAccount = true)
