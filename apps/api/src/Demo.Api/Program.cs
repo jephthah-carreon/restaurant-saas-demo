@@ -53,6 +53,9 @@ app.MapOpenApi(ApiDocuments.RoutePattern);
 var routeGroups = ApiRouteGroups.Map(app);
 AuthEndpoints.Map(routeGroups.Auth);
 MfaEndpoints.Map(routeGroups.Auth);
+InviteEndpoints.MapAuth(routeGroups.Auth);
+PasswordResetEndpoints.Map(routeGroups.Auth);
+InviteEndpoints.MapBackoffice(routeGroups.Backoffice);
 SecuritySettingsEndpoints.Map(routeGroups.Backoffice);
 MeEndpoints.Map(routeGroups.Backoffice);
 

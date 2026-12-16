@@ -63,6 +63,7 @@ internal static class AuthServiceCollectionExtensions
 
         services.AddMfaSetupPolicy();
         services.AddScoped<SessionStore>();
+        services.AddScoped<PasswordResets>();
         services.AddScoped<SessionCookieEvents>();
         services.AddScoped<UnknownAccountPassword>();
         services.AddScoped<AuthenticatorCodes>();

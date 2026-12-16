@@ -20,6 +20,7 @@ public sealed class BulkWriteRuleTests
     private static readonly string[] _unauditedTableWriters =
     [
         "Demo.Api.Auth.FailedAttempts",
+        "Demo.Api.Auth.PasswordResets",
         "Demo.Api.Auth.SessionStore",
         "Demo.Jobs.ExpiredSessionsJob",
         "Demo.Jobs.MessagingRetentionJob",
