@@ -1,0 +1,65 @@
+# Platform staff sign-in on the admin host, through Caddy. Set email and password for a platform account in your private
+# http-client environment file; never commit them. The client keeps the session cookie between requests. Every write
+# needs Origin and X-XSRF-TOKEN: run "Get a token" first, and again after signing in, stepping up or signing out, then
+# set xsrfToken in the same private file to the __Host-XSRF-TOKEN cookie it set.
+@baseUrl = https://admin.demo.localhost
+
+### Get a token for writes: 204 and the __Host-XSRF-TOKEN cookie
+GET {{baseUrl}}/api/platform/auth/csrf-token
+
+### Sign in: 202 { methods } and a 5-minute __Host-platform-two-factor cookie when the account has MFA; 200 { mfaSetupRequired: true } and a session that can only set up MFA when it has none; any failure is 401 auth.sign_in_failed
+POST {{baseUrl}}/api/platform/auth/sign-in
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Second factor: 200 { mfaSetupRequired: false } and the __Host-platform-session cookie; a wrong code is 401 auth.second_factor_failed
+POST {{baseUrl}}/api/platform/auth/sign-in/second-factor
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "code": "{{code}}"
+}
+
+### Start setting up an authenticator: 200 { sharedKey, authenticatorUri }; 409 mfa.authenticator_on when it is already on
+POST {{baseUrl}}/api/platform/auth/mfa/authenticator/setup
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Confirm the authenticator: 200 { recoveryCodes } (10, shown once) and a full session; 400 mfa.code_invalid
+POST {{baseUrl}}/api/platform/auth/mfa/authenticator/confirm
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "code": "{{code}}"
+}
+
+### The session: 200 { email, displayName, mfaSetupRequired, expiresAt, stepUpUntil }; 401 when signed out
+GET {{baseUrl}}/api/platform/auth/session
+
+### Step up: 204 and MFA counts as recent for 5 minutes; 400 mfa.code_invalid for a wrong code
+POST {{baseUrl}}/api/platform/auth/step-up
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "code": "{{code}}"
+}
+
+### Tenants: 200 { tenants: [{ id, slug, name, status, storeCount }] }; 403 auth.mfa_setup_required before MFA is set up
+GET {{baseUrl}}/api/platform/tenants
+
+### Sign out: 204; other platform sessions of this account end within 5 minutes
+POST {{baseUrl}}/api/platform/auth/sign-out
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}

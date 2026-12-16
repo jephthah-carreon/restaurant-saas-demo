@@ -29,6 +29,7 @@ public static class DataServiceCollectionExtensions
         services.TryAddSingleton<ITenantHostLookup, TenantHostLookup>();
         services.TryAddScoped<AuditContextHolder>();
         services.TryAddScoped<ICurrentActor, AuditActor>();
+        services.TryAddScoped<DatabaseLoginContext>();
         services.TryAddScoped<TenantContext>();
         services.TryAddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
         services.TryAddScoped<StoreScopeContext>();
@@ -50,7 +51,7 @@ public static class DataServiceCollectionExtensions
         services.Configure<IdentityOptions>(options => DemoDbContextOptions.ConfigureIdentityStore(options.Stores));
 
         services.AddDbContext<DemoDbContext>((provider, options) => DemoDbContextOptions
-            .Configure(options, provider.GetRequiredService<IDbConnectionFactory>())
+            .Configure(options, provider.GetRequiredService<IDbConnectionFactory>(), provider.GetRequiredService<DatabaseLoginContext>())
             .AddInterceptors(
                 provider.GetRequiredService<TenantStampingInterceptor>(),
                 provider.GetRequiredService<StoreScopeInterceptor>(),

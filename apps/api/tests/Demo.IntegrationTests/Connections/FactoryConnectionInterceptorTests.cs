@@ -40,7 +40,7 @@ public sealed class FactoryConnectionInterceptorTests
 
         public DbConnection Master { get; } = new SqlConnection();
 
-        public DbConnection Create(string databaseKey) => databaseKey == DatabaseKeys.Main ? Main : throw new ArgumentOutOfRangeException(nameof(databaseKey));
+        public DbConnection Create(string databaseKey, DatabaseLogin login = DatabaseLogin.App) => databaseKey == DatabaseKeys.Main ? Main : throw new ArgumentOutOfRangeException(nameof(databaseKey));
 
         public DbConnection CreateMaster(string databaseKey) => databaseKey == DatabaseKeys.Main ? Master : throw new ArgumentOutOfRangeException(nameof(databaseKey));
 

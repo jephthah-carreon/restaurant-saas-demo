@@ -13,6 +13,9 @@ internal sealed class SignInAttemptLock
     /// <summary>The turn for a password attempt, by Identity's normalised email.</summary>
     public static string ForEmail(string normalizedEmail) => "email:" + normalizedEmail;
 
+    /// <summary>The turn for a platform staff password attempt: platform and tenant accounts with one email are different accounts.</summary>
+    public static string ForPlatformEmail(string normalizedEmail) => "platform-email:" + normalizedEmail;
+
     /// <summary>
     /// The turn for an account: the second step takes it, and the password step takes it inside its email turn once the
     /// email has an account (always email, then account, so the two can't deadlock).

@@ -936,6 +936,373 @@
           }
         }
       }
+    },
+    "/api/platform/auth/csrf-token": {
+      "get": {
+        "tags": [
+          "Platform sign-in"
+        ],
+        "summary": "Get a token for writes",
+        "description": "Sets the __Host-XSRF-TOKEN cookie on the admin host. Every write sends its value in the X-XSRF-TOKEN header; sign-in, step-up and sign-out clear it.",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/platform/auth/sign-in": {
+      "post": {
+        "tags": [
+          "Platform sign-in"
+        ],
+        "summary": "Sign in as platform staff",
+        "description": "Every failure gets the same answer, and 5 failures in a row lock the account for 15 minutes. An account with MFA gets 202 and its methods: send a code to /sign-in/second-factor within 5 minutes. An account without MFA gets a session that can only set it up (mfaSetupRequired).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSignInResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorRequiredResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/auth/sign-in/second-factor": {
+      "post": {
+        "tags": [
+          "Platform sign-in"
+        ],
+        "summary": "Finish signing in with an authenticator code or a recovery code",
+        "description": "Needs the password step in this browser in the last 5 minutes. Each code works once; wrong codes count toward the lockout.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSignInResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/auth/sign-out": {
+      "post": {
+        "tags": [
+          "Platform sign-in"
+        ],
+        "summary": "Sign out",
+        "description": "Ends this session at once and the account's other platform sessions within 5 minutes.",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/platform/auth/session": {
+      "get": {
+        "tags": [
+          "Platform sign-in"
+        ],
+        "summary": "The signed-in platform session",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSessionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/auth/step-up": {
+      "post": {
+        "tags": [
+          "Platform sign-in"
+        ],
+        "summary": "Confirm it's you with a second factor",
+        "description": "Risky actions need MFA in the last 5 minutes (403 auth.step_up_required). A wrong code counts toward the lockout.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/auth/mfa/authenticator/setup": {
+      "post": {
+        "tags": [
+          "Platform sign-in"
+        ],
+        "summary": "Start setting up an authenticator app",
+        "description": "Returns a new secret, as text and as an otpauth:// link for a QR code. It stays inactive until a code from it is confirmed.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticatorSetupResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/auth/mfa/authenticator/confirm": {
+      "post": {
+        "tags": [
+          "Platform sign-in"
+        ],
+        "summary": "Turn the authenticator app on with a code from it",
+        "description": "Turns MFA on, returns 10 recovery codes (shown only this once) and makes this a full session.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmAuthenticatorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/tenants": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "List every tenant",
+        "description": "Each tenant with its status and how many stores it has, by name. Reads across tenants as the platform database login.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1048,6 +1415,7 @@
           "auth.sign_in_failed",
           "auth.second_factor_failed",
           "auth.mfa_setup_required",
+          "auth.step_up_required",
           "mfa.demo_persona",
           "mfa.authenticator_on",
           "mfa.code_invalid",
@@ -1067,7 +1435,7 @@
           "password.reset_invalid"
         ],
         "type": "string",
-        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid"
+        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid"
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -1267,6 +1635,54 @@
         },
         "additionalProperties": false
       },
+      "PlatformSessionResponse": {
+        "required": [
+          "email",
+          "displayName",
+          "mfaSetupRequired",
+          "expiresAt",
+          "stepUpUntil"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The account's email."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "The name shown for the account."
+          },
+          "mfaSetupRequired": {
+            "type": "boolean",
+            "description": "Whether MFA must still be set up."
+          },
+          "expiresAt": {
+            "description": "When the session ends however active it stays; it also ends after 30 minutes without use.",
+            "format": "date-time"
+          },
+          "stepUpUntil": {
+            "description": "Until when risky actions are allowed without stepping up again; null before MFA is given.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "The signed-in platform session."
+      },
+      "PlatformSignInResponse": {
+        "required": [
+          "mfaSetupRequired"
+        ],
+        "type": "object",
+        "properties": {
+          "mfaSetupRequired": {
+            "type": "boolean",
+            "description": "The account has no MFA yet: until an authenticator app is confirmed, only MFA setup, the session and sign-out work."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A platform session started."
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -1461,6 +1877,66 @@
         },
         "additionalProperties": false,
         "description": "The session a sign-in started."
+      },
+      "TenantListResponse": {
+        "required": [
+          "tenants"
+        ],
+        "type": "object",
+        "properties": {
+          "tenants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantSummaryResponse"
+            },
+            "description": "The tenants."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Every tenant, by name."
+      },
+      "TenantStatus": {
+        "enum": [
+          "active",
+          "suspended"
+        ],
+        "description": "Whether a tenant can trade."
+      },
+      "TenantSummaryResponse": {
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "status",
+          "storeCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The tenant's id.",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string",
+            "description": "The tenant's slug, its host label."
+          },
+          "name": {
+            "type": "string",
+            "description": "The restaurant's name."
+          },
+          "status": {
+            "description": "Whether the tenant is active.",
+            "$ref": "#/components/schemas/TenantStatus"
+          },
+          "storeCount": {
+            "type": "integer",
+            "description": "How many stores it has, archived ones not counted.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One tenant as platform staff see it."
       }
     }
   },
@@ -1470,6 +1946,12 @@
     },
     {
       "name": "Your MFA"
+    },
+    {
+      "name": "Platform sign-in"
+    },
+    {
+      "name": "Tenants"
     }
   ]
 }

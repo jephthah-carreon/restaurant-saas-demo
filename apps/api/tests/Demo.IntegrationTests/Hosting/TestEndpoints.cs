@@ -1,5 +1,6 @@
 using Demo.Api.Access;
 using Demo.Api.Endpoints;
+using Demo.Api.PlatformAuth;
 using Demo.Api.Security;
 using Demo.Data;
 using Demo.Platform.Access;
@@ -40,6 +41,15 @@ internal static class TestEndpoints
             group.MapMethods("/probe", ["POST", "PUT", "PATCH", "DELETE"], NoContent () => TypedResults.NoContent())
                 .AllowAnonymousAccess();
         }
+
+        foreach (var group in new[] { groups.Backoffice, groups.Platform })
+        {
+            group.MapGet("/test/login", async (DemoDbContext db, CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await db.Database.SqlQuery<string>($"SELECT SUSER_SNAME() AS Value").SingleAsync(cancellationToken)))
+                .AllowAnonymousAccess();
+        }
+
+        groups.Platform.MapGet("/test/step-up", NoContent () => TypedResults.NoContent()).RequirePlatformStaff().RequireRecentMfa();
 
         groups.Backoffice.MapGet("/test/scope", async (ITenantContext tenant, DemoDbContext db, CancellationToken cancellationToken) =>
             TypedResults.Ok(new ScopeProbe(

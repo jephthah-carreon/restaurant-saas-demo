@@ -6,7 +6,7 @@ namespace Demo.Data.Connections;
 public interface IDbConnectionFactory
 {
     /// <summary>Returns an unopened connection to the database with this key, for EF Core to open. The caller owns it.</summary>
-    DbConnection Create(string databaseKey);
+    DbConnection Create(string databaseKey, DatabaseLogin login = DatabaseLogin.App);
 
     /// <summary>
     /// Returns an unopened connection to <c>master</c> on the server that holds the database with this key, with the

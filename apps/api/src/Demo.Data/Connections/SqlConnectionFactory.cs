@@ -7,7 +7,8 @@ namespace Demo.Data.Connections;
 /// <summary>Maps a database key to its connection string under <c>ConnectionStrings</c>.</summary>
 public sealed class SqlConnectionFactory(IConfiguration configuration) : IDbConnectionFactory
 {
-    public DbConnection Create(string databaseKey) => new SqlConnection(ConnectionString(databaseKey));
+    public DbConnection Create(string databaseKey, DatabaseLogin login = DatabaseLogin.App) =>
+        new SqlConnection(ConnectionString(databaseKey, login));
 
     public DbConnection CreateMaster(string databaseKey)
     {
@@ -31,9 +32,9 @@ public sealed class SqlConnectionFactory(IConfiguration configuration) : IDbConn
         }
     }
 
-    private string ConnectionString(string databaseKey)
+    private string ConnectionString(string databaseKey, DatabaseLogin login = DatabaseLogin.App)
     {
-        var name = DatabaseKeys.ConnectionStringName(databaseKey);
+        var name = DatabaseKeys.ConnectionStringName(databaseKey, login);
         return configuration.GetConnectionString(name)
             ?? throw new InvalidOperationException($"ConnectionStrings:{name} is not set.");
     }

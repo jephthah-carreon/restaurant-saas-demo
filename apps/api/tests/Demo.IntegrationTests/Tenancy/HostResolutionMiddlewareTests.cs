@@ -1,5 +1,6 @@
 using Demo.Api.Configuration;
 using Demo.Api.Tenancy;
+using Demo.Data.Connections;
 using Demo.Data.Tenancy;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http;
@@ -14,6 +15,7 @@ namespace Demo.IntegrationTests.Tenancy;
 public sealed class HostResolutionMiddlewareTests
 {
     private readonly RecordingLookup _lookup = new();
+    private readonly DatabaseLoginContext _login = new();
 
     [Theory]
     [InlineData("xn--.demo.localhost")]
@@ -38,15 +40,33 @@ public sealed class HostResolutionMiddlewareTests
         _lookup.Hosts.ShouldBe(["xn--caf-dma.demo.localhost"]);
     }
 
-    private async Task<HttpContext> InvokeAsync(string host, HostKind required)
+    [Theory]
+    [InlineData("admin.demo.localhost", HostKind.Platform, DatabaseLogin.Platform)]
+    [InlineData("xn--caf-dma.demo.localhost", HostKind.Tenant, DatabaseLogin.App)]
+    [InlineData("demo.localhost", HostKind.Landing, DatabaseLogin.App)]
+    [InlineData("admin.demo.localhost", HostKind.Tenant, DatabaseLogin.Platform)]
+    [InlineData("admin.demo.localhost", null, DatabaseLogin.Platform)]
+    [InlineData("xn--caf-dma.demo.localhost", null, DatabaseLogin.App)]
+    public async Task Every_request_on_the_admin_host_uses_the_platform_login(string host, HostKind? required, DatabaseLogin expected)
+    {
+        await InvokeAsync(host, required);
+
+        _login.Login.ShouldBe(expected);
+    }
+
+    private async Task<HttpContext> InvokeAsync(string host, HostKind? required)
     {
         var context = new DefaultHttpContext();
         context.Request.Headers.Host = host;
-        context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new HostRequirement(required)), "test"));
+        if (required is { } kind)
+        {
+            context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new HostRequirement(kind)), "test"));
+        }
+
         var middleware = new HostResolutionMiddleware(
             _ => Task.CompletedTask, Options.Create(new AppOptions { BaseDomain = "demo.localhost" }));
 
-        await middleware.InvokeAsync(context, _lookup, new TenantContext());
+        await middleware.InvokeAsync(context, _lookup, new TenantContext(), _login);
         return context;
     }
 

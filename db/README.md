@@ -8,12 +8,12 @@ SQL that lives outside EF Core migrations: database logins and permissions, repo
 
 The migration `AddRowLevelSecurity` owns the rest: the roles, their permissions on each schema, and the row-level security policy `platform.TenantIsolation`. Rolling it back drops the roles with their members, so after migrating up again run `provision.sql` once more (locally, the next `docker compose up` does) to put the users back in their roles.
 
-| Login               | Used by                                                     | Role                                   | May change                                                                                                         |
-| ------------------- | ----------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `demo_tenant_api`   | Demo.Api                                                    | `app_tenant_api`                       | `app` rows of the tenant in `SESSION_CONTEXT`; any `identity` row; inserts into `audit`, inserts and updates `ops` |
-| `demo_platform_api` | no service yet (the integration tests seed tenants with it) | `app_platform_api`, `rls_cross_tenant` | `platform` rows; reads every tenant's rows                                                                         |
-| `demo_jobs`         | Demo.Worker                                                 | `app_jobs`, `rls_cross_tenant`         | `app`, `ops` and `rpt` rows of every tenant; inserts into `audit`                                                  |
-| `demo_migrator`     | the migrate one-shot                                        | `db_owner`, `rls_cross_tenant`         | the schema, and every tenant's rows in data steps                                                                  |
+| Login               | Used by                                                | Role                                   | May change                                                                                                         |
+| ------------------- | ------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `demo_tenant_api`   | Demo.Api                                               | `app_tenant_api`                       | `app` rows of the tenant in `SESSION_CONTEXT`; any `identity` row; inserts into `audit`, inserts and updates `ops` |
+| `demo_platform_api` | Demo.Api on the admin host; tests seed tenants with it | `app_platform_api`, `rls_cross_tenant` | `platform` rows; reads every tenant's rows                                                                         |
+| `demo_jobs`         | Demo.Worker                                            | `app_jobs`, `rls_cross_tenant`         | `app`, `ops` and `rpt` rows of every tenant; inserts into `audit`                                                  |
+| `demo_migrator`     | the migrate one-shot                                   | `db_owner`, `rls_cross_tenant`         | the schema, and every tenant's rows in data steps                                                                  |
 
 The app logins can't create, alter or drop tables.
 

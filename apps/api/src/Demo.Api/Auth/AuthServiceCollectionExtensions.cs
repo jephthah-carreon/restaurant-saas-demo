@@ -66,7 +66,7 @@ internal static class AuthServiceCollectionExtensions
         services.AddScoped<PasswordResets>();
         services.AddScoped<SessionCookieEvents>();
         services.AddScoped<UnknownAccountPassword>();
-        services.AddScoped<AuthenticatorCodes>();
+        services.AddScoped(typeof(AuthenticatorCodes<>));
         services.AddScoped<FailedAttempts>();
         services.AddSingleton<UsedPasskeyChallenges>();
         services.AddSingleton<SignInAttemptLock>();

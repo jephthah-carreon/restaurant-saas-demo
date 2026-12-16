@@ -50,8 +50,11 @@ public static class ErrorCatalogue
     /// <summary>The second-factor code is wrong or expired, or the pending sign-in timed out.</summary>
     public static ErrorDefinition SecondFactorFailed { get; } = new("auth.second_factor_failed", "Sign-in failed", 401);
 
-    /// <summary>The restaurant requires MFA, and the member must set it up before doing anything else.</summary>
+    /// <summary>The restaurant (or, for platform staff, the platform) requires MFA, and it must be set up before anything else.</summary>
     public static ErrorDefinition MfaSetupRequired { get; } = new("auth.mfa_setup_required", "Set up MFA first", 403);
+
+    /// <summary>The action needs MFA in the last 5 minutes: step up first (D7.3 (3)).</summary>
+    public static ErrorDefinition StepUpRequired { get; } = new("auth.step_up_required", "Confirm it's you", 403);
 
     /// <summary>Demo accounts are shared, so their MFA can't be changed.</summary>
     public static ErrorDefinition MfaDemoPersona { get; } = new("mfa.demo_persona", "Not available for demo accounts", 403);
@@ -109,7 +112,7 @@ public static class ErrorCatalogue
     [
         MalformedJson, ValidationFailed, Unauthenticated, Forbidden, NotFound, Conflict, RateLimited, Rejected, ServerError,
         PermissionDenied, AllStoresRequired,
-        SignInFailed, SecondFactorFailed, MfaSetupRequired,
+        SignInFailed, SecondFactorFailed, MfaSetupRequired, StepUpRequired,
         MfaDemoPersona, MfaAuthenticatorOn, MfaCodeInvalid, MfaOff, MfaRequiredByTenant, MfaPasskeyLimit, MfaPasskeyInvalid,
         CsrfOriginRefused, CsrfTokenInvalid,
         SettingsSharedTenant,

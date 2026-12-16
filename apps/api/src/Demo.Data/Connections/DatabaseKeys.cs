@@ -11,9 +11,9 @@ public static class DatabaseKeys
     private static readonly FrozenDictionary<string, string> _connectionStringNames =
         new Dictionary<string, string> { [Main] = "Demo" }.ToFrozenDictionary();
 
-    /// <summary>The name under <c>ConnectionStrings</c> that holds the key's connection string.</summary>
-    public static string ConnectionStringName(string databaseKey) =>
+    /// <summary>The name under <c>ConnectionStrings</c> that holds the key's connection string for the login.</summary>
+    public static string ConnectionStringName(string databaseKey, DatabaseLogin login = DatabaseLogin.App) =>
         _connectionStringNames.TryGetValue(databaseKey, out var name)
-            ? name
+            ? login == DatabaseLogin.Platform ? $"{name}Platform" : name
             : throw new ArgumentOutOfRangeException(nameof(databaseKey), databaseKey, "Unknown database key.");
 }

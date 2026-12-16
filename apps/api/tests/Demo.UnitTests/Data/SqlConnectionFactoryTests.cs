@@ -59,7 +59,24 @@ public sealed class SqlConnectionFactoryTests
             .Message.ShouldBe("ConnectionStrings:Demo is not set.");
     }
 
-    private static SqlConnectionFactory Factory(string? mainConnectionString) => new(new ConfigurationBuilder()
-        .AddInMemoryCollection([new("ConnectionStrings:Demo", mainConnectionString)])
+    [Fact]
+    public void The_platform_login_uses_its_own_connection_string()
+    {
+        using var connection = Factory(MainConnectionString, PlatformConnectionString).Create(DatabaseKeys.Main, DatabaseLogin.Platform);
+
+        connection.ConnectionString.ShouldBe(PlatformConnectionString);
+    }
+
+    [Fact]
+    public void A_missing_platform_connection_string_is_reported_and_never_replaced_by_the_main_one()
+    {
+        Should.Throw<InvalidOperationException>(() => Factory(MainConnectionString).Create(DatabaseKeys.Main, DatabaseLogin.Platform))
+            .Message.ShouldBe("ConnectionStrings:DemoPlatform is not set.");
+    }
+
+    private const string PlatformConnectionString = "Server=main-host;Database=Demo;User ID=platform";
+
+    private static SqlConnectionFactory Factory(string? mainConnectionString, string? platformConnectionString = null) => new(new ConfigurationBuilder()
+        .AddInMemoryCollection([new("ConnectionStrings:Demo", mainConnectionString), new("ConnectionStrings:DemoPlatform", platformConnectionString)])
         .Build());
 }

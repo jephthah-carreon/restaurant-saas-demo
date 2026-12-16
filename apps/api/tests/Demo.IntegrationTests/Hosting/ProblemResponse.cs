@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -9,5 +10,12 @@ internal static class ProblemResponse
     {
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
         return await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Checks the response is a problem with this status and code.</summary>
+    public static async Task ShouldBeAsync(HttpResponseMessage response, HttpStatusCode status, string code)
+    {
+        response.StatusCode.ShouldBe(status);
+        (await response.ReadProblemAsync()).GetProperty("code").GetString().ShouldBe(code);
     }
 }

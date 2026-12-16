@@ -135,7 +135,7 @@ internal static class AuthEndpoints
         SecondFactorRequest request,
         SignInManager<User> signIn,
         SessionStore sessions,
-        AuthenticatorCodes codes,
+        AuthenticatorCodes<User> codes,
         FailedAttempts failedAttempts,
         SignInAttemptLock attemptLock,
         IOptions<IdentityOptions> identityOptions,

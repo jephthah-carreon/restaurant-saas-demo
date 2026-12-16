@@ -8,9 +8,10 @@ namespace Demo.Data;
 
 internal static class DemoDbContextOptions
 {
-    public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder options, IDbConnectionFactory connections) =>
+    public static DbContextOptionsBuilder Configure(
+        DbContextOptionsBuilder options, IDbConnectionFactory connections, DatabaseLoginContext? login = null) =>
         options.UseSqlServer()
-            .AddInterceptors(new FactoryConnectionInterceptor(connections), new TenantSessionInterceptor())
+            .AddInterceptors(new FactoryConnectionInterceptor(connections, login), new TenantSessionInterceptor())
             .ReplaceService<IMigrationsSqlGenerator, EditionAwareMigrationsSqlGenerator>();
 
     /// <summary>
