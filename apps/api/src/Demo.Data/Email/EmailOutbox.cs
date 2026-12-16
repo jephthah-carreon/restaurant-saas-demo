@@ -12,6 +12,15 @@ internal sealed class EmailOutbox(DemoDbContext db, TimeProvider timeProvider) :
         ArgumentException.ThrowIfNullOrWhiteSpace(message.Subject);
         Within(message.To, OutgoingEmail.MaxToLength, nameof(message.To));
         Within(message.Subject, OutgoingEmail.MaxSubjectLength, nameof(message.Subject));
+        if (EmailSenders.PlainAddress(message.To) is null)
+        {
+            throw Refused(nameof(message.To), "The recipient must be one plain email address.");
+        }
+
+        if (message.Subject.AsSpan().IndexOfAny('\r', '\n') >= 0)
+        {
+            throw Refused(nameof(message.Subject), "The subject must be one line.");
+        }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
         db.OutgoingEmails.Add(new OutgoingEmail
@@ -26,6 +35,8 @@ internal sealed class EmailOutbox(DemoDbContext db, TimeProvider timeProvider) :
             NextAttemptAtUtc = now,
         });
     }
+
+    private static ArgumentException Refused(string name, string reason) => new(reason, name);
 
     private static void Within(string value, int length, string name)
     {

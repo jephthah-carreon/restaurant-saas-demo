@@ -9,27 +9,30 @@ public static class EmailSenderExtensions
     public const string ProviderKey = "Email:Provider";
 
     /// <summary>
-    /// Registers the sender named by <c>Email:Provider</c> (<c>InApp</c>, the default, or <c>Mailpit</c>) as
-    /// <see cref="IEmailSender"/>, and the in-app sender under <see cref="EmailSenders.InApp"/> for demo mail.
+    /// Registers the sender named by <c>Email:Provider</c> (<c>InApp</c>, the default, or <c>Mailpit</c>) behind
+    /// <see cref="DemoMailGuard"/>, as the only <see cref="IEmailSender"/>.
     /// </summary>
     public static IServiceCollection AddEmailSenders(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddKeyedSingleton<IEmailSender, InAppEmailSender>(EmailSenders.InApp);
-        var provider = configuration[ProviderKey] ?? "InApp";
-        switch (provider)
+        services.AddSingleton<InAppEmailSender>();
+        var provider = configuration[ProviderKey];
+        if (string.IsNullOrWhiteSpace(provider) || provider.Equals("InApp", StringComparison.OrdinalIgnoreCase))
         {
-            case "InApp":
-                services.AddSingleton<IEmailSender, InAppEmailSender>();
-                break;
-            case "Mailpit":
-                services.AddOptions<SmtpOptions>()
-                    .Bind(configuration.GetSection("Email:Smtp"))
-                    .Validate(SmtpOptions.IsValid, "Email:Smtp needs a Host, a Port from 1 to 65535 and a From address.")
-                    .ValidateOnStart();
-                services.AddSingleton<IEmailSender, SmtpEmailSender>();
-                break;
-            default:
-                throw new InvalidOperationException($"{ProviderKey} must be InApp or Mailpit; it is {provider}.");
+            services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<InAppEmailSender>());
+        }
+        else if (provider.Equals("Mailpit", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddOptions<SmtpOptions>()
+                .Bind(configuration.GetSection("Email:Smtp"))
+                .Validate(SmtpOptions.IsValid, "Email:Smtp needs a catcher Host (loopback or a Compose service name), a Port from 1 to 65535 and a From address.")
+                .ValidateOnStart();
+            services.AddSingleton<SmtpEmailSender>();
+            services.AddSingleton<IEmailSender>(sp =>
+                new DemoMailGuard(sp.GetRequiredService<SmtpEmailSender>(), sp.GetRequiredService<InAppEmailSender>()));
+        }
+        else
+        {
+            throw new InvalidOperationException($"{ProviderKey} must be InApp or Mailpit; it is {provider}.");
         }
 
         return services;

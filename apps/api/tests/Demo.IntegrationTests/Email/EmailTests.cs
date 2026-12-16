@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using Demo.Data;
 using Demo.Integrations.Email;
 using Demo.IntegrationTests.Sql;
@@ -31,7 +34,7 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
     public async Task An_email_is_queued_in_the_same_save_as_the_change_and_rolled_back_with_it()
     {
         await using var services = sql.CreateServices(_time);
-        await InTenantAsync(services, async scope =>
+        await InTenantAsync(services, _tenant, async scope =>
         {
             var db = scope.GetRequiredService<DemoDbContext>();
             db.Stores.Add(new Store { Id = SequentialIds.New(), Name = "Boston", Slug = "boston", TimeZone = "UTC" });
@@ -54,15 +57,18 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
     [Fact]
     public async Task The_worker_sends_through_mailpit_and_records_the_sender_and_its_message_id()
     {
-        await QueueAsync(new EmailMessage("owner@bean.test", "Your invite", "Welcome.", "<p>Welcome.</p>"));
+        await QueueAsync(new EmailMessage("owner@bean.test", "Your invite: Café", "Welcome to Café.", "<p>Welcome to Café.</p>"));
 
         await RunJobAsync(MailpitSenders());
 
-        (await mailpit.MessagesAsync()).ShouldBe([("owner@bean.test", "Your invite")]);
+        (await mailpit.MessagesAsync()).ShouldBe([("owner@bean.test", "Your invite: Café")]);
+        var caught = await mailpit.MessageAsync("owner@bean.test");
+        caught.Text.Trim().ShouldBe("Welcome to Café.");
+        caught.Html.ShouldContain("<p>Welcome to Café.</p>");
         var email = (await EmailsAsync()).Single();
         email.Status.ShouldBe(EmailStatus.Sent);
         email.Sender.ShouldBe(SmtpEmailSender.SenderName);
-        email.ProviderMessageId.ShouldNotBeNull().ShouldEndWith("@demo.localhost>");
+        email.ProviderMessageId.ShouldBe(caught.MessageId);
         email.SentAtUtc.ShouldBe(_time.GetUtcNow().UtcDateTime);
     }
 
@@ -101,7 +107,7 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
         {
             ["Email:Provider"] = "Mailpit",
             ["Email:Smtp:Host"] = "127.0.0.1",
-            ["Email:Smtp:Port"] = "1",
+            ["Email:Smtp:Port"] = ClosedPort().ToString(CultureInfo.InvariantCulture),
         };
 
         await RunJobAsync(unreachable);
@@ -124,38 +130,71 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
         email.SentAtUtc.ShouldBeNull();
     }
 
-    [Fact]
-    public async Task An_email_too_long_for_its_row_is_refused_before_anything_is_saved()
+    [Theory]
+    [InlineData("owner@bean.test", "too long", "Subject")]
+    [InlineData("Owner <owner@bean.test>", "Invite", "To")]
+    [InlineData("a@bean.test, b@bean.test", "Invite", "To")]
+    [InlineData("owner@bean.test", "Invite\r\nBcc: x@evil.test", "Subject")]
+    public async Task An_email_that_cant_be_sent_as_written_is_refused_before_anything_is_saved(string to, string subject, string field)
     {
         await using var services = sql.CreateServices(_time);
-        await InTenantAsync(services, scope =>
+        await InTenantAsync(services, _tenant, scope =>
         {
             Should.Throw<ArgumentException>(() => scope.GetRequiredService<IEmailOutbox>()
-                .Enqueue(new EmailMessage("owner@bean.test", new string('s', 201), "Body"))).ParamName.ShouldBe("Subject");
+                .Enqueue(new EmailMessage(to, subject == "too long" ? new string('s', 201) : subject, "Body"))).ParamName.ShouldBe(field);
             return Task.CompletedTask;
         });
+    }
+
+    [Fact]
+    public async Task One_run_sends_every_tenants_due_email_and_leaves_email_not_yet_due()
+    {
+        var other = await TenantRows.AddPlacedTenantAsync(sql, "second");
+        await QueueAsync(new EmailMessage("owner@bean.test", "First", "Body."));
+        await QueueAsync(new EmailMessage("owner@second.test", "Second", "Body."), other);
+        var runAt = _time.GetUtcNow();
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await QueueAsync(new EmailMessage("later@bean.test", "Later", "Body."));
+
+        await RunJobAsync(MailpitSenders(), new FakeTimeProvider(runAt));
+
+        (await mailpit.MessagesAsync()).Select(message => message.To).Order().ShouldBe(["owner@bean.test", "owner@second.test"]);
+        var emails = await EmailsAsync();
+        emails.Single(email => email.To == "owner@second.test").TenantId.ShouldBe(other);
+        var later = emails.Single(email => email.To == "later@bean.test");
+        later.Status.ShouldBe(EmailStatus.Pending);
+        later.Attempts.ShouldBe(0);
     }
 
     private Dictionary<string, string?> MailpitSenders() => new()
     {
         ["Email:Provider"] = "Mailpit",
         ["Email:Smtp:Host"] = mailpit.Host,
-        ["Email:Smtp:Port"] = mailpit.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ["Email:Smtp:Port"] = mailpit.Port.ToString(CultureInfo.InvariantCulture),
     };
 
-    private async Task QueueAsync(EmailMessage message)
+    private static int ClosedPort()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+
+    private async Task QueueAsync(EmailMessage message, Guid? tenant = null)
     {
         await using var services = sql.CreateServices(_time);
-        await InTenantAsync(services, scope =>
+        await InTenantAsync(services, tenant ?? _tenant, scope =>
         {
             scope.GetRequiredService<IEmailOutbox>().Enqueue(message);
             return scope.GetRequiredService<DemoDbContext>().SaveChangesAsync(TestContext.Current.CancellationToken);
         });
     }
 
-    private async Task RunJobAsync(Dictionary<string, string?> settings)
+    private async Task RunJobAsync(Dictionary<string, string?> settings, TimeProvider? at = null)
     {
-        await using var services = sql.CreateServices(_time, services =>
+        await using var services = sql.CreateServices(at ?? _time, services =>
         {
             services.AddEmailSenders(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
             services.AddLogging();
@@ -165,10 +204,10 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
         await scope.ServiceProvider.GetRequiredService<EmailDeliveryJob>().RunAsync(TestContext.Current.CancellationToken);
     }
 
-    private async Task InTenantAsync(IServiceProvider services, Func<IServiceProvider, Task> work)
+    private static async Task InTenantAsync(IServiceProvider services, Guid tenant, Func<IServiceProvider, Task> work)
     {
         await using var scope = services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenant);
         await work(scope.ServiceProvider);
     }
 

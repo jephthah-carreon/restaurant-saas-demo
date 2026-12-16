@@ -36,6 +36,16 @@ public sealed class MailpitFixture : IAsyncLifetime
         await _container.DisposeAsync();
     }
 
+    /// <summary>One caught message: its Message-ID (without brackets) and its plain and HTML bodies.</summary>
+    public async Task<(string MessageId, string Text, string Html)> MessageAsync(string to)
+    {
+        var list = await _api.GetFromJsonAsync<JsonElement>("/api/v1/messages", TestContext.Current.CancellationToken);
+        var id = list.GetProperty("messages").EnumerateArray()
+            .Single(message => message.GetProperty("To")[0].GetProperty("Address").GetString() == to).GetProperty("ID").GetString();
+        var message = await _api.GetFromJsonAsync<JsonElement>($"/api/v1/message/{id}", TestContext.Current.CancellationToken);
+        return (message.GetProperty("MessageID").GetString()!, message.GetProperty("Text").GetString()!, message.GetProperty("HTML").GetString()!);
+    }
+
     /// <summary>The recipients and subjects of every caught message.</summary>
     public async Task<IReadOnlyList<(string To, string Subject)>> MessagesAsync()
     {

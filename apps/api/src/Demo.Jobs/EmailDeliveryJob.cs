@@ -8,20 +8,23 @@ using Microsoft.Extensions.Logging;
 namespace Demo.Jobs;
 
 /// <summary>
-/// Sends every tenant's due email (D7.4 (1), D19.2 (6)): demo mail through the in-app outbox, the rest through the
-/// configured sender. A failure is retried with growing waits and marked failed after <see cref="MaxAttempts"/>. Each
-/// email is updated in a scope of its own tenant, since tenant rows are only ever written in their tenant.
+/// Sends every tenant's due email (D7.4 (1), D19.2 (6)) through the registered sender, which keeps demo mail in the app.
+/// A failure is retried with growing waits and marked failed after <see cref="MaxAttempts"/>; a message that can never
+/// be sent fails at once. Each email is updated in a scope of its own tenant, since tenant rows are only ever written in
+/// their tenant.
 /// </summary>
 public sealed partial class EmailDeliveryJob(
     DemoDbContext db,
     IServiceScopeFactory scopes,
     IEmailSender sender,
-    [FromKeyedServices(EmailSenders.InApp)] IEmailSender inApp,
     TimeProvider timeProvider,
     ILogger<EmailDeliveryJob> logger) : IJob
 {
     public const int MaxAttempts = 8;
     public const int BatchSize = 50;
+
+    /// <summary>How long one send may take before it counts as failed, so a stalled server can't hold the job.</summary>
+    public static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(30);
 
     private static readonly TimeSpan _firstWait = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan _longestWait = TimeSpan.FromHours(1);
@@ -39,41 +42,53 @@ public sealed partial class EmailDeliveryJob(
 
         foreach (var item in due)
         {
-            await using var scope = scopes.CreateAsyncScope();
-            scope.ServiceProvider.GetRequiredService<TenantContext>().Use(item.TenantId);
-            var tenantDb = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
-            var email = await tenantDb.OutgoingEmails.SingleAsync(row => row.Id == item.Id, cancellationToken);
-            await SendAsync(email, cancellationToken);
-            await tenantDb.SaveChangesAsync(CancellationToken.None);
+            try
+            {
+                await DeliverAsync(item.Id, item.TenantId, cancellationToken);
+            }
+            catch (DbUpdateException exception)
+            {
+                LogSaveFailed(logger, exception, item.Id);
+            }
         }
+    }
+
+    private async Task DeliverAsync(Guid id, Guid tenantId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
+        var tenantDb = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var email = await tenantDb.OutgoingEmails.SingleAsync(row => row.Id == id, cancellationToken);
+        await SendAsync(email, cancellationToken);
+        await tenantDb.SaveChangesAsync(CancellationToken.None);
     }
 
     private async Task SendAsync(OutgoingEmail email, CancellationToken cancellationToken)
     {
-        var message = email.ToMessage();
-        var chosen = EmailSenders.StaysInApp(message) ? inApp : sender;
         try
         {
-            email.ProviderMessageId = await chosen.SendAsync(message, cancellationToken);
-            email.Sender = chosen.Name;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(SendTimeout);
+            var sent = await sender.SendAsync(email.ToMessage(), timeout.Token);
+            email.Sender = sent.Sender;
+            email.ProviderMessageId = sent.MessageId;
             email.Status = EmailStatus.Sent;
             email.SentAtUtc = timeProvider.GetUtcNow().UtcDateTime;
             email.LastError = null;
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            Failed(email, chosen, exception);
+            Failed(email, exception);
         }
     }
 
-    private void Failed(OutgoingEmail email, IEmailSender chosen, Exception exception)
+    private void Failed(OutgoingEmail email, Exception exception)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         email.Attempts++;
-        email.Sender = chosen.Name;
         var error = $"{exception.GetType().Name}: {exception.Message}";
         email.LastError = error.Length <= OutgoingEmail.MaxErrorLength ? error : error[..OutgoingEmail.MaxErrorLength];
-        if (email.Attempts >= MaxAttempts)
+        if (email.Attempts >= MaxAttempts || IsPermanent(exception))
         {
             email.Status = EmailStatus.Failed;
             LogGaveUp(logger, exception, email.Id, email.Attempts);
@@ -84,6 +99,9 @@ public sealed partial class EmailDeliveryJob(
         LogFailed(logger, exception, email.Id, email.Attempts);
     }
 
+    /// <summary>A message the sender can never accept, such as a malformed address: trying again won't help.</summary>
+    private static bool IsPermanent(Exception exception) => exception is FormatException or ArgumentException;
+
     /// <summary>30 s, 1 min, 2 min … at most an hour.</summary>
     public static TimeSpan WaitAfter(int attempts) =>
         TimeSpan.FromSeconds(Math.Min(_firstWait.TotalSeconds * Math.Pow(2, attempts - 1), _longestWait.TotalSeconds));
@@ -93,4 +111,7 @@ public sealed partial class EmailDeliveryJob(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Email {Id} given up after {Attempts} attempts")]
     private static partial void LogGaveUp(ILogger logger, Exception exception, Guid id, int attempts);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Email {Id} was handled but its row couldn't be saved; it will be tried again")]
+    private static partial void LogSaveFailed(ILogger logger, Exception exception, Guid id);
 }
