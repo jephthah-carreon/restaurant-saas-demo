@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Claims;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -28,7 +29,9 @@ internal sealed class TestEndpointsStartupFilter : IStartupFilter
         {
             context.Response.OnStarting(() =>
             {
-                if (context.GetEndpoint() is RouteEndpoint { RoutePattern.RawText: { } route })
+                // The exception handler clears the endpoint before it writes the problem; its feature keeps the original.
+                var endpoint = context.GetEndpoint() ?? context.Features.Get<IExceptionHandlerFeature>()?.Endpoint;
+                if (endpoint is RouteEndpoint { RoutePattern.RawText: { } route })
                 {
                     context.Response.Headers[MatchedRouteHeader] = route;
                 }
