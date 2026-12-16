@@ -1,6 +1,7 @@
 using Demo.Data.Conventions;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
+using Demo.Platform.Email;
 using Demo.Platform.Identity;
 using Demo.Platform.Messaging;
 using Demo.Platform.Tenancy;
@@ -45,6 +46,8 @@ public sealed class DemoDbContext(
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbSet<ProcessedWebhook> ProcessedWebhooks => Set<ProcessedWebhook>();
+
+    public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
 
     /// <summary>The scope's tenant, or <see langword="null"/> when none is set.</summary>
     internal Guid? ScopeTenantId => tenant.TenantId;

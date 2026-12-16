@@ -176,7 +176,7 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
 
     private static string NewPassword() => $"{Guid.NewGuid():N}aA1!";
 
-    private static string RepositoryFile(string relativePath)
+    internal static string RepositoryFile(string relativePath)
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {

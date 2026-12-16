@@ -1,5 +1,6 @@
 using Demo.Data;
 using Demo.Data.Locking;
+using Demo.Integrations.Email;
 using Demo.Jobs;
 using Demo.Platform.Telemetry;
 using Demo.Worker.Scheduling;
@@ -12,6 +13,8 @@ builder.Services.AddSingleton<IAppLock, SqlAppLock>();
 builder.Services.AddScheduledJob<HeartbeatJob>(builder.Configuration, TimeSpan.FromMinutes(1));
 builder.Services.AddScheduledJob<ExpiredSessionsJob>(builder.Configuration, TimeSpan.FromHours(1));
 builder.Services.AddScheduledJob<MessagingRetentionJob>(builder.Configuration, TimeSpan.FromHours(1));
+builder.Services.AddEmailSenders(builder.Configuration);
+builder.Services.AddScheduledJob<EmailDeliveryJob>(builder.Configuration, TimeSpan.FromSeconds(15));
 builder.Services.AddScheduledJob<AuditChainVerificationJob>(builder.Configuration, TimeSpan.FromDays(1));
 builder.Services.AddDemoTelemetry(builder.Configuration, "demo-worker")
     .WithTracing(tracing => tracing.AddSource(JobTelemetry.SourceName));

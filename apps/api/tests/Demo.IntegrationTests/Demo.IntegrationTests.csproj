@@ -17,6 +17,7 @@
     <ProjectReference Include="..\..\src\Demo.Api\Demo.Api.csproj" />
     <ProjectReference Include="..\..\src\Demo.Data\Demo.Data.csproj" />
     <ProjectReference Include="..\..\src\Demo.Jobs\Demo.Jobs.csproj" />
+    <ProjectReference Include="..\..\src\Demo.Integrations\Demo.Integrations.csproj" />
   </ItemGroup>
 
 </Project>

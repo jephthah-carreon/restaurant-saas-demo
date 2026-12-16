@@ -1,0 +1,182 @@
+using Demo.Data;
+using Demo.Integrations.Email;
+using Demo.IntegrationTests.Sql;
+using Demo.Jobs;
+using Demo.Platform.Email;
+using Demo.Platform.Tenancy;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Demo.IntegrationTests.Email;
+
+/// <summary>D7.4 (1), (6), D19.2 (3), (6): email is queued with the change, sent by the worker with retry, and demo mail never leaves.</summary>
+[Collection(SqlServerCollectionDefinition.Name)]
+public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : IClassFixture<MailpitFixture>, IAsyncLifetime
+{
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 16, 9, 0, 0, TimeSpan.Zero));
+    private Guid _tenant;
+
+    public async ValueTask InitializeAsync()
+    {
+        await sql.ResetAsync();
+        await mailpit.ClearAsync();
+        _tenant = await TenantRows.AddPlacedTenantAsync(sql, "mail");
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    [Fact]
+    public async Task An_email_is_queued_in_the_same_save_as_the_change_and_rolled_back_with_it()
+    {
+        await using var services = sql.CreateServices(_time);
+        await InTenantAsync(services, async scope =>
+        {
+            var db = scope.GetRequiredService<DemoDbContext>();
+            db.Stores.Add(new Store { Id = SequentialIds.New(), Name = "Boston", Slug = "boston", TimeZone = "UTC" });
+            scope.GetRequiredService<IEmailOutbox>().Enqueue(new EmailMessage("owner@bean.test", "Store added", "Boston is open."));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            await using var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+            scope.GetRequiredService<IEmailOutbox>().Enqueue(new EmailMessage("owner@bean.test", "Rolled back", "Never sent."));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            await transaction.RollbackAsync(TestContext.Current.CancellationToken);
+        });
+
+        var email = (await EmailsAsync()).ShouldHaveSingleItem();
+        email.TenantId.ShouldBe(_tenant);
+        email.Subject.ShouldBe("Store added");
+        email.Status.ShouldBe(EmailStatus.Pending);
+        email.NextAttemptAtUtc.ShouldBe(_time.GetUtcNow().UtcDateTime);
+    }
+
+    [Fact]
+    public async Task The_worker_sends_through_mailpit_and_records_the_sender_and_its_message_id()
+    {
+        await QueueAsync(new EmailMessage("owner@bean.test", "Your invite", "Welcome.", "<p>Welcome.</p>"));
+
+        await RunJobAsync(MailpitSenders());
+
+        (await mailpit.MessagesAsync()).ShouldBe([("owner@bean.test", "Your invite")]);
+        var email = (await EmailsAsync()).Single();
+        email.Status.ShouldBe(EmailStatus.Sent);
+        email.Sender.ShouldBe(SmtpEmailSender.SenderName);
+        email.ProviderMessageId.ShouldNotBeNull().ShouldEndWith("@demo.localhost>");
+        email.SentAtUtc.ShouldBe(_time.GetUtcNow().UtcDateTime);
+    }
+
+    [Theory]
+    [InlineData("visitor@bean.test", true)]
+    [InlineData("alex@example.test", false)]
+    public async Task Demo_mail_stays_in_the_app_even_when_mailpit_is_the_provider(string to, bool demo)
+    {
+        await QueueAsync(new EmailMessage(to, "Reset your password", "Link.", Demo: demo));
+
+        await RunJobAsync(MailpitSenders());
+
+        (await mailpit.MessagesAsync()).ShouldBeEmpty();
+        var email = (await EmailsAsync()).Single();
+        email.Status.ShouldBe(EmailStatus.Sent);
+        email.Sender.ShouldBe(EmailSenders.InApp);
+        email.ProviderMessageId.ShouldNotBeNull().ShouldStartWith("in-app:");
+    }
+
+    [Fact]
+    public async Task The_in_app_provider_keeps_every_email_in_the_app()
+    {
+        await QueueAsync(new EmailMessage("owner@bean.test", "Your invite", "Welcome."));
+
+        await RunJobAsync(new Dictionary<string, string?>());
+
+        (await mailpit.MessagesAsync()).ShouldBeEmpty();
+        (await EmailsAsync()).Single().Sender.ShouldBe(EmailSenders.InApp);
+    }
+
+    [Fact]
+    public async Task A_failed_send_is_retried_with_growing_waits_and_marked_failed_after_the_last_attempt()
+    {
+        await QueueAsync(new EmailMessage("owner@bean.test", "Your invite", "Welcome."));
+        var unreachable = new Dictionary<string, string?>
+        {
+            ["Email:Provider"] = "Mailpit",
+            ["Email:Smtp:Host"] = "127.0.0.1",
+            ["Email:Smtp:Port"] = "1",
+        };
+
+        await RunJobAsync(unreachable);
+
+        var email = (await EmailsAsync()).Single();
+        email.Status.ShouldBe(EmailStatus.Pending);
+        email.Attempts.ShouldBe(1);
+        email.LastError.ShouldNotBeNull().ShouldStartWith("SmtpException");
+        email.NextAttemptAtUtc.ShouldBe(_time.GetUtcNow().UtcDateTime.AddSeconds(30));
+
+        for (var attempt = 2; attempt <= EmailDeliveryJob.MaxAttempts; attempt++)
+        {
+            _time.Advance(TimeSpan.FromHours(1));
+            await RunJobAsync(unreachable);
+        }
+
+        email = (await EmailsAsync()).Single();
+        email.Status.ShouldBe(EmailStatus.Failed);
+        email.Attempts.ShouldBe(EmailDeliveryJob.MaxAttempts);
+        email.SentAtUtc.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task An_email_too_long_for_its_row_is_refused_before_anything_is_saved()
+    {
+        await using var services = sql.CreateServices(_time);
+        await InTenantAsync(services, scope =>
+        {
+            Should.Throw<ArgumentException>(() => scope.GetRequiredService<IEmailOutbox>()
+                .Enqueue(new EmailMessage("owner@bean.test", new string('s', 201), "Body"))).ParamName.ShouldBe("Subject");
+            return Task.CompletedTask;
+        });
+    }
+
+    private Dictionary<string, string?> MailpitSenders() => new()
+    {
+        ["Email:Provider"] = "Mailpit",
+        ["Email:Smtp:Host"] = mailpit.Host,
+        ["Email:Smtp:Port"] = mailpit.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+    };
+
+    private async Task QueueAsync(EmailMessage message)
+    {
+        await using var services = sql.CreateServices(_time);
+        await InTenantAsync(services, scope =>
+        {
+            scope.GetRequiredService<IEmailOutbox>().Enqueue(message);
+            return scope.GetRequiredService<DemoDbContext>().SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+    }
+
+    private async Task RunJobAsync(Dictionary<string, string?> settings)
+    {
+        await using var services = sql.CreateServices(_time, services =>
+        {
+            services.AddEmailSenders(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+            services.AddLogging();
+            services.AddScoped<EmailDeliveryJob>();
+        }, login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<EmailDeliveryJob>().RunAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task InTenantAsync(IServiceProvider services, Func<IServiceProvider, Task> work)
+    {
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
+        await work(scope.ServiceProvider);
+    }
+
+    private async Task<List<OutgoingEmail>> EmailsAsync()
+    {
+        await using var services = sql.CreateServices(_time, login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<DemoDbContext>().OutgoingEmails
+            .IgnoreTenantFilter().AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
+    }
+}
