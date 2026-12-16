@@ -48,27 +48,38 @@ internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> si
     public Task<IdentityResult> SetPendingKeyAsync(User user, string key) =>
         users.SetAuthenticationTokenAsync(user, AuthenticatorCodes.LoginProvider, PendingKeyName, key);
 
+    /// <summary>The account's authenticator (0 or 1) and passkeys.</summary>
+    public async Task<int> MethodCountAsync(User user) =>
+        (await users.GetAuthenticatorKeyAsync(user) is null ? 0 : 1) + (await users.GetPasskeysAsync(user)).Count;
+
     /// <summary>Makes <paramref name="key"/> the active authenticator key and turns MFA on, in one write.</summary>
     public async Task<IdentityResult> TurnOnAuthenticatorAsync(User user, string key, CancellationToken cancellationToken)
     {
         await ((IUserAuthenticatorKeyStore<User>)store).SetAuthenticatorKeyAsync(user, key, cancellationToken);
         await Tokens.RemoveTokenAsync(user, AuthenticatorCodes.LoginProvider, PendingKeyName, cancellationToken);
-        user.TwoFactorEnabled = true;
-        return await users.UpdateSecurityStampAsync(user);
+        return await MethodAddedAsync(user);
     }
 
-    /// <summary>Removes the authenticator; without a passkey left, MFA goes off and the recovery codes are voided.</summary>
-    public async Task<IdentityResult> TurnOffAuthenticatorAsync(User user, CancellationToken cancellationToken)
+    /// <summary>Removes the authenticator; when it was the <paramref name="lastMethod"/>, MFA goes off and the recovery codes are voided.</summary>
+    public async Task<IdentityResult> TurnOffAuthenticatorAsync(User user, bool lastMethod, CancellationToken cancellationToken)
     {
         await Tokens.RemoveTokenAsync(user, DemoUserStore.InternalLoginProvider, DemoUserStore.AuthenticatorKeyTokenName, cancellationToken);
         await Tokens.RemoveTokenAsync(user, AuthenticatorCodes.LoginProvider, AuthenticatorCodes.LastStepName, cancellationToken);
-        if ((await users.GetPasskeysAsync(user)).Count == 0)
-        {
-            user.TwoFactorEnabled = false;
-            await ((IUserTwoFactorRecoveryCodeStore<User>)store).ReplaceCodesAsync(user, [], cancellationToken);
-        }
+        return await MethodRemovedAsync(user, lastMethod, cancellationToken);
+    }
 
-        return await users.UpdateSecurityStampAsync(user);
+    /// <summary>Adds the passkey and turns MFA on, in one write.</summary>
+    public async Task<IdentityResult> AddPasskeyAsync(User user, UserPasskeyInfo passkey, CancellationToken cancellationToken)
+    {
+        await WithoutSavingAsync(() => ((IUserPasskeyStore<User>)store).AddOrUpdatePasskeyAsync(user, passkey, cancellationToken));
+        return await MethodAddedAsync(user);
+    }
+
+    /// <summary>Removes the passkey; when it was the <paramref name="lastMethod"/>, MFA goes off and the recovery codes are voided.</summary>
+    public async Task<IdentityResult> RemovePasskeyAsync(User user, byte[] credentialId, bool lastMethod, CancellationToken cancellationToken)
+    {
+        await WithoutSavingAsync(() => ((IUserPasskeyStore<User>)store).RemovePasskeyAsync(user, credentialId, cancellationToken));
+        return await MethodRemovedAsync(user, lastMethod, cancellationToken);
     }
 
     /// <summary>New recovery codes when the account has none left; otherwise none, and the existing ones stay.</summary>
@@ -88,4 +99,48 @@ internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> si
             Guid.Parse(current.FindFirstValue(TenantClaimTypes.SessionId)!));
 
     private IUserAuthenticationTokenStore<User> Tokens => (IUserAuthenticationTokenStore<User>)store;
+
+    private Task<IdentityResult> MethodAddedAsync(User user)
+    {
+        user.TwoFactorEnabled = true;
+        return SaveWithNewStampAsync(user);
+    }
+
+    private async Task<IdentityResult> MethodRemovedAsync(User user, bool lastMethod, CancellationToken cancellationToken)
+    {
+        if (lastMethod)
+        {
+            user.TwoFactorEnabled = false;
+            await ((IUserTwoFactorRecoveryCodeStore<User>)store).ReplaceCodesAsync(user, [], cancellationToken);
+        }
+
+        return await SaveWithNewStampAsync(user);
+    }
+
+    /// <summary>Saves the staged method change with the account row and a new security stamp, or none of it.</summary>
+    private async Task<IdentityResult> SaveWithNewStampAsync(User user)
+    {
+        var result = await users.UpdateSecurityStampAsync(user);
+        if (!result.Succeeded)
+        {
+            db.ChangeTracker.Clear();
+        }
+
+        return result;
+    }
+
+    /// <summary>Runs a store call that would save on its own, so its change is saved with the account row instead.</summary>
+    private async Task WithoutSavingAsync(Func<Task> change)
+    {
+        var userStore = (DemoUserStore)store;
+        userStore.AutoSaveChanges = false;
+        try
+        {
+            await change();
+        }
+        finally
+        {
+            userStore.AutoSaveChanges = true;
+        }
+    }
 }

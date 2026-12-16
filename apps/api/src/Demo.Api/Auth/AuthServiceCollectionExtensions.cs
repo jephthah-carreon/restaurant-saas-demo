@@ -1,8 +1,10 @@
+using Demo.Api.Configuration;
 using Demo.Data;
 using Demo.Data.Identity;
 using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 
 namespace Demo.Api.Auth;
 
@@ -54,6 +56,10 @@ internal static class AuthServiceCollectionExtensions
             services.AddOptions<CookieAuthenticationOptions>(scheme)
                 .Configure<TimeProvider>((options, timeProvider) => options.TimeProvider = timeProvider);
         }
+
+        // One passkey works on every tenant host: its relying party is the bare domain, not the host (D7.3 (4)).
+        services.AddOptions<IdentityPasskeyOptions>()
+            .Configure<IOptions<AppOptions>>((options, app) => options.ServerDomain = app.Value.BaseDomain);
 
         services.AddAuthorization();
         services.AddScoped<SessionStore>();

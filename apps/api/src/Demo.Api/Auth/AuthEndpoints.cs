@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using System.Text.Json;
 using Demo.Api.Security;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
@@ -31,6 +32,17 @@ internal static class AuthEndpoints
             .WithSummary("Finish signing in with an authenticator code or a recovery code")
             .WithDescription("Needs the password step on this host in the last 5 minutes. Each code works once; wrong codes count "
                 + "toward the lockout. Every failure gets the same answer.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        endpoints.MapPost("/passkey/options", PasskeyRequestOptionsAsync)
+            .WithSummary("Start signing in with a passkey")
+            .WithDescription("WebAuthn request options for navigator.credentials.get, for any passkey on the bare domain. Send the result "
+                + "to /passkey/sign-in within 5 minutes. Replaces a password step waiting for its second factor in this browser.")
+            .NeverCached();
+        endpoints.MapPost("/passkey/sign-in", PasskeySignInAsync)
+            .WithSummary("Sign in to this restaurant with a passkey")
+            .WithDescription("A passkey is a complete sign-in on its own: no password and no second factor. Needs a membership in the "
+                + "host's tenant. Every failure gets the same answer.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         endpoints.MapPost("/sign-out", SignOutAsync)
@@ -130,6 +142,31 @@ internal static class AuthEndpoints
         await users.ResetAccessFailedCountAsync(user);
         await context.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
         return TypedResults.Ok(await StartSessionAsync(signIn, sessions, user, membershipId, tenant, context, cancellationToken));
+    }
+
+    private static async Task<Ok<JsonElement>> PasskeyRequestOptionsAsync(SignInManager<User> signIn) =>
+        TypedResults.Ok(PasskeyJson.Parse(await signIn.MakePasskeyRequestOptionsAsync(null)));
+
+    private static async Task<Results<Ok<SignInResponse>, ProblemHttpResult>> PasskeySignInAsync(
+        PasskeySignInRequest request,
+        SignInManager<User> signIn,
+        SessionStore sessions,
+        ITenantContext tenant,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var users = signIn.UserManager;
+        if (await PasskeyJson.AssertAsync(signIn, request.Credential) is not { } assertion
+            || !await signIn.CanSignInAsync(assertion.User)
+            || await users.IsLockedOutAsync(assertion.User)
+            || await sessions.FindMembershipAsync(assertion.User.Id, cancellationToken) is not { } membershipId
+            || !(await users.AddOrUpdatePasskeyAsync(assertion.User, assertion.Passkey)).Succeeded)
+        {
+            return SignInFailed();
+        }
+
+        await users.ResetAccessFailedCountAsync(assertion.User);
+        return TypedResults.Ok(await StartSessionAsync(signIn, sessions, assertion.User, membershipId, tenant, context, cancellationToken));
     }
 
     private static async Task<NoContent> SignOutAsync(
@@ -280,6 +317,13 @@ public sealed record SignInRequest
 
     [Required, MaxLength(512)]
     public required string Password { get; init; }
+}
+
+/// <summary>A passkey, as navigator.credentials.get returned it.</summary>
+public sealed record PasskeySignInRequest
+{
+    /// <summary>The PublicKeyCredential, serialised with toJSON().</summary>
+    public required JsonElement Credential { get; init; }
 }
 
 /// <summary>An authenticator code or a recovery code, exactly one of them.</summary>

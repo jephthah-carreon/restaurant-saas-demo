@@ -104,3 +104,39 @@ Content-Type: application/json
 {
   "code": "{{authenticatorCode}}"
 }
+
+### Start adding a passkey: 200 WebAuthn creation options (rp.id is the bare domain); 409 mfa.passkey_limit at 10
+POST {{baseUrl}}/api/auth/mfa/passkeys/options
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Add the passkey the browser created: 200 { passkey, recoveryCodes }; 400 mfa.passkey_invalid (use a browser: needs a real authenticator)
+POST {{baseUrl}}/api/auth/mfa/passkeys
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "credential": {},
+  "name": "Work laptop"
+}
+
+### Remove a passkey by its base64url id: 204; 404 when it isn't yours; 409 mfa.required_by_tenant for the last method
+DELETE {{baseUrl}}/api/auth/mfa/passkeys/AAAAAAAAAAAAAAAAAAAAAA
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Start a passkey sign-in: 200 WebAuthn request options; never cached
+POST {{baseUrl}}/api/auth/passkey/options
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Sign in with the passkey the browser returned: 200 { sessionId, expiresAt }; any failure is 401 auth.sign_in_failed
+POST {{baseUrl}}/api/auth/passkey/sign-in
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "credential": {}
+}

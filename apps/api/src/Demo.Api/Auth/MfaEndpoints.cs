@@ -1,5 +1,6 @@
 using System.Buffers.Text;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
@@ -14,6 +15,9 @@ internal static class MfaEndpoints
     public const string CodeInvalidCode = "mfa.code_invalid";
     public const string OffCode = "mfa.off";
     public const string RequiredByTenantCode = "mfa.required_by_tenant";
+    public const string PasskeyLimitCode = "mfa.passkey_limit";
+    public const string PasskeyInvalidCode = "mfa.passkey_invalid";
+    public const int PasskeyLimit = 10;
 
     private const string Issuer = "Restaurant%20Demo";
 
@@ -22,11 +26,7 @@ internal static class MfaEndpoints
         var mfa = auth.MapGroup("/mfa")
             .WithTags("Your MFA")
             .RequireAuthorization()
-            .AddEndpointFilter(async (context, next) =>
-            {
-                context.HttpContext.Response.Headers.CacheControl = "no-store";
-                return await next(context);
-            })
+            .NeverCached()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
         mfa.MapGet("/", StatusAsync)
@@ -58,6 +58,27 @@ internal static class MfaEndpoints
             .WithDescription("The old codes stop working. The new ones are shown only this once.")
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        mfa.MapPost("/passkeys/options", PasskeyCreationOptionsAsync)
+            .WithSummary("Start adding a passkey")
+            .WithDescription("WebAuthn creation options for navigator.credentials.create. The passkey belongs to the bare domain, so it "
+                + "works in every restaurant you are a member of. Send the result to POST /api/auth/mfa/passkeys within 5 minutes.")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        mfa.MapPost("/passkeys", AddPasskeyAsync)
+            .WithSummary("Add a passkey")
+            .WithDescription("Checks the credential against the options from this browser. When the account has no recovery codes, "
+                + "returns 10 new ones: they are shown only this once. Up to 10 passkeys. Your other sessions end within 5 minutes.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        mfa.MapDelete("/passkeys/{id}", RemovePasskeyAsync)
+            .WithSummary("Remove a passkey")
+            .WithDescription("The id is the credential id, base64url-encoded, as GET /api/auth/mfa lists it. Refused when it is your last "
+                + "method and this restaurant requires MFA. Your other sessions end within 5 minutes.")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static async Task<Results<Ok<MfaStatusResponse>, ProblemHttpResult>> StatusAsync(
@@ -74,7 +95,7 @@ internal static class MfaEndpoints
             await users.CountRecoveryCodesAsync(user),
             passkeys
                 .OrderBy(passkey => passkey.CreatedAt)
-                .Select(passkey => new PasskeyResponse(Base64Url.EncodeToString(passkey.CredentialId), passkey.Name ?? string.Empty, passkey.CreatedAt))
+                .Select(ToResponse)
                 .ToList(),
             await mfa.RequiredByTenantAsync(cancellationToken)));
     }
@@ -146,14 +167,13 @@ internal static class MfaEndpoints
             return TypedResults.NoContent();
         }
 
-        if ((await users.GetPasskeysAsync(user)).Count == 0 && await mfa.RequiredByTenantAsync(cancellationToken))
+        var lastMethod = await mfa.MethodCountAsync(user) == 1;
+        if (lastMethod && await mfa.RequiredByTenantAsync(cancellationToken))
         {
-            return Problem(StatusCodes.Status409Conflict, "MFA required",
-                "This restaurant requires MFA for all staff. Add a passkey before turning the authenticator app off.",
-                RequiredByTenantCode);
+            return RequiredByTenant("Add a passkey before turning the authenticator app off.");
         }
 
-        if (!(await mfa.TurnOffAuthenticatorAsync(user, cancellationToken)).Succeeded)
+        if (!(await mfa.TurnOffAuthenticatorAsync(user, lastMethod, cancellationToken)).Succeeded)
         {
             return AccountChanged();
         }
@@ -181,6 +201,95 @@ internal static class MfaEndpoints
             : AccountChanged();
     }
 
+    private static async Task<Results<Ok<JsonElement>, ProblemHttpResult>> PasskeyCreationOptionsAsync(
+        UserManager<User> users, SignInManager<User> signIn, HttpContext context)
+    {
+        if (await ChangeableAccountAsync(users, context) is not { } user)
+        {
+            return await RefusedAsync(users, context);
+        }
+
+        if ((await users.GetPasskeysAsync(user)).Count >= PasskeyLimit)
+        {
+            return PasskeyLimitReached();
+        }
+
+        var options = await signIn.MakePasskeyCreationOptionsAsync(new PasskeyUserEntity
+        {
+            Id = user.Id.ToString(),
+            Name = user.Email ?? string.Empty,
+            DisplayName = user.Email ?? string.Empty,
+        });
+        return TypedResults.Ok(PasskeyJson.Parse(options));
+    }
+
+    private static async Task<Results<Ok<PasskeyAddedResponse>, ProblemHttpResult>> AddPasskeyAsync(
+        AddPasskeyRequest request,
+        UserManager<User> users,
+        SignInManager<User> signIn,
+        MfaAccount mfa,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        if (await ChangeableAccountAsync(users, context) is not { } user)
+        {
+            return await RefusedAsync(users, context);
+        }
+
+        if ((await users.GetPasskeysAsync(user)).Count >= PasskeyLimit)
+        {
+            return PasskeyLimitReached();
+        }
+
+        if (await PasskeyJson.AttestAsync(signIn, request.Credential) is not { } attestation
+            || attestation.UserEntity.Id != user.Id.ToString())
+        {
+            return Problem(StatusCodes.Status400BadRequest, "Passkey not added",
+                "The passkey couldn't be checked, or it is already added. Start again from adding a passkey.", PasskeyInvalidCode);
+        }
+
+        var passkey = attestation.Passkey;
+        passkey.Name = string.IsNullOrWhiteSpace(request.Name) ? "Passkey" : request.Name.Trim();
+        if (!(await mfa.AddPasskeyAsync(user, passkey, cancellationToken)).Succeeded)
+        {
+            return AccountChanged();
+        }
+
+        await mfa.ReissueCookieAsync(context.User, user);
+        return TypedResults.Ok(new PasskeyAddedResponse(ToResponse(passkey), await mfa.CodesIfNoneLeftAsync(user)));
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> RemovePasskeyAsync(
+        string id, UserManager<User> users, MfaAccount mfa, HttpContext context, CancellationToken cancellationToken)
+    {
+        if (await ChangeableAccountAsync(users, context) is not { } user)
+        {
+            return await RefusedAsync(users, context);
+        }
+
+        if (!Base64Url.IsValid(id) || await users.GetPasskeyAsync(user, Base64Url.DecodeFromChars(id)) is not { } passkey)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Passkey not found");
+        }
+
+        var lastMethod = await mfa.MethodCountAsync(user) == 1;
+        if (lastMethod && await mfa.RequiredByTenantAsync(cancellationToken))
+        {
+            return RequiredByTenant("Set up an authenticator app or another passkey before removing this one.");
+        }
+
+        if (!(await mfa.RemovePasskeyAsync(user, passkey.CredentialId, lastMethod, cancellationToken)).Succeeded)
+        {
+            return AccountChanged();
+        }
+
+        await mfa.ReissueCookieAsync(context.User, user);
+        return TypedResults.NoContent();
+    }
+
+    private static PasskeyResponse ToResponse(UserPasskeyInfo passkey) =>
+        new(Base64Url.EncodeToString(passkey.CredentialId), passkey.Name ?? string.Empty, passkey.CreatedAt);
+
     /// <summary>The signed-in account, unless it is a demo persona, which is shared and so keeps its MFA as seeded.</summary>
     private static async Task<User?> ChangeableAccountAsync(UserManager<User> users, HttpContext context) =>
         await users.GetUserAsync(context.User) is { IsDemoPersona: false } user ? user : null;
@@ -190,6 +299,12 @@ internal static class MfaEndpoints
             ? AccountGone()
             : Problem(StatusCodes.Status403Forbidden, "Not available for demo accounts",
                 "Demo accounts are shared, so their MFA can't be changed.", DemoPersonaCode);
+
+    private static ProblemHttpResult PasskeyLimitReached() => Problem(StatusCodes.Status409Conflict, "Passkey limit reached",
+        $"An account can have up to {PasskeyLimit} passkeys. Remove one before adding another.", PasskeyLimitCode);
+
+    private static ProblemHttpResult RequiredByTenant(string detail) => Problem(StatusCodes.Status409Conflict, "MFA required",
+        "This restaurant requires MFA for all staff. " + detail, RequiredByTenantCode);
 
     private static ProblemHttpResult AccountGone() => TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized);
 
@@ -223,6 +338,22 @@ public sealed record AuthenticatorSetupResponse(string SharedKey, string Authent
 /// <summary>Recovery codes, shown only this once; each works once in place of a second factor.</summary>
 /// <param name="RecoveryCodes">The codes; empty when the account kept the ones it had.</param>
 public sealed record RecoveryCodesResponse(IReadOnlyList<string> RecoveryCodes);
+
+/// <summary>A passkey just added.</summary>
+/// <param name="Passkey">The passkey.</param>
+/// <param name="RecoveryCodes">10 new recovery codes when the account had none, shown only this once; otherwise empty.</param>
+public sealed record PasskeyAddedResponse(PasskeyResponse Passkey, IReadOnlyList<string> RecoveryCodes);
+
+/// <summary>A new passkey, as navigator.credentials.create returned it.</summary>
+public sealed record AddPasskeyRequest
+{
+    /// <summary>The PublicKeyCredential, serialised with toJSON().</summary>
+    public required JsonElement Credential { get; init; }
+
+    /// <summary>A name to tell it apart, such as "Work laptop"; "Passkey" when left out.</summary>
+    [MaxLength(64)]
+    public string? Name { get; init; }
+}
 
 /// <summary>A code from the authenticator app being set up.</summary>
 public sealed record ConfirmAuthenticatorRequest
