@@ -12,7 +12,7 @@ flowchart LR
     classDef data fill:#FFE86D,stroke:#CBB333,color:#574900
     subgraph callers[Callers]
         http[HTTP request<br/>after the pipeline]:::caller
-        job[Worker job<br/>sets tenant<br/>and a System actor]:::caller
+        job[Worker job<br/>runs as a System actor;<br/>sets the tenant per row,<br/>or reads across tenants]:::caller
         outbox[Outbox dispatcher<br/>runs the message handler]:::caller
     end
     subgraph slice[One endpoint class, e.g. InviteEndpoints]
@@ -41,5 +41,5 @@ flowchart LR
 ## As built at M1
 
 - Each endpoint's handler is a static method in its endpoint class in Demo.Api, for example [`InviteEndpoints.cs`](../../apps/api/src/Demo.Api/Auth/InviteEndpoints.cs). A handler moves to its own class in Demo.Features when a caller other than HTTP needs it ([ADR-0003](../adr/0003-concrete-handlers.md)).
-- Jobs live in Demo.Jobs and work on the context directly; [`EmailDeliveryJob`](../../apps/api/src/Demo.Jobs/EmailDeliveryJob.cs) sends queued email through `IEmailSender`.
+- Jobs live in Demo.Jobs and work on the context directly, as a System actor under the jobs login. [`EmailDeliveryJob`](../../apps/api/src/Demo.Jobs/EmailDeliveryJob.cs) sets each email's tenant before it sends through `IEmailSender`; the cleanup jobs read across tenants with `IgnoreTenantFilter()`.
 - Later: Stripe webhooks through a wrapper that sets the tenant and a `System: stripe` actor (M4), and Demo.Features slices with their own handler classes.

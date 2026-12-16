@@ -18,6 +18,11 @@ internal static class MermaidErd
 
     public static string Write(IRelationalModel model)
     {
+        if (model.Views.Any())
+        {
+            throw new InvalidOperationException("The model maps views, which the ERD doesn't draw yet; teach MermaidErd to draw them.");
+        }
+
         var tables = model.Tables.OrderBy(table => table.Schema, StringComparer.Ordinal)
             .ThenBy(table => table.Name, StringComparer.Ordinal).ToList();
         var duplicate = tables.GroupBy(table => table.Name).FirstOrDefault(group => group.Count() > 1);
@@ -87,8 +92,8 @@ internal static class MermaidErd
             keys.Add("FK");
         }
 
-        if (UniqueColumnSets(table).Where(key => key != table.PrimaryKey?.Columns)
-            .Any(key => key.Count == 1 && key[0] == column))
+        if (UniqueColumnSets(table).Any(key => key.Count == 1 && key[0] == column)
+            && !(table.PrimaryKey?.Columns is [var only] && only == column))
         {
             keys.Add("UK");
         }
@@ -96,9 +101,18 @@ internal static class MermaidErd
         return keys.Count == 0 ? string.Empty : " " + string.Join(",", keys);
     }
 
+    /// <summary>
+    /// The column sets each row has its own values for: the primary key, unique constraints, and unique indexes without a
+    /// filter of their own. EF's <c>[Column] IS NOT NULL</c> filter on a unique index over nullable columns doesn't count,
+    /// since SQL Server needs it to allow more than one null.
+    /// </summary>
     private static IEnumerable<IReadOnlyList<IColumn>> UniqueColumnSets(ITable table) =>
         table.UniqueConstraints.Select(key => key.Columns)
-            .Concat(table.Indexes.Where(index => index.IsUnique && index.Filter is null).Select(index => index.Columns));
+            .Concat(table.Indexes.Where(index => index.IsUnique && (index.Filter is null || index.Filter == NotNullFilter(index)))
+                .Select(index => index.Columns));
+
+    private static string NotNullFilter(ITableIndex index) =>
+        string.Join(" AND ", index.Columns.Where(column => column.IsNullable).Select(column => $"[{column.Name}] IS NOT NULL"));
 
     private static string BaseType(string storeType)
     {

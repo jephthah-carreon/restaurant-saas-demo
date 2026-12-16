@@ -24,6 +24,7 @@ expect "openapi document (api-client check)" "dotnet=true web=true e2e=true pnpm
 expect "web app" "dotnet=false web=true e2e=true pnpm-filter=...[BASE]" e2e/playwright.config.ts
 expect "both" "dotnet=true web=true e2e=true pnpm-filter=...[BASE]" apps/api/src/Demo.Api/Program.cs e2e/playwright.config.ts
 expect "docs" "dotnet=false web=true e2e=false pnpm-filter=...[BASE]" docs/agent-checks.md
+expect "generated erd (ErdTests)" "dotnet=true web=true e2e=false pnpm-filter=...[BASE]" docs/diagrams/c1-erd.md
 expect "root js config" "dotnet=false web=true e2e=false pnpm-filter=...[BASE]" lefthook.yml commitlint.config.mjs
 expect "dotnet tools" "dotnet=true web=true e2e=true pnpm-filter=...[BASE]" dotnet-tools.json
 expect "editorconfig" "dotnet=true web=true e2e=true pnpm-filter=...[BASE]" .editorconfig

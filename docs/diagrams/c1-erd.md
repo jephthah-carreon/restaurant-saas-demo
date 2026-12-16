@@ -5,7 +5,7 @@ Every table in the EF Core model, with its columns, keys and links. The diagram 
 **Decisions:** D9.1, D6.2, D6.4, D7.1, D7.5, D8.1, D8.2, D25.4, D10.1
 **Key:** blue = `platform` schema · green = `identity` · yellow = `app` (tenant-owned) · red = `audit` · grey = `ops` · `"null"` = nullable column · links are named by their foreign-key columns
 
-Rules the diagram doesn't draw (D9.1): every table with a `TenantId` sits under row-level security, links between tenant-owned tables include `TenantId`, and their indexes lead with it. Keys are sequential GUIDs assigned in the app. Types are the SQL Server types without their lengths.
+Rules the diagram doesn't draw (D9.1): every table with a `TenantId` sits under row-level security, links between tenant-owned tables include `TenantId`, and their indexes lead with it. Keys are sequential GUIDs assigned in the app. Types are the SQL Server types without their lengths, and `UK` marks single-column unique keys only, so lengths and composite unique keys aren't checked here; the migrations hold them.
 
 <!-- erd:start (generated from the EF model by ErdTests; do not edit) -->
 
@@ -129,8 +129,8 @@ erDiagram
         bit IsDemoPersona
         bit LockoutEnabled
         datetimeoffset LockoutEnd "null"
-        nvarchar NormalizedEmail "null"
-        nvarchar NormalizedUserName "null"
+        nvarchar NormalizedEmail UK "null"
+        nvarchar NormalizedUserName UK "null"
         nvarchar PasswordHash "null"
         nvarchar PhoneNumber "null"
         bit PhoneNumberConfirmed
@@ -231,8 +231,8 @@ erDiagram
         bit IsDemo
         bit LockoutEnabled
         datetimeoffset LockoutEnd "null"
-        nvarchar NormalizedEmail "null"
-        nvarchar NormalizedUserName "null"
+        nvarchar NormalizedEmail UK "null"
+        nvarchar NormalizedUserName UK "null"
         nvarchar PasswordHash "null"
         nvarchar PhoneNumber "null"
         bit PhoneNumberConfirmed

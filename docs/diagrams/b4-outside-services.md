@@ -11,7 +11,7 @@ flowchart TB
     classDef iface fill:#FFE86D,stroke:#CBB333,color:#574900
     classDef later fill:#FFFFFF,stroke:#CBB333,color:#574900,stroke-dasharray:5 5
     classDef ext fill:#DDDDD8,stroke:#A8A8A0,color:#434339
-    callers[Demo.Api endpoints and Demo.Jobs]:::ours
+    callers[Demo.Jobs and, later,<br/>Demo.Features handlers]:::ours
     subgraph ifaces[Interfaces in Demo.Platform]
         mail[IEmailSender<br/>demo: in-app outbox<br/>local and CI: Mailpit over SMTP<br/>production: Resend]:::iface
         keys[ISigningKeyProvider<br/>configured keys: env or file]:::iface
@@ -37,6 +37,6 @@ flowchart TB
 
 ## As built at M1
 
-- **Email:** [`IEmailSender`](../../apps/api/src/Demo.Platform/Email) has two implementations in [`Demo.Integrations/Email`](../../apps/api/src/Demo.Integrations/Email): the in-app sender for demo mail, and the SMTP sender for Mailpit, wrapped so demo mail never leaves the app. Resend for production arrives at M6.
+- **Email:** [`IEmailSender`](../../apps/api/src/Demo.Platform/Email/EmailMessage.cs) has two implementations in [`Demo.Integrations/Email`](../../apps/api/src/Demo.Integrations/Email): the in-app sender for demo mail, and the SMTP sender for Mailpit, wrapped so demo mail never leaves the app. Only the worker registers them: API endpoints queue `ops.OutgoingEmail` rows, and `EmailDeliveryJob` sends them. Resend for production arrives at M6.
 - **Signing keys:** `ISigningKeyProvider` is implemented by `ConfiguredSigningKeys` in Demo.Platform itself, reading keys from configuration ([ADR-0017](../adr/0017-vendors-behind-capability-interfaces.md)). Key Vault on Azure stays a later option.
 - The dashed interfaces arrive with the milestones that need them (payments at M4), and the shared contract suite arrives with the first vendor that has a fake and a real implementation.
