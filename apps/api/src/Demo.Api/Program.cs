@@ -11,6 +11,7 @@ using Demo.Api.Settings;
 using Demo.Api.Telemetry;
 using Demo.Api.Tenancy;
 using Demo.Data;
+using Demo.Data.Messaging;
 using Demo.Platform.Json;
 
 if (HealthProbe.IsRequested(args))
@@ -23,6 +24,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddAppOptions(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDemoData();
+builder.Services.AddOutboxDispatcher();
 builder.Services.ConfigureHttpJsonOptions(options => JsonDefaults.Apply(options.SerializerOptions));
 builder.Services.AddApiProblemDetails();
 builder.Services.AddValidation();

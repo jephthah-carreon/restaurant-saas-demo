@@ -1,10 +1,12 @@
 using Demo.Data.Audit;
 using Demo.Data.Connections;
 using Demo.Data.Interceptors;
+using Demo.Data.Messaging;
 using Demo.Data.Tenancy;
 using Demo.Platform.Access;
 using Demo.Platform.Actors;
 using Demo.Platform.Audit;
+using Demo.Platform.Messaging;
 using Demo.Platform.Security;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -38,6 +40,10 @@ public static class DataServiceCollectionExtensions
         services.TryAddSingleton<ISigningKeyProvider, ConfiguredSigningKeys>();
         services.TryAddScoped<AuditChainInterceptor>();
         services.TryAddScoped<AuditChainVerifier>();
+        services.TryAddScoped<IOutbox, Outbox>();
+        services.TryAddScoped<IWebhookInbox, WebhookInbox>();
+        services.TryAddSingleton<OutboxSignal>();
+        services.TryAddScoped<OutboxSignalInterceptor>();
         services.Configure<IdentityOptions>(options => DemoDbContextOptions.ConfigureIdentityStore(options.Stores));
 
         services.AddDbContext<DemoDbContext>((provider, options) => DemoDbContextOptions
@@ -47,7 +53,9 @@ public static class DataServiceCollectionExtensions
                 provider.GetRequiredService<StoreScopeInterceptor>(),
                 provider.GetRequiredService<StandardColumnsInterceptor>(),
                 provider.GetRequiredService<AuditInterceptor>(),
-                provider.GetRequiredService<AuditChainInterceptor>()));
+                provider.GetRequiredService<AuditChainInterceptor>(),
+                // After the chain interceptor: it commits its own transaction first, so the signal sees the save committed.
+                provider.GetRequiredService<OutboxSignalInterceptor>()));
 
         return services;
     }
