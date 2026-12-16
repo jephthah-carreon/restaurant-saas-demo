@@ -1,3 +1,5 @@
+import { type ErrorCode, problemCode } from './errors.ts';
+
 /** The header the API reads the antiforgery token from (D5.7). */
 export const csrfHeader = 'X-XSRF-TOKEN';
 
@@ -5,7 +7,7 @@ type Fetch = (input: Request) => Promise<Response>;
 
 const tokenCookie = '__Host-XSRF-TOKEN';
 const tokenPath = '/api/auth/csrf-token';
-const tokenInvalidCode = 'csrf.token_invalid';
+const tokenInvalidCode: ErrorCode = 'csrf.token_invalid';
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
 
 /**
@@ -72,13 +74,7 @@ async function isTokenRefusal(response: Response) {
   }
 
   try {
-    const problem: unknown = await response.clone().json();
-    return (
-      typeof problem === 'object' &&
-      problem !== null &&
-      'code' in problem &&
-      problem.code === tokenInvalidCode
-    );
+    return problemCode(await response.clone().json()) === tokenInvalidCode;
   } catch {
     return false;
   }

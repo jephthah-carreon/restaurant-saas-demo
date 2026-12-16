@@ -27,6 +27,7 @@ internal static class ApiDocuments
                 {
                     document.Info.Title = title;
                     document.Info.Version = "v1";
+                    ErrorCodes.AddTo(document);
                     return Task.CompletedTask;
                 });
             });

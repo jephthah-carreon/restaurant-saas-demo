@@ -3,6 +3,7 @@ using Demo.Api.Security;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Errors;
 
 namespace Demo.IntegrationTests.Security;
 
@@ -39,7 +40,7 @@ public sealed class CsrfDefencesTests(SqlServerFixture sql) : IAsyncLifetime
 
         using var response = await SendAsIsAsync(browser, HttpMethod.Post, "/api/auth/sign-out", fetchSite: "same-site", origin: _sibling, token: token);
 
-        await ShouldBeRefusedAsync(response, CsrfDefences.OriginRefusedCode);
+        await ShouldBeRefusedAsync(response, ErrorCatalogue.CsrfOriginRefused.Code);
         (await SignInRows.ListSessionsAsync(browser)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await SignInRows.SessionRowsAsync(sql)).ShouldHaveSingleItem().RevokedAtUtc.ShouldBeNull();
     }
@@ -56,7 +57,7 @@ public sealed class CsrfDefencesTests(SqlServerFixture sql) : IAsyncLifetime
 
         using var response = await SendAsIsAsync(browser, HttpMethod.Post, "/api/backoffice/probe", fetchSite: fetchSite, token: token);
 
-        await ShouldBeRefusedAsync(response, CsrfDefences.OriginRefusedCode);
+        await ShouldBeRefusedAsync(response, ErrorCatalogue.CsrfOriginRefused.Code);
     }
 
     [Theory]
@@ -77,7 +78,7 @@ public sealed class CsrfDefencesTests(SqlServerFixture sql) : IAsyncLifetime
 
         using var response = await SendAsIsAsync(browser, HttpMethod.Post, "/api/backoffice/probe", origin: origin, token: token);
 
-        await ShouldBeRefusedAsync(response, CsrfDefences.OriginRefusedCode);
+        await ShouldBeRefusedAsync(response, ErrorCatalogue.CsrfOriginRefused.Code);
     }
 
     [Theory]
@@ -93,7 +94,7 @@ public sealed class CsrfDefencesTests(SqlServerFixture sql) : IAsyncLifetime
 
         using var response = await SendAsIsAsync(browser, new HttpMethod(method), "/api/backoffice/probe", token: token);
 
-        await ShouldBeRefusedAsync(response, CsrfDefences.OriginRefusedCode);
+        await ShouldBeRefusedAsync(response, ErrorCatalogue.CsrfOriginRefused.Code);
     }
 
     [Fact]
@@ -107,7 +108,7 @@ public sealed class CsrfDefencesTests(SqlServerFixture sql) : IAsyncLifetime
         using var withoutToken = await SendAsIsAsync(browser, HttpMethod.Post, "/api/backoffice/probe", origin: $"https://{_hostA}");
 
         withToken.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        await ShouldBeRefusedAsync(withoutToken, CsrfDefences.TokenInvalidCode);
+        await ShouldBeRefusedAsync(withoutToken, ErrorCatalogue.CsrfTokenInvalid.Code);
     }
 
     [Theory]
@@ -130,7 +131,7 @@ public sealed class CsrfDefencesTests(SqlServerFixture sql) : IAsyncLifetime
 
         using var response = await SendAsIsAsync(browser, HttpMethod.Post, "/api/backoffice/probe", fetchSite: "same-origin", token: sent);
 
-        await ShouldBeRefusedAsync(response, CsrfDefences.TokenInvalidCode);
+        await ShouldBeRefusedAsync(response, ErrorCatalogue.CsrfTokenInvalid.Code);
     }
 
     [Fact]
@@ -142,7 +143,7 @@ public sealed class CsrfDefencesTests(SqlServerFixture sql) : IAsyncLifetime
 
         using var response = await SendAsIsAsync(browser, HttpMethod.Post, "/api/backoffice/probe", fetchSite: "same-origin");
 
-        await ShouldBeRefusedAsync(response, CsrfDefences.TokenInvalidCode);
+        await ShouldBeRefusedAsync(response, ErrorCatalogue.CsrfTokenInvalid.Code);
         ReadableToken(cookies, _hostA).ShouldBeNull();
     }
 
@@ -171,7 +172,7 @@ public sealed class CsrfDefencesTests(SqlServerFixture sql) : IAsyncLifetime
         using var withNewToken = await browser.PostAsync("/api/backoffice/probe", null, TestContext.Current.CancellationToken);
 
         clearedBySignIn.ShouldBeTrue();
-        await ShouldBeRefusedAsync(withOldToken, CsrfDefences.TokenInvalidCode);
+        await ShouldBeRefusedAsync(withOldToken, ErrorCatalogue.CsrfTokenInvalid.Code);
         withNewToken.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
@@ -226,8 +227,8 @@ public sealed class CsrfDefencesTests(SqlServerFixture sql) : IAsyncLifetime
         using var storefront = await PostWithNoHeadersAsync(client, _hostA, "/api/storefront/main/probe");
 
         webhook.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        await ShouldBeRefusedAsync(platform, CsrfDefences.OriginRefusedCode);
-        await ShouldBeRefusedAsync(storefront, CsrfDefences.OriginRefusedCode);
+        await ShouldBeRefusedAsync(platform, ErrorCatalogue.CsrfOriginRefused.Code);
+        await ShouldBeRefusedAsync(storefront, ErrorCatalogue.CsrfOriginRefused.Code);
     }
 
     [Fact]

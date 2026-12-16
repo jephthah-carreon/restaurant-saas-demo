@@ -35,7 +35,7 @@ public sealed class ProblemDetailsTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task A_body_with_the_wrong_content_type_keeps_its_status_code()
+    public async Task A_body_with_the_wrong_content_type_keeps_its_status_code_with_the_general_code()
     {
         var response = await _client.PostAsync(
             "/test/json/echo",
@@ -43,6 +43,6 @@ public sealed class ProblemDetailsTests(ApiFactory factory)
             TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.UnsupportedMediaType);
-        (await response.ReadProblemAsync()).TryGetProperty("code", out _).ShouldBeFalse();
+        (await response.ReadProblemAsync()).GetProperty("code").GetString().ShouldBe("request.rejected");
     }
 }

@@ -14,8 +14,6 @@ internal static class CsrfDefences
     /// <summary>The request token, readable by the browser app, which copies it into <see cref="HeaderName"/>.</summary>
     public const string ReadableCookieName = "__Host-XSRF-TOKEN";
 
-    public const string OriginRefusedCode = "csrf.origin_refused";
-    public const string TokenInvalidCode = "csrf.token_invalid";
 
     public static IServiceCollection AddCsrfDefences(this IServiceCollection services) =>
         services.AddAntiforgery(options =>

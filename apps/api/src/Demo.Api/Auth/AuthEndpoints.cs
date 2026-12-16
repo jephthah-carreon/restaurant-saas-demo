@@ -2,8 +2,10 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Json;
 using Demo.Api.Access;
+using Demo.Api.Errors;
 using Demo.Api.Security;
 using Demo.Data;
+using Demo.Platform.Errors;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Antiforgery;
@@ -17,8 +19,6 @@ namespace Demo.Api.Auth;
 /// <summary>Sign-in, sign-out and "Your sessions" on a tenant host.</summary>
 internal static class AuthEndpoints
 {
-    public const string SignInFailedCode = "auth.sign_in_failed";
-    public const string SecondFactorFailedCode = "auth.second_factor_failed";
 
     public static void Map(RouteGroupBuilder auth)
     {
@@ -265,10 +265,8 @@ internal static class AuthEndpoints
 
         if (!(await signIn.UserManager.UpdateSecurityStampAsync(user)).Succeeded)
         {
-            return TypedResults.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Sign-out failed",
-                detail: "Your account changed while signing out your other sessions. Try again.");
+            return ApiProblems.For(
+                ErrorCatalogue.Conflict, "Your account changed while signing out your other sessions. Try again.");
         }
 
         await sessions.RevokeOthersAsync(current.SessionId, current.UserId, cancellationToken);
@@ -316,17 +314,12 @@ internal static class AuthEndpoints
             .. mfaSetupRequired ? [new Claim(TenantClaimTypes.MfaSetup, MfaSetupPolicy.RequiredValue)] : Array.Empty<Claim>(),
         ]);
 
-    private static ProblemHttpResult SignInFailed() => TypedResults.Problem(
-        statusCode: StatusCodes.Status401Unauthorized,
-        title: "Sign-in failed",
-        detail: "The email or password is incorrect, or you don't have access to this restaurant.",
-        extensions: new Dictionary<string, object?> { ["code"] = SignInFailedCode });
+    private static ProblemHttpResult SignInFailed() => ApiProblems.For(
+        ErrorCatalogue.SignInFailed, "The email or password is incorrect, or you don't have access to this restaurant.");
 
-    private static ProblemHttpResult SecondFactorFailed() => TypedResults.Problem(
-        statusCode: StatusCodes.Status401Unauthorized,
-        title: "Sign-in failed",
-        detail: "The code is incorrect or has expired, or the sign-in timed out. Sign in again if it keeps failing.",
-        extensions: new Dictionary<string, object?> { ["code"] = SecondFactorFailedCode });
+    private static ProblemHttpResult SecondFactorFailed() => ApiProblems.For(
+        ErrorCatalogue.SecondFactorFailed,
+        "The code is incorrect or has expired, or the sign-in timed out. Sign in again if it keeps failing.");
 
     private static SignedIn SignedInSession(ClaimsPrincipal principal, SignInManager<User> signIn) =>
         CurrentSession(principal, signIn)

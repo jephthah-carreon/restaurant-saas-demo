@@ -1,6 +1,8 @@
 using Demo.Api.Access;
+using Demo.Api.Errors;
 using Demo.Data;
 using Demo.Platform.Access;
+using Demo.Platform.Errors;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Data.SqlClient;
@@ -11,7 +13,6 @@ namespace Demo.Api.Settings;
 /// <summary>The restaurant's security settings in the back office: any member reads them; <c>settings.write</c> changes them.</summary>
 internal static class SecuritySettingsEndpoints
 {
-    public const string SharedTenantCode = "settings.shared_tenant";
 
     private const string NoPermissionReason = "Your role can't change security settings.";
     private const string SomeStoresReason = "Security settings cover every store, and you work in only some of them.";
@@ -68,7 +69,7 @@ internal static class SecuritySettingsEndpoints
             case ChangeAccess.SomeStores:
                 return AccessProblems.AllStoresRequired();
             case ChangeAccess.SharedTenant:
-                return Problem(StatusCodes.Status409Conflict, "Shared demo restaurant", SharedTenantReason, SharedTenantCode);
+                return ApiProblems.For(ErrorCatalogue.SettingsSharedTenant, SharedTenantReason);
         }
 
         var settings = await db.TenantSettings.SingleOrDefaultAsync(cancellationToken);
@@ -85,10 +86,7 @@ internal static class SecuritySettingsEndpoints
         }
         catch (DbUpdateException exception) when (IsConflict(exception))
         {
-            return TypedResults.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Change failed",
-                detail: "The settings changed while saving this. Try again.");
+            return ApiProblems.For(ErrorCatalogue.Conflict, "The settings changed while saving this. Try again.");
         }
 
         return TypedResults.Ok(new SecuritySettingsResponse(settings.RequireStaffMfa, CanChange: true, ReadOnlyReason: null));
@@ -134,8 +132,6 @@ internal static class SecuritySettingsEndpoints
         SharedTenant,
     }
 
-    private static ProblemHttpResult Problem(int status, string title, string detail, string code) => TypedResults.Problem(
-        statusCode: status, title: title, detail: detail, extensions: new Dictionary<string, object?> { ["code"] = code });
 }
 
 /// <summary>This restaurant's security settings.</summary>
