@@ -1,11 +1,13 @@
 using Demo.Data.Audit;
 using Demo.Data.Connections;
+using Demo.Data.Email;
 using Demo.Data.Interceptors;
 using Demo.Data.Messaging;
 using Demo.Data.Tenancy;
 using Demo.Platform.Access;
 using Demo.Platform.Actors;
 using Demo.Platform.Audit;
+using Demo.Platform.Email;
 using Demo.Platform.Messaging;
 using Demo.Platform.Security;
 using Demo.Platform.Tenancy;
@@ -42,6 +44,7 @@ public static class DataServiceCollectionExtensions
         services.TryAddScoped<AuditChainVerifier>();
         services.TryAddScoped<IOutbox, Outbox>();
         services.TryAddScoped<IWebhookInbox, WebhookInbox>();
+        services.TryAddScoped<IEmailOutbox, EmailOutbox>();
         services.TryAddSingleton<OutboxSignal>();
         services.TryAddScoped<OutboxSignalInterceptor>();
         services.Configure<IdentityOptions>(options => DemoDbContextOptions.ConfigureIdentityStore(options.Stores));

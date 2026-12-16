@@ -1,7 +1,9 @@
 using Demo.Data;
 using Demo.IntegrationTests.Sql;
 using Demo.Jobs;
+using Demo.Platform.Email;
 using Demo.Platform.Messaging;
+using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -46,6 +48,47 @@ public sealed class MessagingRetentionJobTests(SqlServerFixture sql) : IAsyncLif
                 .ShouldBe(["evt_recent"]);
         }
     }
+
+    [Fact]
+    public async Task Emails_finished_a_week_ago_go_while_pending_and_recent_ones_stay()
+    {
+        var tenant = await TenantRows.AddPlacedTenantAsync(sql, "retention");
+        await using var services = sql.CreateServices(_time, login: DbLogin.Jobs);
+        var now = _time.GetUtcNow().UtcDateTime;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenant);
+            var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+            db.OutgoingEmails.AddRange(
+                Email("old-sent", now.AddDays(-8), EmailStatus.Sent),
+                Email("old-failed", now.AddDays(-8), EmailStatus.Failed),
+                Email("old-pending", now.AddDays(-8), EmailStatus.Pending),
+                Email("recent-sent", now.AddDays(-6), EmailStatus.Sent));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+            await new MessagingRetentionJob(db, _time, NullLogger<MessagingRetentionJob>.Instance)
+                .RunAsync(TestContext.Current.CancellationToken);
+
+            (await db.OutgoingEmails.IgnoreTenantFilter().Select(email => email.Subject).OrderBy(subject => subject)
+                .ToListAsync(TestContext.Current.CancellationToken))
+                .ShouldBe(["old-pending", "recent-sent"]);
+        }
+    }
+
+    private static OutgoingEmail Email(string subject, DateTime at, EmailStatus status) => new()
+    {
+        Id = SequentialIds.New(),
+        To = "owner@bean.test",
+        Subject = subject,
+        TextBody = "Body",
+        CreatedAtUtc = at,
+        NextAttemptAtUtc = at,
+        Status = status,
+    };
 
     private static OutboxMessage Message(string type, DateTime at, bool processed) => new()
     {
