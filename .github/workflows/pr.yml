@@ -147,14 +147,16 @@ jobs:
       - name: API client is current
         run: pnpm api-client:check
 
+      # The root project only re-runs these scripts recursively, so selecting it next to an app builds
+      # that app twice at once (Vite refuses the second build). Root files that matter select every package.
       - name: Type check
-        run: pnpm --filter "$PNPM_FILTER" run --if-present typecheck
+        run: pnpm --filter "$PNPM_FILTER" --filter "!{.}" run --if-present typecheck
 
       - name: Test
-        run: pnpm --filter "$PNPM_FILTER" run --if-present test
+        run: pnpm --filter "$PNPM_FILTER" --filter "!{.}" run --if-present test
 
       - name: Build
-        run: pnpm --filter "$PNPM_FILTER" run --if-present build
+        run: pnpm --filter "$PNPM_FILTER" --filter "!{.}" run --if-present build
 
   e2e:
     name: E2E
