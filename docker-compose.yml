@@ -64,6 +64,23 @@ services:
       sql-init:
         condition: service_completed_successfully
 
+  seed:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: seed
+    environment:
+      Seed__BaseDomain: ${APP_BASE_DOMAIN:-demo.localhost}
+      Seed__UsOwnerPassword: ${SEED_US_OWNER_PASSWORD:-}
+      Seed__PlatformAdminPassword: ${SEED_PLATFORM_ADMIN_PASSWORD:-}
+      ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_tenant_api;Password=${DEMO_TENANT_API_PASSWORD:?Set DEMO_TENANT_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+      ConnectionStrings__DemoPlatform: Server=sql,1433;Database=Demo;User Id=demo_platform_api;Password=${DEMO_PLATFORM_API_PASSWORD:?Set DEMO_PLATFORM_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+      SigningKeys__AuditChain__CurrentKeyId: k1
+      SigningKeys__AuditChain__Keys__k1: ${AUDIT_CHAIN_KEY:?Set AUDIT_CHAIN_KEY in .env (see .env.example)}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   api:
     build:
       context: .
@@ -83,7 +100,7 @@ services:
       - default
       - edge
     depends_on:
-      migrate:
+      seed:
         condition: service_completed_successfully
     healthcheck:
       test: [CMD, dotnet, Demo.Api.dll, --probe]

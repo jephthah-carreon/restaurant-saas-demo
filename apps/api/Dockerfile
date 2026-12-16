@@ -13,6 +13,10 @@ FROM build AS publish-worker
 RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
     dotnet publish apps/api/src/Demo.Worker/Demo.Worker.csproj -c Release -o /app
 
+FROM build AS publish-seed
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
+    dotnet publish apps/api/src/Demo.Seed/Demo.Seed.csproj -c Release -o /app
+
 FROM build AS bundle-migrations
 COPY dotnet-tools.json ./
 RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
@@ -39,3 +43,9 @@ WORKDIR /app
 COPY --from=bundle-migrations /bundle/efbundle .
 USER $APP_UID
 ENTRYPOINT ["./efbundle"]
+
+FROM mcr.microsoft.com/dotnet/runtime:10.0.16-noble-chiseled-extra AS seed
+WORKDIR /app
+COPY --from=publish-seed /app .
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Demo.Seed.dll"]
