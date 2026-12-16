@@ -1,0 +1,42 @@
+# B4 Outside services behind our interfaces
+
+Every outside service is reached through an interface named by what it does. Vendor types never appear in the interfaces, and configuration picks the implementation for each environment.
+
+**Decisions:** D22.2, D22.3, D19.2, D19.3, D10.5
+**Key:** blue = our projects · yellow = interfaces, with the implementation per environment · grey = test suite · dashed = not built yet
+
+```mermaid
+flowchart TB
+    classDef ours fill:#A0C4FB,stroke:#6A8BBF,color:#14315E
+    classDef iface fill:#FFE86D,stroke:#CBB333,color:#574900
+    classDef later fill:#FFFFFF,stroke:#CBB333,color:#574900,stroke-dasharray:5 5
+    classDef ext fill:#DDDDD8,stroke:#A8A8A0,color:#434339
+    callers[Demo.Api endpoints and Demo.Jobs]:::ours
+    subgraph ifaces[Interfaces in Demo.Platform]
+        mail[IEmailSender<br/>demo: in-app outbox<br/>local and CI: Mailpit over SMTP<br/>production: Resend]:::iface
+        keys[ISigningKeyProvider<br/>configured keys: env or file]:::iface
+        pay[IPaymentGateway<br/>fake in PR tests,<br/>Stripe test mode]:::later
+        blob[IBlobStore<br/>folder locally,<br/>Cloudflare R2]:::later
+        human[IHumanVerifier<br/>Turnstile]:::later
+        img[IImageProcessor<br/>SkiaSharp]:::later
+        text[ITextFilter<br/>profanity library + denylist]:::later
+        domreg[IPaymentDomainRegistry<br/>Apple Pay domains]:::later
+    end
+    subgraph fifaces[Interfaces in Demo.Features: restaurant domain]
+        tax[ITaxCalculator<br/>built-in pure functions]:::later
+        reserved[IDeliveryDispatcher, ITerminalGateway<br/>names reserved]:::later
+    end
+    integ[Demo.Integrations<br/>implementations, one folder per vendor,<br/>registered by Demo.Api and Demo.Worker]:::ours
+    contract[Shared contract test suite<br/>every fake and every real implementation]:::ext
+    callers --> ifaces
+    callers --> fifaces
+    integ -->|implements| ifaces
+    integ -->|implements, when built| fifaces
+    contract -.->|checks| ifaces
+```
+
+## As built at M1
+
+- **Email:** [`IEmailSender`](../../apps/api/src/Demo.Platform/Email) has two implementations in [`Demo.Integrations/Email`](../../apps/api/src/Demo.Integrations/Email): the in-app sender for demo mail, and the SMTP sender for Mailpit, wrapped so demo mail never leaves the app. Resend for production arrives at M6.
+- **Signing keys:** `ISigningKeyProvider` is implemented by `ConfiguredSigningKeys` in Demo.Platform itself, reading keys from configuration ([ADR-0017](../adr/0017-vendors-behind-capability-interfaces.md)). Key Vault on Azure stays a later option.
+- The dashed interfaces arrive with the milestones that need them (payments at M4), and the shared contract suite arrives with the first vendor that has a fake and a real implementation.

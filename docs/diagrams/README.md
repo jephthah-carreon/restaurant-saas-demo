@@ -6,16 +6,24 @@ The levels follow the [C4 model](https://c4model.com/): level 1 is the system an
 
 ## In the repo
 
-| Diagram                                   | Shows                                                                    |
-| ----------------------------------------- | ------------------------------------------------------------------------ |
-| [A1 System context](a1-system-context.md) | People, the system and the outside services (C4 level 1)                 |
-| [A2 Containers](a2-containers.md)         | Caddy, the four apps, the API, the worker and the databases (C4 level 2) |
-| [A3 Deployment](a3-deployment.md)         | Local Compose, CI, and production from M6                                |
-| [B1 Project map](b1-project-map.md)       | The .NET projects and their allowed references (C4 level 3)              |
-| [D1 SPA structure](d1-spa-structure.md)   | Routes, Query, providers, shared packages and the API client             |
+| Diagram                                                           | Shows                                                                    |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [A1 System context](a1-system-context.md)                         | People, the system and the outside services (C4 level 1)                 |
+| [A2 Containers](a2-containers.md)                                 | Caddy, the four apps, the API, the worker and the databases (C4 level 2) |
+| [A3 Deployment](a3-deployment.md)                                 | Local Compose, CI, and production from M6                                |
+| [B1 Project map](b1-project-map.md)                               | The .NET projects and their allowed references (C4 level 3)              |
+| [B2 Request pipeline](b2-request-pipeline.md)                     | Middleware, the access check and filters, the handler and the save       |
+| [B3 Slice anatomy](b3-slice-anatomy.md)                           | One endpoint's parts, and how jobs and the outbox reach the same data    |
+| [B4 Outside services](b4-outside-services.md)                     | The interfaces in front of outside services, per environment             |
+| [C1 Data model (ERD)](c1-erd.md)                                  | Every table, generated from the EF Core model and checked by a test      |
+| [C2 Data access path](c2-data-access-path.md)                     | Connection factory, the four logins, the session context and RLS         |
+| [D1 SPA structure](d1-spa-structure.md)                           | Routes, Query, providers, shared packages and the API client             |
+| [D2 Request contract](d2-request-contract.md)                     | What an edit sends and how each refusal is answered                      |
+| [E1 Sign-in](e1-sign-in.md)                                       | Password with an optional second step, passkeys, and the demo handoff    |
+| [E2 Invites and password reset](e2-invites-and-password-reset.md) | Inviting staff, accepting, and resetting a password                      |
 
 ## How diagrams get here
 
-Diagrams are drafted and reviewed on a working board. Once a diagram is agreed and its milestone is built, it moves here, and from then on the file here is the source of truth. The other agreed diagrams (request pipeline, slice anatomy, outside-service interfaces, data model, data access path, request contract, sign-in, invites and password reset) move here at M1, once the features they describe are built. Later diagrams are drawn at the start of the milestone that needs them.
+Diagrams are drafted and reviewed on a working board. Once a diagram is agreed and its milestone is built, it moves here, and from then on the file here is the source of truth. Later diagrams are drawn at the start of the milestone that needs them. The data model is the exception to editing by hand: [C1](c1-erd.md) is generated from the EF Core model, and a unit test fails when the two differ.
 
 When a decision, an ADR or the code changes what a diagram shows, the file here and its board frame are updated in the same change.
