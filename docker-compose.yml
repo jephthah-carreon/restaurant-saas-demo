@@ -73,6 +73,8 @@ services:
       App__BaseDomain: ${APP_BASE_DOMAIN:-demo.localhost}
       App__TrustedProxyNetwork: ${EDGE_SUBNET:-172.29.10.0/24}
       ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_tenant_api;Password=${DEMO_TENANT_API_PASSWORD:?Set DEMO_TENANT_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+      SigningKeys__AuditChain__CurrentKeyId: k1
+      SigningKeys__AuditChain__Keys__k1: ${AUDIT_CHAIN_KEY:?Set AUDIT_CHAIN_KEY in .env (see .env.example)}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
     expose:
       - '8080'
@@ -96,6 +98,8 @@ services:
       target: worker
     environment:
       ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_jobs;Password=${DEMO_JOBS_PASSWORD:?Set DEMO_JOBS_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+      SigningKeys__AuditChain__CurrentKeyId: k1
+      SigningKeys__AuditChain__Keys__k1: ${AUDIT_CHAIN_KEY:?Set AUDIT_CHAIN_KEY in .env (see .env.example)}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
     depends_on:
       migrate:

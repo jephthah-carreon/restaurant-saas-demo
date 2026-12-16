@@ -104,7 +104,7 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
     {
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
-            .AddInMemoryCollection([new("ConnectionStrings:Demo", ConnectionStringFor(login))])
+            .AddInMemoryCollection([new("ConnectionStrings:Demo", ConnectionStringFor(login)), .. TestSigningKeys.Settings])
             .Build());
         services.AddSingleton(timeProvider);
         configure?.Invoke(services);
