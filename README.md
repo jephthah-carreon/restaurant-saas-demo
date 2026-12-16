@@ -19,7 +19,7 @@ A multi-tenant restaurant ordering and back-office SaaS, built as a portfolio de
 
 ## Security checks
 
-- **Permission matrix:** every endpoint against each seeded role and a single-store Manager. Each PR run of the [PR workflow](../../actions/workflows/pr.yml) shows it in the .NET job's summary and attaches it as the `permission-matrix` artifact.
+- **Permission matrix:** every endpoint against each seeded role and a single-store Manager. Permission-gated endpoints are called as each role; the rest are listed by what they declare. When the PR workflow's .NET job runs, it shows the matrix in the job summary and attaches it as the `permission-matrix` artifact.
 - **Isolation sweep:** every tenant-host endpoint is called with another tenant's IDs and must answer as if they didn't exist ([how a new endpoint joins it](db/README.md)).
 
 ## Notes

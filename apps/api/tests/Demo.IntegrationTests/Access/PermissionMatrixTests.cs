@@ -7,6 +7,7 @@ using System.Text.Json;
 using Demo.Api.Access;
 using Demo.Data;
 using Demo.IntegrationTests.Auth;
+using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
 using Demo.Platform.Errors;
@@ -50,6 +51,9 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
         }
 
         _actors.Add(await AddActorAsync(tenant, "Manager (1 store)", SystemRoles.Manager, SystemRoleKeys.Manager, allStores: false));
+        // Holds every Owner permission but works in one store, so the all-stores check shows in the matrix.
+        _actors.Add(await AddActorAsync(
+            tenant, "Owner's permissions (1 store)", SystemRoles.Owner with { Key = "one-store-owner" }, systemKey: null, allStores: false));
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -61,6 +65,7 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
         endpoints.ShouldContain(endpoint => endpoint.Access.Any(access => access.Kind == EndpointAccessKind.Permission));
         var cells = new Dictionary<(string Endpoint, string Actor), string>();
         var mismatches = new List<string>();
+        var expectedCells = new List<string>();
 
         foreach (var actor in _actors)
         {
@@ -85,8 +90,9 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
                 var expected = permissions.FirstOrDefault(permission => !actor.Permissions.Contains(permission)) is { } missing
                     ? $"403 {missing}"
                     : endpoint.AllStores && !actor.AllStores ? "403 all stores" : "allowed";
+                expectedCells.Add(expected);
                 var actual = await CallAsync(browser, endpoint);
-                cells[(endpoint.Key, actor.Name)] = actual == "allowed" ? "✅" : $"⛔ {actual[4..]}";
+                cells[(endpoint.Key, actor.Name)] = actual == "allowed" ? "✅" : actual.StartsWith("403 ", StringComparison.Ordinal) ? $"⛔ {actual[4..]}" : $"❓ {actual}";
                 if (actual != expected)
                 {
                     mismatches.Add($"{actor.Name} {endpoint.Key}: expected {expected}, got {actual}");
@@ -96,6 +102,9 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
 
         await WriteReportAsync(endpoints, cells);
         mismatches.ShouldBeEmpty();
+        expectedCells.ShouldContain("allowed");
+        expectedCells.ShouldContain("403 all stores");
+        expectedCells.ShouldContain(cell => cell.StartsWith("403 ", StringComparison.Ordinal) && cell != "403 all stores");
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -109,6 +118,12 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
         }
 
         using var response = await browser.SendAsync(request, Ct);
+        var matched = response.Headers.TryGetValues(TestEndpointsStartupFilter.MatchedRouteHeader, out var routes) ? routes.Single() : null;
+        if (matched != endpoint.Route || (int)response.StatusCode >= 500)
+        {
+            return $"unreached {(int)response.StatusCode} from {matched ?? "no endpoint"}";
+        }
+
         if (response.StatusCode is not (HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized))
         {
             return "allowed";
@@ -162,7 +177,7 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
 
     private async Task<Actor> AddActorAsync(Guid tenant, string name, RoleDefinition role, string? systemKey, bool allStores)
     {
-        var email = SignInRows.NewEmail(name.Split(' ')[0].ToLowerInvariant());
+        var email = SignInRows.NewEmail(new string([.. name.ToLowerInvariant().Where(char.IsAsciiLetter)]));
         var userId = await SignInRows.AddAccountAsync(sql, email, _password);
         var membership = systemKey is null
             ? await SignInRows.AddMemberWithRoleAsync(sql, tenant, userId, null, [.. role.Permissions])
