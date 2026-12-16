@@ -3,9 +3,11 @@ using Demo.Data.Audit;
 using Demo.IntegrationTests.Sql;
 using Demo.Jobs;
 using Demo.Platform.Audit;
+using Demo.Platform.Security;
 using Demo.Platform.Tenancy;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -113,6 +115,86 @@ public sealed class AuditChainTests(SqlServerFixture sql) : IAsyncLifetime
         failure.Breaks.ShouldHaveSingleItem().TenantId.ShouldBe(_tenant);
     }
 
+    [Fact]
+    public async Task A_synchronous_save_is_chained_too()
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.TenantApi);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
+        scope.ServiceProvider.GetRequiredService<IAuditWriter>().Record(new AuditIntent("probe.sync"));
+        scope.ServiceProvider.GetRequiredService<DemoDbContext>().SaveChanges();
+
+        (await ChainAsync(_tenant)).ShouldHaveSingleItem().Seq.ShouldBe(1L);
+        (await VerifyAllAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_save_in_the_callers_transaction_holds_the_chain_until_the_caller_commits()
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.TenantApi);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        await using (var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken))
+        {
+            scope.ServiceProvider.GetRequiredService<IAuditWriter>().Record(new AuditIntent("probe.first"));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            var waiting = WriteAsync(_tenant, "second");
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+            waiting.IsCompleted.ShouldBeFalse();
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+            await waiting;
+        }
+
+        (await ChainAsync(_tenant)).Select(row => row.Action).ShouldBe(["probe.first", "probe.second"]);
+    }
+
+    [Fact]
+    public async Task A_save_that_fails_before_writing_lets_the_next_save_through_and_retries_once()
+    {
+        var keyFails = true;
+        await using var services = sql.CreateServices(
+            TimeProvider.System,
+            services => services.AddSingleton<ISigningKeyProvider>(provider => new FlakyKeys(
+                new ConfiguredSigningKeys(provider.GetRequiredService<IConfiguration>()), () => keyFails)),
+            login: DbLogin.TenantApi);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        db.Stores.Add(new Store { Slug = "retry", Name = "retry", TimeZone = "America/Chicago" });
+
+        await Should.ThrowAsync<SigningKeyMissingException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
+        await WriteAsync(_tenant, "between");
+        keyFails = false;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        (await ChainAsync(_tenant)).Select(row => row.Action).ShouldBe(["probe.between", "store.created"]);
+        (await VerifyAllAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task One_save_can_extend_the_platform_chain_and_two_tenant_chains()
+    {
+        await WriteAsync(_tenant, "before");
+        await using (var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs))
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+            var actor = AuditContext.System("chain-test");
+            foreach (var tenantId in new Guid?[] { _other, null, _tenant, null })
+            {
+                db.AuditLog.Add(AuditEntries.Create(actor, tenantId, DateTime.UtcNow, "probe.mixed", null, null, null));
+            }
+
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        (await ChainAsync(_tenant)).Select(row => row.Seq).ShouldBe([1L, 2L]);
+        (await ChainAsync(_other)).Select(row => row.Seq).ShouldBe([1L]);
+        (await ChainAsync(null)).Select(row => row.Seq).ShouldBe([1L, 2L]);
+        (await VerifyAllAsync()).ShouldBeEmpty();
+    }
+
     private async Task RunJobAsync()
     {
         await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
@@ -143,7 +225,7 @@ public sealed class AuditChainTests(SqlServerFixture sql) : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<DemoDbContext>().SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
-    private async Task<List<AuditLogEntry>> ChainAsync(Guid tenantId)
+    private async Task<List<AuditLogEntry>> ChainAsync(Guid? tenantId)
     {
         await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
         await using var scope = services.CreateAsyncScope();
@@ -156,5 +238,12 @@ public sealed class AuditChainTests(SqlServerFixture sql) : IAsyncLifetime
         await using var connection = await sql.OpenAsync(DbLogin.Migrator);
         await using var command = new SqlCommand(statement, connection);
         (await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken)).ShouldBePositive();
+    }
+
+    private sealed class FlakyKeys(ISigningKeyProvider inner, Func<bool> fails) : ISigningKeyProvider
+    {
+        public SigningKey Current(string purpose) => fails() ? throw new SigningKeyMissingException("Not yet.") : inner.Current(purpose);
+
+        public SigningKey? Find(string purpose, string keyId) => inner.Find(purpose, keyId);
     }
 }

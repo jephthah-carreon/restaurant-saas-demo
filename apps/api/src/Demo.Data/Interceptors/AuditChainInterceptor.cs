@@ -25,10 +25,11 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
     {
         if (eventData.Context is DemoDbContext db && NewEntries(db) is { Count: > 0 } entries)
         {
+            EnsureNoOwnedTransaction();
             _owned = db.Database.CurrentTransaction is null ? db.Database.BeginTransaction() : null;
             try
             {
-                foreach (var chain in entries.GroupBy(entry => entry.TenantId))
+                foreach (var chain in InLockOrder(entries))
                 {
                     Lock(db, chain.Key);
                     var last = db.AuditLog.AsNoTracking().Where(entry => entry.TenantId == chain.Key)
@@ -39,6 +40,7 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
             catch
             {
                 EndOwned(commit: false);
+                AuditInterceptor.Forget(db);
                 throw;
             }
         }
@@ -51,10 +53,11 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
     {
         if (eventData.Context is DemoDbContext db && NewEntries(db) is { Count: > 0 } entries)
         {
+            EnsureNoOwnedTransaction();
             _owned = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
             try
             {
-                foreach (var chain in entries.GroupBy(entry => entry.TenantId))
+                foreach (var chain in InLockOrder(entries))
                 {
                     await LockAsync(db, chain.Key, cancellationToken);
                     var last = await db.AuditLog.AsNoTracking().Where(entry => entry.TenantId == chain.Key)
@@ -66,6 +69,7 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
             catch
             {
                 await EndOwnedAsync(commit: false, CancellationToken.None);
+                AuditInterceptor.Forget(db);
                 throw;
             }
         }
@@ -82,7 +86,7 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
     public override async ValueTask<int> SavedChangesAsync(
         SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
     {
-        await EndOwnedAsync(commit: true, cancellationToken);
+        await EndOwnedAsync(commit: true, CancellationToken.None);
         return result;
     }
 
@@ -95,6 +99,22 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
 
     public override Task SaveChangesCanceledAsync(DbContextEventData eventData, CancellationToken cancellationToken = default) =>
         EndOwnedAsync(commit: false, CancellationToken.None);
+
+    /// <summary>
+    /// A save that fails before EF starts writing (no key, a lock it can't get) never reaches <c>SaveChangesFailed</c>,
+    /// so the entries are taken back here too. Chains are locked in a fixed order (platform first, then by tenant) so two
+    /// saves that touch the same chains can't deadlock.
+    /// </summary>
+    private static IEnumerable<IGrouping<Guid?, AuditLogEntry>> InLockOrder(List<AuditLogEntry> entries) =>
+        entries.GroupBy(entry => entry.TenantId).OrderBy(chain => chain.Key.HasValue).ThenBy(chain => chain.Key);
+
+    private void EnsureNoOwnedTransaction()
+    {
+        if (_owned is not null)
+        {
+            throw new InvalidOperationException("A save in this scope is already linking audit entries; use one context per scope.");
+        }
+    }
 
     internal static string LockResource(Guid? tenantId) => $"audit-chain:{tenantId?.ToString("N") ?? "platform"}";
 
@@ -158,9 +178,14 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
 
     private static void EnsureLocked(Guid? tenantId, DbParameter status)
     {
-        if ((int)status.Value! < 0)
+        switch ((int)status.Value!)
         {
-            throw new TimeoutException($"The audit chain {LockResource(tenantId)} stayed locked for {_lockTimeout.TotalSeconds} seconds.");
+            case >= 0:
+                return;
+            case -1:
+                throw new TimeoutException($"The audit chain {LockResource(tenantId)} stayed locked for {_lockTimeout.TotalSeconds} seconds.");
+            case var code:
+                throw new InvalidOperationException($"Locking the audit chain {LockResource(tenantId)} failed with sp_getapplock status {code}.");
         }
     }
 

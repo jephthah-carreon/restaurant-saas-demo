@@ -105,7 +105,7 @@ public sealed class AuditInterceptor(AuditContextHolder audit, TimeProvider time
         }
     }
 
-    private static void Forget(DbContext? context)
+    internal static void Forget(DbContext? context)
     {
         if (context is null)
         {

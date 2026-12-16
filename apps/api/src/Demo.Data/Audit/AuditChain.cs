@@ -20,7 +20,8 @@ internal static class AuditChain
 
     /// <summary>
     /// Version 1's fields, in a fixed order, as a JSON array of strings: unambiguous, and the same bytes on every
-    /// machine. A later version lists more fields; entries keep the version they were written with.
+    /// machine (a lone UTF-16 surrogate encodes as U+FFFD). A later version lists more fields; entries keep the version they
+    /// were written with. AuditChainEncodingTests pins the bytes.
     /// </summary>
     internal static byte[] Canonical(AuditLogEntry entry) => entry.ChainVersion switch
     {
@@ -30,7 +31,8 @@ internal static class AuditChain
             entry.Id.ToString("D"),
             entry.TenantId?.ToString("D"),
             entry.Seq.ToString(CultureInfo.InvariantCulture),
-            entry.OccurredAtUtc.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff", CultureInfo.InvariantCulture),
+            (entry.OccurredAtUtc.Kind == DateTimeKind.Local ? entry.OccurredAtUtc.ToUniversalTime() : entry.OccurredAtUtc)
+                .ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff", CultureInfo.InvariantCulture),
             entry.ActorType.ToString(),
             entry.ActorId?.ToString("D"),
             entry.ActorName,

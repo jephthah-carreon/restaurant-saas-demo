@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Demo.Platform.Audit;
 using Demo.Platform.Security;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,14 @@ public sealed record AuditChainBreak(Guid? TenantId, long Seq, string Problem);
 
 /// <summary>
 /// Recomputes audit chains from their first entry and reports the first break in each. Needs a login that reads every
-/// tenant's rows (the jobs login) to check them all.
+/// tenant's rows (the jobs login) to check them all. It finds a changed, inserted or removed entry anywhere before a
+/// chain's last entry; removing a whole chain, or entries from its end, needs the chain head kept elsewhere, which
+/// checkpoints bring with the jobs that delete (D5.3).
 /// </summary>
 public sealed class AuditChainVerifier(DemoDbContext db, ISigningKeyProvider keys)
 {
+    private readonly Dictionary<string, SigningKey?> _keys = [];
+
     public async Task<IReadOnlyList<AuditChainBreak>> VerifyAllAsync(CancellationToken cancellationToken)
     {
         var chains = await db.AuditLog.AsNoTracking().Select(entry => entry.TenantId).Distinct().ToListAsync(cancellationToken);
@@ -68,11 +73,31 @@ public sealed class AuditChainVerifier(DemoDbContext db, ISigningKeyProvider key
             return $"chain version {entry.ChainVersion} isn't known";
         }
 
-        var key = keys.Find(SigningKeyPurposes.AuditChain, entry.KeyId);
+        SigningKey? key;
+        try
+        {
+            key = KeyFor(entry.KeyId);
+        }
+        catch (SigningKeyMissingException exception)
+        {
+            return $"signed with key '{entry.KeyId}', which can't be used: {exception.Message}";
+        }
+
         return key is null
             ? $"signed with key '{entry.KeyId}', which isn't configured"
-            : System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(AuditChain.Hash(entry, key.Secret.Span), entry.Hash)
+            : CryptographicOperations.FixedTimeEquals(AuditChain.Hash(entry, key.Secret.Span), entry.Hash)
                 ? null
                 : "its hash doesn't match its contents";
+    }
+
+    private SigningKey? KeyFor(string keyId)
+    {
+        if (!_keys.TryGetValue(keyId, out var key))
+        {
+            key = keys.Find(SigningKeyPurposes.AuditChain, keyId);
+            _keys[keyId] = key;
+        }
+
+        return key;
     }
 }
