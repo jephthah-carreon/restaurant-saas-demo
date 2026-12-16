@@ -41,7 +41,8 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
             ("sunrise", "Sunrise Noodle Bar", Market.AU, "AUD", true)]);
         hosts.Select(host => (Tenant: tenants.Single(tenant => tenant.Id == host.TenantId).Slug, host.Host, host.IsPrimary))
             .ShouldBe([("harbor-grill", "harbor-grill.demo.localhost", true), ("sunrise", "sunrise.demo.localhost", true)], ignoreOrder: true);
-        placements.Select(placement => placement.TenantId).ShouldBe(tenants.Select(tenant => tenant.Id), ignoreOrder: true);
+        placements.Select(placement => (placement.TenantId, placement.DatabaseKey, placement.Region))
+            .ShouldBe(tenants.Select(tenant => (tenant.Id, "main", "local")), ignoreOrder: true);
         stores.Select(store => (Tenant: tenants.Single(tenant => tenant.Id == store.TenantId).Slug, store.Slug, store.TimeZone)).ShouldBe([
             ("harbor-grill", "chicago", "America/Chicago"),
             ("harbor-grill", "austin", "America/Chicago"),
@@ -120,13 +121,111 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public void Seed_slugs_stay_clear_of_the_smoke_tenants()
+    public async Task Archived_stores_and_members_stay_archived_on_a_rerun()
     {
-        DemoSeedData.Tenants.Select(tenant => tenant.Slug).ShouldNotContain("smoke-a");
-        DemoSeedData.Tenants.Select(tenant => tenant.Slug).ShouldNotContain("smoke-b");
+        await SeedAsync();
+        var tenantId = await TenantIdAsync("harbor-grill");
+        await ArchiveAsync(tenantId, db => db.Stores.SingleAsync(store => store.Slug == "austin", Ct), store => store.ArchivedAtUtc = DateTime.UtcNow);
+        await ArchiveAsync(tenantId, db => db.Memberships.SingleAsync(member => member.DisplayName == "Diego Ramirez", Ct),
+            member => member.ArchivedAtUtc = DateTime.UtcNow);
+
+        await SeedAsync();
+
+        await using var services = Services(DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var stores = await db.Stores.IgnoreTenantFilter().IncludeArchived().Where(store => store.TenantId == tenantId).ToListAsync(Ct);
+        var members = await db.Memberships.IgnoreTenantFilter().IncludeArchived().Where(member => member.TenantId == tenantId).ToListAsync(Ct);
+        stores.Count.ShouldBe(2);
+        stores.Single(store => store.Slug == "austin").ArchivedAtUtc.ShouldNotBeNull();
+        members.Count(member => member.DisplayName == "Diego Ramirez").ShouldBe(1);
+        members.Single(member => member.DisplayName == "Diego Ramirez").ArchivedAtUtc.ShouldNotBeNull();
     }
 
+    [Fact]
+    public async Task An_account_left_without_its_membership_gets_it_on_the_next_run()
+    {
+        await AddAccountAsync("owner@sunrise.example.test", password: null);
+
+        await SeedAsync();
+
+        (await MembersAsync()).ShouldContain(member => member.Email == "owner@sunrise.example.test" && member.Role == "Owner");
+    }
+
+    [Fact]
+    public async Task An_existing_account_of_the_other_kind_is_left_alone()
+    {
+        await AddAccountAsync("owner@sunrise.example.test", SignInPassword);
+
+        await SeedAsync();
+
+        (await MembersAsync()).ShouldNotContain(member => member.Email == "owner@sunrise.example.test");
+    }
+
+    [Fact]
+    public async Task A_tenant_with_a_seed_slug_that_is_not_the_demo_own_is_left_alone()
+    {
+        var tenantId = await TenantRows.AddPlacedTenantAsync(sql, "sunrise");
+
+        await SeedAsync();
+
+        (await MembersAsync()).ShouldNotContain(member => member.Tenant == "sunrise");
+        await using var services = Services(DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        (await db.TenantHosts.AnyAsync(host => host.TenantId == tenantId, Ct)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Seed_slugs_stay_clear_of_the_smoke_tenants()
+    {
+        var fixture = await File.ReadAllTextAsync(SqlServerFixture.RepositoryFile("e2e/fixtures/smoke-tenants.sql"), Ct);
+
+        fixture.ShouldContain("N'smoke-a'");
+        fixture.ShouldContain("N'smoke-b'");
+        DemoSeedData.Tenants.ShouldAllBe(tenant => !fixture.Contains($"N'{tenant.Slug}'"));
+    }
+
+    [Fact]
+    public void Test_accounts_never_match_a_persona_email()
+    {
+        var personaEmails = DemoSeedData.Tenants.SelectMany(tenant => tenant.Personas.Select(tenant.PersonaEmail)).ToList();
+
+        DemoSeedData.Tenants.ShouldAllBe(tenant => !DemoSeedData.UsOwnerEmail.EndsWith($"@{tenant.Slug}.example.test", StringComparison.Ordinal));
+        personaEmails.ShouldNotContain(DemoSeedData.PlatformAdminEmail);
+    }
+
+    private static string SignInPassword => $"Aa1!{Guid.NewGuid():N}";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private async Task AddAccountAsync(string email, string? password)
+    {
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var user = new User { UserName = email, Email = email, IsDemoPersona = password is null };
+        (password is null ? await users.CreateAsync(user) : await users.CreateAsync(user, password)).Succeeded.ShouldBeTrue();
+    }
+
+    private async Task<Guid> TenantIdAsync(string slug)
+    {
+        await using var services = Services(DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Tenants
+            .Where(tenant => tenant.Slug == slug).Select(tenant => tenant.Id).SingleAsync(Ct);
+    }
+
+    private async Task ArchiveAsync<T>(Guid tenantId, Func<DemoDbContext, Task<T>> find, Action<T> archive)
+    {
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<AuditContextHolder>().Use(AuditContext.System("test"));
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        archive(await find(db));
+        await db.SaveChangesAsync(Ct);
+    }
 
     private async Task SeedAsync() => await SeedAsync(_ownerPassword, _adminPassword);
 

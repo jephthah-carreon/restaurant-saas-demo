@@ -30,14 +30,16 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
 
         foreach (var tenant in DemoSeedData.Tenants)
         {
-            var tenantId = await AddTenantAsync(tenant, cancellationToken);
-            await AddTenantRowsAsync(tenantId, tenant, cancellationToken);
+            if (await AddTenantAsync(tenant, cancellationToken) is { } tenantId)
+            {
+                await AddTenantRowsAsync(tenantId, tenant, cancellationToken);
+            }
         }
 
         await AddPlatformAdminAsync(cancellationToken);
     }
 
-    private async Task<Guid> AddTenantAsync(SeedTenant seed, CancellationToken cancellationToken)
+    private async Task<Guid?> AddTenantAsync(SeedTenant seed, CancellationToken cancellationToken)
     {
         await using var scope = PlatformScope();
         var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
@@ -46,6 +48,11 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
         {
             tenant = new Tenant { Slug = seed.Slug, Name = seed.Name, Market = seed.Market, Currency = seed.Currency, IsSeeded = true };
             db.Tenants.Add(tenant);
+        }
+        else if (!tenant.IsSeeded)
+        {
+            LogTenantNotSeeded(seed.Slug);
+            return null;
         }
 
         if (!await db.TenantPlacements.AnyAsync(row => row.TenantId == tenant.Id, cancellationToken))
@@ -79,10 +86,10 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
 
         foreach (var persona in seed.Personas)
         {
-            await AddMemberAsync(db, users, seed.PersonaEmail(persona), persona.DisplayName, persona.RoleName, password: null, cancellationToken);
+            await AddMemberAsync(db, users, seed.PersonaEmail(persona), persona.DisplayName, persona.Role, password: null, cancellationToken);
         }
 
-        if (seed == DemoSeedData.HarborGrill)
+        if (seed.HasUsOwnerTestAccount)
         {
             if (string.IsNullOrEmpty(_options.UsOwnerPassword))
             {
@@ -90,21 +97,27 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
             }
             else
             {
-                await AddMemberAsync(db, users, DemoSeedData.UsOwnerEmail, DemoSeedData.UsOwnerName, SystemRoles.Owner.Name,
+                await AddMemberAsync(db, users, DemoSeedData.UsOwnerEmail, DemoSeedData.UsOwnerName, SeedRole.System(SystemRoles.Owner),
                     _options.UsOwnerPassword, cancellationToken);
             }
         }
     }
 
-    private static async Task AddMemberAsync(
-        DemoDbContext db, UserManager<User> users, string email, string displayName, string roleName, string? password,
+    private async Task AddMemberAsync(
+        DemoDbContext db, UserManager<User> users, string email, string displayName, SeedRole role, string? password,
         CancellationToken cancellationToken)
     {
+        var persona = password is null;
         var user = await users.FindByEmailAsync(email);
         if (user is null)
         {
-            user = new User { UserName = email, Email = email, EmailConfirmed = true, IsDemoPersona = password is null };
-            Check(password is null ? await users.CreateAsync(user) : await users.CreateAsync(user, password), email);
+            user = new User { UserName = email, Email = email, EmailConfirmed = true, IsDemoPersona = persona };
+            Check(persona ? await users.CreateAsync(user) : await users.CreateAsync(user, password!), email);
+        }
+        else if (user.IsDemoPersona != persona)
+        {
+            LogAccountKindDiffers(email);
+            return;
         }
 
         if (await db.Memberships.IncludeArchived().AnyAsync(member => member.UserId == user.Id, cancellationToken))
@@ -112,7 +125,15 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
             return;
         }
 
-        var roleId = await db.Roles.Where(role => role.Name == roleName).Select(role => role.Id).SingleAsync(cancellationToken);
+        var roles = role.SystemKey is { } key
+            ? db.Roles.Where(row => row.SystemKey == key)
+            : db.Roles.Where(row => row.SystemKey == null && row.Name == role.Name).OrderBy(row => row.Id);
+        if (await roles.Select(row => (Guid?)row.Id).FirstOrDefaultAsync(cancellationToken) is not { } roleId)
+        {
+            LogRoleMissing(email, role.Name);
+            return;
+        }
+
         db.Memberships.Add(new Membership { UserId = user.Id, RoleId = roleId, DisplayName = displayName, AllStores = true });
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -161,4 +182,13 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped {Email}: set Seed:{Setting} to seed it.")]
     private partial void LogSkipped(string email, string setting);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped tenant {Slug}: a tenant with that slug exists and is not one of the demo's own.")]
+    private partial void LogTenantNotSeeded(string slug);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped {Email}: an account with that email exists and is the other kind (demo persona or test account).")]
+    private partial void LogAccountKindDiffers(string email);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped the membership of {Email}: the tenant has no role {Role}.")]
+    private partial void LogRoleMissing(string email, string role);
 }
