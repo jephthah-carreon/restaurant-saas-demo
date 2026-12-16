@@ -87,6 +87,7 @@ jobs:
           docker build --file apps/api/Dockerfile --target api .
           docker build --file apps/api/Dockerfile --target worker .
           docker build --file apps/api/Dockerfile --target migrate .
+          docker build --file apps/api/Dockerfile --target seed .
 
       - name: Upload test results
         if: ${{ !cancelled() }}
