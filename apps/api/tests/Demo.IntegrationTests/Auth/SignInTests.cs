@@ -134,7 +134,9 @@ public sealed class SignInTests(SqlServerFixture sql) : IAsyncLifetime
             "/api/auth/sign-in", new { email = "", password = _password }, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await response.ReadProblemAsync()).GetProperty("errors").TryGetProperty("Email", out _).ShouldBeTrue();
+        var problem = await response.ReadProblemAsync();
+        problem.GetProperty("errors").TryGetProperty("Email", out _).ShouldBeTrue();
+        problem.GetProperty("code").GetString().ShouldBe(ErrorCatalogue.ValidationFailed.Code);
     }
 
     [Fact]

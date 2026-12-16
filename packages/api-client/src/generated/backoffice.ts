@@ -1206,7 +1206,7 @@ export interface components {
             code: string;
         };
         /**
-         * @description The code in a problem's `code` field (D5.8):
+         * @description The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:
          *
          *     - `request.malformed_json` (400): The request body is not valid JSON for this endpoint.
          *     - `request.invalid` (400): One or more fields are invalid

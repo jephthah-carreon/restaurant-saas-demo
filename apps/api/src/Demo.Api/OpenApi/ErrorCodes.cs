@@ -19,7 +19,8 @@ internal static class ErrorCodes
         document.Components.Schemas[SchemaName] = new OpenApiSchema
         {
             Type = JsonSchemaType.String,
-            Description = "The code in a problem's `code` field (D5.8):\n\n"
+            Description = "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other"
+                + " statuses of the same kind than the one listed:\n\n"
                 + string.Join("\n", ErrorCatalogue.All.Select(error => $"- `{error.Code}` ({error.Status}): {error.Title}")),
             Enum = [.. ErrorCatalogue.All.Select(error => (JsonNode)JsonValue.Create(error.Code))],
         };

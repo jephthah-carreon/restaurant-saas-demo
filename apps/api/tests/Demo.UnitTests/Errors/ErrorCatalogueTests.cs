@@ -26,7 +26,7 @@ public sealed partial class ErrorCatalogueTests
     }
 
     [Theory]
-    [InlineData(400, "request.invalid")]
+    [InlineData(400, "request.rejected")]
     [InlineData(401, "request.unauthenticated")]
     [InlineData(403, "request.forbidden")]
     [InlineData(404, "request.not_found")]

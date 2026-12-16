@@ -1,4 +1,4 @@
-import { type ErrorCode, problemCode } from './errors.ts';
+import type { ErrorCode } from './errors';
 
 /** The header the API reads the antiforgery token from (D5.7). */
 export const csrfHeader = 'X-XSRF-TOKEN';
@@ -74,7 +74,13 @@ async function isTokenRefusal(response: Response) {
   }
 
   try {
-    return problemCode(await response.clone().json()) === tokenInvalidCode;
+    const problem: unknown = await response.clone().json();
+    return (
+      typeof problem === 'object' &&
+      problem !== null &&
+      'code' in problem &&
+      problem.code === tokenInvalidCode
+    );
   } catch {
     return false;
   }

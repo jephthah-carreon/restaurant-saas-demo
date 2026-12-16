@@ -26,7 +26,8 @@ internal static class ProblemDetailsExtensions
     /// <summary>
     /// Every problem carries a catalogued code: a framework problem (no session, no route, validation, a crash) gets the
     /// general code for its status, and a code that isn't in the catalogue is a bug that fails the request rather than
-    /// reach a client.
+    /// reach a client. A request that accepts no JSON (only <c>text/html</c>, say) gets the framework's plain answers,
+    /// without a code, since no problem writer runs for it.
     /// </summary>
     internal static void AddCode(ProblemDetails problem, int responseStatus)
     {
@@ -41,9 +42,9 @@ internal static class ProblemDetailsExtensions
             return;
         }
 
-        var general = ErrorCatalogue.ForStatus(status);
+        var general = problem is HttpValidationProblemDetails ? ErrorCatalogue.ValidationFailed : ErrorCatalogue.ForStatus(status);
         problem.Extensions["code"] = general.Code;
-        problem.Title ??= general.Title;
+        problem.Title = general.Title;
     }
 }
 

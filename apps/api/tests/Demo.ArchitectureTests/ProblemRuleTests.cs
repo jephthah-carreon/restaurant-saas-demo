@@ -13,7 +13,8 @@ namespace Demo.ArchitectureTests;
 /// </summary>
 public sealed class ProblemRuleTests
 {
-    private static readonly string[] _allowed = ["Demo.Api.Errors.ApiProblems"];
+    /// <summary>ApiProblems, and the exception handler that writes the catalogued malformed-JSON problem itself.</summary>
+    private static readonly string[] _allowed = ["Demo.Api.Errors.ApiProblems", "Demo.Api.Middleware.MalformedJsonExceptionHandler"];
 
     private static readonly Architecture _architecture = new ArchLoader()
         .LoadAssemblies(Load("Demo.Api"), Load("Demo.Features"), Load("Demo.Platform"), Load("Demo.Integrations"))
@@ -39,7 +40,9 @@ public sealed class ProblemRuleTests
             .Where(IsProblemCall)
             .Select(call => call.TargetMember.DeclaringType.FullName)
             .Distinct()
-            .ShouldBe(["Microsoft.AspNetCore.Http.TypedResults", "Microsoft.AspNetCore.Http.Results"], ignoreOrder: true);
+            .ShouldBe(
+                ["Microsoft.AspNetCore.Http.TypedResults", "Microsoft.AspNetCore.Http.Results", "Microsoft.AspNetCore.Mvc.ProblemDetails"],
+                ignoreOrder: true);
     }
 
     private static List<string> ProblemWriters(Architecture architecture) => [.. architecture.Types
@@ -47,9 +50,15 @@ public sealed class ProblemRuleTests
         .Select(type => type.FullName)
         .Distinct()];
 
-    private static bool IsProblemCall(MethodCallDependency call) =>
-        call.TargetMember.DeclaringType.FullName is "Microsoft.AspNetCore.Http.TypedResults" or "Microsoft.AspNetCore.Http.Results"
-        && call.TargetMember.Name.StartsWith("Problem(", StringComparison.Ordinal);
+    private static bool IsProblemCall(MethodCallDependency call) => call.TargetMember.DeclaringType.FullName switch
+    {
+        "Microsoft.AspNetCore.Http.TypedResults" or "Microsoft.AspNetCore.Http.Results" =>
+            call.TargetMember.Name.StartsWith("Problem(", StringComparison.Ordinal)
+            || call.TargetMember.Name.StartsWith("ValidationProblem(", StringComparison.Ordinal),
+        "Microsoft.AspNetCore.Mvc.ProblemDetails" or "Microsoft.AspNetCore.Http.HttpValidationProblemDetails" =>
+            call.TargetMember.Name.StartsWith(".ctor", StringComparison.Ordinal),
+        _ => false,
+    };
 
     private static bool IsOrIsInside(string typeName, string outer) =>
         typeName == outer || typeName.StartsWith(outer + "+", StringComparison.Ordinal);

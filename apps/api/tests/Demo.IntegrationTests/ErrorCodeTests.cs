@@ -13,6 +13,7 @@ public sealed class ErrorCodeTests(ApiFactory factory)
 
     [Theory]
     [InlineData("/test/problems/unauthorized", HttpStatusCode.Unauthorized, "request.unauthenticated")]
+    [InlineData("/test/problems/bound?count=many", HttpStatusCode.BadRequest, "request.rejected")]
     [InlineData("/test/problems/nowhere", HttpStatusCode.NotFound, "request.not_found")]
     [InlineData("/test/problems/crash", HttpStatusCode.InternalServerError, "server.error")]
     public async Task A_problem_the_framework_writes_gets_the_general_code_for_its_status(string path, HttpStatusCode status, string code)
@@ -20,7 +21,8 @@ public sealed class ErrorCodeTests(ApiFactory factory)
         var problem = await ProblemAsync(path, status);
 
         problem.GetProperty("code").GetString().ShouldBe(code);
-        problem.GetProperty("title").GetString().ShouldNotBeNullOrWhiteSpace();
+        problem.GetProperty("title").GetString().ShouldBe(ErrorCatalogue.Find(code)!.Title);
+        problem.TryGetProperty("errors", out _).ShouldBeFalse();
     }
 
     [Fact]

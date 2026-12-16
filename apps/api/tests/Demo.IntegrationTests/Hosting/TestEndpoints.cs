@@ -28,6 +28,7 @@ internal static class TestEndpoints
         endpoints.MapGet("/test/problems/uncatalogued", () => TypedResults.Problem(
             statusCode: StatusCodes.Status409Conflict, extensions: new Dictionary<string, object?> { ["code"] = "made.up" }));
         endpoints.MapGet("/test/problems/unauthorized", () => TypedResults.Unauthorized());
+        endpoints.MapGet("/test/problems/bound", (int count) => TypedResults.Ok(count));
         endpoints.MapGet("/test/problems/crash", IResult () => throw new InvalidOperationException("Test crash."));
         endpoints.MapGet("/test/docs/storefront", () => TypedResults.NoContent()).WithGroupName("storefront");
         endpoints.MapGet("/test/docs/auth", () => TypedResults.NoContent()).WithGroupName("auth");

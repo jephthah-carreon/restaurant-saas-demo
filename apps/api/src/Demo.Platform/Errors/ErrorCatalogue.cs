@@ -29,10 +29,13 @@ public static class ErrorCatalogue
     /// <summary>Too many requests from this caller; <c>Retry-After</c> says when to try again.</summary>
     public static ErrorDefinition RateLimited { get; } = new("request.rate_limited", "Too many requests", 429);
 
-    /// <summary>The request was refused for a reason with no code of its own, such as an unsupported method or media type.</summary>
+    /// <summary>
+    /// The request was refused for a reason with no code of its own: a value that couldn't be bound, an unsupported method
+    /// or media type. Sent with the status that fits, not always 400.
+    /// </summary>
     public static ErrorDefinition Rejected { get; } = new("request.rejected", "Request not accepted", 400);
 
-    /// <summary>The server failed; the trace id finds the logs.</summary>
+    /// <summary>The server failed; the trace id finds the logs. Sent with 500 or another 5xx.</summary>
     public static ErrorDefinition ServerError { get; } = new("server.error", "Something went wrong", 500);
 
     /// <summary>The caller's role lacks the permission the endpoint needs; the problem names it (D8.3 (2)).</summary>
@@ -96,11 +99,12 @@ public static class ErrorCatalogue
     /// <summary>The definition with this code; <see langword="null"/> for a code that isn't catalogued.</summary>
     public static ErrorDefinition? Find(string code) => _byCode.GetValueOrDefault(code);
 
-    /// <summary>The general code for a status, for problems no specific code describes (framework 401s, 404s, 500s); the
-    /// problem keeps its own status.</summary>
+    /// <summary>
+    /// The general code for a status, for problems no specific code describes (framework 401s, 404s, 500s); the problem
+    /// keeps its own status. Validation problems get <see cref="ValidationFailed"/> instead, since only they list fields.
+    /// </summary>
     public static ErrorDefinition ForStatus(int status) => status switch
     {
-        400 => ValidationFailed,
         401 => Unauthenticated,
         403 => Forbidden,
         404 => NotFound,
