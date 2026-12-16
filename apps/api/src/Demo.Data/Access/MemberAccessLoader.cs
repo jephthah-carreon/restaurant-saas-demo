@@ -59,9 +59,19 @@ public static partial class MemberAccessLoader
 
     /// <summary>
     /// The member's effective access: a system role's permissions from code, a custom role's stored keys the catalogue
-    /// still grants. Stored keys it no longer grants (removed, or reserved) are ignored and logged, D8.3 (3).
+    /// still grants. Stored keys it no longer grants (removed, or reserved) are ignored, D8.3 (3).
     /// </summary>
-    public static MemberAccess ToMemberAccess(this StoredMemberAccess stored, ILogger logger)
+    public static MemberAccess ToMemberAccess(this StoredMemberAccess stored)
+    {
+        var permissions = RolePermissions.Effective(stored.SystemKey, stored.StoredKeys);
+        var stores = stored.AllStores ? StoreScope.All
+            : stored.StoreIds.Count == 0 ? StoreScope.None
+            : StoreScope.Only(stored.StoreIds);
+        return new MemberAccess(stored.MembershipId, stored.DisplayName, stored.RoleId, stored.RoleName, permissions, stores);
+    }
+
+    /// <summary>Logs the stored keys the role no longer grants, once per load rather than on every request.</summary>
+    public static void ReportIgnoredKeys(this StoredMemberAccess stored, ILogger logger)
     {
         var permissions = RolePermissions.Effective(stored.SystemKey, stored.StoredKeys);
         var ignored = stored.StoredKeys.Where(key => !permissions.Contains(key)).ToList();
@@ -69,11 +79,6 @@ public static partial class MemberAccessLoader
         {
             LogIgnoredKeys(logger, stored.RoleId, string.Join(", ", ignored));
         }
-
-        var stores = stored.AllStores ? StoreScope.All
-            : stored.StoreIds.Count == 0 ? StoreScope.None
-            : StoreScope.Only(stored.StoreIds);
-        return new MemberAccess(stored.MembershipId, stored.DisplayName, stored.RoleId, stored.RoleName, permissions, stores);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Role {RoleId} stores permission keys it no longer grants: {Keys}")]

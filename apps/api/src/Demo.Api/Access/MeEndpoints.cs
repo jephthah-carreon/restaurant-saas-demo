@@ -1,5 +1,4 @@
 using Demo.Api.Auth;
-using Demo.Platform.Errors;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Demo.Api.Access;
@@ -26,12 +25,7 @@ internal static class MeEndpoints
     {
         if (await members.GetAsync(cancellationToken) is not { } member)
         {
-            var error = ErrorCatalogue.PermissionDenied;
-            return TypedResults.Problem(
-                statusCode: error.Status,
-                title: error.Title,
-                detail: "You are no longer a member of this restaurant.",
-                extensions: new Dictionary<string, object?> { ["code"] = error.Code });
+            return AccessProblems.PermissionDenied("You are no longer a member of this restaurant.");
         }
 
         return TypedResults.Ok(new MeResponse(

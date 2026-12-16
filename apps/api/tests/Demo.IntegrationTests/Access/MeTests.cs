@@ -67,7 +67,6 @@ public sealed class MeTests(SqlServerFixture sql) : IAsyncLifetime
             db.MembershipStores.Add(new MembershipStore { MembershipId = membershipId, StoreId = storeId });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         });
-        await ForgetMemberAsync(membershipId);
 
         var me = await ReadAsync(await browser.GetAsync(Path, TestContext.Current.CancellationToken));
 
@@ -109,9 +108,39 @@ public sealed class MeTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public void Cached_access_lives_about_thirty_seconds()
+    public async Task Renaming_the_role_changes_the_version()
     {
-        MemberAccessCache.Lifetime.ShouldBe(TimeSpan.FromSeconds(30));
+        var (browser, membershipId, roleId) = await MemberAsync(null, Platform.Access.Permissions.Reports.Read);
+        using var owned = browser;
+        var first = await VersionAsync(browser);
+
+        await InTenantAsync(async db =>
+        {
+            var role = await db.Roles.SingleAsync(row => row.Id == roleId, TestContext.Current.CancellationToken);
+            role.Name = "Renamed";
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+        await ForgetMemberAsync(membershipId);
+
+        (await VersionAsync(browser)).ShouldNotBe(first);
+    }
+
+    [Fact]
+    public async Task A_removed_member_is_signed_out_rather_than_shown_stale_access()
+    {
+        var (browser, membershipId, _) = await MemberAsync(null, Platform.Access.Permissions.Reports.Read);
+        using var owned = browser;
+        await VersionAsync(browser);
+        var userId = await UserIdAsync(membershipId);
+
+        await InTenantAsync(db => db.Memberships.Where(row => row.Id == membershipId)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.UserId, (Guid?)null), TestContext.Current.CancellationToken));
+        await sql.Api.Services.GetRequiredService<IMemberAccessCache>()
+            .ForgetMemberAsync(_tenant, userId, TestContext.Current.CancellationToken);
+
+        using var response = await browser.GetAsync(Path, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -153,10 +182,12 @@ public sealed class MeTests(SqlServerFixture sql) : IAsyncLifetime
         return (browser, membershipId, roleId);
     }
 
+    private Task<Guid> UserIdAsync(Guid membershipId) => InTenantAsync(db => db.Memberships.Where(row => row.Id == membershipId)
+        .Select(row => row.UserId!.Value).SingleAsync(TestContext.Current.CancellationToken));
+
     private async Task ForgetMemberAsync(Guid membershipId)
     {
-        var userId = await InTenantAsync(db => db.Memberships.Where(row => row.Id == membershipId).Select(row => row.UserId!.Value)
-            .SingleAsync(TestContext.Current.CancellationToken));
+        var userId = await UserIdAsync(membershipId);
         await sql.Api.Services.GetRequiredService<IMemberAccessCache>()
             .ForgetMemberAsync(_tenant, userId, TestContext.Current.CancellationToken);
     }

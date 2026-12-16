@@ -6,12 +6,15 @@ using Microsoft.Extensions.Logging;
 
 namespace Demo.Data.Access;
 
-/// <summary>Members' access, cached for about 30 seconds (D7.5 (4)) and forgotten when roles, scope or memberships change.</summary>
+/// <summary>
+/// Members' access, cached for about 30 seconds (D7.5 (4)) and forgotten when roles, scope or memberships change. "Not a
+/// member" is cached too, so whatever adds a membership (an accepted invite, say) forgets that member's entry as well.
+/// </summary>
 public interface IMemberAccessCache
 {
     ValueTask<MemberAccess?> GetAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken);
 
-    /// <summary>Forgets one member's access: after their role, stores or membership change.</summary>
+    /// <summary>Forgets one member's access: after their role, stores or membership change, or they join.</summary>
     ValueTask ForgetMemberAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken);
 
     /// <summary>Forgets every member's access in the tenant: after a role's permissions change.</summary>
@@ -38,7 +41,7 @@ public sealed class MemberAccessCache(HybridCache cache, IServiceScopeFactory sc
             _entry,
             [TenantTag(tenantId)],
             cancellationToken);
-        return stored?.ToMemberAccess(logger);
+        return stored?.ToMemberAccess();
     }
 
     public ValueTask ForgetMemberAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken) =>
@@ -55,6 +58,8 @@ public sealed class MemberAccessCache(HybridCache cache, IServiceScopeFactory sc
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
-        return await scope.ServiceProvider.GetRequiredService<DemoDbContext>().LoadStoredMemberAccessAsync(userId, cancellationToken);
+        var stored = await scope.ServiceProvider.GetRequiredService<DemoDbContext>().LoadStoredMemberAccessAsync(userId, cancellationToken);
+        stored?.ReportIgnoredKeys(logger);
+        return stored;
     }
 }
