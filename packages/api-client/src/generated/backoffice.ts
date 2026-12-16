@@ -1,6 +1,142 @@
 // Generated from apps/api/openapi by openapi-typescript. Run `pnpm api-client:generate`; don't edit.
 
 export interface paths {
+    "/api/backoffice/staff/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite someone to join this restaurant
+         * @description Adds the member and emails them a link, valid for 7 days and usable once, from this host. The role and stores must be within yours. A shared demo restaurant's mail stays in the app.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InviteRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InviteResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your permissions and stores in this restaurant
+         * @description Your effective permissions, your stores and a version that changes whenever either does. The API decides every request itself; use this to show or hide what you can do. It can lag a role change by up to 30 seconds.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backoffice/settings/security": {
         parameters: {
             query?: never;
@@ -114,63 +250,6 @@ export interface paths {
                 };
             };
         };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/backoffice/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Your permissions and stores in this restaurant
-         * @description Your effective permissions, your stores and a version that changes whenever either does. The API decides every request itself; use this to show or hide what you can do. It can lag a role change by up to 30 seconds.
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MeResponse"];
-                    };
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Forbidden */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1182,10 +1261,243 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/invites/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read an invite before accepting it
+         * @description The token from the invite link. Every invite that can't be accepted (wrong, used, revoked, expired, or for another restaurant) gets the same answer.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InviteTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InviteLookupResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/invites/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invite
+         * @description Joins with a new account for the invited email, or with the existing account's password. Accepting proves the email. Then sign in as usual, with MFA when the account or restaurant needs it. A browser signed in as another account is refused.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AcceptInviteRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a password-reset link
+         * @description Always 202, whether or not the email has an account in this restaurant; when it has, a link valid for 30 minutes is emailed. A demo persona's mail stays in the app.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PasswordResetRequest"];
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/password-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with a reset link
+         * @description Works once, within 30 minutes, on the host the link came from. Signs out every session of the account; sign in again afterwards, with MFA if the account has it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmPasswordResetRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptInviteRequest: {
+            token: string;
+            password: string;
+        };
         /** @description A new passkey, as navigator.credentials.create returned it. */
         AddPasskeyRequest: {
             /** @description The PublicKeyCredential, serialised with toJSON(). */
@@ -1204,6 +1516,10 @@ export interface components {
         ConfirmAuthenticatorRequest: {
             /** @description The 6-digit code the app shows now. */
             code: string;
+        };
+        ConfirmPasswordResetRequest: {
+            token: string;
+            newPassword: string;
         };
         /**
          * @description The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:
@@ -1232,9 +1548,15 @@ export interface components {
          *     - `csrf.origin_refused` (403): Request refused
          *     - `csrf.token_invalid` (403): Request refused
          *     - `settings.shared_tenant` (409): Shared demo restaurant
+         *     - `invite.invalid` (400): Invite not valid
+         *     - `invite.wrong_account` (403): Invite is for another account
+         *     - `invite.already_member` (409): Already a member
+         *     - `invite.pending` (409): Invite already sent
+         *     - `permission.grant_refused` (403): Can't give that access
+         *     - `password.reset_invalid` (400): Reset link not valid
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -1245,6 +1567,32 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
+        };
+        InviteLookupResponse: {
+            email: string;
+            displayName: string;
+            /** Format: date-time */
+            expiresAt: unknown;
+            accountExists: boolean;
+        };
+        InviteRequest: {
+            email: string;
+            displayName: string;
+            /** Format: uuid */
+            roleId: string;
+            allStores?: boolean;
+            storeIds?: string[];
+        };
+        InviteResponse: {
+            /** Format: uuid */
+            inviteId: string;
+            /** Format: uuid */
+            membershipId: string;
+            /** Format: date-time */
+            expiresAt: unknown;
+        };
+        InviteTokenRequest: {
+            token: string;
         };
         JsonElement: unknown;
         /** @description What you may do in this restaurant. */
@@ -1324,6 +1672,9 @@ export interface components {
         PasskeySignInRequest: {
             /** @description The PublicKeyCredential, serialised with toJSON(). */
             credential: components["schemas"]["JsonElement"];
+        };
+        PasswordResetRequest: {
+            email: string;
         };
         ProblemDetails: {
             type?: null | string;

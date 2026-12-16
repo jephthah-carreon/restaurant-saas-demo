@@ -1,7 +1,9 @@
 using Demo.Data;
+using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Sql;
 using Demo.Jobs;
 using Demo.Platform.Email;
+using Demo.Platform.Identity;
 using Demo.Platform.Messaging;
 using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -78,6 +80,43 @@ public sealed class MessagingRetentionJobTests(SqlServerFixture sql) : IAsyncLif
                 .ShouldBe(["old-pending", "recent-sent"]);
         }
     }
+
+    [Fact]
+    public async Task Reset_links_go_a_day_after_they_expire()
+    {
+        var tenant = await TenantRows.AddPlacedTenantAsync(sql, "retention-resets");
+        var userId = await SignInRows.AddAccountAsync(sql, SignInRows.NewEmail("reset"), null);
+        await using var services = sql.CreateServices(_time, login: DbLogin.Jobs);
+        var now = _time.GetUtcNow().UtcDateTime;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenant);
+            var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+            db.PasswordResets.AddRange(Reset(userId, tenant, now.AddDays(-2)), Reset(userId, tenant, now.AddHours(-1)));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+            await new MessagingRetentionJob(db, _time, NullLogger<MessagingRetentionJob>.Instance)
+                .RunAsync(TestContext.Current.CancellationToken);
+
+            (await db.PasswordResets.IgnoreTenantFilter().Select(reset => reset.ExpiresAtUtc)
+                .ToListAsync(TestContext.Current.CancellationToken))
+                .ShouldBe([now.AddHours(-1)]);
+        }
+    }
+
+    private static PasswordReset Reset(Guid userId, Guid tenantId, DateTime expiresAt) => new()
+    {
+        Id = SequentialIds.New(),
+        UserId = userId,
+        TenantId = tenantId,
+        TokenHash = AccountTokens.New().Hash,
+        CreatedAtUtc = expiresAt - AccountTokens.PasswordResetLifetime,
+        ExpiresAtUtc = expiresAt,
+    };
 
     private static OutgoingEmail Email(string subject, DateTime at, EmailStatus status) => new()
     {

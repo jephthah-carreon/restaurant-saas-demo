@@ -83,6 +83,24 @@ public static class ErrorCatalogue
     /// <summary>The restaurant is a shared demo, so its settings can't be changed.</summary>
     public static ErrorDefinition SettingsSharedTenant { get; } = new("settings.shared_tenant", "Shared demo restaurant", 409);
 
+    /// <summary>The invite link is wrong, used, revoked or expired; every case gets this answer.</summary>
+    public static ErrorDefinition InviteInvalid { get; } = new("invite.invalid", "Invite not valid", 400);
+
+    /// <summary>The invite is for another email than the signed-in account's (D7.4 (2)).</summary>
+    public static ErrorDefinition InviteWrongAccount { get; } = new("invite.wrong_account", "Invite is for another account", 403);
+
+    /// <summary>The email already belongs to a member of this restaurant.</summary>
+    public static ErrorDefinition InviteAlreadyMember { get; } = new("invite.already_member", "Already a member", 409);
+
+    /// <summary>The email already has an open invite to this restaurant.</summary>
+    public static ErrorDefinition InvitePending { get; } = new("invite.pending", "Invite already sent", 409);
+
+    /// <summary>The grant ceiling refused the role or stores the invite would give (D1.3d, D6.4); <c>missing</c> lists the keys.</summary>
+    public static ErrorDefinition GrantRefused { get; } = new("permission.grant_refused", "Can't give that access", 403);
+
+    /// <summary>The reset link is wrong, used or expired, or was requested on another restaurant's site.</summary>
+    public static ErrorDefinition PasswordResetInvalid { get; } = new("password.reset_invalid", "Reset link not valid", 400);
+
     /// <summary>Every code, in catalogue order.</summary>
     public static IReadOnlyList<ErrorDefinition> All { get; } =
     [
@@ -92,6 +110,8 @@ public static class ErrorCatalogue
         MfaDemoPersona, MfaAuthenticatorOn, MfaCodeInvalid, MfaOff, MfaRequiredByTenant, MfaPasskeyLimit, MfaPasskeyInvalid,
         CsrfOriginRefused, CsrfTokenInvalid,
         SettingsSharedTenant,
+        InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, GrantRefused,
+        PasswordResetInvalid,
     ];
 
     private static readonly Dictionary<string, ErrorDefinition> _byCode = All.ToDictionary(error => error.Code);
