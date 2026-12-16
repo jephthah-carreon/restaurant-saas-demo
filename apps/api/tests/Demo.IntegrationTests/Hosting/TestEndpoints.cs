@@ -1,6 +1,8 @@
+using Demo.Api.Access;
 using Demo.Api.Endpoints;
 using Demo.Api.Security;
 using Demo.Data;
+using Demo.Platform.Access;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -28,15 +30,19 @@ internal static class TestEndpoints
         var groups = ApiRouteGroups.Map(endpoints);
         foreach (var group in new[] { groups.Storefront, groups.Backoffice, groups.Auth, groups.Platform, groups.Webhooks })
         {
-            group.MapGet("/probe", NoContent () => TypedResults.NoContent());
-            group.MapMethods("/probe", ["POST", "PUT", "PATCH", "DELETE"], NoContent () => TypedResults.NoContent());
+            group.MapGet("/probe", NoContent () => TypedResults.NoContent()).AllowAnonymousAccess();
+            group.MapMethods("/probe", ["POST", "PUT", "PATCH", "DELETE"], NoContent () => TypedResults.NoContent())
+                .AllowAnonymousAccess();
         }
 
         groups.Backoffice.MapGet("/test/scope", async (ITenantContext tenant, DemoDbContext db, CancellationToken cancellationToken) =>
             TypedResults.Ok(new ScopeProbe(
                 tenant.TenantId,
                 await db.Stores.Select(store => store.Slug).ToListAsync(cancellationToken),
-                await db.Database.SqlQuery<string>($"SELECT Slug AS Value FROM app.Store").ToListAsync(cancellationToken))));
+                await db.Database.SqlQuery<string>($"SELECT Slug AS Value FROM app.Store").ToListAsync(cancellationToken))))
+            .AllowAnonymousAccess();
+        groups.Backoffice.MapGet("/test/needs-reports", () => TypedResults.NoContent()).RequirePermission(Permissions.Reports.Read);
+        groups.Backoffice.MapGet("/test/undeclared", () => TypedResults.NoContent());
     }
 }
 

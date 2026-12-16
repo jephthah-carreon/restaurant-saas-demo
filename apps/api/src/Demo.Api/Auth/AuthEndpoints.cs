@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Json;
+using Demo.Api.Access;
 using Demo.Api.Security;
 using Demo.Data;
 using Demo.Platform.Identity;
@@ -23,6 +24,7 @@ internal static class AuthEndpoints
     {
         var endpoints = auth.MapGroup(string.Empty).WithTags("Auth");
         endpoints.MapPost("/sign-in", SignInAsync)
+            .AllowAnonymousAccess()
             .WithSummary("Sign in to this restaurant")
             .WithDescription("Needs the account's password and a membership in the host's tenant. Every failure gets the same answer, "
                 + "and 5 failures in a row lock the account for 15 minutes. An account with MFA gets 202 and the methods it can use: "
@@ -30,29 +32,34 @@ internal static class AuthEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         endpoints.MapPost("/sign-in/second-factor", SecondFactorAsync)
+            .AllowAnonymousAccess()
             .WithSummary("Finish signing in with an authenticator code or a recovery code")
             .WithDescription("Needs the password step on this host in the last 5 minutes. Each code works once; wrong codes count "
                 + "toward the lockout. Every failure gets the same answer.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         endpoints.MapPost("/passkey/options", PasskeyRequestOptionsAsync)
+            .AllowAnonymousAccess()
             .WithSummary("Start signing in with a passkey")
             .WithDescription("WebAuthn request options for navigator.credentials.get, for any passkey on the bare domain. Send the result "
                 + "to /passkey/sign-in within 5 minutes. Replaces a password step waiting for its second factor in this browser.")
             .NeverCached();
         endpoints.MapPost("/passkey/sign-in", PasskeySignInAsync)
+            .AllowAnonymousAccess()
             .WithSummary("Sign in to this restaurant with a passkey")
             .WithDescription("A passkey is a complete sign-in on its own: no password and no second factor. Needs a membership in the "
                 + "host's tenant. Every failure gets the same answer.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         endpoints.MapPost("/sign-out", SignOutAsync)
+            .AllowAnonymousAccess()
             .WithSummary("Sign out this browser");
         endpoints.MapGet("/csrf-token", IssueCsrfToken)
+            .AllowAnonymousAccess()
             .WithSummary("Get a token for writes")
             .WithDescription("Sets the __Host-XSRF-TOKEN cookie. Every write sends its value in the X-XSRF-TOKEN header; the token belongs to the signed-in user, so sign-in and sign-out clear it.");
 
-        var sessions = endpoints.MapGroup("/sessions").RequireAuthorization().ProducesProblem(StatusCodes.Status401Unauthorized);
+        var sessions = endpoints.MapGroup("/sessions").RequireSignedIn().ProducesProblem(StatusCodes.Status401Unauthorized);
         sessions.MapGet("/", ListSessionsAsync)
             .WithSummary("List your sessions in this restaurant");
         sessions.MapDelete("/{sessionId:guid}", RevokeSessionAsync)

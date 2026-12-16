@@ -1,3 +1,4 @@
+using Demo.Api.Access;
 using Demo.Api.Auth;
 using Demo.Api.Configuration;
 using Demo.Api.Endpoints;
@@ -26,6 +27,7 @@ builder.Services.AddApiProblemDetails();
 builder.Services.AddValidation();
 builder.Services.AddTenantSignIn();
 builder.Services.AddCsrfDefences();
+builder.Services.AddEndpointAccess();
 builder.Services.AddApiHealthChecks();
 builder.Services.AddApiDocuments();
 builder.Services.AddApiTelemetry(builder.Configuration);

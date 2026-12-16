@@ -52,7 +52,7 @@ export interface paths {
         };
         /**
          * Change this restaurant's security settings
-         * @description Owner only. Requiring MFA applies to each member at their next sign-in: members without MFA must set it up before doing anything else. Read-only in a shared demo restaurant.
+         * @description Needs settings.write (the Owner, by default). Requiring MFA applies to each member at their next sign-in: members without MFA must set it up before doing anything else. Read-only in a shared demo restaurant.
          */
         put: {
             parameters: {

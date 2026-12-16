@@ -1,51 +1,50 @@
+using Demo.Api.Access;
 using Demo.Data;
 using Demo.Platform.Access;
-using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Demo.Api.Settings;
 
-/// <summary>The restaurant's security settings in the back office: any member reads them, only the Owner changes them.</summary>
+/// <summary>The restaurant's security settings in the back office: any member reads them; <c>settings.write</c> changes them.</summary>
 internal static class SecuritySettingsEndpoints
 {
-    public const string PermissionDeniedCode = "permission.denied";
     public const string SharedTenantCode = "settings.shared_tenant";
 
-    private const string NotOwnerReason = "Only the Owner can change this.";
+    private const string NoPermissionReason = "Your role can't change security settings.";
     private const string SharedTenantReason = "This is a shared demo restaurant, so its security settings can't be changed.";
 
     public static void Map(RouteGroupBuilder backoffice)
     {
         var settings = backoffice.MapGroup("/settings/security")
             .WithTags("Settings")
-            .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         settings.MapGet("/", GetAsync)
+            .RequireSignedIn()
             .WithSummary("This restaurant's security settings")
             .WithDescription("Whether staff must use MFA, and whether you can change it; when you can't, the reason to show.");
         settings.MapPut("/", PutAsync)
+            .RequirePermission(Permissions.Settings.Write)
             .WithSummary("Change this restaurant's security settings")
-            .WithDescription("Owner only. Requiring MFA applies to each member at their next sign-in: members without MFA must set "
+            .WithDescription("Needs settings.write (the Owner, by default). Requiring MFA applies to each member at their next sign-in: members without MFA must set "
                 + "it up before doing anything else. Read-only in a shared demo restaurant.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static async Task<Ok<SecuritySettingsResponse>> GetAsync(
-        DemoDbContext db, UserManager<User> users, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
+        DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, CancellationToken cancellationToken)
     {
-        var access = await AccessAsync(db, users, tenant, context, cancellationToken);
+        var access = await AccessAsync(db, members, tenant, cancellationToken);
         return TypedResults.Ok(new SecuritySettingsResponse(
             await RequireStaffMfaAsync(db, cancellationToken),
             access == ChangeAccess.Allowed,
             access switch
             {
-                ChangeAccess.NotOwner => NotOwnerReason,
+                ChangeAccess.NoPermission => NoPermissionReason,
                 ChangeAccess.SharedTenant => SharedTenantReason,
                 _ => null,
             }));
@@ -54,17 +53,13 @@ internal static class SecuritySettingsEndpoints
     private static async Task<Results<Ok<SecuritySettingsResponse>, ProblemHttpResult>> PutAsync(
         SecuritySettingsRequest request,
         DemoDbContext db,
-        UserManager<User> users,
+        IMemberAccessProvider members,
         ITenantContext tenant,
-        HttpContext context,
         CancellationToken cancellationToken)
     {
-        switch (await AccessAsync(db, users, tenant, context, cancellationToken))
+        if (await AccessAsync(db, members, tenant, cancellationToken) == ChangeAccess.SharedTenant)
         {
-            case ChangeAccess.NotOwner:
-                return Problem(StatusCodes.Status403Forbidden, "Permission denied", NotOwnerReason, PermissionDeniedCode);
-            case ChangeAccess.SharedTenant:
-                return Problem(StatusCodes.Status409Conflict, "Shared demo restaurant", SharedTenantReason, SharedTenantCode);
+            return Problem(StatusCodes.Status409Conflict, "Shared demo restaurant", SharedTenantReason, SharedTenantCode);
         }
 
         var settings = await db.TenantSettings.SingleOrDefaultAsync(cancellationToken);
@@ -93,18 +88,13 @@ internal static class SecuritySettingsEndpoints
     private static async Task<bool> RequireStaffMfaAsync(DemoDbContext db, CancellationToken cancellationToken) =>
         await db.TenantSettings.Select(settings => settings.RequireStaffMfa).SingleOrDefaultAsync(cancellationToken);
 
-    /// <summary>Whether the member can change the settings: only an Owner, and not in a shared demo restaurant.</summary>
+    /// <summary>Whether the member can change the settings: with settings.write, and not in a shared demo restaurant.</summary>
     private static async Task<ChangeAccess> AccessAsync(
-        DemoDbContext db, UserManager<User> users, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
+        DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, CancellationToken cancellationToken)
     {
-        var userId = Guid.Parse(users.GetUserId(context.User)!);
-        var isOwner = await db.Memberships
-            .Where(membership => membership.UserId == userId)
-            .Join(db.Roles, membership => membership.RoleId, role => role.Id, (_, role) => role.SystemKey)
-            .AnyAsync(key => key == SystemRoleKeys.Owner, cancellationToken);
-        if (!isOwner)
+        if ((await members.GetAsync(cancellationToken))?.Has(Permissions.Settings.Write) != true)
         {
-            return ChangeAccess.NotOwner;
+            return ChangeAccess.NoPermission;
         }
 
         var isSeeded = await db.Tenants
@@ -117,7 +107,7 @@ internal static class SecuritySettingsEndpoints
     private enum ChangeAccess
     {
         Allowed,
-        NotOwner,
+        NoPermission,
         SharedTenant,
     }
 

@@ -68,6 +68,22 @@ internal static class SignInRows
             return membership.Id;
         });
 
+    /// <summary>Gives the account a membership with a system role (by key) or a custom role holding the keys.</summary>
+    public static Task<Guid> AddMemberWithRoleAsync(
+        SqlServerFixture sql, Guid tenantId, Guid userId, string? systemKey, params string[] permissionKeys) =>
+        InTenantAsync(sql, tenantId, async db =>
+        {
+            var role = systemKey is null
+                ? new Role { Name = $"Role {Guid.NewGuid():N}" }
+                : new Role { Name = systemKey, IsSystem = true, SystemKey = systemKey };
+            db.Roles.Add(role);
+            db.RolePermissions.AddRange(permissionKeys.Select(key => new RolePermission { RoleId = role.Id, PermissionKey = key }));
+            var membership = new Membership { RoleId = role.Id, DisplayName = "Member", UserId = userId, AllStores = true };
+            db.Memberships.Add(membership);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            return membership.Id;
+        });
+
     public static Task ArchiveMemberAsync(SqlServerFixture sql, Guid tenantId, Guid membershipId) =>
         InTenantAsync(sql, tenantId, db => db.Memberships
             .Where(membership => membership.Id == membershipId)

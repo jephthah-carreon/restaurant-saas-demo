@@ -81,7 +81,7 @@ public sealed class SecuritySettingsTests(SqlServerFixture sql) : IAsyncLifetime
         using var response = await member.PutAsJsonAsync(Path, new { requireStaffMfa = true }, TestContext.Current.CancellationToken);
 
         settings.GetProperty("canChange").GetBoolean().ShouldBeFalse();
-        settings.GetProperty("readOnlyReason").GetString().ShouldBe("Only the Owner can change this.");
+        settings.GetProperty("readOnlyReason").GetString().ShouldBe("Your role can't change security settings.");
         await ShouldBeProblemAsync(response, HttpStatusCode.Forbidden, "permission.denied");
         (await GetAsync(member)).GetProperty("requireStaffMfa").GetBoolean().ShouldBeFalse();
     }
