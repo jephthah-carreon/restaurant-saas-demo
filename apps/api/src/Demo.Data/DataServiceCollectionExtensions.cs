@@ -54,6 +54,7 @@ public static class DataServiceCollectionExtensions
                 provider.GetRequiredService<StandardColumnsInterceptor>(),
                 provider.GetRequiredService<AuditInterceptor>(),
                 provider.GetRequiredService<AuditChainInterceptor>(),
+                // After the chain interceptor: it commits its own transaction first, so the signal sees the save committed.
                 provider.GetRequiredService<OutboxSignalInterceptor>()));
 
         return services;

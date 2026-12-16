@@ -21,13 +21,17 @@ public sealed class OutboxSignal : IDisposable
         }
     }
 
-    /// <summary>Waits for a signal or <paramref name="timeout"/>, whichever comes first.</summary>
-    public Task WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) => _pending.WaitAsync(timeout, cancellationToken);
+    /// <summary>Waits for a signal or <paramref name="timeout"/>, whichever comes first; true when signalled.</summary>
+    public Task<bool> WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) => _pending.WaitAsync(timeout, cancellationToken);
 
     public void Dispose() => _pending.Dispose();
 }
 
-/// <summary>Signals the dispatcher after a save that added outbox messages has committed.</summary>
+/// <summary>
+/// Signals the dispatcher after a save that added outbox messages has committed. It must be registered after
+/// <see cref="Interceptors.AuditChainInterceptor"/>, whose own transaction is committed by then; a save inside a caller's
+/// transaction doesn't signal, and the dispatcher's poll picks its messages up.
+/// </summary>
 public sealed class OutboxSignalInterceptor(OutboxSignal signal) : SaveChangesInterceptor
 {
     private bool _added;

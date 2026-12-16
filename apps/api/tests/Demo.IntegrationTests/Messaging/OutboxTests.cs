@@ -158,7 +158,42 @@ public sealed class OutboxTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_api_dispatcher_hands_on_a_message_as_soon_as_its_save_commits()
+    public async Task A_committed_save_with_a_message_wakes_the_dispatcher_but_one_inside_a_callers_transaction_does_not()
+    {
+        await using var services = Services();
+        var signal = services.GetRequiredService<OutboxSignal>();
+
+        await InTenantAsync(services, async scope =>
+        {
+            var db = scope.GetRequiredService<DemoDbContext>();
+            await using var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+            var store = NewStore("albany");
+            db.Stores.Add(store);
+            scope.GetRequiredService<IOutbox>().Enqueue(new StoreOpened(store.Id));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            (await signal.WaitAsync(TimeSpan.Zero, TestContext.Current.CancellationToken)).ShouldBeFalse("not committed yet");
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+            return 0;
+        });
+
+        await InTenantAsync(services, async scope =>
+        {
+            var db = scope.GetRequiredService<DemoDbContext>();
+            var store = NewStore("austin");
+            db.Stores.Add(store);
+            scope.GetRequiredService<IOutbox>().Enqueue(new StoreOpened(store.Id));
+            return await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+
+        (await InTenantAsync(services, scope => scope.GetRequiredService<DemoDbContext>().AuditLog
+            .CountAsync(entry => entry.EntityType == nameof(Store), TestContext.Current.CancellationToken)))
+            .ShouldBe(2, "the audit chain's own transaction ran, and the signal still saw the save commit");
+        (await signal.WaitAsync(TimeSpan.Zero, TestContext.Current.CancellationToken)).ShouldBeTrue();
+        (await signal.WaitAsync(TimeSpan.Zero, TestContext.Current.CancellationToken)).ShouldBeFalse("one wake-up per signal");
+    }
+
+    [Fact]
+    public async Task The_api_dispatcher_hands_on_a_committed_message()
     {
         var handled = new Handled();
         await using var api = sql.Api.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
@@ -176,7 +211,7 @@ public sealed class OutboxTests(SqlServerFixture sql) : IAsyncLifetime
             await scope.ServiceProvider.GetRequiredService<DemoDbContext>().SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        var call = await handled.First.Task.WaitAsync(OutboxDispatcher.PollInterval - TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        var call = await handled.First.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         call.Tenant.ShouldBe(_tenant);
     }
 

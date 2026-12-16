@@ -16,7 +16,7 @@ public sealed class ProcessedWebhook
 
     public DateTime ReceivedAtUtc { get; init; }
 
-    /// <summary>SHA-256 of the body as received, to tell a true redelivery from a different event reusing an id.</summary>
+    /// <summary>SHA-256 of the body as received, kept to look into an id that a provider reused for a different event.</summary>
     public required byte[] PayloadHash { get; init; }
 }
 

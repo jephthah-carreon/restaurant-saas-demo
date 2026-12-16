@@ -69,6 +69,25 @@ public sealed class WebhookInboxTests(SqlServerFixture sql) : IAsyncLifetime
             (await db.Stores.CountAsync(TestContext.Current.CancellationToken)).ShouldBe(0));
     }
 
+    [Fact]
+    public async Task A_clash_on_another_unique_key_in_the_same_save_is_not_a_duplicate_delivery()
+    {
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await InScopeAsync(services, async (db, inbox) =>
+        {
+            db.Stores.Add(new Store { Id = SequentialIds.New(), Name = "First", Slug = "same", TimeZone = "UTC" });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+
+        await InScopeAsync(services, async (db, inbox) =>
+        {
+            db.Stores.Add(new Store { Id = SequentialIds.New(), Name = "Second", Slug = "same", TimeZone = "UTC" });
+            inbox.Record("stripe-us", "evt_2", _payload);
+            var failure = await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
+            WebhookInbox.IsDuplicate(failure).ShouldBeFalse();
+        });
+    }
+
     [Theory]
     [InlineData("", "evt_1")]
     [InlineData("stripe-us", " ")]

@@ -23,7 +23,7 @@ public sealed class OutboxMessage
 
     public DateTime CreatedAtUtc { get; init; }
 
-    /// <summary>The trace the change ran in, so the handler's work joins it.</summary>
+    /// <summary>The trace the change ran in; the handler's audit entries carry it, tying them to the change.</summary>
     public string? TraceId { get; init; }
 
     /// <summary>When the next try is due.</summary>

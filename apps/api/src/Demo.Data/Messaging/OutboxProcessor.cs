@@ -20,6 +20,9 @@ public sealed partial class OutboxProcessor(
     public const int MaxAttempts = 10;
     public const int BatchSize = 50;
 
+    /// <summary>How long one handler may run before it counts as failed, so a hung one can't hold the dispatcher.</summary>
+    public static readonly TimeSpan HandlerTimeout = TimeSpan.FromMinutes(1);
+
     private static readonly TimeSpan _longestWait = TimeSpan.FromMinutes(15);
 
     private readonly Dictionary<string, OutboxHandlerRegistration> _handlers =
@@ -63,7 +66,9 @@ public sealed partial class OutboxProcessor(
 
             scope.ServiceProvider.GetRequiredService<AuditContextHolder>()
                 .Use(AuditContext.System($"outbox:{message.MessageType}", message.TraceId));
-            await handler.Handle(scope.ServiceProvider, message.Payload, cancellationToken);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(HandlerTimeout);
+            await handler.Handle(scope.ServiceProvider, message.Payload, timeout.Token);
             message.ProcessedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)

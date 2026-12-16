@@ -25,7 +25,14 @@ public sealed class WebhookInbox(DemoDbContext db, TimeProvider timeProvider) : 
         });
     }
 
-    /// <summary>Whether a save failed because another delivery of the same event was recorded first.</summary>
-    public static bool IsDuplicate(DbUpdateException exception) =>
-        exception.InnerException is SqlException { Number: 2601 or 2627 };
+    /// <summary>
+    /// Whether a save failed because another delivery of the same event was recorded first, and not on some other unique
+    /// key in the same save. The failed entries stay tracked, so the scope's context isn't usable afterwards.
+    /// </summary>
+    public static bool IsDuplicate(DbUpdateException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception.InnerException is SqlException { Number: 2627 } sql
+            && sql.Message.Contains($"PK_{nameof(ProcessedWebhook)}", StringComparison.Ordinal);
+    }
 }

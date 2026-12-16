@@ -22,6 +22,7 @@ public sealed class BulkWriteRuleTests
         "Demo.Api.Auth.FailedAttempts",
         "Demo.Api.Auth.SessionStore",
         "Demo.Jobs.ExpiredSessionsJob",
+        "Demo.Jobs.MessagingRetentionJob",
     ];
 
     private static readonly Architecture _architecture = new ArchLoader()
