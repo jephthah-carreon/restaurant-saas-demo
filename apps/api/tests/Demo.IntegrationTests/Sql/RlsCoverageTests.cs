@@ -7,8 +7,12 @@ namespace Demo.IntegrationTests.Sql;
 [Collection(SqlServerCollectionDefinition.Name)]
 public sealed class RlsCoverageTests(SqlServerFixture sql)
 {
-    /// <summary>Platform catalog tables, read before a tenant is known; the tenant they describe isn't their owner.</summary>
-    private static readonly string[] _catalogTables = ["[platform].[TenantHost]", "[platform].[TenantPlacement]"];
+    /// <summary>
+    /// Platform catalog tables, read before a tenant is known; the tenant they describe isn't their owner. And the outbox,
+    /// which the dispatcher reads across tenants: its payloads are prompts with no personal data (D11.1 (4)).
+    /// </summary>
+    private static readonly string[] _outsideThePolicy =
+        ["[ops].[OutboxMessage]", "[platform].[TenantHost]", "[platform].[TenantPlacement]"];
 
     private const string TablesOutsideThePolicy = """
         SELECT QUOTENAME(s.name) + N'.' + QUOTENAME(t.name)
@@ -31,7 +35,7 @@ public sealed class RlsCoverageTests(SqlServerFixture sql)
     {
         await using var connection = await sql.OpenAsync();
 
-        (await TablesOutsideThePolicyAsync(connection, null)).ShouldBe(_catalogTables);
+        (await TablesOutsideThePolicyAsync(connection, null)).ShouldBe(_outsideThePolicy);
     }
 
     [Fact]
@@ -49,7 +53,7 @@ public sealed class RlsCoverageTests(SqlServerFixture sql)
         await transaction.RollbackAsync(TestContext.Current.CancellationToken);
 
         before.ShouldContain("[app].[CoverageProbe]");
-        after.ShouldBe(_catalogTables);
+        after.ShouldBe(_outsideThePolicy);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using Demo.Data.Messaging;
 using Demo.IntegrationTests.Sql;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -31,6 +32,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             builder.UseSetting(key, value);
         }
-        builder.ConfigureServices(services => services.AddTransient<IStartupFilter, TestEndpointsStartupFilter>());
+        builder.ConfigureServices(services =>
+        {
+            services.AddTransient<IStartupFilter, TestEndpointsStartupFilter>();
+            var dispatcher = services.Single(service => service.ImplementationType == typeof(OutboxDispatcher));
+            services.Remove(dispatcher);
+        });
     }
 }
