@@ -6,7 +6,11 @@ import { csrfFetch, csrfHeader } from '../src/csrf.ts';
 const origin = 'https://a.demo.localhost';
 
 /** A browser's cookie jar and the API behind it: the token endpoint sets a new token each call. */
-function fakeBrowser({ refuse = [], clearOnRefusal = true } = {}) {
+function fakeBrowser({
+  refuse = [],
+  clearOnRefusal = true,
+  tokenPath = '/api/auth/csrf-token',
+} = {}) {
   const jar = new Map();
   const sent = [];
   let issued = 0;
@@ -30,7 +34,7 @@ function fakeBrowser({ refuse = [], clearOnRefusal = true } = {}) {
       key: request.headers.get('Idempotency-Key'),
       body: await request.text(),
     });
-    if (path === '/api/auth/csrf-token') {
+    if (path === tokenPath) {
       issued += 1;
       jar.set('__Host-XSRF-TOKEN', `token-${issued}`);
       return new Response(null, { status: 204 });
@@ -50,7 +54,10 @@ function fakeBrowser({ refuse = [], clearOnRefusal = true } = {}) {
     return new Response(null, { status: 204 });
   }
 
-  const client = createClient({ baseUrl: origin, fetch: csrfFetch(fetch) });
+  const client = createClient({
+    baseUrl: origin,
+    fetch: tokenPath === '/api/auth/csrf-token' ? csrfFetch(fetch) : csrfFetch(fetch, tokenPath),
+  });
   return { client, jar, sent };
 }
 
@@ -204,5 +211,19 @@ test('writes sent together share one token fetch', async () => {
   assert.equal(sent.filter(({ path }) => path === '/api/auth/csrf-token').length, 1);
   assert.ok(
     sent.filter(({ method }) => method !== 'GET').every(({ token }) => token === 'token-1'),
+  );
+});
+
+test('the admin host fetches its token from its own path', async () => {
+  const { client, sent } = fakeBrowser({ tokenPath: '/api/platform/auth/csrf-token' });
+
+  await client.POST('/api/platform/auth/demo');
+
+  assert.deepEqual(
+    sent.map(({ method, path, token }) => [method, path, token]),
+    [
+      ['GET', '/api/platform/auth/csrf-token', null],
+      ['POST', '/api/platform/auth/demo', 'token-1'],
+    ],
   );
 });
