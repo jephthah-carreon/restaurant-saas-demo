@@ -127,9 +127,24 @@ public sealed class AuditWriterTests(SqlServerFixture sql) : IAsyncLifetime
         await Should.ThrowAsync<DbUpdateException>(() => scope.ServiceProvider.GetRequiredService<BulkAudit>().ExecuteUpdateAsync(
             db.Stores, setters => setters.SetProperty(store => store.Name, "Lost"), new AuditIntent("store.bulk_renamed"),
             TestContext.Current.CancellationToken));
+        scope.ServiceProvider.GetRequiredService<AuditContextHolder>().Current.ShouldNotBeNull();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         (await InTenantAsync((db, _) => db.Stores.Select(store => store.Name).SingleAsync(TestContext.Current.CancellationToken)))
             .ShouldBe("fargo");
+        (await EntriesAsync()).ShouldNotContain(row => row.Action == "store.bulk_renamed");
+    }
+
+    [Fact]
+    public async Task An_intent_too_long_for_the_log_is_refused_before_anything_is_saved()
+    {
+        await InTenantAsync((_, services) =>
+        {
+            Should.Throw<ArgumentException>(() => services.GetRequiredService<IAuditWriter>()
+                .Record(new AuditIntent("store.renamed", Reason: new string('r', 501))))
+                .ParamName.ShouldBe("Reason");
+            return Task.CompletedTask;
+        });
     }
 
     [Theory]
@@ -140,6 +155,11 @@ public sealed class AuditWriterTests(SqlServerFixture sql) : IAsyncLifetime
         await InTenantAsync((_, services) => services.GetRequiredService<IAuditWriter>()
             .WriteAsync(new AuditIntent("probe.written"), TestContext.Current.CancellationToken));
         await using var connection = await sql.OpenAsync(login);
+        await using var permissions = new SqlCommand(
+            "SELECT STRING_AGG(permission_name, ',') WITHIN GROUP (ORDER BY permission_name) FROM fn_my_permissions('audit.AuditLog', 'OBJECT') WHERE subentity_name = ''",
+            connection);
+
+        ((string)(await permissions.ExecuteScalarAsync(TestContext.Current.CancellationToken))!).ShouldBe("INSERT,SELECT");
 
         (await DeniedAsync(connection, "UPDATE audit.AuditLog SET Action = 'probe.changed'")).ShouldBe(PermissionDenied);
         (await DeniedAsync(connection, "DELETE FROM audit.AuditLog")).ShouldBe(PermissionDenied);

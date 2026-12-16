@@ -19,7 +19,6 @@ namespace Demo.Data.Interceptors;
 /// </summary>
 public sealed class AuditInterceptor(AuditContextHolder audit, TimeProvider timeProvider) : SaveChangesInterceptor
 {
-    private readonly List<AuditLogEntry> _pending = [];
 
     private static readonly HashSet<string> _bookkeeping =
     [
@@ -46,20 +45,10 @@ public sealed class AuditInterceptor(AuditContextHolder audit, TimeProvider time
         return ValueTask.FromResult(result);
     }
 
-    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
-    {
-        _pending.Clear();
-        return result;
-    }
-
-    public override ValueTask<int> SavedChangesAsync(
-        SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
-    {
-        _pending.Clear();
-        return ValueTask.FromResult(result);
-    }
-
-    /// <summary>A failed save leaves its rows tracked for a retry; its audit entries are taken back, so a retry writes them once.</summary>
+    /// <summary>
+    /// A failed save leaves its rows tracked for a retry; its audit entries, row changes and recorded intents alike, are
+    /// taken back, so a retry writes each row change once and never writes an intent for work that was undone.
+    /// </summary>
     public override void SaveChangesFailed(DbContextErrorEventData eventData) => Forget(eventData.Context);
 
     public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
@@ -113,21 +102,20 @@ public sealed class AuditInterceptor(AuditContextHolder audit, TimeProvider time
                 KeyOf(entry),
                 AuditChanges.ToJson(fields));
             db.AuditLog.Add(logEntry);
-            _pending.Add(logEntry);
         }
     }
 
-    private void Forget(DbContext? context)
+    private static void Forget(DbContext? context)
     {
-        if (context is not null)
+        if (context is null)
         {
-            foreach (var logEntry in _pending)
-            {
-                context.Entry(logEntry).State = EntityState.Detached;
-            }
+            return;
         }
 
-        _pending.Clear();
+        foreach (var entry in context.ChangeTracker.Entries<AuditLogEntry>().Where(entry => entry.State == EntityState.Added).ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
     }
 
     /// <summary>

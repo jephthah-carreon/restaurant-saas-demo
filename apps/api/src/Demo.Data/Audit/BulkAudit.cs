@@ -12,13 +12,25 @@ namespace Demo.Data.Audit;
 /// </summary>
 public sealed class BulkAudit(DemoDbContext db, IAuditWriter audit)
 {
+    /// <summary>
+    /// Runs <c>ExecuteUpdate</c> on <paramref name="rows"/>, then saves the summary with any other pending changes of this scope, all in one transaction. Returns the
+    /// rows touched; nothing is kept if the summary can't be written.
+    /// </summary>
     public Task<int> ExecuteUpdateAsync<T>(
         IQueryable<T> rows, Action<UpdateSettersBuilder<T>> setters, AuditIntent summary, CancellationToken cancellationToken) =>
         WrapAsync(token => rows.ExecuteUpdateAsync(setters, token), summary with { EntityType = summary.EntityType ?? typeof(T).Name }, cancellationToken);
 
+    /// <summary>
+    /// Runs <c>ExecuteDelete</c> on <paramref name="rows"/>, then saves the summary with any other pending changes of this scope, all in one transaction. Returns the
+    /// rows touched; nothing is kept if the summary can't be written.
+    /// </summary>
     public Task<int> ExecuteDeleteAsync<T>(IQueryable<T> rows, AuditIntent summary, CancellationToken cancellationToken) =>
         WrapAsync(rows.ExecuteDeleteAsync, summary with { EntityType = summary.EntityType ?? typeof(T).Name }, cancellationToken);
 
+    /// <summary>
+    /// Runs <paramref name="sql"/>, parameterised, then saves the summary with any other pending changes of this scope, all in one transaction. Returns the
+    /// rows touched; nothing is kept if the summary can't be written.
+    /// </summary>
     public Task<int> ExecuteSqlAsync(FormattableString sql, AuditIntent summary, CancellationToken cancellationToken) =>
         WrapAsync(token => db.Database.ExecuteSqlAsync(sql, token), summary, cancellationToken);
 
