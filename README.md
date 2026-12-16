@@ -17,6 +17,11 @@ A multi-tenant restaurant ordering and back-office SaaS, built as a portfolio de
 - **Milestones M0–M8** and their issues are in this repo's Issues tab.
 - Each feature area has a parent issue; each pull request closes one sub-issue.
 
+## Security checks
+
+- **Permission matrix:** every endpoint against each seeded role and a single-store Manager. Each PR run of the [PR workflow](../../actions/workflows/pr.yml) shows it in the .NET job's summary and attaches it as the `permission-matrix` artifact.
+- **Isolation sweep:** every tenant-host endpoint is called with another tenant's IDs and must answer as if they didn't exist ([how a new endpoint joins it](db/README.md)).
+
 ## Notes
 
 - All restaurants, brands and people in this project are fictional.

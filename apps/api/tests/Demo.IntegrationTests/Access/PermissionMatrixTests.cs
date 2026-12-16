@@ -1,0 +1,206 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using Demo.Api.Access;
+using Demo.Data;
+using Demo.IntegrationTests.Auth;
+using Demo.IntegrationTests.Sql;
+using Demo.Platform.Access;
+using Demo.Platform.Errors;
+using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Demo.IntegrationTests.Access;
+
+/// <summary>
+/// Permission matrix (D8.3 (6)): every tenant-host endpoint against each seeded role and a single-store Manager, with the
+/// expected answer worked out from the endpoint's declaration and the role's set in code. Writes the matrix as Markdown
+/// to <c>PERMISSION_MATRIX_PATH</c> (CI publishes it).
+/// </summary>
+[Collection(SqlServerCollectionDefinition.Name)]
+public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
+{
+    private const string SupportSessionColumn = "Support session";
+    private static readonly string[] _tenantHostPrefixes = ["/api/backoffice", "/api/storefront", "/api/auth"];
+
+    private readonly string _host = $"matrix-{Guid.NewGuid():N}.demo.localhost";
+    private readonly string _password = SignInRows.NewPassword();
+    private readonly List<Actor> _actors = [];
+
+    public async ValueTask InitializeAsync()
+    {
+        await sql.ResetAsync();
+        var tenant = await TenantRows.AddPlacedTenantAsync(sql, "matrix");
+        await TenantRows.AddHostAsync(sql, tenant, _host);
+        await TenantRows.AddStoreAsync(sql, tenant, "main");
+        await TenantRows.AddStoreAsync(sql, tenant, "second");
+
+        foreach (var role in SystemRoles.All)
+        {
+            _actors.Add(await AddActorAsync(tenant, role.Name, role, role.Key, allStores: true));
+        }
+
+        foreach (var role in CustomRoleTemplates.All)
+        {
+            _actors.Add(await AddActorAsync(tenant, role.Name, role, systemKey: null, allStores: true));
+        }
+
+        _actors.Add(await AddActorAsync(tenant, "Manager (1 store)", SystemRoles.Manager, SystemRoleKeys.Manager, allStores: false));
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    [Fact]
+    public async Task Every_role_gets_what_each_endpoint_declares_and_the_matrix_is_written()
+    {
+        var endpoints = TenantHostEndpoints();
+        endpoints.ShouldContain(endpoint => endpoint.Access.Any(access => access.Kind == EndpointAccessKind.Permission));
+        var cells = new Dictionary<(string Endpoint, string Actor), string>();
+        var mismatches = new List<string>();
+
+        foreach (var actor in _actors)
+        {
+            using var browser = SignInRows.Browser(sql.Api, _host);
+            await SignInRows.SignedInAsync(browser, actor.Email, _password);
+            foreach (var endpoint in endpoints)
+            {
+                var permissions = endpoint.Access.Where(access => access.Kind == EndpointAccessKind.Permission).Select(access => access.Permission!).ToList();
+                if (endpoint.Access.Count == 0)
+                {
+                    cells[(endpoint.Key, actor.Name)] = "undeclared";
+                    mismatches.Add($"{endpoint.Key} declares no access rule");
+                    continue;
+                }
+
+                if (permissions.Count == 0)
+                {
+                    cells[(endpoint.Key, actor.Name)] = endpoint.Access.Any(access => access.Kind == EndpointAccessKind.SignedIn) ? "any staff" : "anyone";
+                    continue;
+                }
+
+                var expected = permissions.FirstOrDefault(permission => !actor.Permissions.Contains(permission)) is { } missing
+                    ? $"403 {missing}"
+                    : endpoint.AllStores && !actor.AllStores ? "403 all stores" : "allowed";
+                var actual = await CallAsync(browser, endpoint);
+                cells[(endpoint.Key, actor.Name)] = actual == "allowed" ? "✅" : $"⛔ {actual[4..]}";
+                if (actual != expected)
+                {
+                    mismatches.Add($"{actor.Name} {endpoint.Key}: expected {expected}, got {actual}");
+                }
+            }
+        }
+
+        await WriteReportAsync(endpoints, cells);
+        mismatches.ShouldBeEmpty();
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static async Task<string> CallAsync(HttpClient browser, MatrixEndpoint endpoint)
+    {
+        using var request = new HttpRequestMessage(new HttpMethod(endpoint.Method), endpoint.SamplePath);
+        if (endpoint.Method is "POST" or "PUT" or "PATCH")
+        {
+            request.Content = JsonContent.Create(new { });
+        }
+
+        using var response = await browser.SendAsync(request, Ct);
+        if (response.StatusCode is not (HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized))
+        {
+            return "allowed";
+        }
+
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        var code = problem.RootElement.GetProperty("code").GetString();
+        return code == ErrorCatalogue.PermissionDenied.Code ? $"403 {problem.RootElement.GetProperty("permission").GetString()}"
+            : code == ErrorCatalogue.AllStoresRequired.Code ? "403 all stores"
+            : $"{(int)response.StatusCode} {code}";
+    }
+
+    private async Task WriteReportAsync(List<MatrixEndpoint> endpoints, Dictionary<(string Endpoint, string Actor), string> cells)
+    {
+        var report = new StringBuilder();
+        report.AppendLine("# Permission matrix");
+        report.AppendLine();
+        report.AppendLine("Each tenant-host endpoint, called as each seeded role and a single-store Manager (D8.3 (6)). ✅ the role gets in; "
+            + "⛔ refused with the permission it lacks. \"any staff\" and \"anyone\" endpoints have no role check.");
+        report.AppendLine();
+        report.AppendLine(CultureInfo.InvariantCulture, $"| Endpoint | Needs | {string.Join(" | ", _actors.Select(actor => actor.Name))} | {SupportSessionColumn} |");
+        report.AppendLine(CultureInfo.InvariantCulture, $"| --- | --- | {string.Join(" | ", _actors.Select(_ => "---"))} | --- |");
+        foreach (var endpoint in endpoints.OrderBy(endpoint => endpoint.Route, StringComparer.Ordinal).ThenBy(endpoint => endpoint.Method, StringComparer.Ordinal))
+        {
+            report.AppendLine(CultureInfo.InvariantCulture, $"| `{endpoint.Key}` | {endpoint.Needs} | {string.Join(" | ", _actors.Select(actor => cells[(endpoint.Key, actor.Name)]))} | not built |");
+        }
+
+        report.AppendLine();
+        report.AppendLine("Support sessions arrive with M2-B (#74); their column fills in then.");
+        var path = Environment.GetEnvironmentVariable("PERMISSION_MATRIX_PATH") is { Length: > 0 } configured
+            ? configured
+            : Path.Combine(AppContext.BaseDirectory, "permission-matrix.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        await File.WriteAllTextAsync(path, report.ToString(), Ct);
+    }
+
+    private List<MatrixEndpoint> TenantHostEndpoints() =>
+    [
+        .. sql.Api.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<MethodInfo>()?.DeclaringType?.Assembly != typeof(PermissionMatrixTests).Assembly)
+            .Where(endpoint => endpoint.RoutePattern.RawText is { } route
+                && _tenantHostPrefixes.Any(prefix => route.StartsWith(prefix, StringComparison.Ordinal)))
+            .SelectMany(endpoint => (endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["GET"])
+                .Select(method => new MatrixEndpoint(
+                    method,
+                    endpoint.RoutePattern.RawText!,
+                    [.. endpoint.Metadata.GetOrderedMetadata<EndpointAccess>()],
+                    endpoint.Metadata.GetMetadata<AllStoresRequired>() is not null))),
+    ];
+
+    private async Task<Actor> AddActorAsync(Guid tenant, string name, RoleDefinition role, string? systemKey, bool allStores)
+    {
+        var email = SignInRows.NewEmail(name.Split(' ')[0].ToLowerInvariant());
+        var userId = await SignInRows.AddAccountAsync(sql, email, _password);
+        var membership = systemKey is null
+            ? await SignInRows.AddMemberWithRoleAsync(sql, tenant, userId, null, [.. role.Permissions])
+            : _actors.Any(actor => actor.SystemKey == systemKey)
+                ? await AddMemberAsync(tenant, userId, await InviteRows.RoleIdAsync(sql, tenant, systemKey))
+                : await SignInRows.AddMemberWithRoleAsync(sql, tenant, userId, systemKey);
+        if (!allStores)
+        {
+            await InviteRows.LimitToFirstStoreAsync(sql, tenant, membership);
+        }
+
+        return new Actor(name, email, systemKey, role.Permissions, allStores);
+    }
+
+    private async Task<Guid> AddMemberAsync(Guid tenant, Guid userId, Guid roleId)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenant);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var membership = new Membership { RoleId = roleId, DisplayName = "Member", UserId = userId, AllStores = true };
+        db.Memberships.Add(membership);
+        await db.SaveChangesAsync(Ct);
+        return membership.Id;
+    }
+
+    private sealed record Actor(string Name, string Email, string? SystemKey, IReadOnlySet<string> Permissions, bool AllStores);
+
+    private sealed record MatrixEndpoint(string Method, string Route, IReadOnlyList<EndpointAccess> Access, bool AllStores)
+    {
+        public string Key => $"{Method} {Route}";
+
+        // Route values only need to reach the access check, which runs before the endpoint reads them.
+        public string SamplePath => System.Text.RegularExpressions.Regex.Replace(Route, @"\{[^}]+\}", Guid.Empty.ToString());
+
+        public string Needs => Access.Any(access => access.Kind == EndpointAccessKind.Permission)
+            ? string.Join(", ", Access.Where(access => access.Kind == EndpointAccessKind.Permission).Select(access => $"`{access.Permission}`"))
+                + (AllStores ? " + all stores" : string.Empty)
+            : Access.Any(access => access.Kind == EndpointAccessKind.SignedIn) ? "signed in" : "nothing";
+    }
+}

@@ -81,6 +81,12 @@ jobs:
 
       - name: Test
         run: dotnet test --solution Demo.slnx --no-build --report-xunit-trx --results-directory TestResults
+        env:
+          PERMISSION_MATRIX_PATH: ${{ github.workspace }}/TestResults/permission-matrix.md
+
+      - name: Permission matrix in the job summary
+        if: ${{ !cancelled() && hashFiles('TestResults/permission-matrix.md') != '' }}
+        run: cat TestResults/permission-matrix.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build the images
         run: |
@@ -95,6 +101,14 @@ jobs:
         with:
           name: dotnet-test-results
           path: TestResults
+          if-no-files-found: ignore
+
+      - name: Upload the permission matrix
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: permission-matrix
+          path: TestResults/permission-matrix.md
           if-no-files-found: ignore
 
   web:
