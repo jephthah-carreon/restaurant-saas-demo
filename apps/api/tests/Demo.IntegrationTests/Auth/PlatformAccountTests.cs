@@ -66,6 +66,36 @@ public sealed class PlatformAccountTests(SqlServerFixture sql) : IAsyncLifetime
         exception.Number.ShouldBe(229);
     }
 
+    [Theory]
+    [InlineData(DbLogin.PlatformApi, "SELECT COUNT(*) FROM [identity].[UserToken]", 229)]
+    [InlineData(DbLogin.PlatformApi, "SELECT COUNT(*) FROM [identity].[UserPasskey]", 229)]
+    [InlineData(DbLogin.PlatformApi, "SELECT MAX([PasswordHash]) FROM [identity].[User]", 230)]
+    [InlineData(DbLogin.PlatformApi, "SELECT MAX([SecurityStamp]) FROM [identity].[User]", 230)]
+    [InlineData(DbLogin.Jobs, "SELECT COUNT(*) FROM [identity].[UserToken]", 229)]
+    [InlineData(DbLogin.Jobs, "SELECT COUNT(*) FROM [identity].[UserPasskey]", 229)]
+    [InlineData(DbLogin.Jobs, "SELECT MAX([PasswordHash]) FROM [identity].[User]", 230)]
+    [InlineData(DbLogin.Jobs, "SELECT MAX([SecurityStamp]) FROM [identity].[User]", 230)]
+    public async Task Only_the_tenant_login_can_read_restaurant_account_credentials(DbLogin login, string query, int deniedError)
+    {
+        await using var connection = await sql.OpenAsync(login);
+        await using var command = new SqlCommand(query, connection);
+
+        var exception = await Should.ThrowAsync<SqlException>(() => command.ExecuteScalarAsync(TestContext.Current.CancellationToken));
+
+        exception.Number.ShouldBe(deniedError);
+    }
+
+    [Theory]
+    [InlineData(DbLogin.PlatformApi)]
+    [InlineData(DbLogin.Jobs)]
+    public async Task The_other_logins_still_read_restaurant_accounts_without_their_secrets(DbLogin login)
+    {
+        await using var connection = await sql.OpenAsync(login);
+        await using var command = new SqlCommand("SELECT COUNT([Email]) FROM [identity].[User]", connection);
+
+        (await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)).ShouldBeOfType<int>();
+    }
+
     [Fact]
     public async Task Recovery_codes_are_stored_only_as_hashes_and_work_once()
     {
