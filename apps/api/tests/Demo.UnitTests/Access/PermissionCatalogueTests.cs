@@ -105,13 +105,37 @@ public sealed class PermissionCatalogueTests
     [Fact]
     public void Every_typed_constant_is_a_catalogue_key_and_every_key_has_one()
     {
-        var constants = typeof(Permissions).GetNestedTypes()
+        var constants = NestedTypes(typeof(Permissions))
             .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static))
             .Where(field => field.IsLiteral)
             .Select(field => (string)field.GetRawConstantValue()!)
             .ToList();
 
         constants.ShouldBe(PermissionCatalogue.All.Select(permission => permission.Key), ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Every_key_fits_the_role_permission_column()
+    {
+        PermissionCatalogue.All.ShouldAllBe(permission => permission.Key.Length <= 64);
+    }
+
+    [Fact]
+    public void Callers_cannot_change_the_catalogue()
+    {
+        PermissionCatalogue.All.ShouldNotBeAssignableTo<PermissionDefinition[]>();
+        PermissionCatalogue.All.ShouldAllBe(permission => !(permission.Requires is string[]));
+    }
+
+    [Fact]
+    public void Two_definitions_with_the_same_contents_are_equal()
+    {
+        var refund = PermissionCatalogue.Get(Permissions.Orders.Refund);
+        var copy = new PermissionDefinition(refund.Key, refund.Surface, refund.IsSensitive, [.. refund.Requires]);
+
+        copy.ShouldBe(refund);
+        copy.GetHashCode().ShouldBe(refund.GetHashCode());
+        (copy with { Requires = [] }).ShouldNotBe(refund);
     }
 
     [Theory]
@@ -124,4 +148,7 @@ public sealed class PermissionCatalogueTests
         PermissionCatalogue.TryGet(key, out _).ShouldBeFalse();
         Should.Throw<KeyNotFoundException>(() => PermissionCatalogue.Get(key));
     }
+
+    private static IEnumerable<Type> NestedTypes(Type type) =>
+        type.GetNestedTypes().SelectMany(nested => NestedTypes(nested).Prepend(nested));
 }

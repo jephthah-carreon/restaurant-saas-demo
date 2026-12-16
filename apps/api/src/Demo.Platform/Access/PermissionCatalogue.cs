@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Demo.Platform.Access;
@@ -16,7 +17,17 @@ public enum PermissionSurface
 /// off limits to support sessions and are audited when granted; <see cref="Requires"/> lists the permissions a role
 /// must also hold for this one to be useful.
 /// </summary>
-public sealed record PermissionDefinition(string Key, PermissionSurface Surface, bool IsSensitive, IReadOnlyList<string> Requires);
+public sealed record PermissionDefinition(string Key, PermissionSurface Surface, bool IsSensitive, IReadOnlyList<string> Requires)
+{
+    public bool Equals(PermissionDefinition? other) =>
+        other is not null
+        && Key == other.Key
+        && Surface == other.Surface
+        && IsSensitive == other.IsSensitive
+        && Requires.SequenceEqual(other.Requires, StringComparer.Ordinal);
+
+    public override int GetHashCode() => HashCode.Combine(Key, Surface, IsSensitive, Requires.Count);
+}
 
 /// <summary>The permission catalogue, in code (D8.3 (3)): roles store these keys, and system roles take their sets from here.</summary>
 public static class PermissionCatalogue
@@ -66,11 +77,13 @@ public static class PermissionCatalogue
         Pos(Permissions.Staff.PinsManage, Permissions.Pos.Access, Permissions.Staff.Read),
     ];
 
+    private static readonly ReadOnlyCollection<PermissionDefinition> _readOnlyAll = Array.AsReadOnly(_all);
+
     private static readonly FrozenDictionary<string, PermissionDefinition> _byKey =
         _all.ToFrozenDictionary(permission => permission.Key, StringComparer.Ordinal);
 
-    /// <summary>Every permission, back-office ones first, in catalogue order.</summary>
-    public static IReadOnlyList<PermissionDefinition> All => _all;
+    /// <summary>Every permission in catalogue order: back-office and shared ones first, then the reserved POS ones.</summary>
+    public static IReadOnlyList<PermissionDefinition> All => _readOnlyAll;
 
     public static bool Contains(string key) => _byKey.ContainsKey(key);
 
@@ -84,11 +97,11 @@ public static class PermissionCatalogue
             : throw new KeyNotFoundException($"'{key}' is not a permission in the catalogue.");
 
     private static PermissionDefinition BackOffice(string key, params string[] requires) =>
-        new(key, PermissionSurface.BackOffice, IsSensitive: false, requires);
+        new(key, PermissionSurface.BackOffice, IsSensitive: false, Array.AsReadOnly(requires));
 
     private static PermissionDefinition Both(string key, params string[] requires) =>
-        new(key, PermissionSurface.Both, IsSensitive: false, requires);
+        new(key, PermissionSurface.Both, IsSensitive: false, Array.AsReadOnly(requires));
 
     private static PermissionDefinition Pos(string key, params string[] requires) =>
-        new(key, PermissionSurface.Pos, IsSensitive: false, requires);
+        new(key, PermissionSurface.Pos, IsSensitive: false, Array.AsReadOnly(requires));
 }
