@@ -380,10 +380,7 @@ public sealed record SecondFactorRequiredResponse(IReadOnlyList<MfaMethod> Metho
 /// <summary>The session a sign-in started.</summary>
 /// <param name="SessionId">The session's id, as "Your sessions" lists it.</param>
 /// <param name="ExpiresAt">When the session ends however active it stays; it also ends after 12 hours without use.</param>
-/// <param name="MfaSetupRequired">
-/// The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint
-/// answers 403 <c>auth.mfa_setup_required</c>.
-/// </param>
+/// <param name="MfaSetupRequired">The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint answers 403 <c>auth.mfa_setup_required</c>.</param>
 public sealed record SignInResponse(Guid SessionId, DateTimeOffset ExpiresAt, bool MfaSetupRequired);
 
 /// <summary>Your live sessions in this restaurant, most recently active first.</summary>

@@ -32,6 +32,18 @@ public sealed class OpenApiTests(ApiFactory factory)
         paths.ShouldNotContain("/test/json/echo");
     }
 
+    [Theory]
+    [InlineData("storefront")]
+    [InlineData("backoffice")]
+    [InlineData("platform")]
+    public async Task Each_document_has_no_carriage_returns_so_it_is_the_same_on_every_os(string name)
+    {
+        var response = await _client.GetAsync($"/api/openapi/{name}.json", TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        body.ShouldNotContain("\\r");
+    }
+
     [Fact]
     public async Task An_unknown_document_is_not_found()
     {

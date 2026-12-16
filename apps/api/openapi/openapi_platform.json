@@ -1150,7 +1150,7 @@
           },
           "mfaSetupRequired": {
             "type": "boolean",
-            "description": "The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint\r\nanswers 403 `auth.mfa_setup_required`."
+            "description": "The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint answers 403 `auth.mfa_setup_required`."
           }
         },
         "additionalProperties": false,
