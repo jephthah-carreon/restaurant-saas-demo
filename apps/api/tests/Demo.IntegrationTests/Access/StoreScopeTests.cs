@@ -130,6 +130,14 @@ public sealed class StoreScopeTests(SqlServerFixture sql) : IAsyncLifetime
             await Should.ThrowAsync<StoreScopeWriteException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
         }
 
+        await using (var archiving = Scoped(services, StoreScope.Only(_chicago)))
+        {
+            var db = archiving.ServiceProvider.GetRequiredService<DemoDbContext>();
+            var chicago = await db.Stores.SingleAsync(store => store.Id == _chicago, TestContext.Current.CancellationToken);
+            db.Stores.Remove(chicago);
+            await Should.ThrowAsync<StoreScopeWriteException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
+        }
+
         await using (var everywhere = Scoped(services, StoreScope.All))
         {
             var db = everywhere.ServiceProvider.GetRequiredService<DemoDbContext>();
@@ -141,13 +149,15 @@ public sealed class StoreScopeTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public void Every_table_with_a_store_column_is_store_owned_and_filtered()
+    public void Every_table_that_points_at_a_store_is_store_owned_and_filtered()
     {
         using var scope = sql.Api.Services.CreateScope();
         var model = scope.ServiceProvider.GetRequiredService<DemoDbContext>().Model;
 
         var storeColumns = model.GetEntityTypes()
-            .Where(entity => entity.FindProperty(nameof(IStoreOwned.StoreId)) is not null && entity.ClrType != typeof(MembershipStore))
+            .Where(entity => entity.ClrType != typeof(MembershipStore) && entity.ClrType != typeof(Store)
+                && (entity.FindProperty(nameof(IStoreOwned.StoreId)) is not null
+                    || entity.GetForeignKeys().Any(key => key.PrincipalEntityType.ClrType == typeof(Store))))
             .ToList();
 
         storeColumns.ShouldAllBe(entity => typeof(IStoreOwned).IsAssignableFrom(entity.ClrType));

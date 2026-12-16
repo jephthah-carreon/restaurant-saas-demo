@@ -62,7 +62,7 @@ internal static class SignInRows
         {
             var role = new Role { Name = "Owner", IsSystem = true, SystemKey = SystemRoleKeys.Owner };
             db.Roles.Add(role);
-            var membership = new Membership { RoleId = role.Id, DisplayName = "Owner", UserId = userId };
+            var membership = new Membership { RoleId = role.Id, DisplayName = "Owner", UserId = userId, AllStores = true };
             db.Memberships.Add(membership);
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
             return membership.Id;

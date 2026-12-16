@@ -60,7 +60,8 @@ public static class EndpointAccessExtensions
 
     /// <summary>
     /// Marks a tenant-wide change: a member who works in only some stores gets 403 <c>permission.all_stores_required</c>
-    /// (D6.4). Reads of tenant-wide data stay open to them.
+    /// (D6.4). Reads of tenant-wide data stay open to them. It adds to a <see cref="RequirePermission{TBuilder}"/> or
+    /// <see cref="RequireSignedIn{TBuilder}"/> declaration and isn't one: alone, the endpoint is refused as undeclared.
     /// </summary>
     public static TBuilder RequireAllStores<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder =>

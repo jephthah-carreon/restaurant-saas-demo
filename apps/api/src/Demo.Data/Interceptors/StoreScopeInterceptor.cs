@@ -8,8 +8,8 @@ namespace Demo.Data.Interceptors;
 
 /// <summary>
 /// Refuses any save that would add, change or delete a store's row outside the scope's stores, before anything is sent
-/// (D6.4). The store scope filter already hides those rows; this catches a row reached around it. Adding a store needs
-/// every store. <c>ExecuteUpdate</c> and <c>ExecuteDelete</c> don't come through here; the filter limits which rows they
+/// (D6.4). The store scope filter already hides those rows; this catches a row reached around it. Adding, archiving or
+/// deleting a store needs every store: it changes the whole restaurant. <c>ExecuteUpdate</c> and <c>ExecuteDelete</c> don't come through here; the filter limits which rows they
 /// touch.
 /// </summary>
 public sealed class StoreScopeInterceptor : SaveChangesInterceptor
@@ -41,8 +41,9 @@ public sealed class StoreScopeInterceptor : SaveChangesInterceptor
         {
             switch (entry.Entity)
             {
-                case Store when entry.State == EntityState.Added:
-                    throw new StoreScopeWriteException("Adding a store needs access to every store.");
+                case Store when entry.State is EntityState.Added or EntityState.Deleted
+                    || entry.Property(nameof(Store.ArchivedAtUtc)).IsModified:
+                    throw new StoreScopeWriteException("Adding, archiving or deleting a store needs access to every store.");
                 case Store:
                     EnsureInScope(entry, nameof(Store.Id), scope);
                     break;
