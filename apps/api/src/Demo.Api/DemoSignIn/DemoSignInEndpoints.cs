@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Demo.Api.Access;
 using Demo.Api.Auth;
 using Demo.Api.PlatformAuth;
+using Demo.Api.RateLimiting;
 using Demo.Api.Security;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
@@ -24,6 +25,7 @@ internal static class DemoSignInEndpoints
     public static void MapTenant(RouteGroupBuilder auth)
     {
         auth.MapPost("/demo/{persona}", SignInAsPersonaAsync)
+            .WithRateLimit(RateLimits.DemoSignIn)
             .AllowAnonymousAccess()
             .AddEndpointFilter(OnlyWhenEnabled)
             .WithTags("Demo")
@@ -37,6 +39,7 @@ internal static class DemoSignInEndpoints
     public static void MapPlatform(RouteGroupBuilder platform)
     {
         platform.MapPost("/auth/demo", SignInAsDemoAdminAsync)
+            .WithRateLimit(RateLimits.DemoAdmin)
             .AllowAnonymousAccess()
             .AddEndpointFilter(OnlyWhenEnabled)
             .WithTags("Demo")

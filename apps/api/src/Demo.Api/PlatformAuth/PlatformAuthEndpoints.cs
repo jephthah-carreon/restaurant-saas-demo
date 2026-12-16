@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Demo.Api.Access;
 using Demo.Api.Auth;
 using Demo.Api.Errors;
+using Demo.Api.RateLimiting;
 using Demo.Api.Security;
 using Demo.Data;
 using Demo.Platform.Errors;
@@ -27,6 +28,7 @@ internal static class PlatformAuthEndpoints
             .WithSummary("Get a token for writes")
             .WithDescription("Sets the __Host-XSRF-TOKEN cookie on the admin host. Every write sends its value in the X-XSRF-TOKEN header; sign-in, step-up and sign-out clear it.");
         auth.MapPost("/sign-in", SignInAsync)
+            .WithRateLimit(RateLimits.SignIn)
             .AllowAnonymousAccess()
             .WithSummary("Sign in as platform staff")
             .WithDescription("Every failure gets the same answer, and 5 failures in a row lock the account for 15 minutes. An account with MFA gets 202 "
@@ -35,6 +37,7 @@ internal static class PlatformAuthEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         auth.MapPost("/sign-in/second-factor", SecondFactorAsync)
+            .WithRateLimit(RateLimits.SignIn)
             .AllowAnonymousAccess()
             .WithSummary("Finish signing in with an authenticator code or a recovery code")
             .WithDescription("Needs the password step in this browser in the last 5 minutes. Each code works once; wrong codes count toward the lockout.")
