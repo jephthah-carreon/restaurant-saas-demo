@@ -20,7 +20,11 @@ internal sealed class AuditLogEntryConfiguration : IEntityTypeConfiguration<Audi
         builder.Property(entry => entry.EntityType).HasMaxLength(AuditLimits.EntityType).IsUnicode(false);
         builder.Property(entry => entry.EntityKey).HasMaxLength(AuditLimits.EntityKey);
         builder.Property(entry => entry.Reason).HasMaxLength(AuditLimits.Reason);
+        builder.Property(entry => entry.PrevHash).HasMaxLength(32).IsFixedLength();
+        builder.Property(entry => entry.Hash).HasMaxLength(32).IsFixedLength();
+        builder.Property(entry => entry.KeyId).HasMaxLength(32).IsUnicode(false);
 
+        builder.HasIndex(entry => new { entry.TenantId, entry.Seq }).IsUnique().HasFilter(null);
         builder.HasIndex(entry => new { entry.TenantId, entry.OccurredAtUtc });
         builder.HasIndex(entry => new { entry.TenantId, entry.EntityType, entry.EntityKey });
     }

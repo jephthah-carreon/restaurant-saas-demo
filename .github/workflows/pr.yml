@@ -178,6 +178,9 @@ jobs:
             echo "::add-mask::$value"
             echo "$name=$value" >> "$GITHUB_ENV"
           done
+          key="$(openssl rand -base64 32)"
+          echo "::add-mask::$key"
+          echo "AUDIT_CHAIN_KEY=$key" >> "$GITHUB_ENV"
 
       - name: Start the stack, serving the built apps
         run: docker compose -f docker-compose.yml -f deploy/docker-compose.static.yml up -d --wait caddy

@@ -45,4 +45,19 @@ public sealed class AuditLogEntry
 
     /// <summary>Why, in the actor's words, for entries that need one: a refund, a manual discount, a support step-up.</summary>
     public string? Reason { get; set; }
+
+    /// <summary>The entry's place in its tenant's chain (or the platform chain), from 1, with no gaps.</summary>
+    public long Seq { get; set; }
+
+    /// <summary>The previous entry's <see cref="Hash"/>; 32 zero bytes for the first entry.</summary>
+    public byte[] PrevHash { get; set; } = [];
+
+    /// <summary>HMAC-SHA-256 of the entry's fields and <see cref="PrevHash"/>, with the key named by <see cref="KeyId"/>.</summary>
+    public byte[] Hash { get; set; } = [];
+
+    /// <summary>The signing key the hash was made with, so keys can be rotated.</summary>
+    public string KeyId { get; set; } = "";
+
+    /// <summary>Which list of fields the hash covers, so adding a column later doesn't change older entries' hashes.</summary>
+    public byte ChainVersion { get; set; }
 }

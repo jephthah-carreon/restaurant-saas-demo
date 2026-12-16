@@ -5,6 +5,7 @@ using Demo.Data.Tenancy;
 using Demo.Platform.Access;
 using Demo.Platform.Actors;
 using Demo.Platform.Audit;
+using Demo.Platform.Security;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,6 +35,9 @@ public static class DataServiceCollectionExtensions
         services.TryAddScoped<AuditInterceptor>();
         services.TryAddScoped<IAuditWriter, AuditWriter>();
         services.TryAddScoped<BulkAudit>();
+        services.TryAddSingleton<ISigningKeyProvider, ConfiguredSigningKeys>();
+        services.TryAddScoped<AuditChainInterceptor>();
+        services.TryAddScoped<AuditChainVerifier>();
         services.Configure<IdentityOptions>(options => DemoDbContextOptions.ConfigureIdentityStore(options.Stores));
 
         services.AddDbContext<DemoDbContext>((provider, options) => DemoDbContextOptions
@@ -42,7 +46,8 @@ public static class DataServiceCollectionExtensions
                 provider.GetRequiredService<TenantStampingInterceptor>(),
                 provider.GetRequiredService<StoreScopeInterceptor>(),
                 provider.GetRequiredService<StandardColumnsInterceptor>(),
-                provider.GetRequiredService<AuditInterceptor>()));
+                provider.GetRequiredService<AuditInterceptor>(),
+                provider.GetRequiredService<AuditChainInterceptor>()));
 
         return services;
     }

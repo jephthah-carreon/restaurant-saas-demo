@@ -1,3 +1,4 @@
+using Demo.IntegrationTests.Sql;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("App:BaseDomain", "demo.localhost");
         builder.UseSetting("App:TrustedProxyNetwork", TrustedProxyNetwork);
         builder.UseSetting("ConnectionStrings:Demo", _connectionString);
+        foreach (var (key, value) in TestSigningKeys.Settings)
+        {
+            builder.UseSetting(key, value);
+        }
         builder.ConfigureServices(services => services.AddTransient<IStartupFilter, TestEndpointsStartupFilter>());
     }
 }
