@@ -125,6 +125,7 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
         using var second = await browser.PostAsync("/api/auth/demo/owner", null, Ct);
         using var third = await browser.PostAsync("/api/auth/demo/owner", null, Ct);
 
+        first.StatusCode.ShouldBe(HttpStatusCode.OK);
         second.StatusCode.ShouldBe(HttpStatusCode.OK);
         await ShouldBeRateLimitedAsync(third, maxRetryAfterSeconds: 3600, minRetryAfterSeconds: 61);
     }
@@ -164,6 +165,21 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
         await ShouldBeRateLimitedAsync(third, maxRetryAfterSeconds: 60);
     }
 
+    [Fact]
+    public async Task Behind_the_proxy_each_forwarded_client_address_has_its_own_bucket()
+    {
+        var api = Api(("RateLimits:SignInPerIpPerMinute", "1"));
+        using var proxied = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), "10.89.0.5");
+
+        using var first = await SignInFromAsync(proxied, "203.0.113.7");
+        using var otherClient = await SignInFromAsync(proxied, "203.0.113.8");
+        using var refused = await SignInFromAsync(proxied, "203.0.113.7");
+
+        first.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        otherClient.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        await ShouldBeRateLimitedAsync(refused, maxRetryAfterSeconds: 60);
+    }
+
     [Theory]
     [InlineData("PerIpPerMinute")]
     [InlineData("SignInPerIpPerMinute")]
@@ -178,6 +194,16 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static async Task<HttpResponseMessage> SignInFromAsync(HttpClient proxied, string forwardedFor)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/sign-in")
+        {
+            Content = JsonContent.Create(new { email = "nobody@example.test", password = "wrong" }),
+        };
+        request.Headers.Add("X-Forwarded-For", forwardedFor);
+        return await proxied.SendAsync(request, Ct);
+    }
 
     private static HttpClient From(HttpClient client, string ip)
     {
@@ -194,6 +220,7 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
         problem.GetProperty("code").GetString().ShouldBe(ErrorCatalogue.RateLimited.Code);
         problem.GetProperty("status").GetInt32().ShouldBe(429);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
     }
 
     private WebApplicationFactory<Program> Api(params (string Key, string Value)[] settings)

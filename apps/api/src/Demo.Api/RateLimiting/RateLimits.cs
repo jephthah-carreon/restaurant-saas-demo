@@ -33,12 +33,13 @@ internal static class RateLimits
             limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 RateLimitPartition.GetFixedWindowLimiter(ClientAddress(context), _ => Window(limits.PerIpPerMinute, _minute)));
             limiter.AddPolicy(SignIn, context => RateLimitPartition.GetFixedWindowLimiter(
-                $"{ClientAddress(context)}|{context.GetEndpoint()?.DisplayName}", _ => Window(limits.SignInPerIpPerMinute, _minute)));
-            limiter.AddPolicy(DemoSignIn, context => RateLimitPartition.Get(ClientAddress(context), _ => RateLimiter.CreateChained(
+                $"{ClientAddress(context)}|{(context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText}", _ => Window(limits.SignInPerIpPerMinute, _minute)));
+            limiter.AddPolicy(DemoSignIn, context => RateLimitPartition.Get(ClientAddress(context), _ => new OwnedChainedLimiter(
                 new FixedWindowRateLimiter(Window(limits.DemoSignInPerIpPerMinute, _minute)),
                 new FixedWindowRateLimiter(Window(limits.DemoSignInPerIpPerHour, _hour)))));
             limiter.AddPolicy(DemoAdmin, context => RateLimitPartition.GetFixedWindowLimiter(
                 ClientAddress(context), _ => Window(limits.DemoAdminPerIpPerHour, _hour)));
+            limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             limiter.OnRejected = RejectAsync;
         });
 
@@ -64,7 +65,7 @@ internal static class RateLimits
                 Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
         }
 
-        await ApiProblems.For(ErrorCatalogue.RateLimited, "Too many requests from this address. Try again in a moment.")
+        await ApiProblems.For(ErrorCatalogue.RateLimited, "Too many requests from this address. Try again after the time in Retry-After.")
             .ExecuteAsync(context);
     }
 }
