@@ -1,0 +1,283 @@
+using System.Buffers.Text;
+using System.Net;
+using System.Net.Http.Json;
+using System.Reflection;
+using System.Text.Json;
+using Demo.Data;
+using Demo.Data.Identity;
+using Demo.IntegrationTests.Auth;
+using Demo.IntegrationTests.Sql;
+using Demo.Platform.Access;
+using Demo.Platform.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Demo.IntegrationTests.Isolation;
+
+/// <summary>
+/// Isolation sweep (D6.1 (4)): every endpoint on a tenant host, called on tenant B's host with tenant A's IDs, answers as
+/// if the ID didn't exist: 404 for an ID in the route, and for an ID in the body exactly what a made-up ID gets. Endpoints
+/// are found at runtime, so a new one is swept, or fails here until it says how to be.
+/// </summary>
+[Collection(SqlServerCollectionDefinition.Name)]
+public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
+{
+    private static readonly string[] _tenantHostPrefixes = ["/api/backoffice", "/api/storefront", "/api/auth"];
+
+    /// <summary>Route parameters that aren't IDs of a tenant's rows.</summary>
+    private static readonly Dictionary<string, string> _notIds = new(StringComparer.Ordinal)
+    {
+        ["persona"] = "a fixed demo persona key, looked up inside the host's own tenant",
+    };
+
+    /// <summary>Endpoints with no ID in the route, and why none in the body names a tenant's row either.</summary>
+    private static readonly Dictionary<string, string> _noTenantIds = new(StringComparer.Ordinal)
+    {
+        ["GET /api/backoffice/me"] = "reads the signed-in member",
+        ["GET /api/backoffice/settings/security/"] = "reads the host's tenant",
+        ["PUT /api/backoffice/settings/security/"] = "writes the host's tenant",
+        ["POST /api/auth/sign-in"] = "email and password",
+        ["POST /api/auth/sign-in/second-factor"] = "a code for the pending sign-in in this browser",
+        ["POST /api/auth/passkey/options"] = "no input",
+        ["POST /api/auth/passkey/sign-in"] = "a WebAuthn assertion, checked against the host's tenant membership",
+        ["POST /api/auth/sign-out"] = "the current session",
+        ["GET /api/auth/csrf-token"] = "no input",
+        ["GET /api/auth/sessions/"] = "lists the signed-in member's sessions",
+        ["POST /api/auth/sessions/sign-out-others"] = "the signed-in member's sessions",
+        ["GET /api/auth/mfa/"] = "the signed-in account",
+        ["POST /api/auth/mfa/authenticator/setup"] = "the signed-in account",
+        ["POST /api/auth/mfa/authenticator/confirm"] = "a code for the signed-in account",
+        ["POST /api/auth/mfa/recovery-codes"] = "the signed-in account",
+        ["DELETE /api/auth/mfa/authenticator"] = "the signed-in account",
+        ["POST /api/auth/demo/{persona}"] = "a fixed persona key, looked up inside the host's own tenant",
+        ["POST /api/auth/mfa/passkeys/options"] = "the signed-in account",
+        ["POST /api/auth/mfa/passkeys"] = "a WebAuthn attestation for the signed-in account",
+        ["POST /api/auth/password-reset/"] = "an email address; the answer never says whether it exists",
+        ["POST /api/auth/password-reset/confirm"] = "an account token, not a tenant's row",
+    };
+
+    /// <summary>Endpoints with a tenant's ID in the body; swept by <see cref="Ids_in_a_body_get_the_answer_a_made_up_id_gets"/>.</summary>
+    private static readonly HashSet<string> _bodyIdCases = new(StringComparer.Ordinal)
+    {
+        "POST /api/backoffice/staff/invites",
+        "POST /api/auth/invites/lookup",
+        "POST /api/auth/invites/accept",
+    };
+
+    private readonly string _hostA = $"sweep-a-{Guid.NewGuid():N}.demo.localhost";
+    private readonly string _hostB = $"sweep-b-{Guid.NewGuid():N}.demo.localhost";
+    private readonly string _password = SignInRows.NewPassword();
+    private readonly string _ownerA = SignInRows.NewEmail("owner-a");
+    private readonly string _ownerB = SignInRows.NewEmail("owner-b");
+    private readonly string _storeMemberB = SignInRows.NewEmail("store-b");
+    private Guid _tenantA;
+    private Guid _tenantB;
+    private Guid _ownerAId;
+    private Dictionary<string, string> _idsOfA = [];
+
+    public async ValueTask InitializeAsync()
+    {
+        await sql.ResetAsync();
+        _tenantA = await TenantRows.AddPlacedTenantAsync(sql, "sweep-a");
+        _tenantB = await TenantRows.AddPlacedTenantAsync(sql, "sweep-b");
+        await TenantRows.AddHostAsync(sql, _tenantA, _hostA);
+        await TenantRows.AddHostAsync(sql, _tenantB, _hostB);
+        foreach (var (tenant, slug) in new[] { (_tenantA, "main-a"), (_tenantA, "second-a"), (_tenantB, "main-b"), (_tenantB, "second-b") })
+        {
+            await TenantRows.AddStoreAsync(sql, tenant, slug);
+        }
+
+        _ownerAId = await SignInRows.AddAccountAsync(sql, _ownerA, _password);
+        await SignInRows.AddOwnerAsync(sql, _tenantA, _ownerAId);
+        await SignInRows.AddOwnerAsync(sql, _tenantB, await SignInRows.AddAccountAsync(sql, _ownerB, _password));
+        var storeMember = await SignInRows.AddMemberWithRoleAsync(
+            sql, _tenantB, await SignInRows.AddAccountAsync(sql, _storeMemberB, _password), null,
+            [.. PermissionCatalogue.All.Select(permission => permission.Key)]);
+        await InviteRows.LimitToFirstStoreAsync(sql, _tenantB, storeMember);
+
+        using var ownerA = SignInRows.Browser(sql.Api, _hostA);
+        var sessionA = await SignInRows.SignedInAsync(ownerA, _ownerA, _password);
+        _idsOfA = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["storeSlug"] = "main-a",
+            ["sessionId"] = sessionA.ToString(),
+            ["id"] = await AddPasskeyAsync(_ownerAId),
+        };
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    [Fact]
+    public void Every_tenant_host_endpoint_is_swept_or_says_why_it_has_no_tenant_ids()
+    {
+        var endpoints = TenantHostEndpoints();
+        var unswept = endpoints
+            .Where(endpoint => IdParameters(endpoint).Count == 0)
+            .Select(endpoint => endpoint.Key)
+            .Where(key => !_noTenantIds.ContainsKey(key) && !_bodyIdCases.Contains(key))
+            .ToList();
+        var unknownIds = endpoints
+            .SelectMany(endpoint => IdParameters(endpoint).Where(name => !_idsOfA.ContainsKey(name)).Select(name => $"{endpoint.Key}: {{{name}}}"))
+            .ToList();
+        var stale = _noTenantIds.Keys.Concat(_bodyIdCases).Except(endpoints.Select(endpoint => endpoint.Key)).ToList();
+
+        unswept.ShouldBeEmpty("New tenant-host endpoints: add a body-ID case, or list them in _noTenantIds with the reason.");
+        unknownIds.ShouldBeEmpty("Route IDs the sweep can't fill: add one of tenant A's IDs for each in InitializeAsync.");
+        stale.ShouldBeEmpty("Listed endpoints that no longer exist.");
+    }
+
+    [Fact]
+    public async Task Tenant_A_ids_in_the_route_are_404_for_tenant_B_owner_and_single_store_member()
+    {
+        var routeIdEndpoints = TenantHostEndpoints().Where(endpoint => IdParameters(endpoint).Count > 0).ToList();
+        routeIdEndpoints.ShouldNotBeEmpty();
+        var failures = new List<string>();
+
+        foreach (var email in new[] { _ownerB, _storeMemberB })
+        {
+            using var browser = SignInRows.Browser(sql.Api, _hostB);
+            await SignInRows.SignedInAsync(browser, email, _password);
+            foreach (var endpoint in routeIdEndpoints)
+            {
+                using var request = new HttpRequestMessage(new HttpMethod(endpoint.Method), FillRoute(endpoint));
+                if (endpoint.Method is "POST" or "PUT" or "PATCH")
+                {
+                    request.Content = JsonContent.Create(new { });
+                }
+
+                using var response = await browser.SendAsync(request, Ct);
+                if (response.StatusCode != HttpStatusCode.NotFound)
+                {
+                    failures.Add($"{email.Split('-')[0]} {endpoint.Key}: {(int)response.StatusCode}");
+                }
+            }
+        }
+
+        failures.ShouldBeEmpty();
+        (await PasskeyCountAsync(_ownerAId)).ShouldBe(1);
+        (await SignInRows.SessionRowsAsync(sql)).ShouldContain(row => row.Id.ToString() == _idsOfA["sessionId"] && row.RevokedAtUtc == null);
+    }
+
+    [Fact]
+    public async Task Ids_in_a_body_get_the_answer_a_made_up_id_gets()
+    {
+        var roleA = await InviteRows.RoleIdAsync(sql, _tenantA, SystemRoleKeys.Owner);
+        var storeA = await StoreIdAsync(_tenantA, "main-a");
+        var roleB = await InviteRows.AddRoleAsync(sql, _tenantB, Permissions.Orders.Read);
+        using var ownerA = SignInRows.Browser(sql.Api, _hostA);
+        await SignInRows.SignedInAsync(ownerA, _ownerA, _password);
+        var invitedByA = SignInRows.NewEmail("invited-a");
+        using var invited = await ownerA.PostAsJsonAsync(
+            "/api/backoffice/staff/invites", new { email = invitedByA, displayName = "Invited", roleId = roleA, allStores = true }, Ct);
+        invited.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var tokenA = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, invitedByA)).Body);
+        var invitesBefore = await InviteRows.QueuedEmailCountAsync(sql);
+
+        foreach (var email in new[] { _ownerB, _storeMemberB })
+        {
+            using var browser = SignInRows.Browser(sql.Api, _hostB);
+            await SignInRows.SignedInAsync(browser, email, _password);
+
+            await ShouldAnswerAlikeAsync(browser, "/api/backoffice/staff/invites",
+                new { email = SignInRows.NewEmail("x"), displayName = "X", roleId = roleA, allStores = true },
+                new { email = SignInRows.NewEmail("x"), displayName = "X", roleId = Guid.NewGuid(), allStores = true });
+            await ShouldAnswerAlikeAsync(browser, "/api/backoffice/staff/invites",
+                new { email = SignInRows.NewEmail("x"), displayName = "X", roleId = roleB, storeIds = new[] { storeA } },
+                new { email = SignInRows.NewEmail("x"), displayName = "X", roleId = roleB, storeIds = new[] { Guid.NewGuid() } });
+        }
+
+        using var anonymous = SignInRows.Browser(sql.Api, _hostB);
+        var madeUp = Base64Url.EncodeToString(Guid.NewGuid().ToByteArray());
+        await ShouldAnswerAlikeAsync(anonymous, "/api/auth/invites/lookup", new { token = tokenA }, new { token = madeUp });
+        await ShouldAnswerAlikeAsync(anonymous, "/api/auth/invites/accept",
+            new { token = tokenA, password = _password }, new { token = madeUp, password = _password });
+
+        (await InviteRows.QueuedEmailCountAsync(sql)).ShouldBe(invitesBefore);
+        (await InviteRows.AccountCountAsync(sql, invitedByA)).ShouldBe(0);
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static async Task ShouldAnswerAlikeAsync(HttpClient browser, string path, object withIdOfA, object withMadeUpId)
+    {
+        using var forA = await browser.PostAsJsonAsync(path, withIdOfA, Ct);
+        using var madeUp = await browser.PostAsJsonAsync(path, withMadeUpId, Ct);
+
+        forA.StatusCode.ShouldBe(madeUp.StatusCode, path);
+        forA.StatusCode.ShouldNotBe(HttpStatusCode.OK, path);
+        (await CodeAsync(forA)).ShouldBe(await CodeAsync(madeUp), path);
+    }
+
+    private static async Task<string?> CodeAsync(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        return body.Length == 0 ? null : JsonDocument.Parse(body).RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
+    }
+
+    private List<SweptEndpoint> TenantHostEndpoints() =>
+    [
+        .. sql.Api.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<MethodInfo>()?.DeclaringType?.Assembly != typeof(IsolationSweepTests).Assembly)
+            .Where(endpoint => endpoint.RoutePattern.RawText is { } route
+                && _tenantHostPrefixes.Any(prefix => route.StartsWith(prefix, StringComparison.Ordinal)))
+            .SelectMany(endpoint => (endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["GET"])
+                .Select(method => new SweptEndpoint(method, endpoint))),
+    ];
+
+    private static List<string> IdParameters(SweptEndpoint endpoint) =>
+        [.. endpoint.Endpoint.RoutePattern.Parameters.Select(parameter => parameter.Name).Where(name => !_notIds.ContainsKey(name))];
+
+    private string FillRoute(SweptEndpoint endpoint)
+    {
+        var path = endpoint.Endpoint.RoutePattern.RawText!;
+        foreach (var parameter in endpoint.Endpoint.RoutePattern.Parameters)
+        {
+            var value = _notIds.ContainsKey(parameter.Name) ? "owner" : Uri.EscapeDataString(_idsOfA[parameter.Name]);
+            path = System.Text.RegularExpressions.Regex.Replace(path, $"{{{parameter.Name}[^}}]*}}", value);
+        }
+
+        return path;
+    }
+
+    private async Task<string> AddPasskeyAsync(Guid userId)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, services => services
+            .AddLogging()
+            .AddIdentityCore<User>()
+            .AddEntityFrameworkStores<DemoDbContext>()
+            .AddUserStore<DemoUserStore>());
+        await using var scope = services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var credentialId = Guid.NewGuid().ToByteArray();
+        var added = await users.AddOrUpdatePasskeyAsync(
+            (await users.FindByIdAsync(userId.ToString()))!,
+            new UserPasskeyInfo(credentialId, [1, 2, 3], DateTimeOffset.UtcNow, 0, [], true, false, false, [1], [1]));
+        added.Succeeded.ShouldBeTrue();
+        return Base64Url.EncodeToString(credentialId);
+    }
+
+    private async Task<int> PasskeyCountAsync(Guid userId)
+    {
+        await using var connection = await sql.OpenAsync();
+        await using var command = new SqlCommand("SELECT COUNT(*) FROM [identity].UserPasskey WHERE UserId = @user", connection);
+        command.Parameters.AddWithValue("@user", userId);
+        return (int)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    private async Task<Guid> StoreIdAsync(Guid tenantId, string slug)
+    {
+        await using var connection = await sql.OpenAsync(DbLogin.Jobs);
+        await using var command = new SqlCommand("SELECT Id FROM app.Store WHERE TenantId = @tenant AND Slug = @slug", connection);
+        command.Parameters.AddWithValue("@tenant", tenantId);
+        command.Parameters.AddWithValue("@slug", slug);
+        return (Guid)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    private sealed record SweptEndpoint(string Method, RouteEndpoint Endpoint)
+    {
+        public string Key => $"{Method} {Endpoint.RoutePattern.RawText}";
+    }
+}
