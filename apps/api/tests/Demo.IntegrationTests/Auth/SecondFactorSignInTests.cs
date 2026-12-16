@@ -156,15 +156,17 @@ public sealed class SecondFactorSignInTests(SqlServerFixture sql) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task Wrong_codes_sent_at_once_all_count_toward_the_lockout()
+    public async Task Wrong_codes_sent_at_once_get_five_checks_before_the_lockout()
     {
         using var browser = await PasswordStepAsync(_hostA);
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, 5)
+        var responses = await Task.WhenAll(Enumerable.Range(0, 7)
             .Select(_ => SignInRows.SecondFactorAsync(browser, new { code = WrongCode() })));
 
         responses.ShouldAllBe(response => response.StatusCode == HttpStatusCode.Unauthorized);
-        (await SignInRows.LockoutAsync(sql, _userId)).LockoutEnd.ShouldNotBeNull();
+        var (lockoutEnd, failures) = await SignInRows.LockoutAsync(sql, _userId);
+        lockoutEnd.ShouldNotBeNull();
+        failures.ShouldBe(0);
         foreach (var response in responses)
         {
             response.Dispose();

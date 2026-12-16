@@ -52,14 +52,16 @@ public sealed class LockoutTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Five_wrong_passwords_sent_at_once_all_count_toward_the_lockout()
+    public async Task Wrong_passwords_sent_at_once_get_five_checks_before_the_lockout()
     {
-        var browsers = Enumerable.Range(0, 5).Select(_ => SignInRows.Browser(_api, _host)).ToList();
+        var browsers = Enumerable.Range(0, 7).Select(_ => SignInRows.Browser(_api, _host)).ToList();
 
         var responses = await Task.WhenAll(browsers.Select(browser => SignInRows.SignInAsync(browser, _email, "Wrong-password-1!")));
 
         responses.ShouldAllBe(response => response.StatusCode == HttpStatusCode.Unauthorized);
-        (await SignInRows.LockoutAsync(sql, _userId)).LockoutEnd.ShouldNotBeNull();
+        var (lockoutEnd, failures) = await SignInRows.LockoutAsync(sql, _userId);
+        lockoutEnd.ShouldNotBeNull();
+        failures.ShouldBe(0);
         foreach (var response in responses)
         {
             response.Dispose();
