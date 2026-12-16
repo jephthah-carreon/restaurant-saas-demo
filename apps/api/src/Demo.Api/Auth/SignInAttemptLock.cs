@@ -13,7 +13,10 @@ internal sealed class SignInAttemptLock
     /// <summary>The turn for a password attempt, by Identity's normalised email.</summary>
     public static string ForEmail(string normalizedEmail) => "email:" + normalizedEmail;
 
-    /// <summary>The turn for a second-factor attempt, by account.</summary>
+    /// <summary>
+    /// The turn for an account: the second step takes it, and the password step takes it inside its email turn once the
+    /// email has an account (always email, then account, so the two can't deadlock).
+    /// </summary>
     public static string ForUser(Guid userId) => "user:" + userId.ToString("N");
 
     /// <summary>Waits for the key's turn; disposing the result lets the next attempt in.</summary>

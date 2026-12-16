@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Json;
 using Demo.Api.Security;
+using Demo.Data;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Antiforgery;
@@ -69,6 +70,7 @@ internal static class AuthEndpoints
         UnknownAccountPassword unknownAccount,
         FailedAttempts failedAttempts,
         SignInAttemptLock attemptLock,
+        DemoDbContext db,
         MfaAccount mfa,
         IOptions<IdentityOptions> identityOptions,
         ITenantContext tenant,
@@ -78,6 +80,14 @@ internal static class AuthEndpoints
         var users = signIn.UserManager;
         using var turn = await attemptLock.AcquireAsync(SignInAttemptLock.ForEmail(users.NormalizeEmail(request.Email)), cancellationToken);
         var user = await users.FindByEmailAsync(request.Email);
+
+        // An account also takes its own turn, shared with the second step, and is read again: this request may have
+        // loaded it before its turn (the session cookie's stamp check).
+        using var accountTurn = user is null ? null : await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(user.Id), cancellationToken);
+        if (user is not null)
+        {
+            await db.Entry(user).ReloadAsync(cancellationToken);
+        }
 
         // These are refused without checking the password; checking a throwaway one and counting a failure for no account
         // keep their timing like a wrong password's.

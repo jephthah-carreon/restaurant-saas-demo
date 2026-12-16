@@ -81,6 +81,55 @@ public sealed class LockoutTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_password_attempt_reads_a_lockout_set_while_it_waited_even_with_an_older_session()
+    {
+        using var browser = SignInRows.Browser(_api, _host);
+        await SignInRows.SignedInAsync(browser, _email, _password);
+        using (await browser.GetAsync("/api/auth/csrf-token", TestContext.Current.CancellationToken))
+        {
+        }
+
+        _time.Advance(TimeSpan.FromMinutes(6));
+        var attemptLock = _api.Services.GetRequiredService<SignInAttemptLock>();
+        var key = SignInAttemptLock.ForEmail(_api.Services.GetRequiredService<ILookupNormalizer>().NormalizeEmail(_email));
+
+        Task<HttpResponseMessage> pending;
+        using (await attemptLock.AcquireAsync(key, TestContext.Current.CancellationToken))
+        {
+            pending = SignInRows.SignInAsync(browser, _email, _password);
+            await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+            await SignInRows.LockOutAsync(sql, _userId);
+        }
+
+        using var response = await pending;
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task A_password_attempt_waits_for_a_second_step_of_the_same_account()
+    {
+        using var browser = SignInRows.Browser(_api, _host);
+        using (await SignInRows.SignInAsync(browser, SignInRows.NewEmail("warm-up"), "Wrong-password-1!"))
+        {
+        }
+
+        var attemptLock = _api.Services.GetRequiredService<SignInAttemptLock>();
+        Task<HttpResponseMessage> pending;
+        using (await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(_userId), TestContext.Current.CancellationToken))
+        {
+            pending = SignInRows.SignInAsync(browser, _email, "Wrong-password-1!");
+            using var other = SignInRows.Browser(_api, _host);
+            using var otherEmail = await SignInRows.SignInAsync(other, SignInRows.NewEmail("other"), "Wrong-password-1!")
+                .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            otherEmail.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            pending.IsCompleted.ShouldBeFalse();
+        }
+
+        using var response = await pending;
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task Wrong_passwords_sent_at_once_get_five_checks_before_the_lockout()
     {
         var browsers = Enumerable.Range(0, 7).Select(_ => SignInRows.Browser(_api, _host)).ToList();
