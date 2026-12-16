@@ -29,6 +29,17 @@ internal static class TenantRows
         return tenant.Id;
     }
 
+    /// <summary>Makes the tenant one of the demo's own shared tenants, as the platform API login.</summary>
+    public static async Task MarkSeededAsync(SqlServerFixture sql, Guid tenantId)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var tenant = await db.Tenants.FindAsync([tenantId], TestContext.Current.CancellationToken);
+        tenant!.IsSeeded = true;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
     /// <summary>Saves a host name for a tenant as the platform API login.</summary>
     public static async Task AddHostAsync(SqlServerFixture sql, Guid tenantId, string host, bool isPrimary = true)
     {

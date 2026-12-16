@@ -61,7 +61,7 @@ internal static class AuthServiceCollectionExtensions
         services.AddOptions<IdentityPasskeyOptions>()
             .Configure<IOptions<AppOptions>>((options, app) => options.ServerDomain = app.Value.BaseDomain);
 
-        services.AddAuthorization();
+        services.AddMfaSetupPolicy();
         services.AddScoped<SessionStore>();
         services.AddScoped<SessionCookieEvents>();
         services.AddScoped<UnknownAccountPassword>();

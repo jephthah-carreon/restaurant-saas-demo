@@ -1134,7 +1134,8 @@
       "SignInResponse": {
         "required": [
           "sessionId",
-          "expiresAt"
+          "expiresAt",
+          "mfaSetupRequired"
         ],
         "type": "object",
         "properties": {
@@ -1146,6 +1147,10 @@
           "expiresAt": {
             "description": "When the session ends however active it stays; it also ends after 12 hours without use.",
             "format": "date-time"
+          },
+          "mfaSetupRequired": {
+            "type": "boolean",
+            "description": "The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint\r\nanswers 403 `auth.mfa_setup_required`."
           }
         },
         "additionalProperties": false,

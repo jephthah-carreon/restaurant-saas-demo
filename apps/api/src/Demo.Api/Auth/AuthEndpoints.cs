@@ -102,8 +102,11 @@ internal static class AuthEndpoints
             return TypedResults.Accepted((string?)null, new SecondFactorRequiredResponse(await mfa.MethodsAsync(user)));
         }
 
+        // Without MFA, a restaurant that requires it gets a session that can only set MFA up, until a method is added.
         await users.ResetAccessFailedCountAsync(user);
-        return TypedResults.Ok(await StartSessionAsync(signIn, sessions, user, membershipId, tenant, context, cancellationToken));
+        var mfaSetupRequired = await mfa.RequiredByTenantAsync(cancellationToken);
+        return TypedResults.Ok(await StartSessionAsync(
+            signIn, sessions, user, membershipId, tenant, context, cancellationToken, mfaSetupRequired));
     }
 
     private static async Task<Results<Ok<SignInResponse>, ProblemHttpResult>> SecondFactorAsync(
@@ -252,7 +255,8 @@ internal static class AuthEndpoints
         Guid membershipId,
         ITenantContext tenant,
         HttpContext context,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool mfaSetupRequired = false)
     {
         if (CurrentSession(context.User, signIn) is { } previous)
         {
@@ -261,9 +265,9 @@ internal static class AuthEndpoints
 
         var session = await sessions.StartAsync(
             membershipId, DeviceLabel.FromUserAgent(context.Request.Headers.UserAgent), cancellationToken);
-        await IssueCookieAsync(signIn, user, tenant.TenantId!.Value, session.Id);
+        await IssueCookieAsync(signIn, user, tenant.TenantId!.Value, session.Id, mfaSetupRequired);
         CsrfDefences.ClearToken(context);
-        return new SignInResponse(session.Id, ToOffset(session.ExpiresAtUtc));
+        return new SignInResponse(session.Id, ToOffset(session.ExpiresAtUtc), mfaSetupRequired);
     }
 
     private static ClaimsPrincipal PendingSecondFactor(Guid userId, Guid tenantId, string stamp, IdentityOptions options)
@@ -275,11 +279,13 @@ internal static class AuthEndpoints
         return new ClaimsPrincipal(identity);
     }
 
-    internal static Task IssueCookieAsync(SignInManager<User> signIn, User user, Guid tenantId, Guid sessionId) =>
+    internal static Task IssueCookieAsync(
+        SignInManager<User> signIn, User user, Guid tenantId, Guid sessionId, bool mfaSetupRequired = false) =>
         signIn.SignInWithClaimsAsync(user, new AuthenticationProperties { IsPersistent = true },
         [
             new Claim(TenantClaimTypes.TenantId, tenantId.ToString()),
             new Claim(TenantClaimTypes.SessionId, sessionId.ToString()),
+            .. mfaSetupRequired ? [new Claim(TenantClaimTypes.MfaSetup, MfaSetupPolicy.RequiredValue)] : Array.Empty<Claim>(),
         ]);
 
     private static ProblemHttpResult SignInFailed() => TypedResults.Problem(
@@ -353,7 +359,11 @@ public sealed record SecondFactorRequiredResponse(IReadOnlyList<MfaMethod> Metho
 /// <summary>The session a sign-in started.</summary>
 /// <param name="SessionId">The session's id, as "Your sessions" lists it.</param>
 /// <param name="ExpiresAt">When the session ends however active it stays; it also ends after 12 hours without use.</param>
-public sealed record SignInResponse(Guid SessionId, DateTimeOffset ExpiresAt);
+/// <param name="MfaSetupRequired">
+/// The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint
+/// answers 403 <c>auth.mfa_setup_required</c>.
+/// </param>
+public sealed record SignInResponse(Guid SessionId, DateTimeOffset ExpiresAt, bool MfaSetupRequired);
 
 /// <summary>Your live sessions in this restaurant, most recently active first.</summary>
 /// <param name="Sessions">The sessions.</param>

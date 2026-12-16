@@ -1,6 +1,126 @@
 // Generated from apps/api/openapi by openapi-typescript. Run `pnpm api-client:generate`; don't edit.
 
 export interface paths {
+    "/api/backoffice/settings/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * This restaurant's security settings
+         * @description Whether staff must use MFA, and whether you can change it; when you can't, the reason to show.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SecuritySettingsResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change this restaurant's security settings
+         * @description Owner only. Requiring MFA applies to each member at their next sign-in: members without MFA must set it up before doing anything else. Read-only in a shared demo restaurant.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SecuritySettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SecuritySettingsResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -1108,6 +1228,20 @@ export interface components {
             /** @description The ways this account can give it. `passkey` means signing in with a passkey instead. */
             methods: components["schemas"]["MfaMethod"][];
         };
+        /** @description New security settings for this restaurant. */
+        SecuritySettingsRequest: {
+            /** @description Whether every member must use MFA. */
+            requireStaffMfa: boolean;
+        };
+        /** @description This restaurant's security settings. */
+        SecuritySettingsResponse: {
+            /** @description Whether every member must use MFA; members without it set it up at their next sign-in. */
+            requireStaffMfa: boolean;
+            /** @description Whether you can change the settings. */
+            canChange: boolean;
+            /** @description Why you can't, to show next to the settings; null when you can. */
+            readOnlyReason: null | string;
+        };
         /** @description Your live sessions in this restaurant, most recently active first. */
         SessionListResponse: {
             /** @description The sessions. */
@@ -1157,6 +1291,11 @@ export interface components {
              * @description When the session ends however active it stays; it also ends after 12 hours without use.
              */
             expiresAt: unknown;
+            /**
+             * @description The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint
+             *     answers 403 `auth.mfa_setup_required`.
+             */
+            mfaSetupRequired: boolean;
         };
     };
     responses: never;

@@ -1157,6 +1157,11 @@ export interface components {
              * @description When the session ends however active it stays; it also ends after 12 hours without use.
              */
             expiresAt: unknown;
+            /**
+             * @description The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint
+             *     answers 403 `auth.mfa_setup_required`.
+             */
+            mfaSetupRequired: boolean;
         };
     };
     responses: never;

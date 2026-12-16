@@ -25,7 +25,7 @@ internal static class MfaEndpoints
     {
         var mfa = auth.MapGroup("/mfa")
             .WithTags("Your MFA")
-            .RequireAuthorization()
+            .RequireAuthorization(MfaSetupPolicy.SetupAllowed)
             .NeverCached()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 

@@ -56,6 +56,18 @@ internal static class SignInRows
             return membership.Id;
         });
 
+    /// <summary>Gives the account a membership in the tenant with the Owner system role.</summary>
+    public static Task<Guid> AddOwnerAsync(SqlServerFixture sql, Guid tenantId, Guid userId) =>
+        InTenantAsync(sql, tenantId, async db =>
+        {
+            var role = new Role { Name = "Owner", IsSystem = true, SystemKey = SystemRoleKeys.Owner };
+            db.Roles.Add(role);
+            var membership = new Membership { RoleId = role.Id, DisplayName = "Owner", UserId = userId };
+            db.Memberships.Add(membership);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            return membership.Id;
+        });
+
     public static Task ArchiveMemberAsync(SqlServerFixture sql, Guid tenantId, Guid membershipId) =>
         InTenantAsync(sql, tenantId, db => db.Memberships
             .Where(membership => membership.Id == membershipId)
