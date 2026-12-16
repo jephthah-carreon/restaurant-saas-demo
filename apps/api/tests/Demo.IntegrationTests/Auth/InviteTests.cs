@@ -73,6 +73,22 @@ public sealed class InviteTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_address_with_characters_beyond_letters_and_digits_can_be_invited_and_join()
+    {
+        var email = $"o'brien+{Guid.NewGuid():N}@bean.test";
+        using var owner = await SignedInAsync(_owner);
+        (await InviteAsync(owner, email, _cookRole)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, email)).Body);
+
+        using var browser = SignInRows.Browser(_api, _host);
+        var newPassword = SignInRows.NewPassword();
+        using var accepted = await PostAsync(browser, "/api/auth/invites/accept", new { token, password = newPassword });
+
+        accepted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await SignInRows.SignedInAsync(browser, email, newPassword);
+    }
+
+    [Fact]
     public async Task An_existing_account_joins_with_its_own_password_and_a_wrong_one_is_refused()
     {
         var email = NewAddress("chef");
