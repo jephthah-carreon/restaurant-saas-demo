@@ -56,3 +56,22 @@ test('a hint describes the control too', () => {
     'Six digits from your app. Too short.',
   );
 });
+
+test('a select is labelled, marked invalid and described like a control', () => {
+  render(
+    <Field.Root error="Choose a market.">
+      <Field.Label>Market</Field.Label>
+      <Field.Select defaultValue="US">
+        <option value="US">US</option>
+        <option value="AU">AU</option>
+      </Field.Select>
+      <Field.Hint>Sets how tax is shown.</Field.Hint>
+      <Field.Error />
+    </Field.Root>,
+  );
+
+  const select = screen.getByRole('combobox', { name: 'Market' });
+  expect(select).toHaveValue('US');
+  expect(select).toHaveAttribute('aria-invalid', 'true');
+  expect(select).toHaveAccessibleDescription('Sets how tax is shown. Choose a market.');
+});
