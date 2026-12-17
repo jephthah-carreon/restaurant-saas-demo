@@ -36,7 +36,7 @@ public static class EmailSenders
     /// <summary>The name of the in-app outbox sender, which demo mail always uses.</summary>
     public const string InApp = "in-app";
 
-    /// <summary>Seeded and demo addresses are on this domain (D7.4 (6)); mail to them never leaves the app.</summary>
+    /// <summary>Seeded and demo addresses are on this domain or its subdomains (D7.4 (6)); mail to them never leaves the app.</summary>
     public const string DemoDomain = "example.test";
 
     /// <summary>The recipient as one plain address (no display name, no list), or <see langword="null"/> when it isn't one.</summary>
@@ -49,6 +49,10 @@ public static class EmailSenders
         ArgumentNullException.ThrowIfNull(message);
         return message.Demo
             || !MailAddress.TryCreate(message.To, out var address)
-            || address.Host.TrimEnd('.').Equals(DemoDomain, StringComparison.OrdinalIgnoreCase);
+            || IsDemoHost(address.Host.TrimEnd('.'));
     }
+
+    private static bool IsDemoHost(string host) =>
+        host.Equals(DemoDomain, StringComparison.OrdinalIgnoreCase)
+        || host.EndsWith("." + DemoDomain, StringComparison.OrdinalIgnoreCase);
 }
