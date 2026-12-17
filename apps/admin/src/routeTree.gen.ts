@@ -9,13 +9,30 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as StaffRouteImport } from './routes/_staff'
+import { Route as MfaSetupRouteImport } from './routes/mfa-setup'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as StaffIndexRouteImport } from './routes/_staff/index'
 import { Route as DemoStartRouteImport } from './routes/demo/start'
 
-const IndexRoute = IndexRouteImport.update({
+const StaffRoute = StaffRouteImport.update({
+  id: '/_staff',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MfaSetupRoute = MfaSetupRouteImport.update({
+  id: '/mfa-setup',
+  path: '/mfa-setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffIndexRoute = StaffIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => StaffRoute,
 } as any)
 const DemoStartRoute = DemoStartRouteImport.update({
   id: '/demo/start',
@@ -24,39 +41,75 @@ const DemoStartRoute = DemoStartRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof StaffIndexRoute
+  '/mfa-setup': typeof MfaSetupRoute
+  '/sign-in': typeof SignInRoute
   '/demo/start': typeof DemoStartRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/mfa-setup': typeof MfaSetupRoute
+  '/sign-in': typeof SignInRoute
   '/demo/start': typeof DemoStartRoute
+  '/': typeof StaffIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_staff': typeof StaffRouteWithChildren
+  '/mfa-setup': typeof MfaSetupRoute
+  '/sign-in': typeof SignInRoute
   '/demo/start': typeof DemoStartRoute
+  '/_staff/': typeof StaffIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/demo/start'
+  fullPaths: '/' | '/mfa-setup' | '/sign-in' | '/demo/start'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/demo/start'
-  id: '__root__' | '/' | '/demo/start'
+  to: '/mfa-setup' | '/sign-in' | '/demo/start' | '/'
+  id:
+    | '__root__'
+    | '/_staff'
+    | '/mfa-setup'
+    | '/sign-in'
+    | '/demo/start'
+    | '/_staff/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  StaffRoute: typeof StaffRouteWithChildren
+  MfaSetupRoute: typeof MfaSetupRoute
+  SignInRoute: typeof SignInRoute
   DemoStartRoute: typeof DemoStartRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_staff': {
+      id: '/_staff'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof StaffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mfa-setup': {
+      id: '/mfa-setup'
+      path: '/mfa-setup'
+      fullPath: '/mfa-setup'
+      preLoaderRoute: typeof MfaSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_staff/': {
+      id: '/_staff/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof StaffIndexRouteImport
+      parentRoute: typeof StaffRoute
     }
     '/demo/start': {
       id: '/demo/start'
@@ -68,8 +121,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface StaffRouteChildren {
+  StaffIndexRoute: typeof StaffIndexRoute
+}
+
+const StaffRouteChildren: StaffRouteChildren = {
+  StaffIndexRoute: StaffIndexRoute,
+}
+
+const StaffRouteWithChildren = StaffRoute._addFileChildren(StaffRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  StaffRoute: StaffRouteWithChildren,
+  MfaSetupRoute: MfaSetupRoute,
+  SignInRoute: SignInRoute,
   DemoStartRoute: DemoStartRoute,
 }
 export const routeTree = rootRouteImport
