@@ -67,7 +67,7 @@ public sealed class HostResolutionTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_suspended_tenants_host_still_resolves()
+    public async Task A_suspended_tenants_host_gets_404()
     {
         await using (var connection = await sql.OpenAsync())
         await using (var command = new SqlCommand("UPDATE platform.Tenant SET Status = 'Suspended' WHERE Id = @id", connection))
@@ -76,7 +76,9 @@ public sealed class HostResolutionTests(SqlServerFixture sql) : IAsyncLifetime
             (await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken)).ShouldBe(1);
         }
 
-        (await ScopeAsync(_hostA)).TenantId.ShouldBe(_tenantA);
+        var response = await SendAsync("/api/backoffice/test/scope", _hostA);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Theory]

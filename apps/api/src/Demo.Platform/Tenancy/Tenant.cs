@@ -17,7 +17,13 @@ public sealed class Tenant : IHasStandardColumns
     /// <summary>The ISO 4217 code every amount for this tenant is in.</summary>
     public required string Currency { get; set; }
 
+    /// <summary>The IANA time zone the tenant's account-level dates are shown in, such as <c>America/New_York</c>.</summary>
+    public required string TimeZone { get; set; }
+
     public TenantStatus Status { get; set; } = TenantStatus.Active;
+
+    /// <summary>When the tenant was deleted; its row stays for the record and its slug stays taken.</summary>
+    public DateTime? DeletedAtUtc { get; set; }
 
     /// <summary>One of the demo's own tenants, which visitors can't suspend, delete or move to another market.</summary>
     public bool IsSeeded { get; set; }

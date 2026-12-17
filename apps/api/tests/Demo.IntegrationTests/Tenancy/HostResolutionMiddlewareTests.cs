@@ -83,5 +83,7 @@ public sealed class HostResolutionMiddlewareTests
         }
 
         public ValueTask ForgetTenantAsync(Guid tenantId, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask ForgetHostAsync(string host, CancellationToken cancellationToken) => ValueTask.CompletedTask;
     }
 }

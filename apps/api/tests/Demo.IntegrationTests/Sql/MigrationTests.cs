@@ -35,6 +35,8 @@ public sealed class MigrationTests(SqlServerFixture sql)
             "UpdatedAtUtc datetime2 NOT NULL",
             "UpdatedBy uniqueidentifier NULL",
             "RowVersion timestamp NOT NULL",
+            "DeletedAtUtc datetime2 NULL",
+            "TimeZone varchar(64) NOT NULL",
         ]);
     }
 

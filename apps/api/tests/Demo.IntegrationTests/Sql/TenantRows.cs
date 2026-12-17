@@ -14,6 +14,7 @@ internal static class TenantRows
         Name = $"Tenant {slug}",
         Market = Market.US,
         Currency = "USD",
+        TimeZone = "America/New_York",
     };
 
     /// <summary>Saves a tenant and its placement in the main database as the platform API login, which owns those tables.</summary>
@@ -30,13 +31,24 @@ internal static class TenantRows
     }
 
     /// <summary>Makes the tenant one of the demo's own shared tenants, as the platform API login.</summary>
-    public static async Task MarkSeededAsync(SqlServerFixture sql, Guid tenantId)
+    public static async Task MarkSeededAsync(SqlServerFixture sql, Guid tenantId, bool seeded = true)
     {
         await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
         var tenant = await db.Tenants.FindAsync([tenantId], TestContext.Current.CancellationToken);
-        tenant!.IsSeeded = true;
+        tenant!.IsSeeded = seeded;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Sets the tenant's status as the platform API login.</summary>
+    public static async Task SetStatusAsync(SqlServerFixture sql, Guid tenantId, TenantStatus status)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var tenant = await db.Tenants.FindAsync([tenantId], TestContext.Current.CancellationToken);
+        tenant!.Status = status;
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

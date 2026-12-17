@@ -33,8 +33,8 @@ public sealed class RespawnTests(SqlServerFixture sql) : IAsyncLifetime
         await using (var insert = connection.CreateCommand())
         {
             insert.CommandText = """
-                INSERT INTO platform.Tenant (Id, Slug, Name, Market, Currency, Status, IsSeeded, CreatedAtUtc, UpdatedAtUtc)
-                VALUES (@id, @slug, N'Respawn probe', 'US', 'USD', 'Active', 0, SYSUTCDATETIME(), SYSUTCDATETIME())
+                INSERT INTO platform.Tenant (Id, Slug, Name, Market, Currency, TimeZone, Status, IsSeeded, CreatedAtUtc, UpdatedAtUtc)
+                VALUES (@id, @slug, N'Respawn probe', 'US', 'USD', 'UTC', 'Active', 0, SYSUTCDATETIME(), SYSUTCDATETIME())
                 """;
             insert.Parameters.AddWithValue("@id", SequentialIds.New());
             insert.Parameters.AddWithValue("@slug", slug);

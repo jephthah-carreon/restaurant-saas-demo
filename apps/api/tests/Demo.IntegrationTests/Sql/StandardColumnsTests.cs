@@ -84,7 +84,7 @@ public sealed class StandardColumnsTests(SqlServerFixture sql) : IAsyncLifetime
         await using (var scope = services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
-            var detached = new Tenant { Id = tenantId, Slug = before.Slug, Name = "Renamed", Market = before.Market, Currency = before.Currency };
+            var detached = new Tenant { Id = tenantId, Slug = before.Slug, Name = "Renamed", Market = before.Market, Currency = before.Currency, TimeZone = before.TimeZone };
             db.Tenants.Update(detached);
             db.Entry(detached).Property(row => row.RowVersion).OriginalValue = before.RowVersion;
             await SaveAsync(db, saveAsync);
