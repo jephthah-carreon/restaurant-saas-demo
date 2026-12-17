@@ -15,9 +15,11 @@ test('a demo admin lands on the tenant list and can sign out', async ({ page }) 
 
   await page.getByRole('button', { name: 'Sign out' }).click();
 
-  await page.waitForURL(`${adminUrl}/sign-in`);
-  await page.goto(adminUrl);
-  await page.waitForURL(/\/sign-in\?next=/);
+  await page.waitForURL(`${adminUrl}/sign-in?next=%2F`);
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sign in to the admin app' }),
+  ).toBeVisible();
 });
 
 test('a signed-out visitor is sent to sign-in and keeps where they were going', async ({

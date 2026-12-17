@@ -1,7 +1,7 @@
 import { Button } from '@demo/ui/button';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { Link, Outlet, createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
-import { useEffect } from 'react';
+import { Link, Outlet, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import { platform, SessionEndedError } from '../shared/api';
 import { platformSessionKey, platformSessionQuery, requireStaff } from '../shared/session';
 import { StepUpProvider } from '../shared/step-up';
@@ -17,23 +17,46 @@ function StaffLayout() {
   const { data: session } = useSuspenseQuery(platformSessionQuery());
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const location = useLocation();
+  const router = useRouter();
+  const [signOutFailed, setSignOutFailed] = useState(false);
+
+  useEffect(() => {
+    if (session === null) {
+      void navigate({ to: '/sign-in', search: { next: router.state.location.href } });
+    }
+  }, [session, navigate, router]);
 
   useEffect(
     () =>
       queryClient.getQueryCache().subscribe((event) => {
-        if (event.type === 'updated' && event.query.state.error instanceof SessionEndedError) {
+        if (
+          event.type === 'updated' &&
+          event.query.state.error instanceof SessionEndedError &&
+          queryClient.getQueryData(platformSessionKey) !== null
+        ) {
           queryClient.setQueryData(platformSessionKey, null);
-          void navigate({ to: '/sign-in', search: { next: location.href } });
         }
       }),
-    [queryClient, navigate, location.href],
+    [queryClient],
   );
 
   async function signOut() {
-    await platform.POST('/api/platform/auth/sign-out');
-    queryClient.clear();
-    await navigate({ to: '/sign-in' });
+    setSignOutFailed(false);
+    try {
+      const { response } = await platform.POST('/api/platform/auth/sign-out');
+      if (!response.ok && response.status !== 401) {
+        setSignOutFailed(true);
+        return;
+      }
+    } catch {
+      setSignOutFailed(true);
+      return;
+    }
+
+    queryClient.removeQueries({
+      predicate: (query) => query.queryKey.join('/') !== platformSessionKey.join('/'),
+    });
+    queryClient.setQueryData(platformSessionKey, null);
   }
 
   return (
@@ -63,6 +86,11 @@ function StaffLayout() {
           <Button variant="secondary" onClick={() => void signOut()} className="self-start">
             Sign out
           </Button>
+          {signOutFailed ? (
+            <p role="alert" className="text-red-300">
+              Couldn't sign out. Try again.
+            </p>
+          ) : null}
         </div>
       </nav>
       <main className="min-w-0 flex-[999_1_560px] p-6 md:p-10">

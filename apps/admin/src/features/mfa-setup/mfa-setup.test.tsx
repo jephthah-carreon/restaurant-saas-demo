@@ -29,7 +29,7 @@ test('setup shows the key, refuses a wrong code, then shows the recovery codes o
   const { router } = open('/mfa-setup');
 
   await user.click(await screen.findByRole('button', { name: 'Start setup' }, wait));
-  expect(await screen.findByLabelText('Setup key')).toHaveTextContent('abcd efgh ijkl');
+  expect(await screen.findByRole('definition')).toHaveTextContent('abcd efgh ijkl');
   expect(screen.getByRole('link', { name: 'open it in the app' })).toHaveAttribute(
     'href',
     'otpauth://totp/Demo:staff?secret=ABCDEFGHIJKL',
@@ -37,7 +37,7 @@ test('setup shows the key, refuses a wrong code, then shows the recovery codes o
 
   await user.type(screen.getByLabelText('Code from the app'), '000000');
   await user.click(screen.getByRole('button', { name: 'Turn on MFA' }));
-  expect(await screen.findByText("The code doesn't match.")).toBeVisible();
+  expect(await screen.findByRole('alert')).toHaveTextContent("The code doesn't match.");
 
   await user.clear(screen.getByLabelText('Code from the app'));
   await user.type(screen.getByLabelText('Code from the app'), '123456');
@@ -65,4 +65,41 @@ test('a session that already has MFA skips setup', async () => {
   const { router } = open('/mfa-setup');
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/'), wait);
+});
+
+test('start setup is disabled while it runs, so a double click asks for one key', async () => {
+  const user = userEvent.setup();
+  let release = () => {};
+  const sent = serve({
+    'GET /api/platform/auth/session': Response.json(setupSession),
+    'POST /api/platform/auth/mfa/authenticator/setup': () =>
+      new Promise<Response>((resolve) => {
+        release = () =>
+          resolve(Response.json({ sharedKey: 'abcd', authenticatorUri: 'otpauth://totp/x' }));
+      }),
+  });
+  open('/mfa-setup');
+
+  const start = await screen.findByRole('button', { name: 'Start setup' }, wait);
+  await user.dblClick(start);
+  expect(screen.getByRole('button', { name: 'Starting…' })).toBeDisabled();
+  release();
+
+  expect(await screen.findByRole('definition')).toHaveTextContent('abcd');
+  expect(sent.filter((request) => request.method === 'POST')).toHaveLength(1);
+});
+
+test('a lost connection while starting says so', async () => {
+  const user = userEvent.setup();
+  serve({
+    'GET /api/platform/auth/session': Response.json(setupSession),
+    'POST /api/platform/auth/mfa/authenticator/setup': () => {
+      throw new TypeError('Failed to fetch');
+    },
+  });
+  open('/mfa-setup');
+
+  await user.click(await screen.findByRole('button', { name: 'Start setup' }, wait));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't reach the server.");
 });

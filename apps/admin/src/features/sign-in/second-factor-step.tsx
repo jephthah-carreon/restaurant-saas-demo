@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from '../../shared/api';
-import { problemMessage } from '../../shared/problem-message';
+import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 
 const schema = z.object({ value: z.string().trim().min(1, 'Enter the code.') });
 
@@ -33,7 +33,13 @@ export function SecondFactorStep({ onDone }: { onDone: () => void }) {
   });
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+    <form
+      noValidate
+      onSubmit={(event) =>
+        void submit(event).catch(() => form.setError('root', { message: unreachableMessage }))
+      }
+      className="flex flex-col gap-4"
+    >
       {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
       <Field.Root error={errors.value?.message}>
         <Field.Label>{recovery ? 'Recovery code' : 'Code from your authenticator app'}</Field.Label>

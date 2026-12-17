@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from '../../shared/api';
-import { problemMessage } from '../../shared/problem-message';
+import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 import { platformSessionKey } from '../../shared/session';
 
 interface Secret {
@@ -18,24 +18,32 @@ interface Secret {
 
 const schema = z.object({ code: z.string().trim().min(1, 'Enter the code.') });
 
-/** Platform staff must turn on MFA before anything else: get a secret, confirm a code, keep the recovery codes. */
 export function MfaSetup() {
   const [secret, setSecret] = useState<Secret>();
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>();
   const [startError, setStartError] = useState<string>();
+  const [starting, setStarting] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { code: '' } });
   const { errors, isSubmitting } = form.formState;
 
   async function start() {
-    const { data, error, response } = await platform.POST(
-      '/api/platform/auth/mfa/authenticator/setup',
-    );
-    if (data) {
-      setSecret(data);
-    } else {
-      setStartError(problemMessage(response, error, "Couldn't start the setup. Try again."));
+    setStarting(true);
+    setStartError(undefined);
+    try {
+      const { data, error, response } = await platform.POST(
+        '/api/platform/auth/mfa/authenticator/setup',
+      );
+      if (data) {
+        setSecret(data);
+      } else {
+        setStartError(problemMessage(response, error, "Couldn't start the setup. Try again."));
+      }
+    } catch {
+      setStartError(unreachableMessage);
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -49,7 +57,7 @@ export function MfaSetup() {
     if (data) {
       setRecoveryCodes(data.recoveryCodes);
     } else {
-      form.setError('code', {
+      form.setError('root', {
         message: problemMessage(response, error, "That code wasn't accepted."),
       });
     }
@@ -87,13 +95,21 @@ export function MfaSetup() {
           Platform staff need a second sign-in step. You'll need an authenticator app on your phone.
         </p>
         {startError ? <Banner.Danger>{startError}</Banner.Danger> : null}
-        <Button onClick={() => void start()}>Start setup</Button>
+        <Button onClick={() => void start()} disabled={starting}>
+          {starting ? 'Starting…' : 'Start setup'}
+        </Button>
       </div>
     );
   }
 
   return (
-    <form noValidate onSubmit={(event) => void confirm(event)} className="flex flex-col gap-4">
+    <form
+      noValidate
+      onSubmit={(event) =>
+        void confirm(event).catch(() => form.setError('root', { message: unreachableMessage }))
+      }
+      className="flex flex-col gap-4"
+    >
       <p>
         Add this key to your authenticator app, or{' '}
         <a href={secret.authenticatorUri} className="underline">
@@ -101,9 +117,11 @@ export function MfaSetup() {
         </a>
         .
       </p>
-      <p aria-label="Setup key" className="bg-muted rounded-md p-3 font-mono text-sm break-all">
-        {secret.sharedKey}
-      </p>
+      <dl className="flex flex-col gap-1">
+        <dt className="text-sm font-medium">Setup key</dt>
+        <dd className="bg-muted rounded-md p-3 font-mono text-sm break-all">{secret.sharedKey}</dd>
+      </dl>
+      {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
       <Field.Root error={errors.code?.message}>
         <Field.Label>Code from the app</Field.Label>
         <Field.Control

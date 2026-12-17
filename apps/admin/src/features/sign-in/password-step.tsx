@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from '../../shared/api';
-import { problemMessage } from '../../shared/problem-message';
+import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 
 const schema = z.object({
   email: z.string().trim().min(1, 'Enter your email address.'),
@@ -40,7 +40,13 @@ export function PasswordStep({ onDone }: { onDone: (outcome: PasswordOutcome) =>
   });
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+    <form
+      noValidate
+      onSubmit={(event) =>
+        void submit(event).catch(() => form.setError('root', { message: unreachableMessage }))
+      }
+      className="flex flex-col gap-4"
+    >
       {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
       <Field.Root error={errors.email?.message}>
         <Field.Label>Email</Field.Label>

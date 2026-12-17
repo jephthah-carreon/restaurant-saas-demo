@@ -21,7 +21,6 @@ export function fieldErrors(body: unknown): Record<string, string> {
   return result;
 }
 
-/** Whether a response body is a problem with this code. */
 export function isProblem(body: unknown, code: ErrorCode): boolean {
   return typeof body === 'object' && body !== null && 'code' in body && body.code === code;
 }

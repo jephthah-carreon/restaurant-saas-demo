@@ -67,17 +67,55 @@ test('a failed load says so', async () => {
   );
 });
 
-test('a session that ends while the page is open sends the user to sign in', async () => {
+test('a session that ends after the list loaded sends the user to sign in and back', async () => {
   serve({
     'GET /api/platform/auth/session': [
       Response.json(fullSession),
       new Response(null, { status: 401 }),
     ],
-    'GET /api/platform/tenants': new Response(null, { status: 401 }),
+    'GET /api/platform/tenants': [
+      Response.json({ tenants: [harbor] }),
+      new Response(null, { status: 401 }),
+    ],
+  });
+  const { router, queryClient } = open('/?page=2');
+  expect(await screen.findByRole('cell', { name: 'harbor-grill' }, wait)).toBeVisible();
+
+  await queryClient.refetchQueries({ queryKey: ['platform', 'tenants'] });
+
+  await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'), wait);
+  expect(router.state.location.search).toEqual({ next: '/?page=2' });
+});
+
+test('a session check that comes back signed out sends the user to sign in', async () => {
+  serve({
+    'GET /api/platform/auth/session': [
+      Response.json(fullSession),
+      new Response(null, { status: 401 }),
+    ],
+    'GET /api/platform/tenants': Response.json({ tenants: [] }),
+  });
+  const { router, queryClient } = open('/');
+  await screen.findByRole('button', { name: 'Sign out' }, wait);
+
+  await queryClient.refetchQueries({ queryKey: ['platform', 'session'] });
+
+  await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'), wait);
+});
+
+test('a failed sign-out says so and stays', async () => {
+  const user = userEvent.setup();
+  serve({
+    'GET /api/platform/auth/session': Response.json(fullSession),
+    'GET /api/platform/tenants': Response.json({ tenants: [] }),
+    'POST /api/platform/auth/sign-out': new Response(null, { status: 500 }),
   });
   const { router } = open('/');
 
-  await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'), wait);
+  await user.click(await screen.findByRole('button', { name: 'Sign out' }, wait));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't sign out.");
+  expect(router.state.location.pathname).toBe('/');
 });
 
 test('sign out ends the session and goes to sign-in', async () => {
@@ -96,6 +134,7 @@ test('sign out ends the session and goes to sign-in', async () => {
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'), wait);
   expect(sent.some((request) => request.path === '/api/platform/auth/sign-out')).toBe(true);
+  expect(router.state.location.search).toEqual({ next: '/' });
 });
 
 test('a next that leaves the host is ignored after sign-in', async () => {

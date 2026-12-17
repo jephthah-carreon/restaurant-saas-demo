@@ -16,5 +16,4 @@ export function createPlatformClient(options: ClientOptions = {}) {
   });
 }
 
-/** The platform API's request and response shapes, by schema name. */
 export type PlatformSchemas = components['schemas'];

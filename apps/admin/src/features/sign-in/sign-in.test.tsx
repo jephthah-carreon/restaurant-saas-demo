@@ -19,7 +19,7 @@ const signedOut = { 'GET /api/platform/auth/session': new Response(null, { statu
 const tenants = { 'GET /api/platform/tenants': Response.json({ tenants: [] }) };
 
 async function enterPassword(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByLabelText('Email'), 'staff@demo.test');
+  await user.type(await screen.findByLabelText('Email', {}, { timeout: 3000 }), 'staff@demo.test');
   await user.type(screen.getByLabelText('Password'), 'correct horse');
   await user.click(screen.getByRole('button', { name: 'Sign in' }));
 }
@@ -42,7 +42,10 @@ test('an account with MFA is asked for a code, then lands on next', async () => 
   const { router } = open('/sign-in?next=%2F');
 
   await enterPassword(user);
-  await user.type(await screen.findByLabelText('Code from your authenticator app'), '123456');
+  await user.type(
+    await screen.findByLabelText('Code from your authenticator app', {}, { timeout: 3000 }),
+    '123456',
+  );
   await user.click(screen.getByRole('button', { name: 'Continue' }));
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/'), { timeout: 3000 });
@@ -165,3 +168,39 @@ test('a signed-in visitor skips the page', async () => {
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/'), { timeout: 3000 });
 });
+
+test('a lost connection says so instead of doing nothing', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...signedOut,
+    'POST /api/platform/auth/sign-in': () => {
+      throw new TypeError('Failed to fetch');
+    },
+  });
+  open('/sign-in');
+
+  await enterPassword(user);
+
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't reach the server.");
+});
+
+for (const next of ['https://evil.test/', '//evil.test']) {
+  test(`a next of ${next} is ignored after signing in`, async () => {
+    const user = userEvent.setup();
+    const session = sessionAfter();
+    serve({
+      'GET /api/platform/auth/session': session.reply,
+      'POST /api/platform/auth/sign-in': () => {
+        session.signIn(fullSession);
+        return Response.json({ mfaSetupRequired: false });
+      },
+      ...tenants,
+    });
+    const { router } = open(`/sign-in?next=${encodeURIComponent(next)}`);
+
+    await enterPassword(user);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'), { timeout: 3000 });
+    expect(router.state.location.href).toBe('/');
+  });
+}

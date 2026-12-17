@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 
-/** The frame around sign-in and MFA setup: a centred card with the page's heading. */
 export function AuthPage({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="bg-muted grid min-h-dvh place-items-center p-6 font-sans">

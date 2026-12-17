@@ -1,3 +1,5 @@
+export const unreachableMessage = "Couldn't reach the server. Check your connection and try again.";
+
 /** The sentence to show for a refused request: wait on 429, else the server's own detail, else `fallback`. */
 export function problemMessage(response: Response, body: unknown, fallback: string): string {
   if (response.status === 429) {

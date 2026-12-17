@@ -28,6 +28,27 @@ function Harness() {
   );
 }
 
+function TwoWrites() {
+  const stepUp = useStepUp();
+  const [outcome, setOutcome] = useState('');
+  const write = () => stepUp(() => platform.POST('/api/platform/auth/sign-out'));
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          void Promise.all([write(), write()]).then((results) =>
+            setOutcome(results.map(({ response }) => response.status).join(',')),
+          )
+        }
+      >
+        Write twice
+      </button>
+      <output>{outcome}</output>
+    </>
+  );
+}
+
 function renderHarness() {
   render(
     <StepUpProvider>
@@ -91,4 +112,45 @@ test('other refusals pass straight through', async () => {
 
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('403'));
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('two writes refused at once share one prompt and both finish', async () => {
+  const user = userEvent.setup();
+  serve({
+    'POST /api/platform/auth/sign-out': [
+      stepUpRequired(),
+      stepUpRequired(),
+      new Response(null, { status: 204 }),
+    ],
+    'POST /api/platform/auth/step-up': new Response(null, { status: 204 }),
+  });
+  render(
+    <StepUpProvider>
+      <TwoWrites />
+    </StepUpProvider>,
+  );
+
+  await user.click(screen.getByRole('button', { name: 'Write twice' }));
+  expect(await screen.findAllByRole('dialog')).toHaveLength(1);
+  await user.type(screen.getByLabelText('Code'), '123456');
+  await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('204,204'));
+});
+
+test('a lost connection while confirming says so', async () => {
+  const user = userEvent.setup();
+  serve({
+    'POST /api/platform/auth/sign-out': stepUpRequired(),
+    'POST /api/platform/auth/step-up': () => {
+      throw new TypeError('Failed to fetch');
+    },
+  });
+  renderHarness();
+
+  await user.click(screen.getByRole('button', { name: 'Write' }));
+  await user.type(await screen.findByLabelText('Code'), '123456');
+  await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't reach the server.");
 });
