@@ -8,6 +8,7 @@
     "./backoffice": "./src/backoffice.ts",
     "./platform": "./src/platform.ts",
     "./errors": "./src/errors.ts",
+    "./problems": "./src/problems.ts",
     "./demo": "./src/demo.ts"
   },
   "scripts": {
