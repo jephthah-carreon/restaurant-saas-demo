@@ -9,8 +9,8 @@ namespace Demo.Api.Audit;
 
 /// <summary>
 /// Sets each request's audit context once, after authentication (D5.5 (8)): the signed-in staff member with their
-/// name at the time (as cached with their access, so a rename shows within 30 seconds), or an anonymous caller, with
-/// the IP address, user agent and trace id.
+/// name at the time (as cached with their access, so a rename shows within 30 seconds) and, on a demo persona's
+/// session, that session's id (D7.2 (1)); or an anonymous caller; with the IP address, user agent and trace id.
 /// </summary>
 internal sealed class AuditContextMiddleware(RequestDelegate next)
 {
@@ -43,7 +43,13 @@ internal sealed class AuditContextMiddleware(RequestDelegate next)
             return anonymous;
         }
 
-        return anonymous with { ActorType = ActorType.StaffMember, ActorId = member.MembershipId, ActorName = member.DisplayName };
+        return anonymous with
+        {
+            ActorType = ActorType.StaffMember,
+            ActorId = member.MembershipId,
+            ActorName = member.DisplayName,
+            DemoSessionId = Guid.TryParse(context.User.FindFirst(TenantClaimTypes.DemoSession)?.Value, out var demoSession) ? demoSession : null,
+        };
     }
 }
 

@@ -103,6 +103,7 @@ erDiagram
         varchar ActorType
         tinyint ChainVersion
         nvarchar Changes "null"
+        uniqueidentifier DemoSessionId "null"
         nvarchar EntityKey "null"
         varchar EntityType "null"
         binary Hash

@@ -82,7 +82,7 @@ internal static class TestEndpoints
             return TypedResults.NoContent();
         });
         groups.Backoffice.MapGet("/test/audit-context", (AuditContextHolder audit) =>
-            TypedResults.Ok(new AuditContextProbe(audit.Current?.ActorType.ToString(), audit.Current?.ActorId)))
+            TypedResults.Ok(new AuditContextProbe(audit.Current?.ActorType.ToString(), audit.Current?.ActorId, audit.Current?.DemoSessionId)))
             .AllowAnonymousAccess();
         groups.Backoffice.MapPut("/test/tenant-wide", () => TypedResults.NoContent()).RequireSignedIn().RequireAllStores();
     }
@@ -91,7 +91,8 @@ internal static class TestEndpoints
 /// <summary>The request's audit context, as the audit context middleware set it.</summary>
 /// <param name="ActorType">Who acted.</param>
 /// <param name="ActorId">Their membership, when they are staff.</param>
-public sealed record AuditContextProbe(string? ActorType, Guid? ActorId);
+/// <param name="DemoSessionId">The demo persona session behind the request, if any.</param>
+public sealed record AuditContextProbe(string? ActorType, Guid? ActorId, Guid? DemoSessionId);
 
 /// <summary>A body that exercises every JSON rule.</summary>
 /// <param name="Count">A number that must be sent as a JSON number.</param>

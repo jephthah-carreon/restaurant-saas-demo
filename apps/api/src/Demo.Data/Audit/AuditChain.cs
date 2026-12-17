@@ -12,22 +12,22 @@ namespace Demo.Data.Audit;
 /// </summary>
 internal static class AuditChain
 {
-    public const byte CurrentVersion = 1;
+    public const byte CurrentVersion = 2;
 
     public static readonly byte[] Genesis = new byte[32];
 
     public static byte[] Hash(AuditLogEntry entry, ReadOnlySpan<byte> key) => HMACSHA256.HashData(key, Canonical(entry));
 
     /// <summary>
-    /// Version 1's fields, in a fixed order, as a JSON array of strings: unambiguous, and the same bytes on every
-    /// machine (a lone UTF-16 surrogate encodes as U+FFFD). A later version lists more fields; entries keep the version they
-    /// were written with. AuditChainEncodingTests pins the bytes.
+    /// The entry's fields, in a fixed order, as a JSON array of strings: unambiguous, and the same bytes on every machine
+    /// (a lone UTF-16 surrogate encodes as U+FFFD). Version 2 adds the demo session after the support session; entries keep
+    /// the version they were written with. AuditChainEncodingTests pins the bytes of both.
     /// </summary>
     internal static byte[] Canonical(AuditLogEntry entry) => entry.ChainVersion switch
     {
-        1 => JsonSerializer.SerializeToUtf8Bytes<string?[]>(
+        1 or 2 => JsonSerializer.SerializeToUtf8Bytes<string?[]>(
         [
-            "audit-chain/v1",
+            entry.ChainVersion == 1 ? "audit-chain/v1" : "audit-chain/v2",
             entry.Id.ToString("D"),
             entry.TenantId?.ToString("D"),
             entry.Seq.ToString(CultureInfo.InvariantCulture),
@@ -38,6 +38,7 @@ internal static class AuditChain
             entry.ActorName,
             entry.UserId?.ToString("D"),
             entry.SupportSessionId?.ToString("D"),
+            .. entry.ChainVersion == 1 ? Array.Empty<string?>() : [entry.DemoSessionId?.ToString("D")],
             entry.IpAddress,
             entry.UserAgent,
             entry.TraceId,
@@ -51,4 +52,6 @@ internal static class AuditChain
         ]),
         _ => throw new NotSupportedException($"Audit chain version {entry.ChainVersion} isn't known."),
     };
+
+    public static bool IsKnown(byte version) => version is >= 1 and <= CurrentVersion;
 }

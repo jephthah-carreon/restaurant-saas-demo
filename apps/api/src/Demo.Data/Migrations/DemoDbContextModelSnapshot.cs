@@ -284,6 +284,9 @@ namespace Demo.Data.Migrations
                     b.Property<string>("Changes")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<Guid?>("DemoSessionId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("EntityKey")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");

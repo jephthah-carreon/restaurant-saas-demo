@@ -40,7 +40,7 @@ public sealed class AuditChainTests(SqlServerFixture sql) : IAsyncLifetime
         chain[0].PrevHash.ShouldBe(new byte[32]);
         chain[1].PrevHash.ShouldBe(chain[0].Hash);
         chain[2].PrevHash.ShouldBe(chain[1].Hash);
-        chain.ShouldAllBe(row => row.KeyId == TestSigningKeys.AuditChainKeyId && row.ChainVersion == 1);
+        chain.ShouldAllBe(row => row.KeyId == TestSigningKeys.AuditChainKeyId && row.ChainVersion == 2);
         (await ChainAsync(_other)).ShouldHaveSingleItem().Seq.ShouldBe(1L);
         (await VerifyAllAsync()).ShouldBeEmpty();
     }
@@ -66,6 +66,37 @@ public sealed class AuditChainTests(SqlServerFixture sql) : IAsyncLifetime
         found.TenantId.ShouldBe(_tenant);
         found.Seq.ShouldBe(2);
         found.Problem.ShouldContain("hash");
+    }
+
+    [Fact]
+    public async Task A_demo_session_edited_in_the_database_is_found()
+    {
+        var demoSession = Guid.NewGuid();
+        await WriteAsync(_tenant, demoSession, "one", "two");
+        (await ChainAsync(_tenant)).ShouldAllBe(row => row.DemoSessionId == demoSession && row.ChainVersion == 2);
+
+        await AsOwnerAsync($"UPDATE audit.AuditLog SET DemoSessionId = NEWID() WHERE TenantId = '{_tenant}' AND Seq = 2");
+
+        var found = (await VerifyAllAsync()).ShouldHaveSingleItem();
+        found.Seq.ShouldBe(2);
+        found.Problem.ShouldContain("hash");
+    }
+
+    [Fact]
+    public async Task An_entry_written_with_version_1_before_the_demo_session_column_still_verifies()
+    {
+        await WriteAsync(_tenant, "one");
+        var entry = (await ChainAsync(_tenant)).ShouldHaveSingleItem();
+        entry.ChainVersion = 1;
+        var v1Hash = Convert.ToHexString(AuditChain.Hash(entry, TestSigningKeys.AuditChainKey));
+
+        await AsOwnerAsync($"UPDATE audit.AuditLog SET ChainVersion = 1, Hash = 0x{v1Hash} WHERE Id = '{entry.Id}'");
+
+        (await VerifyAllAsync()).ShouldBeEmpty();
+
+        await AsOwnerAsync($"UPDATE audit.AuditLog SET DemoSessionId = NEWID() WHERE Id = '{entry.Id}'");
+
+        (await VerifyAllAsync()).ShouldHaveSingleItem().Problem.ShouldContain("demo session");
     }
 
     [Fact]
@@ -211,9 +242,19 @@ public sealed class AuditChainTests(SqlServerFixture sql) : IAsyncLifetime
         return await scope.ServiceProvider.GetRequiredService<AuditChainVerifier>().VerifyAllAsync(TestContext.Current.CancellationToken);
     }
 
-    private async Task WriteAsync(Guid tenantId, params string[] actions)
+    private Task WriteAsync(Guid tenantId, params string[] actions) => WriteAsync(tenantId, demoSession: null, actions);
+
+    private async Task WriteAsync(Guid tenantId, Guid? demoSession, params string[] actions)
     {
-        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.TenantApi);
+        await using var services = sql.CreateServices(TimeProvider.System, services =>
+        {
+            if (demoSession is not null)
+            {
+                var holder = new AuditContextHolder();
+                holder.Use(new AuditContext(ActorType.StaffMember, Guid.NewGuid(), "Owner", DemoSessionId: demoSession));
+                services.AddScoped(_ => holder);
+            }
+        }, DbLogin.TenantApi);
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
         var writer = scope.ServiceProvider.GetRequiredService<IAuditWriter>();

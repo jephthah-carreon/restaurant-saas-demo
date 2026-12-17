@@ -26,6 +26,7 @@ internal static class AuditEntries
             ActorName = actor.ActorName,
             UserId = actor.UserId,
             SupportSessionId = actor.SupportSessionId,
+            DemoSessionId = actor.DemoSessionId,
             IpAddress = actor.IpAddress,
             UserAgent = actor.UserAgent,
             TraceId = actor.TraceId,

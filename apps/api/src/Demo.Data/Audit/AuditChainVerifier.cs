@@ -68,9 +68,14 @@ public sealed class AuditChainVerifier(DemoDbContext db, ISigningKeyProvider key
             return "doesn't link to the entry before it";
         }
 
-        if (entry.ChainVersion != AuditChain.CurrentVersion)
+        if (!AuditChain.IsKnown(entry.ChainVersion))
         {
             return $"chain version {entry.ChainVersion} isn't known";
+        }
+
+        if (entry.ChainVersion == 1 && entry.DemoSessionId is not null)
+        {
+            return "a version 1 entry has a demo session, which that version's hash doesn't cover";
         }
 
         SigningKey? key;

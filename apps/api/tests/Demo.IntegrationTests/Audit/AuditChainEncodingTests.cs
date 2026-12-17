@@ -5,7 +5,7 @@ using Demo.Platform.Audit;
 namespace Demo.IntegrationTests.Audit;
 
 /// <summary>
-/// Pins version 1 of the chain encoding: every stored hash depends on these exact bytes, so a library upgrade or a
+/// Pins versions 1 and 2 of the chain encoding: every stored hash depends on these exact bytes, so a library upgrade or a
 /// refactor that changes them would break every chain.
 /// </summary>
 public sealed class AuditChainEncodingTests
@@ -18,6 +18,26 @@ public sealed class AuditChainEncodingTests
         var entry = Entry();
 
         Encoding.UTF8.GetString(AuditChain.Canonical(entry)).ShouldBe(ExpectedCanonical);
+        Convert.ToHexString(AuditChain.Hash(entry, _key)).ShouldBe(ExpectedHash);
+    }
+
+    [Fact]
+    public void Version_2_adds_the_demo_session_after_the_support_session_and_hashes_to_the_same_bytes_as_ever()
+    {
+        var entry = Entry();
+        entry.ChainVersion = 2;
+        entry.DemoSessionId = Guid.Parse("bbbbbbbb-cccc-dddd-eeee-ffffffffffff");
+
+        Encoding.UTF8.GetString(AuditChain.Canonical(entry)).ShouldBe(ExpectedCanonicalV2);
+        Convert.ToHexString(AuditChain.Hash(entry, _key)).ShouldBe(ExpectedHashV2);
+    }
+
+    [Fact]
+    public void Version_1_ignores_the_demo_session_so_older_entries_keep_their_hashes()
+    {
+        var entry = Entry();
+        entry.DemoSessionId = Guid.NewGuid();
+
         Convert.ToHexString(AuditChain.Hash(entry, _key)).ShouldBe(ExpectedHash);
     }
 
@@ -36,6 +56,12 @@ public sealed class AuditChainEncodingTests
         """;
 
     private const string ExpectedHash = "8190AFCB1D9B8184AD184BB2774CA82581468B0C39FE7D6CC0C550F5B64B93B5";
+
+    private const string ExpectedCanonicalV2 = """
+        ["audit-chain/v2","0a0b0c0d-0e0f-1011-1213-141516171819","11111111-2222-3333-4444-555555555555","42","2026-12-17T08:09:10.1234567","StaffMember","66666666-7777-8888-9999-aaaaaaaaaaaa","Zo\u00EB \u0022Chef\u0022 \u003CO\u0027Brien\u003E \uFFFD",null,null,"bbbbbbbb-cccc-dddd-eeee-ffffffffffff","203.0.113.7","Mozilla/5.0 \u0026 co",null,"store.updated","Store","a/b","[{\u0022field\u0022:\u0022Name\u0022,\u0022before\u0022:\u0022Caf\u00E9\u0022,\u0022after\u0022:\u0022Caf\u00E9\\n2\u0022}]",null,"k1","ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB"]
+        """;
+
+    private const string ExpectedHashV2 = "D908FE8A4F4607FE69A3B2974DD5A05D1BCF55500CBFCD43C06656746A290E22";
 
     private static AuditLogEntry Entry() => new()
     {
