@@ -16,7 +16,7 @@ flowchart LR
     catalog[Tenant catalog<br/>TenantPlacement: which database]:::ours
     subgraph logins[Four SQL logins]
         l1[Tenant API<br/>app and identity read and write<br/>ops without DELETE<br/>audit INSERT and SELECT only<br/>no schema changes]:::login
-        l2[Platform API - in rls_cross_tenant<br/>reads across tenants;<br/>writes platform tables;<br/>audit INSERT and SELECT only]:::login
+        l2[Platform API - in rls_cross_tenant<br/>reads across tenants;<br/>writes platform tables;<br/>audit INSERT and SELECT only;<br/>ends a tenant's sessions by procedure]:::login
         l3[Jobs - in rls_cross_tenant<br/>email delivery, session cleanup,<br/>retention]:::login
         l4[Migrations - in rls_cross_tenant<br/>schema changes and data steps,<br/>migration bundle only]:::login
     end
@@ -44,3 +44,4 @@ flowchart LR
 ## As built at M2
 
 - The platform API login may add audit entries ([`LetPlatformLoginAddAuditEntries`](../../apps/api/src/Demo.Data/Migrations/20261218020000_LetPlatformLoginAddAuditEntries.cs)): platform staff act on the platform chain (no `TenantId`), which the nightly verifier checks with the others. Like the other logins it can't change or remove an entry.
+- Suspending or deleting a tenant ends its sign-in sessions through [`ops.EndTenantSessions`](../../apps/api/src/Demo.Data/Migrations/20261218030000_TenantTimeZoneAndSoftDelete.cs), which the platform API login may execute but not otherwise write `ops`. Only active tenants' hosts resolve, so a suspended or deleted tenant's storefront and back office answer 404.

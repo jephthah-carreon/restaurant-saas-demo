@@ -14,5 +14,6 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.HasIndex(tenant => tenant.Slug).IsUnique();
         builder.Property(tenant => tenant.Name).HasMaxLength(200);
         builder.Property(tenant => tenant.Currency).HasMaxLength(3).IsFixedLength().IsUnicode(false);
+        builder.Property(tenant => tenant.TimeZone).HasMaxLength(64).IsUnicode(false);
     }
 }

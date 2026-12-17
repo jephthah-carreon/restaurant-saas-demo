@@ -59,6 +59,9 @@ public sealed class TenantHostLookup(HybridCache cache, IServiceScopeFactory sco
     public ValueTask ForgetTenantAsync(Guid tenantId, CancellationToken cancellationToken) =>
         cache.RemoveByTagAsync(TenantTag(tenantId), cancellationToken);
 
+    public ValueTask ForgetHostAsync(string host, CancellationToken cancellationToken) =>
+        cache.RemoveAsync(HostKey(host), cancellationToken);
+
     internal static string HostKey(string host) => $"tenant-host:{host}";
 
     internal static string TenantTag(Guid tenantId) => $"tenant:{tenantId:N}";
@@ -67,8 +70,10 @@ public sealed class TenantHostLookup(HybridCache cache, IServiceScopeFactory sco
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        // Suspended and deleted tenants aren't served on any host (D1.2g).
         return await db.TenantHosts
             .Where(row => row.Host == host)
+            .Where(row => db.Tenants.Any(tenant => tenant.Id == row.TenantId && tenant.Status == TenantStatus.Active))
             .Select(row => (Guid?)row.TenantId)
             .SingleOrDefaultAsync(cancellationToken);
     }

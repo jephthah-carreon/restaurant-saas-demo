@@ -11,6 +11,7 @@ export interface Sent {
   method: string;
   path: string;
   body: unknown;
+  ifMatch?: string;
 }
 
 export const fullSession = {
@@ -19,6 +20,7 @@ export const fullSession = {
   mfaSetupRequired: false,
   expiresAt: '2026-12-18T18:42:00Z',
   stepUpUntil: null,
+  isDemo: false,
 };
 
 /** Answers the app's API calls from `routes` ("METHOD /path" → reply); the token endpoint always answers 204. */
@@ -35,7 +37,12 @@ export function serve(routes: Record<string, Reply | Reply[]>) {
     const key = `${request.method} ${path}`;
     const text = request.method === 'GET' ? '' : await request.clone().text();
     if (path !== '/api/platform/auth/csrf-token') {
-      sent.push({ method: request.method, path, body: text ? JSON.parse(text) : undefined });
+      sent.push({
+        method: request.method,
+        path,
+        body: text ? JSON.parse(text) : undefined,
+        ...(request.headers.has('If-Match') ? { ifMatch: request.headers.get('If-Match')! } : {}),
+      });
     }
 
     if (path === '/api/platform/auth/csrf-token') {

@@ -58,9 +58,6 @@ Content-Type: application/json
   "code": "{{code}}"
 }
 
-### Tenants: 200 { tenants: [{ id, slug, name, status, storeCount }] }; 403 auth.mfa_setup_required before MFA is set up
-GET {{baseUrl}}/api/platform/tenants
-
 ### Sign out: 204; other platform sessions of this account end within 5 minutes
 POST {{baseUrl}}/api/platform/auth/sign-out
 Origin: {{baseUrl}}

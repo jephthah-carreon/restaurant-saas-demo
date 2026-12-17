@@ -260,12 +260,14 @@ erDiagram
         datetime2 CreatedAtUtc
         uniqueidentifier CreatedBy "null"
         char Currency
+        datetime2 DeletedAtUtc "null"
         bit IsSeeded
         varchar Market
         nvarchar Name
         rowversion RowVersion
         varchar Slug UK
         varchar Status
+        varchar TimeZone
         datetime2 UpdatedAtUtc
         uniqueidentifier UpdatedBy "null"
     }

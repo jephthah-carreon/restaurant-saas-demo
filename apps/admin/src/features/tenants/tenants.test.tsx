@@ -11,7 +11,10 @@ const harbor = {
   slug: 'harbor-grill',
   name: 'Harbor Grill',
   status: 'active',
+  market: 'us',
+  isSeeded: true,
   storeCount: 2,
+  etag: '"AAAAAAAAB9E="',
 };
 
 test('signed-out visitors go to sign-in and come back to the page they asked for', async () => {
@@ -39,7 +42,9 @@ test('staff see their name, when the session ends, and the tenants', async () =>
   open('/');
 
   const table = await screen.findByRole('table', { name: 'Tenants' }, wait);
-  expect(within(table).getAllByRole('row')[1]).toHaveTextContent('Harbor Grillharbor-grill2Active');
+  expect(within(table).getAllByRole('row')[1]).toHaveTextContent(
+    'Harbor Grillharbor-grillUS2Active',
+  );
   const nav = screen.getByRole('navigation', { name: 'Admin' });
   expect(within(nav).getByText('Avery Staff')).toBeVisible();
   expect(within(nav).getByText(/^Session ends /)).toBeVisible();

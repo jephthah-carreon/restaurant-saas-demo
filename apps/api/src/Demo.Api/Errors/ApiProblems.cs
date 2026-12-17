@@ -21,6 +21,12 @@ internal static class ApiProblems
         return TypedResults.Problem(statusCode: error.Status, title: error.Title, detail: detail, extensions: all);
     }
 
+    /// <summary>A validation problem naming each field that failed and why.</summary>
+    public static ValidationProblem Validation(IDictionary<string, string[]> errors) => TypedResults.ValidationProblem(
+        errors,
+        title: ErrorCatalogue.ValidationFailed.Title,
+        extensions: new Dictionary<string, object?> { ["code"] = ErrorCatalogue.ValidationFailed.Code });
+
     /// <summary>A validation problem for checks the request model can't express, such as the password rules.</summary>
     public static ValidationProblem Validation(string field, IEnumerable<string> errors) => TypedResults.ValidationProblem(
         new Dictionary<string, string[]> { [field] = [.. errors] },
