@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Demo.Api.Access;
 using Demo.Api.Errors;
+using Demo.Api.RateLimiting;
 using Demo.Data;
 using Demo.Platform.Email;
 using Demo.Platform.Errors;
@@ -23,15 +24,17 @@ internal static class PasswordResetEndpoints
         var reset = auth.MapGroup("/password-reset").WithTags("Auth");
         reset.MapPost("/", RequestAsync)
             .AllowAnonymousAccess()
+            .WithRateLimit(RateLimits.SignIn)
             .WithSummary("Email a password-reset link")
             .WithDescription("Always 202, whether or not the email has an account in this restaurant; when it has, a link valid for "
                 + "30 minutes is emailed, at most once in 5 minutes. Demo personas can't be reset.")
             .ProducesValidationProblem();
         reset.MapPost("/confirm", ConfirmAsync)
             .AllowAnonymousAccess()
+            .WithRateLimit(RateLimits.SignIn)
             .WithSummary("Set a new password with a reset link")
-            .WithDescription("Works once, within 30 minutes, on the host the link came from. Signs out every session of the account; "
-                + "sign in again afterwards, with MFA if the account has it.")
+            .WithDescription("Works once, within 30 minutes, on the host the link came from. Ends the account's sessions in this restaurant "
+                + "at once and in others within 5 minutes; sign in again afterwards, with MFA if the account has it.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);

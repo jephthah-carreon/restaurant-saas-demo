@@ -130,6 +130,73 @@ public sealed class MfaRequiredTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_limited_session_cant_remove_methods_or_read_codes_the_account_gained_elsewhere()
+    {
+        using var limited = SignInRows.Browser(_api, _hostA);
+        (await SignInRows.SignInAsync(limited, _email, _password)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var elsewhere = SignInRows.Browser(_api, _hostB);
+        (await SignInRows.SignInAsync(elsewhere, _email, _password)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var key = await AuthenticatorKeyAsync(elsewhere);
+        (await elsewhere.PostAsJsonAsync(
+            "/api/auth/mfa/authenticator/confirm", new { code = SignInRows.CodeFor(key, _time.GetUtcNow()) }, TestContext.Current.CancellationToken))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var codes = await limited.PostAsync("/api/auth/mfa/recovery-codes", null, TestContext.Current.CancellationToken);
+        using var turnOff = await limited.DeleteAsync("/api/auth/mfa/authenticator", TestContext.Current.CancellationToken);
+        using var sessions = await SignInRows.ListSessionsAsync(limited);
+
+        await ShouldBeMfaSetupRequiredAsync(codes);
+        await ShouldBeMfaSetupRequiredAsync(turnOff);
+        await ShouldBeMfaSetupRequiredAsync(sessions);
+    }
+
+    [Fact]
+    public async Task A_limited_session_cant_turn_itself_full_by_adding_a_method_once_the_account_has_mfa_elsewhere()
+    {
+        using var limited = SignInRows.Browser(_api, _hostA);
+        (await SignInRows.SignInAsync(limited, _email, _password)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var elsewhere = SignInRows.Browser(_api, _hostB);
+        (await SignInRows.SignInAsync(elsewhere, _email, _password)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var first = await AuthenticatorKeyAsync(elsewhere);
+        (await elsewhere.PostAsJsonAsync(
+            "/api/auth/mfa/authenticator/confirm", new { code = SignInRows.CodeFor(first, _time.GetUtcNow()) }, TestContext.Current.CancellationToken))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var setup = await limited.PostAsync("/api/auth/mfa/authenticator/setup", null, TestContext.Current.CancellationToken);
+        using var passkey = await limited.PostAsJsonAsync("/api/auth/mfa/passkeys", new { credential = new { } }, TestContext.Current.CancellationToken);
+        using var sessions = await SignInRows.ListSessionsAsync(limited);
+
+        setup.StatusCode.ShouldBe(HttpStatusCode.Conflict, "an authenticator is already on");
+        await ShouldBeMfaSetupRequiredAsync(passkey);
+        await ShouldBeMfaSetupRequiredAsync(sessions);
+    }
+
+    [Fact]
+    public async Task A_limited_session_part_way_through_setup_cant_finish_once_the_account_gained_mfa_elsewhere()
+    {
+        using var limited = SignInRows.Browser(_api, _hostA);
+        (await SignInRows.SignInAsync(limited, _email, _password)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var key = await AuthenticatorKeyAsync(limited);
+        await using (var connection = await sql.OpenAsync(DbLogin.Migrator))
+        await using (var command = new Microsoft.Data.SqlClient.SqlCommand("UPDATE [identity].[User] SET TwoFactorEnabled = 1 WHERE Id = @id", connection))
+        {
+            command.Parameters.AddWithValue("@id", _userId);
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        using var confirm = await limited.PostAsJsonAsync(
+            "/api/auth/mfa/authenticator/confirm", new { code = SignInRows.CodeFor(key, _time.GetUtcNow()) }, TestContext.Current.CancellationToken);
+        using var setupAgain = await limited.PostAsync("/api/auth/mfa/authenticator/setup", null, TestContext.Current.CancellationToken);
+        using var options = await PostWithOriginAsync(limited, "/api/auth/mfa/passkeys/options");
+        using var status = await limited.GetAsync("/api/auth/mfa", TestContext.Current.CancellationToken);
+
+        await ShouldBeMfaSetupRequiredAsync(confirm);
+        await ShouldBeMfaSetupRequiredAsync(setupAgain);
+        await ShouldBeMfaSetupRequiredAsync(options);
+        status.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Turning_the_setting_off_frees_a_limited_session_only_at_its_next_sign_in()
     {
         using var browser = SignInRows.Browser(_api, _hostA);

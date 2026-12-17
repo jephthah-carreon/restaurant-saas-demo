@@ -18,14 +18,16 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Demo.IntegrationTests.Access;
 
 /// <summary>
-/// Permission matrix (D8.3 (6)): every tenant-host endpoint against each seeded role and a single-store Manager, with the
-/// expected answer worked out from the endpoint's declaration and the role's set in code. Writes the matrix as Markdown
+/// Permission matrix (D8.3 (6)): every tenant-host endpoint against each seeded role, a single-store Manager and a
+/// signed-out caller, with the expected answer worked out from the endpoint's declaration and the role's set in code. An
+/// endpoint any staff member may call is called once, as the first role, in a session of its own. Writes the matrix as Markdown
 /// to <c>PERMISSION_MATRIX_PATH</c> (CI publishes it).
 /// </summary>
 [Collection(SqlServerCollectionDefinition.Name)]
 public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
 {
     private const string SupportSessionColumn = "Support session";
+    private const string SignedOutColumn = "Signed out";
     private static readonly string[] _tenantHostPrefixes = ["/api/backoffice", "/api/storefront", "/api/auth"];
 
     private readonly string _host = $"matrix-{Guid.NewGuid():N}.demo.localhost";
@@ -67,6 +69,39 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
         var mismatches = new List<string>();
         var expectedCells = new List<string>();
 
+        using (var signedOut = SignInRows.Browser(sql.Api, _host))
+        {
+            foreach (var endpoint in endpoints.Where(endpoint => endpoint.Access.Count > 0))
+            {
+                if (endpoint.Access.All(access => access.Kind == EndpointAccessKind.Anonymous))
+                {
+                    cells[(endpoint.Key, SignedOutColumn)] = "anyone";
+                    continue;
+                }
+
+                var (actual, _) = await CallAsync(signedOut, endpoint);
+                cells[(endpoint.Key, SignedOutColumn)] = actual == "401" ? "⛔ 401" : $"❓ {actual}";
+                if (actual != "401")
+                {
+                    mismatches.Add($"signed out {endpoint.Key}: expected 401, got {actual}");
+                }
+            }
+        }
+
+        foreach (var endpoint in endpoints.Where(endpoint => endpoint.Access.Count > 0
+            && endpoint.Access.All(access => access.Kind != EndpointAccessKind.Permission)
+            && endpoint.Access.Any(access => access.Kind == EndpointAccessKind.SignedIn)))
+        {
+            using var browser = SignInRows.Browser(sql.Api, _host);
+            await SignInRows.SignedInAsync(browser, _actors[0].Email, _password);
+            var (actual, status) = await CallAsync(browser, endpoint);
+            cells[(endpoint.Key, _actors[0].Name)] = actual == "allowed" ? $"✅ {status}" : $"❓ {actual}";
+            if (actual != "allowed")
+            {
+                mismatches.Add($"{_actors[0].Name} {endpoint.Key}: expected allowed, got {actual}");
+            }
+        }
+
         foreach (var actor in _actors)
         {
             using var browser = SignInRows.Browser(sql.Api, _host);
@@ -83,7 +118,7 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
 
                 if (permissions.Count == 0)
                 {
-                    cells[(endpoint.Key, actor.Name)] = endpoint.Access.Any(access => access.Kind == EndpointAccessKind.SignedIn) ? "any staff" : "anyone";
+                    cells.TryAdd((endpoint.Key, actor.Name), endpoint.Access.Any(access => access.Kind == EndpointAccessKind.SignedIn) ? "any staff" : "anyone");
                     continue;
                 }
 
@@ -91,8 +126,8 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
                     ? $"403 {missing}"
                     : endpoint.AllStores && !actor.AllStores ? "403 all stores" : "allowed";
                 expectedCells.Add(expected);
-                var actual = await CallAsync(browser, endpoint);
-                cells[(endpoint.Key, actor.Name)] = actual == "allowed" ? "✅" : actual.StartsWith("403 ", StringComparison.Ordinal) ? $"⛔ {actual[4..]}" : $"❓ {actual}";
+                var (actual, status) = await CallAsync(browser, endpoint);
+                cells[(endpoint.Key, actor.Name)] = actual == "allowed" ? $"✅ {status}" : actual.StartsWith("403 ", StringComparison.Ordinal) ? $"⛔ {actual[4..]}" : $"❓ {actual}";
                 if (actual != expected)
                 {
                     mismatches.Add($"{actor.Name} {endpoint.Key}: expected {expected}, got {actual}");
@@ -109,7 +144,8 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static async Task<string> CallAsync(HttpClient browser, MatrixEndpoint endpoint)
+    /// <summary>The outcome (<c>allowed</c>, <c>401</c>, <c>403 {permission}</c>, ...) and the status code behind it.</summary>
+    private static async Task<(string Outcome, int Status)> CallAsync(HttpClient browser, MatrixEndpoint endpoint)
     {
         using var request = new HttpRequestMessage(new HttpMethod(endpoint.Method), endpoint.SamplePath);
         if (endpoint.Method is "POST" or "PUT" or "PATCH")
@@ -119,21 +155,28 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
 
         using var response = await browser.SendAsync(request, Ct);
         var matched = response.Headers.TryGetValues(TestEndpointsStartupFilter.MatchedRouteHeader, out var routes) ? routes.Single() : null;
-        if (matched != endpoint.Route || (int)response.StatusCode >= 500)
+        var status = (int)response.StatusCode;
+        if (matched != endpoint.Route || status >= 500)
         {
-            return $"unreached {(int)response.StatusCode} from {matched ?? "no endpoint"}";
+            return ($"unreached {status} from {matched ?? "no endpoint"}", status);
         }
 
         if (response.StatusCode is not (HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized))
         {
-            return "allowed";
+            return ("allowed", status);
         }
 
-        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return ("401", status);
+        }
+
+        using var problem = JsonDocument.Parse(body);
         var code = problem.RootElement.GetProperty("code").GetString();
-        return code == ErrorCatalogue.PermissionDenied.Code ? $"403 {problem.RootElement.GetProperty("permission").GetString()}"
+        return (code == ErrorCatalogue.PermissionDenied.Code ? $"403 {problem.RootElement.GetProperty("permission").GetString()}"
             : code == ErrorCatalogue.AllStoresRequired.Code ? "403 all stores"
-            : $"{(int)response.StatusCode} {code}";
+            : $"{status} {code}", status);
     }
 
     private async Task WriteReportAsync(List<MatrixEndpoint> endpoints, Dictionary<(string Endpoint, string Actor), string> cells)
@@ -141,14 +184,17 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
         var report = new StringBuilder();
         report.AppendLine("# Permission matrix");
         report.AppendLine();
-        report.AppendLine("Each tenant-host endpoint, called as each seeded role and a single-store Manager (D8.3 (6)). ✅ the role gets in; "
-            + "⛔ refused with the permission it lacks. \"any staff\" and \"anyone\" endpoints have no role check.");
+        report.AppendLine("Each tenant-host endpoint, called as each seeded role, a single-store Manager and a signed-out caller (D8.3 (6)). "
+            + "✅ the caller gets past the access check, with the status the endpoint then answered (a 400 or 404 is the endpoint "
+            + "refusing the empty sample request, not the access check); ⛔ refused with the permission it lacks, or 401 when "
+            + "signed out. \"any staff\" endpoints have no role check and are called once, as the first role; \"anyone\" "
+            + "endpoints have no access check.");
         report.AppendLine();
-        report.AppendLine(CultureInfo.InvariantCulture, $"| Endpoint | Needs | {string.Join(" | ", _actors.Select(actor => actor.Name))} | {SupportSessionColumn} |");
-        report.AppendLine(CultureInfo.InvariantCulture, $"| --- | --- | {string.Join(" | ", _actors.Select(_ => "---"))} | --- |");
+        report.AppendLine(CultureInfo.InvariantCulture, $"| Endpoint | Needs | {string.Join(" | ", _actors.Select(actor => actor.Name))} | {SignedOutColumn} | {SupportSessionColumn} |");
+        report.AppendLine(CultureInfo.InvariantCulture, $"| --- | --- | {string.Join(" | ", _actors.Select(_ => "---"))} | --- | --- |");
         foreach (var endpoint in endpoints.OrderBy(endpoint => endpoint.Route, StringComparer.Ordinal).ThenBy(endpoint => endpoint.Method, StringComparer.Ordinal))
         {
-            report.AppendLine(CultureInfo.InvariantCulture, $"| `{endpoint.Key}` | {endpoint.Needs} | {string.Join(" | ", _actors.Select(actor => cells[(endpoint.Key, actor.Name)]))} | not built |");
+            report.AppendLine(CultureInfo.InvariantCulture, $"| `{endpoint.Key}` | {endpoint.Needs} | {string.Join(" | ", _actors.Select(actor => cells[(endpoint.Key, actor.Name)]))} | {cells.GetValueOrDefault((endpoint.Key, SignedOutColumn), "undeclared")} | not built |");
         }
 
         report.AppendLine();

@@ -80,6 +80,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     private Guid _tenantA;
     private Guid _tenantB;
     private Guid _ownerAId;
+    private Guid _ownerBId;
     private readonly string _bothTenants = SignInRows.NewEmail("both");
     private Dictionary<string, string> _idsOfA = [];
 
@@ -97,7 +98,8 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
 
         _ownerAId = await SignInRows.AddAccountAsync(sql, _ownerA, _password);
         await SignInRows.AddOwnerAsync(sql, _tenantA, _ownerAId);
-        await SignInRows.AddOwnerAsync(sql, _tenantB, await SignInRows.AddAccountAsync(sql, _ownerB, _password));
+        _ownerBId = await SignInRows.AddAccountAsync(sql, _ownerB, _password);
+        await SignInRows.AddOwnerAsync(sql, _tenantB, _ownerBId);
         var storeMember = await SignInRows.AddMemberWithRoleAsync(
             sql, _tenantB, await SignInRows.AddAccountAsync(sql, _storeMemberB, _password), null,
             [.. PermissionCatalogue.All.Select(permission => permission.Key)]);
@@ -168,6 +170,40 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         failures.ShouldBeEmpty();
         (await PasskeyCountAsync(_ownerAId)).ShouldBe(1);
         (await SignInRows.SessionRowsAsync(sql)).ShouldContain(row => row.Id.ToString() == _idsOfA["sessionId"] && row.RevokedAtUtc == null);
+    }
+
+    [Fact]
+    public async Task Tenant_B_own_ids_in_the_route_reach_the_endpoint_so_a_404_for_tenant_A_ids_means_isolation()
+    {
+        var routeIdEndpoints = TenantHostEndpoints().Where(endpoint => IdParameters(endpoint).Count > 0).ToList();
+        using var otherSession = SignInRows.Browser(sql.Api, _hostB);
+        var idsOfB = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["storeSlug"] = "main-b",
+            ["sessionId"] = (await SignInRows.SignedInAsync(otherSession, _ownerB, _password)).ToString(),
+            ["/api/auth/mfa/passkeys/{id}|id"] = await AddPasskeyAsync(_ownerBId),
+        };
+        idsOfB.Keys.ShouldBe(_idsOfA.Keys, ignoreOrder: true, "Give tenant B an ID for every route ID tenant A has.");
+        var failures = new List<string>();
+
+        using var browser = await SignedInOnBAsync(_ownerB);
+        foreach (var endpoint in routeIdEndpoints)
+        {
+            using var request = new HttpRequestMessage(new HttpMethod(endpoint.Method), FillRoute(endpoint, idsOfB));
+            if (endpoint.Method is "POST" or "PUT" or "PATCH")
+            {
+                request.Content = JsonContent.Create(new { });
+            }
+
+            using var response = await browser.SendAsync(request, Ct);
+            var matched = response.Headers.TryGetValues(TestEndpointsStartupFilter.MatchedRouteHeader, out var routes) ? routes.Single() : null;
+            if (response.StatusCode == HttpStatusCode.NotFound || matched != endpoint.Endpoint.RoutePattern.RawText)
+            {
+                failures.Add($"{endpoint.Key}: {(int)response.StatusCode} from {matched ?? "no endpoint"}");
+            }
+        }
+
+        failures.ShouldBeEmpty();
     }
 
     [Fact]
@@ -270,17 +306,20 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     private static List<string> IdParameters(SweptEndpoint endpoint) =>
         [.. endpoint.Endpoint.RoutePattern.Parameters.Select(parameter => parameter.Name).Where(name => !_notIds.ContainsKey(name))];
 
-    private string? IdOfA(SweptEndpoint endpoint, string name) =>
-        _idsOfA.TryGetValue($"{endpoint.Endpoint.RoutePattern.RawText}|{name}", out var routeId) ? routeId
-        : !_genericNames.Contains(name) && _idsOfA.TryGetValue(name, out var id) ? id
+    private string? IdOfA(SweptEndpoint endpoint, string name) => IdIn(_idsOfA, endpoint, name);
+
+    private static string? IdIn(Dictionary<string, string> ids, SweptEndpoint endpoint, string name) =>
+        ids.TryGetValue($"{endpoint.Endpoint.RoutePattern.RawText}|{name}", out var routeId) ? routeId
+        : !_genericNames.Contains(name) && ids.TryGetValue(name, out var id) ? id
         : null;
 
-    private string FillRoute(SweptEndpoint endpoint)
+    private string FillRoute(SweptEndpoint endpoint, Dictionary<string, string>? ids = null)
     {
+        ids ??= _idsOfA;
         var path = endpoint.Endpoint.RoutePattern.RawText!;
         foreach (var parameter in endpoint.Endpoint.RoutePattern.Parameters)
         {
-            var value = _notIds.ContainsKey(parameter.Name) ? "owner" : Uri.EscapeDataString(IdOfA(endpoint, parameter.Name)!);
+            var value = _notIds.ContainsKey(parameter.Name) ? "owner" : Uri.EscapeDataString(IdIn(ids, endpoint, parameter.Name)!);
             path = Regex.Replace(path, $@"\{{\*{{0,2}}{Regex.Escape(parameter.Name)}(?=[:=?}}])[^}}]*\}}", value.Replace("$", "$$", StringComparison.Ordinal));
         }
 

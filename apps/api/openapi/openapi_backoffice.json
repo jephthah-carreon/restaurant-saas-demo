@@ -1044,6 +1044,16 @@
               }
             }
           },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -1080,6 +1090,16 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1142,6 +1162,16 @@
           "202": {
             "description": "Accepted"
           },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -1161,7 +1191,7 @@
           "Auth"
         ],
         "summary": "Set a new password with a reset link",
-        "description": "Works once, within 30 minutes, on the host the link came from. Signs out every session of the account; sign in again afterwards, with MFA if the account has it.",
+        "description": "Works once, within 30 minutes, on the host the link came from. Ends the account's sessions in this restaurant at once and in others within 5 minutes; sign in again afterwards, with MFA if the account has it.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1178,6 +1208,16 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1464,11 +1504,13 @@
         "properties": {
           "email": {
             "maxLength": 256,
-            "type": "string"
+            "type": "string",
+            "description": "One plain address, with no display name or spaces."
           },
           "displayName": {
             "maxLength": 200,
-            "type": "string"
+            "type": "string",
+            "description": "The name the team sees, on one line."
           },
           "roleId": {
             "type": "string",

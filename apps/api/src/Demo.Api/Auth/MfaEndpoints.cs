@@ -5,6 +5,7 @@ using Demo.Api.Access;
 using Demo.Api.Errors;
 using Demo.Platform.Errors;
 using Demo.Platform.Identity;
+using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 
@@ -109,6 +110,11 @@ internal static class MfaEndpoints
             return ApiProblems.For(ErrorCatalogue.MfaAuthenticatorOn, "Turn the authenticator app off before setting up another one.");
         }
 
+        if (IsSetupOnly(context) && user.TwoFactorEnabled)
+        {
+            return SetupOnly();
+        }
+
         var key = users.GenerateNewAuthenticatorKey();
         if (!(await mfa.SetPendingKeyAsync(user, key)).Succeeded)
         {
@@ -131,6 +137,11 @@ internal static class MfaEndpoints
         if (await ChangeableAccountAsync(users, context) is not { } user)
         {
             return await RefusedAsync(users, context);
+        }
+
+        if (IsSetupOnly(context) && user.TwoFactorEnabled)
+        {
+            return SetupOnly();
         }
 
         if (await mfa.PendingKeyAsync(user) is not { } key || !await codes.VerifyAsync(user, request.Code, key))
@@ -161,6 +172,11 @@ internal static class MfaEndpoints
             return TypedResults.NoContent();
         }
 
+        if (IsSetupOnly(context))
+        {
+            return SetupOnly();
+        }
+
         var lastMethod = await mfa.MethodCountAsync(user) == 1;
         if (lastMethod && await mfa.RequiredByTenantAsync(cancellationToken))
         {
@@ -189,6 +205,11 @@ internal static class MfaEndpoints
             return ApiProblems.For(ErrorCatalogue.MfaOff, "Recovery codes come with MFA. Set up an authenticator app or a passkey first.");
         }
 
+        if (IsSetupOnly(context))
+        {
+            return SetupOnly();
+        }
+
         return await mfa.NewCodesAsync(user) is { } recoveryCodes
             ? TypedResults.Ok(new RecoveryCodesResponse(recoveryCodes))
             : AccountChanged();
@@ -200,6 +221,11 @@ internal static class MfaEndpoints
         if (await ChangeableAccountAsync(users, context) is not { } user)
         {
             return await RefusedAsync(users, context);
+        }
+
+        if (IsSetupOnly(context) && user.TwoFactorEnabled)
+        {
+            return SetupOnly();
         }
 
         if ((await users.GetPasskeysAsync(user)).Count >= PasskeyLimit)
@@ -227,6 +253,11 @@ internal static class MfaEndpoints
         if (await ChangeableAccountAsync(users, context) is not { } user)
         {
             return await RefusedAsync(users, context);
+        }
+
+        if (IsSetupOnly(context) && user.TwoFactorEnabled)
+        {
+            return SetupOnly();
         }
 
         if ((await users.GetPasskeysAsync(user)).Count >= PasskeyLimit)
@@ -265,6 +296,11 @@ internal static class MfaEndpoints
             return ApiProblems.For(ErrorCatalogue.NotFound, "That passkey isn't on your account.");
         }
 
+        if (IsSetupOnly(context))
+        {
+            return SetupOnly();
+        }
+
         var lastMethod = await mfa.MethodCountAsync(user) == 1;
         if (lastMethod && await mfa.RequiredByTenantAsync(cancellationToken))
         {
@@ -279,6 +315,14 @@ internal static class MfaEndpoints
         await mfa.ReissueCookieAsync(context.User, user);
         return TypedResults.NoContent();
     }
+
+    // A session limited to setting MFA up never gave a second factor, so it may only add the account's first method. Once
+    // the account has MFA (added elsewhere), that session can still read the MFA status but can't start, add or remove a
+    // method or get recovery codes: adding would make it a full session without a second factor.
+    private static bool IsSetupOnly(HttpContext context) => context.User.HasClaim(TenantClaimTypes.MfaSetup, MfaSetupPolicy.RequiredValue);
+
+    private static ProblemHttpResult SetupOnly() => ApiProblems.For(
+        ErrorCatalogue.MfaSetupRequired, "This session was signed in to set MFA up. Sign in again with a second factor to change other methods.");
 
     private static PasskeyResponse ToResponse(UserPasskeyInfo passkey) =>
         new(Base64Url.EncodeToString(passkey.CredentialId), passkey.Name ?? string.Empty, passkey.CreatedAt);
