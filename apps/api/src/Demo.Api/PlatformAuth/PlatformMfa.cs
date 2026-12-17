@@ -11,7 +11,7 @@ namespace Demo.Api.PlatformAuth;
 /// MFA still has to be set up.
 /// </summary>
 internal sealed class PlatformMfa(
-    SignInManager<PlatformUser> signIn, IUserStore<PlatformUser> store, DemoDbContext db, TimeProvider timeProvider)
+    SignInManager<PlatformUser> signIn, IUserStore<PlatformUser> store, DemoDbContext db, PlatformAudit audit, TimeProvider timeProvider)
 {
     private UserManager<PlatformUser> Users => signIn.UserManager;
 
@@ -58,18 +58,25 @@ internal sealed class PlatformMfa(
         return codes;
     }
 
-    /// <summary>Starts a session: a full one when MFA was just given, otherwise one that can only set MFA up.</summary>
-    public Task StartSessionAsync(PlatformUser user, bool mfaGiven)
+    /// <summary>
+    /// Records the sign-in, then starts the session, so a sign-in that can't be recorded gives no cookie. The session
+    /// is full when MFA was just given, and otherwise can only set MFA up.
+    /// </summary>
+    public async Task StartSessionAsync(
+        PlatformUser user, PlatformSignInMethod method, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        return IssueAsync(user, now, mfaGiven ? now : null, mfaSetupRequired: !mfaGiven);
+        var mfaGiven = method is PlatformSignInMethod.Authenticator or PlatformSignInMethod.RecoveryCode;
+        await audit.SignedInAsync(user, method, cancellationToken);
+        await IssueAsync(user, now, mfaGiven ? now : null, mfaSetupRequired: !mfaGiven);
     }
 
     /// <summary>Starts a demo admin's session (D1.2m): full, 2 hours long, with step-up always counted as done.</summary>
-    public Task StartDemoSessionAsync(PlatformUser user)
+    public async Task StartDemoSessionAsync(PlatformUser user, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        return IssueAsync(user, now, now, mfaSetupRequired: false, demo: true);
+        await audit.SignedInAsync(user, PlatformSignInMethod.Demo, cancellationToken);
+        await IssueAsync(user, now, now, mfaSetupRequired: false, demo: true);
     }
 
     /// <summary>Reissues this browser's cookie with MFA given now, keeping its sign-in time.</summary>

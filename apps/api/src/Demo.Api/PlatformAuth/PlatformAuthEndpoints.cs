@@ -89,6 +89,7 @@ internal static class PlatformAuthEndpoints
         SignInAttemptLock attemptLock,
         DemoDbContext db,
         IOptions<IdentityOptions> identityOptions,
+        PlatformAudit audit,
         HttpContext context,
         CancellationToken cancellationToken)
     {
@@ -117,6 +118,7 @@ internal static class PlatformAuthEndpoints
         CsrfDefences.ClearToken(context);
         if (user.TwoFactorEnabled)
         {
+            await audit.EndCurrentSessionAsync(cancellationToken);
             await context.SignOutAsync(PlatformAuthentication.Scheme);
             await context.SignInAsync(
                 PlatformAuthentication.SecondFactorScheme,
@@ -125,7 +127,7 @@ internal static class PlatformAuthEndpoints
         }
 
         await users.ResetAccessFailedCountAsync(user);
-        await mfa.StartSessionAsync(user, mfaGiven: false);
+        await mfa.StartSessionAsync(user, PlatformSignInMethod.Password, cancellationToken);
         return TypedResults.Ok(new PlatformSignInResponse(MfaSetupRequired: true));
     }
 
@@ -162,17 +164,24 @@ internal static class PlatformAuthEndpoints
 
         await users.ResetAccessFailedCountAsync(user);
         await context.SignOutAsync(PlatformAuthentication.SecondFactorScheme);
-        await mfa.StartSessionAsync(user, mfaGiven: true);
+        await mfa.StartSessionAsync(
+            user, request.Code is null ? PlatformSignInMethod.RecoveryCode : PlatformSignInMethod.Authenticator, cancellationToken);
         CsrfDefences.ClearToken(context);
         return TypedResults.Ok(new PlatformSignInResponse(MfaSetupRequired: false));
     }
 
-    private static async Task<NoContent> SignOutAsync(SignInManager<PlatformUser> signIn, HttpContext context)
+    private static async Task<NoContent> SignOutAsync(
+        SignInManager<PlatformUser> signIn, PlatformAudit audit, DemoDbContext db, HttpContext context, CancellationToken cancellationToken)
     {
         var current = (await context.AuthenticateAsync(PlatformAuthentication.Scheme)).Principal;
         if (current is not null && await signIn.UserManager.GetUserAsync(current) is { } user)
         {
-            await signIn.UserManager.UpdateSecurityStampAsync(user);
+            audit.RecordSignedOut(user);
+            if (!(await signIn.UserManager.UpdateSecurityStampAsync(user)).Succeeded)
+            {
+                db.ChangeTracker.Clear();
+                await audit.SignedOutAsync(user, cancellationToken);
+            }
         }
 
         await context.SignOutAsync(PlatformAuthentication.Scheme);

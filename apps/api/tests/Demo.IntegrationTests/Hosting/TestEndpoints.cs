@@ -49,6 +49,9 @@ internal static class TestEndpoints
                 .AllowAnonymousAccess();
         }
 
+        groups.Platform.MapGet("/test/audit-actor", (AuditContextHolder audit) => TypedResults.Ok(new AuditActorProbe(
+                audit.Current!.ActorType, audit.Current.ActorId, audit.Current.ActorName, audit.Current.UserId)))
+            .AllowAnonymousAccess();
         groups.Platform.MapGet("/test/step-up", NoContent () => TypedResults.NoContent()).RequirePlatformStaff().RequireRecentMfa();
 
         groups.Backoffice.MapGet("/test/scope", async (ITenantContext tenant, DemoDbContext db, CancellationToken cancellationToken) =>
@@ -113,6 +116,9 @@ public enum ProbeStatus
 /// <param name="EfStores">Store slugs read through EF Core, under its tenant filter.</param>
 /// <param name="SqlStores">Store slugs read with raw SQL, under row-level security alone.</param>
 public sealed record ScopeProbe(Guid? TenantId, IReadOnlyList<string> EfStores, IReadOnlyList<string> SqlStores);
+
+/// <summary>The request's audit actor, as the audit context names it.</summary>
+public sealed record AuditActorProbe(ActorType ActorType, Guid? ActorId, string ActorName, Guid? UserId);
 
 /// <summary>What the API saw of the incoming request.</summary>
 /// <param name="Scheme">The request scheme after forwarded headers.</param>
