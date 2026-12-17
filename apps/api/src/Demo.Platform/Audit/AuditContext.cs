@@ -62,4 +62,54 @@ public sealed class AuditContextHolder
 
         Current = context;
     }
+
+    /// <summary>
+    /// A request that started anonymous and has just signed someone in: from here on its entries name that person. Only an
+    /// anonymous actor can be replaced: a scope that knows who is acting changes hands only by signing them out first.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="context"/> is anonymous.</exception>
+    /// <exception cref="InvalidOperationException">The scope has no audit context, or its actor is already identified.</exception>
+    public void SignedIn(AuditContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (context.ActorType == ActorType.Anonymous)
+        {
+            throw new ArgumentException("Signing in needs the actor who signed in, not an anonymous one.", nameof(context));
+        }
+
+        if (Current is null)
+        {
+            throw new InvalidOperationException("This scope has no audit context to sign in from.");
+        }
+
+        if (Current.ActorType != ActorType.Anonymous)
+        {
+            throw new InvalidOperationException("This scope's actor is already identified; signing in can't replace them.");
+        }
+
+        Current = context;
+    }
+
+    /// <summary>The request has ended its actor's session: from here on it acts anonymously, from the same place.</summary>
+    /// <exception cref="InvalidOperationException">The scope's actor isn't a signed-in person.</exception>
+    public void SignedOut()
+    {
+        if (Current is not AuditContext
+            {
+                ActorType: ActorType.PlatformStaff or ActorType.StaffMember or ActorType.Customer,
+            } current)
+        {
+            throw new InvalidOperationException("Only a signed-in person can sign out.");
+        }
+
+        Current = current with
+        {
+            ActorType = ActorType.Anonymous,
+            ActorId = null,
+            ActorName = "Anonymous",
+            UserId = null,
+            SupportSessionId = null,
+            DemoSessionId = null,
+        };
+    }
 }

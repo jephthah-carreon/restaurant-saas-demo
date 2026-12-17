@@ -94,7 +94,7 @@ internal static class DemoSignInEndpoints
         }
 
         await context.SignOutAsync(PlatformAuthentication.SecondFactorScheme);
-        await mfa.StartDemoSessionAsync(admin);
+        await mfa.StartDemoSessionAsync(admin, cancellationToken);
         CsrfDefences.ClearToken(context);
         return TypedResults.Ok(new PlatformSignInResponse(MfaSetupRequired: false));
     }

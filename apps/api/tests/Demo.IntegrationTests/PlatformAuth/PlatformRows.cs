@@ -75,6 +75,16 @@ internal static class PlatformRows
         second.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    public static Task RenameAsync(SqlServerFixture sql, Guid userId, string displayName) =>
+        ChangeAsync(sql, userId, (users, user) =>
+        {
+            user.DisplayName = displayName;
+            return users.UpdateAsync(user);
+        });
+
+    public static Task DeleteAsync(SqlServerFixture sql, Guid userId) =>
+        ChangeAsync(sql, userId, (users, user) => users.DeleteAsync(user));
+
     private static Task ChangeAsync(SqlServerFixture sql, Guid userId, Func<UserManager<PlatformUser>, PlatformUser, Task<IdentityResult>> change) =>
         WithUsersAsync(sql, async users => await change(users, (await users.FindByIdAsync(userId.ToString()))!));
 
