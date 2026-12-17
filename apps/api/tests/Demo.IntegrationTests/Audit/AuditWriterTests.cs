@@ -149,6 +149,7 @@ public sealed class AuditWriterTests(SqlServerFixture sql) : IAsyncLifetime
 
     [Theory]
     [InlineData(DbLogin.TenantApi)]
+    [InlineData(DbLogin.PlatformApi)]
     [InlineData(DbLogin.Jobs)]
     public async Task The_app_logins_can_add_and_read_audit_rows_but_never_change_or_remove_them(DbLogin login)
     {

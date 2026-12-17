@@ -16,7 +16,7 @@ flowchart LR
     catalog[Tenant catalog<br/>TenantPlacement: which database]:::ours
     subgraph logins[Four SQL logins]
         l1[Tenant API<br/>app and identity read and write<br/>ops without DELETE<br/>audit INSERT and SELECT only<br/>no schema changes]:::login
-        l2[Platform API - in rls_cross_tenant<br/>reads across tenants;<br/>writes platform tables]:::login
+        l2[Platform API - in rls_cross_tenant<br/>reads across tenants;<br/>writes platform tables;<br/>audit INSERT and SELECT only]:::login
         l3[Jobs - in rls_cross_tenant<br/>email delivery, session cleanup,<br/>retention]:::login
         l4[Migrations - in rls_cross_tenant<br/>schema changes and data steps,<br/>migration bundle only]:::login
     end
@@ -40,3 +40,7 @@ flowchart LR
 - [`SqlConnectionFactory`](../../apps/api/src/Demo.Data/Connections/SqlConnectionFactory.cs) is the only code that opens connections; architecture tests fail on any other. [`TenantSessionInterceptor`](../../apps/api/src/Demo.Data/Connections/TenantSessionInterceptor.cs) sets the tenant on each connection.
 - Each process connects as its own login from `ConnectionStrings:Demo`: the API as the tenant API login, the worker as the jobs login and the migrate container as the migrations login. Requests on the admin host switch to the platform API login (`ConnectionStrings:DemoPlatform`). [`db/provision.sql`](../../db/provision.sql) creates the logins and puts each in its role, and [`db/README.md`](../../db/README.md) explains them; the grants per schema are in the [`AddRowLevelSecurity`](../../apps/api/src/Demo.Data/Migrations/20261207174219_AddRowLevelSecurity.cs) migration.
 - The catalog knows one database, `main`. The performance database comes later, and the `rpt` schema has no tables yet.
+
+## As built at M2
+
+- The platform API login may add audit entries ([`LetPlatformLoginAddAuditEntries`](../../apps/api/src/Demo.Data/Migrations/20261218020000_LetPlatformLoginAddAuditEntries.cs)): platform staff act on the platform chain (no `TenantId`), which the nightly verifier checks with the others. Like the other logins it can't change or remove an entry.
