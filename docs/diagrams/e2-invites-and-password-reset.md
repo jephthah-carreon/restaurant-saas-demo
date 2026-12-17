@@ -33,7 +33,7 @@ sequenceDiagram
     A->>D: If it exists here, token valid 30 min, plus an email row
     W->>M: Send the reset email, link back to the same host
     N->>A: POST /api/auth/password-reset/confirm with the token and a new password
-    A->>D: Save, sign out every session of the account
+    A->>D: Save, end the account's sessions here (others end within 5 minutes)
     Note over N,A: MFA is still required at the next sign-in
 ```
 

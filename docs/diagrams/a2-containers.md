@@ -51,8 +51,8 @@ flowchart LR
 
 - **Caddy** routes the hosts and serves the apps: it proxies to the Vite dev servers running on the host (`APP_SERVING=dev`, the default), or serves the builds when started with [`deploy/docker-compose.static.yml`](../../deploy/docker-compose.static.yml), which sets `static` and mounts them. It sends `/api` and `/hubs` on every host to the API, plus `/health/live` and `/health/ready` on the bare domain ([`deploy/caddy/Caddyfile`](../../deploy/caddy/Caddyfile)).
 - **The four apps** are hello pages with TanStack Router and Query.
-- **Demo.Api** has the five route groups (storefront, backoffice, auth, platform, webhooks), the health checks and the OpenAPI documents. Hubs and the outbox dispatcher come with the features that need them.
-- **Demo.Worker** runs a heartbeat job under a SQL app lock.
+- **Demo.Api** has the five route groups (storefront, backoffice, auth, platform, webhooks), the health checks and the OpenAPI documents. Hubs come with the features that need them. The outbox dispatcher runs in the API, with no message handlers registered yet.
+- **Demo.Worker** runs its scheduled jobs under a SQL app lock: since M1 these include email delivery, messaging retention and the daily audit chain check.
 - **One SQL Server** container holds the main database, `Demo`. The one-shot **migrate** container applies the EF Core migrations, creating the database the first time, and the API and worker start only after it succeeds. The API's ready check fails while the database is missing. The performance database comes later.
 - **Mailpit** and the **Aspire dashboard** run in Compose; the API and the worker send telemetry to the dashboard.
-- Stripe, the blob store and email sending are not built yet.
+- Stripe and the blob store are not built yet. Since M1 the worker sends email through Mailpit, and demo mail stays in the app ([B4](b4-outside-services.md)).

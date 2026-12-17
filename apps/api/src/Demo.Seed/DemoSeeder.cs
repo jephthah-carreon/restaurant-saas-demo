@@ -12,8 +12,8 @@ using Microsoft.Extensions.Options;
 namespace Demo.Seed;
 
 /// <summary>
-/// Adds the demo's tenants, stores, roles, personas and test accounts that are missing. It never changes a row that
-/// exists, so it is safe on every start and keeps manual edits.
+/// Adds the demo's tenants, stores, roles, personas and test accounts that are missing. The only row it changes is a
+/// persona membership seeded before persona keys, which gets its key; so it is safe on every start and keeps manual edits.
 /// </summary>
 public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<SeedOptions> options, ILogger<DemoSeeder> logger)
 {
