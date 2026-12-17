@@ -204,7 +204,8 @@ internal static class PlatformAuthEndpoints
             user.DisplayName,
             PlatformSession.MfaSetupRequired(principal),
             PlatformSession.SignedInAt(principal)!.Value + PlatformSession.Absolute(principal),
-            PlatformSession.MfaAt(principal) + PlatformAuthentication.StepUpWindow));
+            PlatformSession.MfaAt(principal) + PlatformAuthentication.StepUpWindow,
+            PlatformSession.IsDemo(principal)));
     }
 
     private static async Task<Results<NoContent, UnauthorizedHttpResult, ProblemHttpResult>> StepUpAsync(
@@ -335,5 +336,6 @@ public sealed record PlatformSignInResponse(bool MfaSetupRequired);
 /// <param name="MfaSetupRequired">Whether MFA must still be set up.</param>
 /// <param name="ExpiresAt">When the session ends however active it stays; it also ends after 30 minutes without use.</param>
 /// <param name="StepUpUntil">Until when risky actions are allowed without stepping up again; null before MFA is given.</param>
+/// <param name="IsDemo">Whether this is a temporary demo admin, who can look around but not create tenants.</param>
 public sealed record PlatformSessionResponse(
-    string Email, string DisplayName, bool MfaSetupRequired, DateTimeOffset ExpiresAt, DateTimeOffset? StepUpUntil);
+    string Email, string DisplayName, bool MfaSetupRequired, DateTimeOffset ExpiresAt, DateTimeOffset? StepUpUntil, bool IsDemo);

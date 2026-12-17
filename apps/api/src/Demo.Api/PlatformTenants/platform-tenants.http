@@ -1,0 +1,70 @@
+# Tenants in the admin app. Sign in first with platform-auth.http (same private environment file), then set tenantId to
+# an id from the list and etag to the "etag" of the tenant you read. Every write needs Origin and X-XSRF-TOKEN.
+# Suspend and delete need MFA in the last 5 minutes (403 auth.step_up_required: step up in platform-auth.http).
+# Seeded demo tenants answer 409 tenant.seeded to suspend, delete and market or currency changes. Demo admins can't create
+# tenants (403 demo.action_blocked).
+@baseUrl = https://admin.demo.localhost
+
+### List: 200 { tenants: [{ id, slug, name, status, market, isSeeded, storeCount, etag }] }; deleted tenants are left out; 403 auth.mfa_setup_required before MFA is set up
+GET {{baseUrl}}/api/platform/tenants
+
+### One tenant: 200 with an ETag header; 404 when deleted or unknown
+GET {{baseUrl}}/api/platform/tenants/{{tenantId}}
+
+### Create: 201 with Location and ETag; 400 request.invalid with errors per field; 409 tenant.slug_taken (a deleted tenant's slug stays taken)
+POST {{baseUrl}}/api/platform/tenants
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "slug": "harbor-north",
+  "name": "Harbor North",
+  "market": "au",
+  "currency": "NZD",
+  "timeZone": "Pacific/Auckland"
+}
+
+### A slug outside the rules: 400 with errors.Slug (3 to 63 lower-case letters, digits and hyphens; reserved words and demo-NN refused)
+POST {{baseUrl}}/api/platform/tenants
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "slug": "admin",
+  "name": "Harbor",
+  "market": "us",
+  "currency": "USD",
+  "timeZone": "America/New_York"
+}
+
+### Edit: 200 with the new ETag; 400 request.invalid; 428 request.precondition_required without If-Match (or with *); 412 request.precondition_failed when someone saved first
+PUT {{baseUrl}}/api/platform/tenants/{{tenantId}}
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+If-Match: {{etag}}
+Content-Type: application/json
+
+{
+  "name": "Harbor North Bistro",
+  "market": "au",
+  "currency": "AUD",
+  "timeZone": "Australia/Sydney"
+}
+
+### Suspend: 200 { status: "suspended" }; its hosts answer 404 and everyone signed in to it is signed out; suspending again is 200
+POST {{baseUrl}}/api/platform/tenants/{{tenantId}}/suspend
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Reactivate: 200 { status: "active" }; its hosts are served again, but sessions ended by the suspension stay ended
+POST {{baseUrl}}/api/platform/tenants/{{tenantId}}/reactivate
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Delete: 204; leaves the list, GET answers 404, its hosts answer 404 and its sessions end; needs If-Match
+DELETE {{baseUrl}}/api/platform/tenants/{{tenantId}}
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+If-Match: {{etag}}

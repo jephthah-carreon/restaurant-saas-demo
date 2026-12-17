@@ -11,6 +11,9 @@ public sealed class AppOptions
     [Required]
     public string BaseDomain { get; set; } = string.Empty;
 
+    /// <summary>The region new tenants are placed in, recorded on their placement row.</summary>
+    public string Region { get; set; } = "local";
+
     /// <summary>The CIDR range of the reverse proxy whose forwarded headers are trusted; none when empty.</summary>
     public string? TrustedProxyNetwork { get; set; }
 }

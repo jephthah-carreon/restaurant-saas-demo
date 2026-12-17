@@ -1,0 +1,370 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Demo.Data;
+using Demo.IntegrationTests.Auth;
+using Demo.IntegrationTests.Hosting;
+using Demo.IntegrationTests.PlatformAuth;
+using Demo.IntegrationTests.Sql;
+using Demo.Platform.Audit;
+using Demo.Platform.Errors;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Demo.IntegrationTests.PlatformTenants;
+
+/// <summary>
+/// Tenants as an account in the admin app (D1.2g): create, edit, suspend, reactivate and soft delete, with ETags (D5.2),
+/// step-up for suspend and delete (D7.3 (3)), the demo's own tenants protected (D1.2m), and every change audited.
+/// </summary>
+[Collection(SqlServerCollectionDefinition.Name)]
+public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
+{
+    private const string Tenants = "/api/platform/tenants";
+
+    private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
+    private readonly string _password = SignInRows.NewPassword();
+    private WebApplicationFactory<Program> _api = null!;
+    private HttpClient _admin = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        await sql.ResetAsync();
+        _api = sql.Api.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Demo:Enabled", "true");
+            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(_time));
+        });
+        var email = SignInRows.NewEmail("staff");
+        var staff = await PlatformRows.AddStaffAsync(sql, email, _password);
+        var (key, _) = await PlatformRows.AddMfaAsync(sql, staff);
+        _admin = PlatformRows.Browser(_api);
+        await PlatformRows.SignedInAsync(_admin, email, _password, SignInRows.CodeFor(key, _time.GetUtcNow()));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _admin.Dispose();
+        await _api.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Creating_a_tenant_adds_its_host_and_placement_and_serves_it()
+    {
+        using var created = await CreateAsync("harbor-north");
+
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var body = await BodyAsync(created);
+        var id = body.GetProperty("id").GetGuid();
+        created.Headers.Location!.ToString().ShouldBe($"{Tenants}/{id}");
+        created.Headers.ETag!.ToString().ShouldBe(body.GetProperty("etag").GetString());
+        body.GetProperty("timeZone").GetString().ShouldBe("America/New_York");
+        body.GetProperty("status").GetString().ShouldBe("active");
+        var host = body.GetProperty("hosts")[0];
+        host.GetProperty("host").GetString().ShouldBe("harbor-north.demo.localhost");
+        host.GetProperty("isPrimary").GetBoolean().ShouldBeTrue();
+        await using (var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi))
+        {
+            await using var scope = services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+            (await db.TenantPlacements.SingleAsync(row => row.TenantId == id, TestContext.Current.CancellationToken)).DatabaseKey.ShouldBe("main");
+        }
+
+        (await StatusOnHostAsync("harbor-north.demo.localhost")).ShouldNotBe(HttpStatusCode.NotFound);
+        var entry = (await EntriesAsync(id)).ShouldHaveSingleItem();
+        entry.Action.ShouldBe("tenant.created");
+        JsonDocument.Parse(entry.Changes!).RootElement.GetProperty("slug").GetString().ShouldBe("harbor-north");
+    }
+
+    [Theory]
+    [InlineData("ab", "Harbor", "US", "USD", "America/New_York", "Slug")]
+    [InlineData("admin", "Harbor", "US", "USD", "America/New_York", "Slug")]
+    [InlineData("demo-07", "Harbor", "US", "USD", "America/New_York", "Slug")]
+    [InlineData("harbor-x", "  ", "US", "USD", "America/New_York", "Name")]
+    [InlineData("harbor-x", "Harbor", "US", "AUD", "America/New_York", "Currency")]
+    [InlineData("harbor-x", "Harbor", "AU", "USD", "Australia/Sydney", "Currency")]
+    [InlineData("harbor-x", "Harbor", "US", "USD", "Eastern Standard Time", "TimeZone")]
+    public async Task Creating_refuses_a_field_outside_the_rules(string slug, string name, string market, string currency, string timeZone, string field)
+    {
+        using var created = await _admin.PostAsJsonAsync(Tenants, new { slug, name, market, currency, timeZone }, TestContext.Current.CancellationToken);
+
+        created.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var problem = await BodyAsync(created);
+        problem.GetProperty("code").GetString().ShouldBe(ErrorCatalogue.ValidationFailed.Code);
+        problem.GetProperty("errors").TryGetProperty(field, out _).ShouldBeTrue();
+        (await EntriesAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_slug_stays_taken_after_its_tenant_is_deleted()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-gone"));
+        using (var deleted = await DeleteAsync(tenant))
+        {
+            deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        using var again = await CreateAsync("harbor-gone");
+
+        await ProblemResponse.ShouldBeAsync(again, HttpStatusCode.Conflict, ErrorCatalogue.TenantSlugTaken.Code);
+    }
+
+    [Fact]
+    public async Task A_demo_admin_cannot_create_a_tenant()
+    {
+        using var demo = PlatformRows.Browser(_api);
+        using var signIn = await demo.PostAsync("/api/platform/auth/demo", null, TestContext.Current.CancellationToken);
+
+        using var created = await demo.PostAsJsonAsync(Tenants, Create("harbor-demo"), TestContext.Current.CancellationToken);
+
+        await ProblemResponse.ShouldBeAsync(created, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
+    }
+
+    [Fact]
+    public async Task Editing_needs_the_version_read_and_records_what_changed()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-edit"));
+        var path = $"{Tenants}/{tenant.GetProperty("id").GetGuid()}";
+        var change = new { name = "Harbor Edit", market = "AU", currency = "NZD", timeZone = "Pacific/Auckland" };
+
+        using var missing = await _admin.PutAsJsonAsync(path, change, TestContext.Current.CancellationToken);
+        using var wildcard = await SendAsync(HttpMethod.Put, path, "*", change);
+        using var saved = await SendAsync(HttpMethod.Put, path, tenant.GetProperty("etag").GetString()!, change);
+        using var stale = await SendAsync(HttpMethod.Put, path, tenant.GetProperty("etag").GetString()!, change with { });
+
+        await ProblemResponse.ShouldBeAsync(missing, HttpStatusCode.PreconditionRequired, ErrorCatalogue.PreconditionRequired.Code);
+        await ProblemResponse.ShouldBeAsync(wildcard, HttpStatusCode.PreconditionRequired, ErrorCatalogue.PreconditionRequired.Code);
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var body = await BodyAsync(saved);
+        body.GetProperty("currency").GetString().ShouldBe("NZD");
+        body.GetProperty("etag").GetString().ShouldNotBe(tenant.GetProperty("etag").GetString());
+        saved.Headers.ETag!.ToString().ShouldBe(body.GetProperty("etag").GetString());
+        await ProblemResponse.ShouldBeAsync(stale, HttpStatusCode.PreconditionFailed, ErrorCatalogue.PreconditionFailed.Code);
+        var updated = (await EntriesAsync(tenant.GetProperty("id").GetGuid())).Last();
+        updated.Action.ShouldBe("tenant.updated");
+        var changes = JsonDocument.Parse(updated.Changes!).RootElement.GetProperty("changes");
+        changes.GetProperty("currency").GetProperty("from").GetString().ShouldBe("USD");
+        changes.GetProperty("currency").GetProperty("to").GetString().ShouldBe("NZD");
+        changes.TryGetProperty("timeZone", out _).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_seeded_tenant_keeps_its_market_currency_and_status_but_can_be_renamed()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-seeded"));
+        var id = tenant.GetProperty("id").GetGuid();
+        await TenantRows.MarkSeededAsync(sql, id);
+        tenant = await GetAsync(id);
+        var etag = tenant.GetProperty("etag").GetString()!;
+
+        using var market = await SendAsync(HttpMethod.Put, $"{Tenants}/{id}", etag, new { name = "Harbor", market = "AU", currency = "AUD", timeZone = "America/New_York" });
+        using var suspend = await _admin.PostAsync($"{Tenants}/{id}/suspend", null, TestContext.Current.CancellationToken);
+        using var delete = await DeleteAsync(tenant);
+        using var rename = await SendAsync(HttpMethod.Put, $"{Tenants}/{id}", etag, new { name = "Harbor Renamed", market = "US", currency = "USD", timeZone = "America/Chicago" });
+
+        await ProblemResponse.ShouldBeAsync(market, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
+        await ProblemResponse.ShouldBeAsync(suspend, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
+        await ProblemResponse.ShouldBeAsync(delete, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
+        rename.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await BodyAsync(rename)).GetProperty("name").GetString().ShouldBe("Harbor Renamed");
+    }
+
+    [Fact]
+    public async Task Suspending_ends_the_tenants_sessions_and_stops_serving_it_until_reactivated()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-pause"));
+        var id = tenant.GetProperty("id").GetGuid();
+        var email = SignInRows.NewEmail("owner");
+        await SignInRows.AddMemberAsync(sql, id, await SignInRows.AddAccountAsync(sql, email, _password));
+        using var member = SignInRows.Browser(_api, "harbor-pause.demo.localhost");
+        await SignInRows.SignedInAsync(member, email, _password);
+
+        using var suspended = await _admin.PostAsync($"{Tenants}/{id}/suspend", null, TestContext.Current.CancellationToken);
+        using var whileSuspended = await SignInRows.ListSessionsAsync(member);
+        using var again = await _admin.PostAsync($"{Tenants}/{id}/suspend", null, TestContext.Current.CancellationToken);
+        using var reactivated = await _admin.PostAsync($"{Tenants}/{id}/reactivate", null, TestContext.Current.CancellationToken);
+        using var afterwards = await SignInRows.ListSessionsAsync(member);
+
+        suspended.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await BodyAsync(suspended)).GetProperty("status").GetString().ShouldBe("suspended");
+        whileSuspended.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        again.StatusCode.ShouldBe(HttpStatusCode.OK);
+        reactivated.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await BodyAsync(reactivated)).GetProperty("status").GetString().ShouldBe("active");
+        afterwards.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await SignInRows.SessionRowsAsync(sql)).ShouldAllBe(row => row.RevokedAtUtc != null);
+        (await EntriesAsync(id)).Select(entry => entry.Action)
+            .ShouldBe(["tenant.created", "tenant.suspended", "tenant.sessions_ended", "tenant.reactivated"]);
+    }
+
+    [Fact]
+    public async Task Suspending_and_deleting_need_MFA_in_the_last_5_minutes()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-stepup"));
+        var id = tenant.GetProperty("id").GetGuid();
+        _time.Advance(TimeSpan.FromMinutes(6));
+
+        using var suspend = await _admin.PostAsync($"{Tenants}/{id}/suspend", null, TestContext.Current.CancellationToken);
+        using var delete = await DeleteAsync(tenant);
+
+        await ProblemResponse.ShouldBeAsync(suspend, HttpStatusCode.Forbidden, ErrorCatalogue.StepUpRequired.Code);
+        await ProblemResponse.ShouldBeAsync(delete, HttpStatusCode.Forbidden, ErrorCatalogue.StepUpRequired.Code);
+    }
+
+    [Fact]
+    public async Task A_deleted_tenant_leaves_the_list_and_is_no_longer_served()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-delete"));
+        var id = tenant.GetProperty("id").GetGuid();
+        (await StatusOnHostAsync("harbor-delete.demo.localhost")).ShouldNotBe(HttpStatusCode.NotFound);
+
+        using var missing = await _admin.DeleteAsync($"{Tenants}/{id}", TestContext.Current.CancellationToken);
+        using var deleted = await DeleteAsync(tenant);
+        using var detail = await _admin.GetAsync($"{Tenants}/{id}", TestContext.Current.CancellationToken);
+        var list = await _admin.GetFromJsonAsync<JsonElement>(Tenants, TestContext.Current.CancellationToken);
+
+        await ProblemResponse.ShouldBeAsync(missing, HttpStatusCode.PreconditionRequired, ErrorCatalogue.PreconditionRequired.Code);
+        deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        detail.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        list.GetProperty("tenants").EnumerateArray().ShouldNotContain(row => row.GetProperty("id").GetGuid() == id);
+        (await StatusOnHostAsync("harbor-delete.demo.localhost")).ShouldBe(HttpStatusCode.NotFound);
+        (await EntriesAsync(id)).Select(entry => entry.Action).ShouldBe(["tenant.created", "tenant.deleted", "tenant.sessions_ended"]);
+    }
+
+    [Fact]
+    public async Task A_host_looked_up_before_its_tenant_existed_is_served_once_the_tenant_is_created()
+    {
+        (await StatusOnHostAsync("harbor-early.demo.localhost")).ShouldBe(HttpStatusCode.NotFound);
+
+        using var created = await CreateAsync("harbor-early");
+
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await StatusOnHostAsync("harbor-early.demo.localhost")).ShouldNotBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Editing_refuses_a_field_outside_the_rules()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-bad-edit"));
+
+        using var saved = await SendAsync(
+            HttpMethod.Put,
+            $"{Tenants}/{tenant.GetProperty("id").GetGuid()}",
+            tenant.GetProperty("etag").GetString()!,
+            new { name = "Harbor", market = "us", currency = "NZD", timeZone = "Not/AZone" });
+
+        saved.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var errors = (await BodyAsync(saved)).GetProperty("errors");
+        errors.TryGetProperty("Currency", out _).ShouldBeTrue();
+        errors.TryGetProperty("TimeZone", out _).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Deleting_with_a_stale_version_is_refused()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-stale"));
+        var id = tenant.GetProperty("id").GetGuid();
+        using (var renamed = await SendAsync(HttpMethod.Put, $"{Tenants}/{id}", tenant.GetProperty("etag").GetString()!, new { name = "Harbor Stale", market = "us", currency = "USD", timeZone = "America/New_York" }))
+        {
+            renamed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        using var deleted = await DeleteAsync(tenant);
+
+        await ProblemResponse.ShouldBeAsync(deleted, HttpStatusCode.PreconditionFailed, ErrorCatalogue.PreconditionFailed.Code);
+        (await GetAsync(id)).GetProperty("status").GetString().ShouldBe("active");
+    }
+
+    [Fact]
+    public async Task Changing_a_deleted_or_unknown_tenant_answers_404()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-gone-404"));
+        var etag = tenant.GetProperty("etag").GetString()!;
+        var change = new { name = "Harbor", market = "us", currency = "USD", timeZone = "America/New_York" };
+        using (var deleted = await DeleteAsync(tenant))
+        {
+            deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        foreach (var id in new[] { tenant.GetProperty("id").GetGuid(), Guid.NewGuid() })
+        {
+            using var put = await SendAsync(HttpMethod.Put, $"{Tenants}/{id}", etag, change);
+            using var suspend = await _admin.PostAsync($"{Tenants}/{id}/suspend", null, TestContext.Current.CancellationToken);
+            using var reactivate = await _admin.PostAsync($"{Tenants}/{id}/reactivate", null, TestContext.Current.CancellationToken);
+            using var delete = await SendAsync(HttpMethod.Delete, $"{Tenants}/{id}", etag);
+
+            await ProblemResponse.ShouldBeAsync(put, HttpStatusCode.NotFound, ErrorCatalogue.NotFound.Code);
+            await ProblemResponse.ShouldBeAsync(suspend, HttpStatusCode.NotFound, ErrorCatalogue.NotFound.Code);
+            await ProblemResponse.ShouldBeAsync(reactivate, HttpStatusCode.NotFound, ErrorCatalogue.NotFound.Code);
+            await ProblemResponse.ShouldBeAsync(delete, HttpStatusCode.NotFound, ErrorCatalogue.NotFound.Code);
+        }
+    }
+
+    [Fact]
+    public async Task The_list_carries_each_tenants_version()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-list"));
+
+        var list = await _admin.GetFromJsonAsync<JsonElement>(Tenants, TestContext.Current.CancellationToken);
+
+        var row = list.GetProperty("tenants").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == tenant.GetProperty("id").GetGuid());
+        row.GetProperty("etag").GetString().ShouldBe(tenant.GetProperty("etag").GetString());
+        row.GetProperty("market").GetString().ShouldBe("us");
+    }
+
+    [Fact]
+    public async Task Tenants_are_for_platform_staff_only()
+    {
+        using var anonymous = PlatformRows.Browser(_api);
+
+        using var list = await anonymous.GetAsync(Tenants, TestContext.Current.CancellationToken);
+        using var created = await anonymous.PostAsJsonAsync(Tenants, Create("harbor-anon"), TestContext.Current.CancellationToken);
+
+        list.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        created.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    private static object Create(string slug) =>
+        new { slug, name = $"Tenant {slug}", market = "US", currency = "USD", timeZone = "America/New_York" };
+
+    private Task<HttpResponseMessage> CreateAsync(string slug) =>
+        _admin.PostAsJsonAsync(Tenants, Create(slug), TestContext.Current.CancellationToken);
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string ifMatch, object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body) };
+        request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        return await _admin.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private Task<HttpResponseMessage> DeleteAsync(JsonElement tenant) =>
+        SendAsync(HttpMethod.Delete, $"{Tenants}/{tenant.GetProperty("id").GetGuid()}", tenant.GetProperty("etag").GetString()!);
+
+    private async Task<JsonElement> GetAsync(Guid id) =>
+        await _admin.GetFromJsonAsync<JsonElement>($"{Tenants}/{id}", TestContext.Current.CancellationToken);
+
+    private static async Task<JsonElement> BodyAsync(HttpResponseMessage response) =>
+        await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+
+    private async Task<HttpStatusCode> StatusOnHostAsync(string host)
+    {
+        using var browser = SignInRows.Browser(_api, host);
+        using var response = await browser.GetAsync("/api/auth/probe", TestContext.Current.CancellationToken);
+        return response.StatusCode;
+    }
+
+    private async Task<List<AuditLogEntry>> EntriesAsync(Guid? tenantId = null)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        var key = tenantId?.ToString("D");
+        return await scope.ServiceProvider.GetRequiredService<DemoDbContext>().AuditLog.AsNoTracking()
+            .Where(entry => entry.TenantId == null && (entry.EntityType == "Tenant" || entry.EntityType == "UserSession"))
+            .Where(entry => key == null || entry.EntityKey == key)
+            .OrderBy(entry => entry.Seq)
+            .ToListAsync(TestContext.Current.CancellationToken);
+    }
+}
