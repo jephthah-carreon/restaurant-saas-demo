@@ -1,6 +1,7 @@
 -- Creates the application database, the four logins and their database users, and puts each user in its role.
 -- Run as sa (or another sysadmin) before the migrations. Safe to run again: it creates what is missing and resets
--- the passwords. The roles, their permissions and row-level security come from the EF Core migrations.
+-- the passwords. The roles, their permissions and row-level security come from the EF Core migrations. The logins'
+-- language is us_english, so the app can tell constraint violations apart by the key named in the message.
 --
 -- sqlcmd reads these scripting variables from environment variables of the same name:
 --   DEMO_DATABASE                the database name (Demo locally)
@@ -18,24 +19,24 @@ IF DB_ID(N'$(DEMO_DATABASE)') IS NULL
 GO
 
 IF SUSER_ID(N'demo_tenant_api') IS NULL
-    CREATE LOGIN [demo_tenant_api] WITH PASSWORD = N'$(DEMO_TENANT_API_PASSWORD)', DEFAULT_DATABASE = [$(DEMO_DATABASE)], CHECK_POLICY = ON;
+    CREATE LOGIN [demo_tenant_api] WITH PASSWORD = N'$(DEMO_TENANT_API_PASSWORD)', DEFAULT_DATABASE = [$(DEMO_DATABASE)], DEFAULT_LANGUAGE = [us_english], CHECK_POLICY = ON;
 ELSE
-    ALTER LOGIN [demo_tenant_api] WITH PASSWORD = N'$(DEMO_TENANT_API_PASSWORD)';
+    ALTER LOGIN [demo_tenant_api] WITH PASSWORD = N'$(DEMO_TENANT_API_PASSWORD)', DEFAULT_LANGUAGE = [us_english];
 
 IF SUSER_ID(N'demo_platform_api') IS NULL
-    CREATE LOGIN [demo_platform_api] WITH PASSWORD = N'$(DEMO_PLATFORM_API_PASSWORD)', DEFAULT_DATABASE = [$(DEMO_DATABASE)], CHECK_POLICY = ON;
+    CREATE LOGIN [demo_platform_api] WITH PASSWORD = N'$(DEMO_PLATFORM_API_PASSWORD)', DEFAULT_DATABASE = [$(DEMO_DATABASE)], DEFAULT_LANGUAGE = [us_english], CHECK_POLICY = ON;
 ELSE
-    ALTER LOGIN [demo_platform_api] WITH PASSWORD = N'$(DEMO_PLATFORM_API_PASSWORD)';
+    ALTER LOGIN [demo_platform_api] WITH PASSWORD = N'$(DEMO_PLATFORM_API_PASSWORD)', DEFAULT_LANGUAGE = [us_english];
 
 IF SUSER_ID(N'demo_jobs') IS NULL
-    CREATE LOGIN [demo_jobs] WITH PASSWORD = N'$(DEMO_JOBS_PASSWORD)', DEFAULT_DATABASE = [$(DEMO_DATABASE)], CHECK_POLICY = ON;
+    CREATE LOGIN [demo_jobs] WITH PASSWORD = N'$(DEMO_JOBS_PASSWORD)', DEFAULT_DATABASE = [$(DEMO_DATABASE)], DEFAULT_LANGUAGE = [us_english], CHECK_POLICY = ON;
 ELSE
-    ALTER LOGIN [demo_jobs] WITH PASSWORD = N'$(DEMO_JOBS_PASSWORD)';
+    ALTER LOGIN [demo_jobs] WITH PASSWORD = N'$(DEMO_JOBS_PASSWORD)', DEFAULT_LANGUAGE = [us_english];
 
 IF SUSER_ID(N'demo_migrator') IS NULL
-    CREATE LOGIN [demo_migrator] WITH PASSWORD = N'$(DEMO_MIGRATOR_PASSWORD)', DEFAULT_DATABASE = [$(DEMO_DATABASE)], CHECK_POLICY = ON;
+    CREATE LOGIN [demo_migrator] WITH PASSWORD = N'$(DEMO_MIGRATOR_PASSWORD)', DEFAULT_DATABASE = [$(DEMO_DATABASE)], DEFAULT_LANGUAGE = [us_english], CHECK_POLICY = ON;
 ELSE
-    ALTER LOGIN [demo_migrator] WITH PASSWORD = N'$(DEMO_MIGRATOR_PASSWORD)';
+    ALTER LOGIN [demo_migrator] WITH PASSWORD = N'$(DEMO_MIGRATOR_PASSWORD)', DEFAULT_LANGUAGE = [us_english];
 GO
 
 USE [$(DEMO_DATABASE)];
