@@ -1,0 +1,136 @@
+import { isProblem } from '@demo/api-client/problems';
+import { Banner } from '@demo/ui/banner';
+import { Button } from '@demo/ui/button';
+import { Dialog } from '@demo/ui/dialog';
+import { Field } from '@demo/ui/field';
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { platform } from './api';
+import { problemMessage, unreachableMessage } from './problem-message';
+
+interface Result {
+  response: Response;
+  error?: unknown;
+}
+
+type AskForCode = () => Promise<boolean>;
+
+const StepUpContext = createContext<AskForCode | null>(null);
+
+/**
+ * Runs a write; if the API asks for a fresh MFA check (403 `auth.step_up_required`), asks for a code and, once it's
+ * accepted, sends the write once more. Cancelling returns the refusal unchanged.
+ */
+export function useStepUp() {
+  const askForCode = use(StepUpContext);
+  if (!askForCode) {
+    throw new Error('useStepUp must be inside StepUpProvider.');
+  }
+
+  return useCallback(
+    async <T extends Result>(write: () => Promise<T>): Promise<T> => {
+      const first = await write();
+      if (first.response.status !== 403 || !isProblem(first.error, 'auth.step_up_required')) {
+        return first;
+      }
+
+      return (await askForCode()) ? write() : first;
+    },
+    [askForCode],
+  );
+}
+
+const schema = z.object({ code: z.string().trim().min(1, 'Enter the code.') });
+
+export function StepUpProvider({ children }: { children: ReactNode }) {
+  const [settle, setSettle] = useState<((confirmed: boolean) => void) | null>(null);
+  const form = useForm({ resolver: zodResolver(schema), defaultValues: { code: '' } });
+  const { errors, isSubmitting } = form.formState;
+
+  const prompt = useRef<Promise<boolean> | null>(null);
+
+  const askForCode = useCallback<AskForCode>(() => {
+    prompt.current ??= new Promise<boolean>((resolve) => {
+      form.reset();
+      setSettle(() => resolve);
+    }).finally(() => {
+      prompt.current = null;
+    });
+    return prompt.current;
+  }, [form]);
+
+  useEffect(() => () => settle?.(false), [settle]);
+
+  function close(confirmed: boolean) {
+    settle?.(confirmed);
+    setSettle(null);
+  }
+
+  const submit = form.handleSubmit(async ({ code }) => {
+    const { error, response } = await platform.POST('/api/platform/auth/step-up', {
+      body: { code },
+    });
+    if (response.ok) {
+      close(true);
+    } else {
+      form.setError('root', {
+        message: problemMessage(response, error, "That code wasn't accepted. Try again."),
+      });
+    }
+  });
+
+  return (
+    <StepUpContext value={askForCode}>
+      {children}
+      <Dialog.Root
+        open={settle !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            close(false);
+          }
+        }}
+      >
+        <Dialog.Popup>
+          <Dialog.Title>Confirm it's you</Dialog.Title>
+          <Dialog.Description>
+            This change needs a fresh check. Enter a code from your authenticator app.
+          </Dialog.Description>
+          <form
+            noValidate
+            onSubmit={(event) =>
+              void submit(event).catch(() => form.setError('root', { message: unreachableMessage }))
+            }
+            className="flex flex-col gap-4"
+          >
+            {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
+            <Field.Root error={errors.code?.message}>
+              <Field.Label>Code</Field.Label>
+              <Field.Control
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                {...form.register('code')}
+              />
+              <Field.Error />
+            </Field.Root>
+            <div className="flex justify-end gap-2">
+              <Dialog.Close render={<Button variant="secondary" />}>Cancel</Dialog.Close>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Checking…' : 'Confirm'}
+              </Button>
+            </div>
+          </form>
+        </Dialog.Popup>
+      </Dialog.Root>
+    </StepUpContext>
+  );
+}

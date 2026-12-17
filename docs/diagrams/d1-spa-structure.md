@@ -40,3 +40,10 @@ flowchart TB
 - [`packages/ui`](../../packages/ui) has the theme tokens and its first component, a button.
 - [`packages/api-client`](../../packages/api-client) has the generated types and an `openapi-fetch` client for each OpenAPI document, and CI fails if they are stale ([ADR-0010](../adr/0010-generated-api-client.md)).
 - Not built yet: the feature folders, permission guards, provider contracts and app providers (from M1, with sign-in and `/me`), the CSRF header (M1) and the realtime connection.
+
+## As built at M2 (admin shell)
+
+- The admin app has feature folders (`src/features/sign-in`, `mfa-setup`, `tenants`) and shared pieces in `src/shared`: the session query, the `requireStaff` guard that `routes/_staff.tsx` runs in `beforeLoad`, and the step-up prompt that asks for a fresh code when a write gets 403 `auth.step_up_required`, then sends it once more.
+- A signed-out visitor goes to `/sign-in?next=…` and returns there afterwards; an admin who still has to set up MFA goes to `/mfa-setup` first. When a query gets 401 later, the layout clears the session and sends the visitor to sign-in the same way.
+- [`packages/ui`](../../packages/ui) now has DataTable (TanStack Table), Field, Dialog and Banner. [`packages/api-client`](../../packages/api-client) has `fieldErrors` and `isProblem` for problem details.
+- Still to come: SessionProvider and `<Can>` with the back-office shell (M2-F2), the realtime connection (M4).

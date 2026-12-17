@@ -3,13 +3,14 @@ import { trackConsoleErrors } from '../../support/console';
 import { expectFaviconLoads } from '../../support/favicon';
 import { adminUrl } from '../../support/hosts';
 
-test('the admin host shows the admin hello page', async ({ page }) => {
+test('the admin host serves the admin sign-in page', async ({ page }) => {
   const errors = trackConsoleErrors(page);
 
-  await page.goto(adminUrl);
+  await page.goto(`${adminUrl}/sign-in`);
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Admin' })).toBeVisible();
-  await expect(page.getByText(`Hello from ${new URL(page.url()).host}`)).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sign in to the admin app' }),
+  ).toBeVisible();
   await expectFaviconLoads(page);
-  expect(errors).toEqual([]);
+  expect(errors.filter((error) => !error.includes('401'))).toEqual([]);
 });

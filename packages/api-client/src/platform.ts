@@ -1,6 +1,6 @@
 import createClient, { type ClientOptions } from 'openapi-fetch';
 import { csrfFetch } from './csrf';
-import type { paths } from './generated/platform';
+import type { components, paths } from './generated/platform';
 
 export type PlatformPaths = paths;
 
@@ -15,3 +15,5 @@ export function createPlatformClient(options: ClientOptions = {}) {
     fetch: csrfFetch(options.fetch, platformTokenPath),
   });
 }
+
+export type PlatformSchemas = components['schemas'];

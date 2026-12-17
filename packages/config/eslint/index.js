@@ -132,6 +132,17 @@ export function createConfig({ tsconfigRootDir }) {
         ],
       },
     },
+    {
+      files: sourceFiles,
+      rules: {
+        '@typescript-eslint/only-throw-error': [
+          'error',
+          {
+            allow: [{ from: 'package', package: '@tanstack/router-core', name: 'Redirect' }],
+          },
+        ],
+      },
+    },
     { files: sourceFiles, rules: vendorRules() },
     ...wrappedVendors.map(({ folder, wrappers }) => ({
       files: wrappers.map((wrapper) => `${wrapper}/*.{ts,tsx}`),

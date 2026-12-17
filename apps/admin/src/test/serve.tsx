@@ -1,0 +1,69 @@
+import { QueryClient } from '@tanstack/react-query';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { render } from '@testing-library/react';
+import { vi } from 'vitest';
+import { App } from '../App';
+import { createAppRouter } from '../router';
+
+type Reply = Response | ((request: Request) => Response | Promise<Response>);
+
+export interface Sent {
+  method: string;
+  path: string;
+  body: unknown;
+}
+
+export const fullSession = {
+  email: 'staff@demo.test',
+  displayName: 'Avery Staff',
+  mfaSetupRequired: false,
+  expiresAt: '2026-12-18T18:42:00Z',
+  stepUpUntil: null,
+};
+
+/** Answers the app's API calls from `routes` ("METHOD /path" → reply); the token endpoint always answers 204. */
+export function serve(routes: Record<string, Reply | Reply[]>) {
+  const sent: Sent[] = [];
+  const queues = new Map(
+    Object.entries(routes).map(([key, reply]) => [
+      key,
+      Array.isArray(reply) ? [...reply] : [reply],
+    ]),
+  );
+  vi.stubGlobal('fetch', async (request: Request) => {
+    const path = new URL(request.url).pathname;
+    const key = `${request.method} ${path}`;
+    const text = request.method === 'GET' ? '' : await request.clone().text();
+    if (path !== '/api/platform/auth/csrf-token') {
+      sent.push({ method: request.method, path, body: text ? JSON.parse(text) : undefined });
+    }
+
+    if (path === '/api/platform/auth/csrf-token') {
+      return new Response(null, { status: 204 });
+    }
+
+    const queue = queues.get(key);
+    if (!queue || queue.length === 0) {
+      throw new Error(`No reply set for ${key}`);
+    }
+
+    const reply = queue.length > 1 ? queue.shift()! : queue[0]!;
+    return typeof reply === 'function' ? reply(request) : reply.clone();
+  });
+  return sent;
+}
+
+export function problem(status: number, code: string, extra: Record<string, unknown> = {}) {
+  return Response.json(
+    { status, code, ...extra },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+}
+
+/** Renders the app at `path`; returns the router so tests can read where it went. */
+export function open(path: string) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [path] }));
+  render(<App queryClient={queryClient} router={router} />);
+  return { router, queryClient };
+}

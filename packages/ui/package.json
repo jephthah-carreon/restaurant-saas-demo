@@ -5,7 +5,11 @@
   "type": "module",
   "exports": {
     "./theme.css": "./src/theme.css",
-    "./button": "./src/button/button.tsx"
+    "./button": "./src/button/button.tsx",
+    "./data-table": "./src/data-table/data-table.tsx",
+    "./field": "./src/field/field.tsx",
+    "./dialog": "./src/dialog/dialog.tsx",
+    "./banner": "./src/banner/banner.tsx"
   },
   "scripts": {
     "test": "vitest run",
@@ -13,7 +17,8 @@
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
-    "@demo/config": "workspace:*"
+    "@demo/config": "workspace:*",
+    "@tanstack/react-table": "9.3.1"
   },
   "devDependencies": {
     "@testing-library/dom": "10.4.2",
