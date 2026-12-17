@@ -15,7 +15,7 @@ builder.Services.AddScheduledJob<ExpiredSessionsJob>(builder.Configuration, Time
 builder.Services.AddScheduledJob<MessagingRetentionJob>(builder.Configuration, TimeSpan.FromHours(1));
 builder.Services.AddEmailSenders(builder.Configuration);
 builder.Services.AddScheduledJob<EmailDeliveryJob>(builder.Configuration, TimeSpan.FromSeconds(15));
-builder.Services.AddScheduledJob<AuditChainVerificationJob>(builder.Configuration, TimeSpan.FromDays(1));
+builder.Services.AddScheduledJob<AuditChainVerificationJob>(builder.Configuration, TimeSpan.FromDays(1), runAtStart: true);
 builder.Services.AddDemoTelemetry(builder.Configuration, "demo-worker")
     .WithTracing(tracing => tracing.AddSource(JobTelemetry.SourceName));
 

@@ -47,6 +47,21 @@ public sealed class ScheduledJobServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_job_that_runs_at_start_runs_once_when_the_worker_starts_then_each_interval()
+    {
+        using var service = CreateService<CountingJob>(runAtStart: true);
+        await service.StartAsync(TestContext.Current.CancellationToken);
+
+        (await _runs.WaitAsync(_wait)).ShouldBeTrue();
+        _runs.Count.ShouldBe(1);
+        _time.Advance(_interval);
+        (await _runs.WaitAsync(_wait)).ShouldBeTrue();
+
+        await service.StopAsync(TestContext.Current.CancellationToken);
+        _runs.Count.ShouldBe(2);
+    }
+
+    [Fact]
     public async Task Skips_the_run_while_another_holder_has_the_lock()
     {
         _appLock.HeldElsewhere = true;
@@ -141,13 +156,13 @@ public sealed class ScheduledJobServiceTests : IDisposable
         _runs.Dispose();
     }
 
-    private ScheduledJobService<TJob> CreateService<TJob>()
+    private ScheduledJobService<TJob> CreateService<TJob>(bool runAtStart = false)
         where TJob : class, IJob =>
         new(
             _services.GetRequiredService<IServiceScopeFactory>(),
             _appLock,
             _time,
-            _interval,
+            new JobSchedule(_interval, runAtStart),
             NullLogger<ScheduledJobService<TJob>>.Instance);
 
     private sealed class JobRuns : IDisposable

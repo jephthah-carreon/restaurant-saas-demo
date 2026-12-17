@@ -6,12 +6,16 @@ using Microsoft.Extensions.Logging;
 namespace Demo.Jobs;
 
 /// <summary>
-/// Deletes outbox messages handled a week ago, emails sent or failed a week ago (their bodies hold links and personal
-/// data), password-reset links a day after they expire, and webhook records past every provider's redelivery window.
+/// Deletes outbox messages handled a week ago or given up on a month ago, emails queued a week ago that are no longer
+/// pending (their bodies hold links and personal data), password-reset links a day after they expire, and webhook records
+/// past every provider's redelivery window.
 /// </summary>
 public sealed partial class MessagingRetentionJob(DemoDbContext db, TimeProvider timeProvider, ILogger<MessagingRetentionJob> logger) : IJob
 {
     public static readonly TimeSpan ProcessedMessagesKept = TimeSpan.FromDays(7);
+
+    /// <summary>Long enough for a person to look at a message given up on, short enough that its payload doesn't stay.</summary>
+    public static readonly TimeSpan DeadMessagesKept = TimeSpan.FromDays(30);
 
     public static readonly TimeSpan FinishedEmailsKept = TimeSpan.FromDays(7);
 
@@ -24,7 +28,7 @@ public sealed partial class MessagingRetentionJob(DemoDbContext db, TimeProvider
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var messages = await db.OutboxMessages
-            .Where(message => message.ProcessedAtUtc < now - ProcessedMessagesKept)
+            .Where(message => message.ProcessedAtUtc < now - ProcessedMessagesKept || message.DeadAtUtc < now - DeadMessagesKept)
             .ExecuteDeleteAsync(cancellationToken);
         var emails = await db.OutgoingEmails
             .IgnoreTenantFilter()
@@ -41,6 +45,6 @@ public sealed partial class MessagingRetentionJob(DemoDbContext db, TimeProvider
         LogDeleted(logger, messages, emails, resets, webhooks);
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Deleted {Messages} handled outbox messages, {Emails} finished emails, {Resets} expired reset links and {Webhooks} webhook records")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Deleted {Messages} handled or dead outbox messages, {Emails} finished emails, {Resets} expired reset links and {Webhooks} webhook records")]
     private static partial void LogDeleted(ILogger logger, int messages, int emails, int resets, int webhooks);
 }

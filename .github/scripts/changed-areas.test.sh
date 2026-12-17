@@ -44,7 +44,7 @@ expect "caddy snippet" "dotnet=false web=false e2e=true pnpm-filter=...[BASE]" d
 expect "static override" "dotnet=false web=true e2e=true pnpm-filter=...[BASE]" deploy/docker-compose.static.yml
 expect "app source" "dotnet=false web=true e2e=true pnpm-filter=...[BASE]" apps/storefront/src/routes/index.tsx
 expect "deploy readme" "dotnet=false web=true e2e=false pnpm-filter=...[BASE]" deploy/README.md
-expect "db script" "dotnet=false web=false e2e=true pnpm-filter=...[BASE]" db/provision.sql
+expect "db script (provision.sql runs in the .NET tests)" "dotnet=true web=false e2e=true pnpm-filter=...[BASE]" db/provision.sql
 
 empty="$(printf '' | bash "$script" BASE | tr '\n' ' ')"
 if [[ "$empty" == "dotnet=false web=false e2e=false pnpm-filter=...[BASE] " ]]; then

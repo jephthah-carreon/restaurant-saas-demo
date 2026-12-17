@@ -8,8 +8,9 @@ namespace Demo.ArchitectureTests;
 
 /// <summary>
 /// D5.3 (3): bulk writes skip the audit interceptor, so they run only through <c>BulkAudit</c>, which writes a summary
-/// entry. The few writers listed here change only tables the audit log doesn't cover (sessions and the sign-in lockout
-/// counter in <c>ops</c> and <c>identity</c>, demo staff identities in <c>platform</c>); a type on that list must never bulk-write an audited table, which review
+/// entry. The few writers listed here change only tables the audit log doesn't cover (sessions, the sign-in lockout
+/// counter, reset links, sent emails, handled outbox messages and webhook records in <c>ops</c> and <c>identity</c>, demo
+/// staff identities in <c>platform</c>); a type on that list must never bulk-write an audited table, which review
 /// checks, since the rule sees the call, not its target. Hand-written ADO.NET commands (<c>DbCommand.ExecuteNonQuery</c>)
 /// are out of the rule's reach too: the code uses them only for application locks.
 /// </summary>

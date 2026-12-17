@@ -23,7 +23,7 @@ public sealed class MessagingRetentionJobTests(SqlServerFixture sql) : IAsyncLif
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
-    public async Task Old_handled_messages_and_old_webhook_records_go_while_pending_and_recent_ones_stay()
+    public async Task Old_handled_and_long_dead_messages_and_old_webhook_records_go_while_pending_and_recent_ones_stay()
     {
         await using var services = sql.CreateServices(_time, login: DbLogin.Jobs);
         var now = _time.GetUtcNow().UtcDateTime;
@@ -33,7 +33,9 @@ public sealed class MessagingRetentionJobTests(SqlServerFixture sql) : IAsyncLif
             db.OutboxMessages.AddRange(
                 Message("old.handled", now.AddDays(-8), processed: true),
                 Message("recent.handled", now.AddDays(-6), processed: true),
-                Message("old.pending", now.AddDays(-30), processed: false));
+                Message("old.pending", now.AddDays(-30), processed: false),
+                Message("long.dead", now.AddDays(-31), processed: false, dead: true),
+                Message("recent.dead", now.AddDays(-29), processed: false, dead: true));
             db.ProcessedWebhooks.AddRange(Webhook("evt_old", now.AddDays(-31)), Webhook("evt_recent", now.AddDays(-29)));
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
@@ -45,7 +47,7 @@ public sealed class MessagingRetentionJobTests(SqlServerFixture sql) : IAsyncLif
                 .RunAsync(TestContext.Current.CancellationToken);
 
             (await db.OutboxMessages.Select(message => message.MessageType).OrderBy(type => type).ToListAsync(TestContext.Current.CancellationToken))
-                .ShouldBe(["old.pending", "recent.handled"]);
+                .ShouldBe(["old.pending", "recent.dead", "recent.handled"]);
             (await db.ProcessedWebhooks.Select(webhook => webhook.ExternalEventId).ToListAsync(TestContext.Current.CancellationToken))
                 .ShouldBe(["evt_recent"]);
         }
@@ -129,7 +131,7 @@ public sealed class MessagingRetentionJobTests(SqlServerFixture sql) : IAsyncLif
         Status = status,
     };
 
-    private static OutboxMessage Message(string type, DateTime at, bool processed) => new()
+    private static OutboxMessage Message(string type, DateTime at, bool processed, bool dead = false) => new()
     {
         Id = SequentialIds.New(),
         MessageType = type,
@@ -137,6 +139,7 @@ public sealed class MessagingRetentionJobTests(SqlServerFixture sql) : IAsyncLif
         CreatedAtUtc = at,
         NextAttemptAtUtc = at,
         ProcessedAtUtc = processed ? at : null,
+        DeadAtUtc = dead ? at : null,
     };
 
     private static ProcessedWebhook Webhook(string id, DateTime at) =>

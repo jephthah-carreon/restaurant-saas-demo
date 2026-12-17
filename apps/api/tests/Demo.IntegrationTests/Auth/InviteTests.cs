@@ -73,6 +73,22 @@ public sealed class InviteTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_address_with_characters_beyond_letters_and_digits_can_be_invited_and_join()
+    {
+        var email = $"o'brien+{Guid.NewGuid():N}@bean.test";
+        using var owner = await SignedInAsync(_owner);
+        (await InviteAsync(owner, email, _cookRole)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, email)).Body);
+
+        using var browser = SignInRows.Browser(_api, _host);
+        var newPassword = SignInRows.NewPassword();
+        using var accepted = await PostAsync(browser, "/api/auth/invites/accept", new { token, password = newPassword });
+
+        accepted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await SignInRows.SignedInAsync(browser, email, newPassword);
+    }
+
+    [Fact]
     public async Task An_existing_account_joins_with_its_own_password_and_a_wrong_one_is_refused()
     {
         var email = NewAddress("chef");
@@ -284,6 +300,81 @@ public sealed class InviteTests(SqlServerFixture sql) : IAsyncLifetime
             HttpStatusCode.BadRequest,
             "request.rejected");
         await ShouldBeProblemAsync(await InviteAsync(manager, NewAddress("everywhere"), _cookRole), HttpStatusCode.Forbidden, "permission.grant_refused");
+    }
+
+    [Fact]
+    public async Task An_invite_needs_every_store_or_some_stores_and_not_neither()
+    {
+        using var owner = await SignedInAsync(_owner);
+
+        using var neither = await PostAsync(owner, "/api/backoffice/staff/invites", new { email = NewAddress("nowhere"), displayName = "X", roleId = _cookRole, allStores = false });
+
+        await ShouldBeProblemAsync(neither, HttpStatusCode.BadRequest, "request.rejected");
+        (await InviteRows.MemberCountAsync(sql, _tenant, "X")).ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("bob-{0}@bean.test ", "New starter", "Email")]
+    [InlineData("Bob <bob-{0}@bean.test>", "New starter", "Email")]
+    [InlineData("bob-{0}@bean.test", "First line\nSecond line", "DisplayName")]
+    public async Task An_email_or_name_that_cant_go_in_an_email_is_a_validation_problem(string email, string displayName, string field)
+    {
+        using var owner = await SignedInAsync(_owner);
+
+        using var refused = await PostAsync(owner, "/api/backoffice/staff/invites", new
+        {
+            email = string.Format(System.Globalization.CultureInfo.InvariantCulture, email, Guid.NewGuid().ToString("N")),
+            displayName,
+            roleId = _cookRole,
+            allStores = true,
+        });
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken))
+            .GetProperty("errors").TryGetProperty(field, out _).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task An_inviter_with_a_long_name_still_sends_an_invite_with_a_subject_that_fits()
+    {
+        var inviter = SignInRows.NewEmail("long-name");
+        var membership = await SignInRows.AddMemberWithRoleAsync(
+            sql, _tenant, await SignInRows.AddAccountAsync(sql, inviter, _password), null, Permissions.Staff.Write, Permissions.Orders.Read);
+        await using (var connection = await sql.OpenAsync(DbLogin.Migrator))
+        await using (var command = new SqlCommand("UPDATE app.Membership SET DisplayName = REPLICATE(N'A', 200) WHERE Id = @id", connection))
+        {
+            command.Parameters.AddWithValue("@id", membership);
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        var email = NewAddress("long");
+        using var browser = await SignedInAsync(inviter);
+        (await InviteAsync(browser, email, _cookRole)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        await using var read = await sql.OpenAsync(DbLogin.Jobs);
+        await using var subject = new SqlCommand("SELECT Subject FROM ops.OutgoingEmail WHERE [To] = @to", read);
+        subject.Parameters.AddWithValue("@to", email);
+        var sent = (string)(await subject.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+        sent.Length.ShouldBeLessThanOrEqualTo(200);
+        sent.ShouldEndWith("… invited you to join their team");
+    }
+
+    [Fact]
+    public async Task Joining_forgets_the_cached_answer_that_the_account_isnt_a_member()
+    {
+        var email = NewAddress("cached");
+        var userId = await SignInRows.AddAccountAsync(sql, email, _password);
+        await SignInRows.AddMemberAsync(sql, _otherTenant, userId);
+        var cache = _api.Services.GetRequiredService<Demo.Data.Access.IMemberAccessCache>();
+        (await cache.GetAsync(_tenant, userId, TestContext.Current.CancellationToken)).ShouldBeNull();
+        using var owner = await SignedInAsync(_owner);
+        (await InviteAsync(owner, email, _cookRole)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, email)).Body);
+
+        using var accepted = await PostAsync(SignInRows.Browser(_api, _host), "/api/auth/invites/accept", new { token, password = _password });
+
+        accepted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await cache.GetAsync(_tenant, userId, TestContext.Current.CancellationToken)).ShouldNotBeNull();
     }
 
     private static string NewAddress(string name) => $"{name}-{Guid.NewGuid():N}@bean.test";

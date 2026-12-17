@@ -1,4 +1,5 @@
 using Demo.Api.Errors;
+using Demo.Api.PlatformAuth;
 using Demo.Platform.Errors;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +10,8 @@ namespace Demo.Api.Auth;
 /// <summary>
 /// A session signed in to a restaurant that requires MFA, by an account without any, carries the
 /// <see cref="TenantClaimTypes.MfaSetup"/> claim. The default policy refuses it with 403 <c>auth.mfa_setup_required</c>;
-/// only endpoints under <see cref="SetupAllowed"/> ("Your MFA") let it through.
+/// only endpoints under <see cref="SetupAllowed"/> ("Your MFA") let it through. It refuses a platform session that
+/// still has to set MFA up as well, so a platform endpoint that names no platform policy can't skip platform MFA.
 /// </summary>
 internal static class MfaSetupPolicy
 {
@@ -21,7 +23,7 @@ internal static class MfaSetupPolicy
         services.AddAuthorizationBuilder()
             .SetDefaultPolicy(new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
-                .AddRequirements(_tenantSetupDone)
+                .AddRequirements(_tenantSetupDone, _platformSetupDone)
                 .Build())
             .AddPolicy(SetupAllowed, policy => policy.RequireAuthenticatedUser());
         services.AddSingleton<IAuthorizationHandler, SetupDoneHandler>();
@@ -32,6 +34,10 @@ internal static class MfaSetupPolicy
     private static readonly SetupDoneRequirement _tenantSetupDone = new(
         TenantClaimTypes.MfaSetup,
         "This restaurant requires MFA for all staff. Set up an authenticator app or a passkey to continue.");
+
+    private static readonly SetupDoneRequirement _platformSetupDone = new(
+        PlatformClaimTypes.MfaSetup,
+        "Platform staff must use MFA. Set up an authenticator app to continue.");
 
     /// <summary>
     /// Refuses a session whose principal carries <paramref name="claimType"/> with 403 <c>auth.mfa_setup_required</c> and

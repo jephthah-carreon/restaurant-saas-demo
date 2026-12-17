@@ -246,7 +246,8 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
 
     private async Task<List<Member>> MembersAsync()
     {
-        await using var connection = await sql.OpenAsync(DbLogin.PlatformApi);
+        // The migrations login, since the platform login can't read password hashes.
+        await using var connection = await sql.OpenAsync(DbLogin.Migrator);
         await using var command = new Microsoft.Data.SqlClient.SqlCommand("""
             SELECT t.Slug, u.Email, r.Name, m.DisplayName, u.IsDemoPersona, CAST(CASE WHEN u.PasswordHash IS NULL THEN 0 ELSE 1 END AS bit),
                    u.EmailConfirmed, m.AllStores, m.DemoPersonaKey

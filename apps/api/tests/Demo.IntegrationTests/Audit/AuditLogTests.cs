@@ -53,6 +53,7 @@ public sealed class AuditLogTests(SqlServerFixture sql) : IAsyncLifetime
         entry.UserId.ShouldBe(userId);
         entry.UserAgent.ShouldBe("AuditProbe/1.0");
         entry.TraceId.ShouldNotBeNullOrWhiteSpace();
+        entry.DemoSessionId.ShouldBeNull();
         Field(entry, "RequireStaffMfa").GetProperty("after").GetBoolean().ShouldBeTrue();
     }
 
@@ -269,6 +270,7 @@ public sealed class AuditLogTests(SqlServerFixture sql) : IAsyncLifetime
 
         member.GetProperty("actorType").GetString().ShouldBe(nameof(ActorType.StaffMember));
         member.GetProperty("actorId").GetGuid().ShouldBe(membershipId);
+        member.GetProperty("demoSessionId").ValueKind.ShouldBe(JsonValueKind.Null);
         nobody.GetProperty("actorType").GetString().ShouldBe(nameof(ActorType.Anonymous));
     }
 

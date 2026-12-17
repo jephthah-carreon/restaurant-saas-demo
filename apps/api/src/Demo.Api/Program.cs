@@ -25,6 +25,7 @@ if (HealthProbe.IsRequested(args))
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddAppOptions(builder.Configuration);
+builder.Services.AddKeyStorage(builder.Configuration);
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
 builder.Services.AddScoped<DemoStaffCleanup>();
 builder.Services.AddSingleton(TimeProvider.System);

@@ -16,11 +16,11 @@ Restaurants need to know who changed a price, refunded an order or granted a rol
 2. **Business intent:** `IAuditWriter` records actions that carry meaning beyond the row change, such as a refund with its reason, a refused write, or a support event.
 3. **Bulk writes:** `ExecuteUpdate`, `ExecuteDelete`, raw SQL and bulk copy must go through a wrapper that writes one summary entry. An architecture test fails the build on a bulk write outside it; the few tables the log doesn't cover (sessions, outbox, demo staff) are on its allowlist.
 
-All three read one scoped, immutable `IAuditContext`. HTTP middleware, the scheduled-job runner or the outbox processor fills it (webhooks will get the same wrapper) with the actor, the tenant and the trace ID. Writing without it fails closed.
+All three read one scoped, immutable `IAuditContext`. HTTP middleware, the scheduled-job runner or the outbox processor fills it (webhooks will get the same wrapper) with the actor, the tenant and the trace ID, and on a demo persona's session that session's ID, so visitors sharing a persona can be told apart (D7.2 (1)). Writing without it fails closed.
 
 **Append-only:** there are no edit or delete endpoints. The app's database logins are never granted update or delete in the `audit` schema: the tenant API and jobs logins can read and insert, the platform API login can only read. Resets and retention will run under a separate login and write a checkpoint entry.
 
-**Tamper evidence:** each entry has a sequence number in its tenant's chain (platform events have their own chain), the previous entry's hash, and an HMAC-SHA-256 of its fields. The HMAC key lives outside the database and is named by a key ID, so it can rotate. A worker job verifies every chain once a day. Sequential GUIDs generated in the app mean IDs are known before saving.
+**Tamper evidence:** each entry has a sequence number in its tenant's chain (platform events have their own chain), the previous entry's hash, and an HMAC-SHA-256 of its fields. A version number on each entry names the list of fields its hash covers, so a new column (version 2 added the demo session ID) leaves older entries verifiable. The HMAC key lives outside the database and is named by a key ID, so it can rotate. A worker job verifies every chain once a day. Sequential GUIDs generated in the app mean IDs are known before saving.
 
 ## Options considered
 

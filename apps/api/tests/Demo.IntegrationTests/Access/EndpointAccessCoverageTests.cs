@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using System.Text.RegularExpressions;
 using Demo.Api.Access;
+using Demo.Api.PlatformAuth;
 using Demo.IntegrationTests.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
@@ -47,6 +49,43 @@ public sealed partial class EndpointAccessCoverageTests(ApiFactory factory)
         ApiEndpoints()
             .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
             .Where(endpoint => endpoint.Metadata.GetMetadata<EndpointAccess>()?.Kind != EndpointAccessKind.Anonymous)
+            .Select(Describe)
+            .ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Anonymous_access_is_never_combined_with_another_declaration()
+    {
+        ApiEndpoints()
+            .Where(endpoint => endpoint.Metadata.GetOrderedMetadata<EndpointAccess>() is var declared
+                && declared.Any(access => access.Kind == EndpointAccessKind.Anonymous)
+                && (declared.Count > 1 || endpoint.Metadata.GetMetadata<AllStoresRequired>() is not null))
+            .Select(Describe)
+            .ShouldBeEmpty("An anonymous caller would skip the group's check.");
+    }
+
+    [Fact]
+    public async Task The_default_policy_refuses_a_platform_session_that_still_has_to_set_mfa_up()
+    {
+        var authorization = factory.Services.GetRequiredService<IAuthorizationService>();
+        var policy = await factory.Services.GetRequiredService<IAuthorizationPolicyProvider>().GetDefaultPolicyAsync();
+        ClaimsPrincipal Signed(params Claim[] claims) => new(new ClaimsIdentity(claims, "test"));
+
+        (await authorization.AuthorizeAsync(Signed(new Claim(PlatformClaimTypes.MfaSetup, Demo.Api.Auth.MfaSetupPolicy.RequiredValue)), null, policy))
+            .Succeeded.ShouldBeFalse();
+        (await authorization.AuthorizeAsync(Signed(new Claim(ClaimTypes.Name, "staff")), null, policy)).Succeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Every_signed_in_platform_endpoint_names_a_platform_policy()
+    {
+        string[] platformPolicies = [PlatformAuthentication.StaffPolicy, PlatformAuthentication.SetupAllowedPolicy];
+        var platform = ApiEndpoints().Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/api/platform/", StringComparison.Ordinal)).ToList();
+
+        platform.ShouldNotBeEmpty();
+        platform
+            .Where(endpoint => endpoint.Metadata.GetMetadata<EndpointAccess>()?.Kind != EndpointAccessKind.Anonymous)
+            .Where(endpoint => !endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(data => platformPolicies.Contains(data.Policy)))
             .Select(Describe)
             .ShouldBeEmpty();
     }

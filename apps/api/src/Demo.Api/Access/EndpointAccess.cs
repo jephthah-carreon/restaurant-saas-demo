@@ -94,7 +94,8 @@ internal sealed class EndpointAccessEnforced
 /// authorization policy but before the endpoint binds its parameters, so a caller without the permission gets 403 even
 /// when the body is malformed. A session from another tenant passes through to the tenant filter, which answers 404.
 /// For signed-in staff it also sets the scope's stores to the member's (none without a membership), so the store scope
-/// filter and the save check see them (D6.4).
+/// filter and the save check see them (D6.4). On the admin host, with no tenant, a declared permission is refused,
+/// since only restaurant members hold permissions.
 /// </summary>
 internal sealed class EndpointAccessMiddleware(RequestDelegate next)
 {
@@ -117,8 +118,12 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
 
         if (context.User.Identity?.IsAuthenticated == true && declared.Any(access => access.Kind != EndpointAccessKind.Anonymous))
         {
-            var member = await members.GetAsync(context.RequestAborted);
-            storeScope.Use(member?.Stores ?? StoreScope.None);
+            var member = tenant.TenantId is null ? null : await members.GetAsync(context.RequestAborted);
+            if (tenant.TenantId is not null)
+            {
+                storeScope.Use(member?.Stores ?? StoreScope.None);
+            }
+
             var required = declared.Where(access => access.Kind == EndpointAccessKind.Permission).Select(access => access.Permission!);
             if (required.FirstOrDefault(permission => member?.Has(permission) != true) is { } missing)
             {
@@ -138,6 +143,7 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
 
     internal static bool IsOtherTenantsSession(ClaimsPrincipal user, ITenantContext tenant) =>
         user.Identity?.IsAuthenticated == true
+        && tenant.TenantId is not null
         && (!Guid.TryParse(user.FindFirst(TenantClaimTypes.TenantId)?.Value, out var sessionTenant) || sessionTenant != tenant.TenantId);
 
     private static ProblemHttpResult Denied(string? permission) => AccessProblems.PermissionDenied(

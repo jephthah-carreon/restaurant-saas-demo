@@ -75,7 +75,11 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData("/api/auth/sign-in/second-factor")]
     [InlineData("/api/auth/passkey/options")]
     [InlineData("/api/auth/passkey/sign-in")]
-    public async Task Every_tenant_sign_in_step_is_limited(string path)
+    [InlineData("/api/auth/invites/lookup")]
+    [InlineData("/api/auth/invites/accept")]
+    [InlineData("/api/auth/password-reset")]
+    [InlineData("/api/auth/password-reset/confirm")]
+    public async Task Every_tenant_sign_in_step_and_account_link_endpoint_is_limited(string path)
     {
         var api = Api(("RateLimits:SignInPerIpPerMinute", "1"));
         using var browser = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), ClientIp);

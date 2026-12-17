@@ -15,7 +15,7 @@ The migration `AddRowLevelSecurity` owns the rest: the roles, their permissions 
 | `demo_jobs`         | Demo.Worker                                            | `app_jobs`, `rls_cross_tenant`         | `app`, `ops` and `rpt` rows of every tenant; inserts into `audit`                                                  |
 | `demo_migrator`     | the migrate one-shot                                   | `db_owner`, `rls_cross_tenant`         | the schema, and every tenant's rows in data steps                                                                  |
 
-The app logins can't create, alter or drop tables.
+The app logins can't create, alter or drop tables. The `DenyAccountSecretsToOtherLogins` migration keeps restaurant account secrets with the tenant login: the platform and jobs logins can't read password hashes, security stamps, authenticator keys or passkeys, and the platform login can't read queued emails or reset links either, since those carry live sign-in links.
 
 **The tenant:** EF Core sets `SESSION_CONTEXT(N'TenantId')`, read-only, each time it opens a connection for a request with a tenant (`TenantSessionInterceptor`). With no tenant set, the tenant API login reads no tenant rows and can't write any. Members of `rls_cross_tenant` see every tenant; `sa` isn't one, so it sees none.
 

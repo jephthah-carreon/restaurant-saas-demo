@@ -19,6 +19,9 @@ public interface IAuditContext
 
     Guid? SupportSessionId { get; }
 
+    /// <summary>The demo persona session behind the request (D7.2 (1)), which tells visitors sharing a persona apart.</summary>
+    Guid? DemoSessionId { get; }
+
     string? IpAddress { get; }
 
     string? UserAgent { get; }
@@ -36,7 +39,8 @@ public sealed record AuditContext(
     Guid? SupportSessionId = null,
     string? IpAddress = null,
     string? UserAgent = null,
-    string? TraceId = null) : IAuditContext
+    string? TraceId = null,
+    Guid? DemoSessionId = null) : IAuditContext
 {
     /// <summary>Work no person started, named for the job or process doing it.</summary>
     public static AuditContext System(string name, string? traceId = null) => new(ActorType.System, null, name, TraceId: traceId);

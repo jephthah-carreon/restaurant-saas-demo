@@ -23,6 +23,9 @@ public sealed class AuditLogEntry
 
     public Guid? SupportSessionId { get; set; }
 
+    /// <summary>The demo persona session that made the change (D7.2 (1)); <see langword="null"/> for everyone else.</summary>
+    public Guid? DemoSessionId { get; set; }
+
     public string? IpAddress { get; set; }
 
     public string? UserAgent { get; set; }

@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using Demo.Data;
 using Demo.Platform.Email;
 using Demo.Platform.Tenancy;
@@ -99,8 +100,13 @@ public sealed partial class EmailDeliveryJob(
         LogFailed(logger, exception, email.Id, email.Attempts);
     }
 
-    /// <summary>A message the sender can never accept, such as a malformed address: trying again won't help.</summary>
-    private static bool IsPermanent(Exception exception) => exception is FormatException or ArgumentException;
+    /// <summary>
+    /// A message that can never be sent as written, or a recipient the mail server refused for good (a 5xx reply for that
+    /// address). Other SMTP failures, 5xx included, may be the sender's own settings, so they are retried.
+    /// </summary>
+    public static bool IsPermanent(Exception exception) =>
+        exception is FormatException or ArgumentException
+            or SmtpFailedRecipientException { StatusCode: >= (SmtpStatusCode)500 and < (SmtpStatusCode)600 };
 
     /// <summary>30 s, 1 min, 2 min … at most an hour.</summary>
     public static TimeSpan WaitAfter(int attempts) =>

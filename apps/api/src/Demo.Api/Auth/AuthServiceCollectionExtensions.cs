@@ -23,6 +23,9 @@ internal static class AuthServiceCollectionExtensions
                 options.Lockout.AllowedForNewUsers = true;
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                // The user name is the email, which invites already check; Identity's default character list would
+                // refuse valid addresses such as o'brien@example.com at accept time.
+                options.User.AllowedUserNameCharacters = string.Empty;
             })
             .AddSignInManager()
             .AddEntityFrameworkStores<DemoDbContext>()

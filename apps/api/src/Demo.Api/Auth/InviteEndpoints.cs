@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using Demo.Api.Access;
 using Demo.Api.Errors;
+using Demo.Api.RateLimiting;
 using Demo.Data;
+using Demo.Data.Access;
 using Demo.Platform.Access;
 using Demo.Platform.Email;
 using Demo.Platform.Errors;
@@ -21,6 +23,7 @@ namespace Demo.Api.Auth;
 internal static class InviteEndpoints
 {
     private const string OpenInviteIndex = "IX_Invite_Open";
+    private const int MaxInviterNameInSubject = 120;
 
     public static void MapBackoffice(RouteGroupBuilder backoffice)
     {
@@ -41,6 +44,7 @@ internal static class InviteEndpoints
         var invites = auth.MapGroup("/invites").WithTags("Auth");
         invites.MapPost("/lookup", LookupAsync)
             .AllowAnonymousAccess()
+            .WithRateLimit(RateLimits.SignIn)
             .WithSummary("Read an invite before accepting it")
             .WithDescription("The token from the invite link. Every invite that can't be accepted (wrong, used, revoked, expired, or for "
                 + "another restaurant) gets the same answer.")
@@ -48,6 +52,7 @@ internal static class InviteEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest);
         invites.MapPost("/accept", AcceptAsync)
             .AllowAnonymousAccess()
+            .WithRateLimit(RateLimits.SignIn)
             .WithSummary("Accept an invite")
             .WithDescription("Joins with a new account for the invited email, or with the existing account's password. Accepting "
                 + "proves the email. Then sign in as usual, with MFA when the account or restaurant needs it. A browser signed in "
@@ -97,7 +102,7 @@ internal static class InviteEndpoints
             .SingleOrDefaultAsync(cancellationToken);
         var storeIds = request.StoreIds.Distinct().ToList();
         var knownStores = await db.Stores.CountAsync(store => storeIds.Contains(store.Id), cancellationToken);
-        if (role is null || knownStores != storeIds.Count || (request.AllStores && storeIds.Count > 0))
+        if (role is null || knownStores != storeIds.Count || request.AllStores == (storeIds.Count > 0))
         {
             return ApiProblems.For(ErrorCatalogue.Rejected, "Pick a role and either every store or some of this restaurant's stores.");
         }
@@ -107,7 +112,7 @@ internal static class InviteEndpoints
             role.SystemKey,
             await db.RolePermissions.Where(permission => permission.RoleId == role.Id).Select(permission => permission.PermissionKey)
                 .ToListAsync(cancellationToken));
-        var stores = request.AllStores ? StoreScope.All : storeIds.Count == 0 ? StoreScope.None : StoreScope.Only(storeIds);
+        var stores = request.AllStores ? StoreScope.All : StoreScope.Only(storeIds);
         var check = GrantCeiling.CheckAssign(access.AsGrantor(), membershipId, rolePermissions, stores);
         if (!check.IsAllowed)
         {
@@ -144,7 +149,7 @@ internal static class InviteEndpoints
         db.Invites.Add(invite);
         emails.Enqueue(new EmailMessage(
             request.Email,
-            $"{access.DisplayName} invited you to join their team",
+            Subject(access.DisplayName),
             $"You've been invited to join as {request.DisplayName}.\n\nAccept within 7 days: {AccountLinks.For(context, "accept-invite", token)}"
                 + "\n\nIf you weren't expecting this, ignore this email."));
         try
@@ -184,6 +189,8 @@ internal static class InviteEndpoints
         FailedAttempts failedAttempts,
         UnknownAccountPassword unknownAccount,
         SignInAttemptLock attemptLock,
+        IMemberAccessCache memberAccess,
+        ITenantContext tenant,
         TimeProvider timeProvider,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -254,6 +261,7 @@ internal static class InviteEndpoints
             return InviteInvalid();
         }
 
+        await memberAccess.ForgetMemberAsync(tenant.TenantId!.Value, user.Id, CancellationToken.None);
         return TypedResults.NoContent();
     }
 
@@ -312,17 +320,32 @@ internal static class InviteEndpoints
         return member is null ? null : (invite, member);
     }
 
+    /// <summary>The inviter's name on one line and short enough that the subject always fits.</summary>
+    internal static string Subject(string inviter)
+    {
+        var name = string.Concat(inviter.Where(character => !char.IsControl(character))).Trim();
+        if (name.Length > MaxInviterNameInSubject)
+        {
+            var cut = char.IsHighSurrogate(name[MaxInviterNameInSubject - 2]) ? MaxInviterNameInSubject - 2 : MaxInviterNameInSubject - 1;
+            name = $"{name[..cut].TrimEnd()}…";
+        }
+
+        return name.Length == 0 ? "You've been invited to join a team" : $"{name} invited you to join their team";
+    }
+
     private static DateTimeOffset AsInstant(DateTime utc) => new(utc, TimeSpan.Zero);
 
     private static ProblemHttpResult InviteInvalid() =>
         ApiProblems.For(ErrorCatalogue.InviteInvalid, "This invite link can't be used. Ask for a new invite.");
 }
 
-public sealed record InviteRequest
+public sealed record InviteRequest : IValidatableObject
 {
+    /// <summary>One plain address, with no display name or spaces.</summary>
     [Required, EmailAddress, MaxLength(Invite.MaxEmailLength)]
     public required string Email { get; init; }
 
+    /// <summary>The name the team sees, on one line.</summary>
     [Required, MaxLength(200)]
     public required string DisplayName { get; init; }
 
@@ -332,6 +355,19 @@ public sealed record InviteRequest
 
     [MaxLength(100)]
     public IReadOnlyList<Guid> StoreIds { get; init; } = [];
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Email is not null && EmailSenders.PlainAddress(Email) is null)
+        {
+            yield return new ValidationResult("Enter one email address, with no name or spaces.", [nameof(Email)]);
+        }
+
+        if (DisplayName?.Any(char.IsControl) == true)
+        {
+            yield return new ValidationResult("Keep the name on one line.", [nameof(DisplayName)]);
+        }
+    }
 }
 
 public sealed record InviteResponse(Guid InviteId, Guid MembershipId, DateTimeOffset ExpiresAt);

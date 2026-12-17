@@ -64,5 +64,5 @@ sequenceDiagram
 ## As built at M1
 
 - The routes are in [`AuthEndpoints.cs`](../../apps/api/src/Demo.Api/Auth/AuthEndpoints.cs), [`MfaEndpoints.cs`](../../apps/api/src/Demo.Api/Auth/MfaEndpoints.cs) and [`DemoSignInEndpoints.cs`](../../apps/api/src/Demo.Api/DemoSignIn/DemoSignInEndpoints.cs). Until MFA is set up, every other endpoint answers 403 `auth.mfa_setup_required`.
-- A demo persona is found by the `DemoPersonaKey` on a membership in the host's restaurant; its session lasts 2 hours and skips the password and MFA. The admin host has its own demo sign-in for the platform demo admin.
+- A demo persona is found by the `DemoPersonaKey` on a membership in the host's restaurant; its session lasts 2 hours and skips the password and MFA. Each demo sign-in gets its own session ID, recorded with the actor on the audit entries written during that visitor's requests. The admin host has its own demo sign-in for the platform demo admin.
 - Sign-in, the second step, passkey sign-in and demo sign-in have their own per-IP rate limits ([`deploy/README.md`](../../deploy/README.md) lists them).

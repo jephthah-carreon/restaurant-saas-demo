@@ -90,6 +90,48 @@ public sealed class DatabaseLoginTests(SqlServerFixture sql) : IAsyncLifetime
         (await NumberOfAsync(connection, statement)).ShouldBe(PermissionDenied);
     }
 
+    [Theory]
+    [InlineData(DbLogin.TenantApi)]
+    [InlineData(DbLogin.PlatformApi)]
+    [InlineData(DbLogin.Jobs)]
+    [InlineData(DbLogin.Migrator)]
+    public async Task Provisioning_gives_each_login_english_messages_so_constraint_names_can_be_matched(DbLogin login)
+    {
+        var name = SqlServerFixture.LoginName(login);
+        try
+        {
+            await using (var admin = await sql.OpenAsync())
+            await using (var command = new SqlCommand($"ALTER LOGIN [{name}] WITH DEFAULT_LANGUAGE = [Deutsch]", admin))
+            {
+                await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            }
+
+            await sql.ProvisionAsync();
+
+            // A new physical connection reads the login's default language; a pooled one keeps the language it opened with.
+            await using var connection = new SqlConnection(new SqlConnectionStringBuilder(sql.ConnectionStringFor(login)) { Pooling = false }.ConnectionString);
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            (await ScalarAsync(connection, "SELECT @@LANGUAGE")).ShouldBe("us_english");
+        }
+        finally
+        {
+            await using var admin = await sql.OpenAsync();
+            await using var restore = new SqlCommand($"ALTER LOGIN [{name}] WITH DEFAULT_LANGUAGE = [us_english]", admin);
+            await restore.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Theory]
+    [InlineData("SELECT TOP (1) TextBody FROM ops.OutgoingEmail")]
+    [InlineData("SELECT TOP (1) TokenHash FROM ops.PasswordReset")]
+    [InlineData("DELETE FROM ops.OutgoingEmail")]
+    public async Task The_platform_api_login_cannot_reach_queued_emails_or_reset_links(string statement)
+    {
+        await using var connection = await sql.OpenAsync(DbLogin.PlatformApi);
+
+        (await NumberOfAsync(connection, statement)).ShouldBe(PermissionDenied);
+    }
+
     private static async Task<string?> ScalarAsync(SqlConnection connection, string query)
     {
         await using var command = new SqlCommand(query, connection);

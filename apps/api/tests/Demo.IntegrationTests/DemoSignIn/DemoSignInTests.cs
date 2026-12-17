@@ -1,15 +1,19 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Demo.Data;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.PlatformAuth;
 using Demo.IntegrationTests.Seed;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Audit;
 using Demo.Platform.Errors;
+using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -138,6 +142,29 @@ public sealed class DemoSignInTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Each_visitor_on_a_shared_persona_is_audited_with_their_own_demo_session()
+    {
+        using var first = SignInRows.Browser(_api, SeedRows.HarborGrillHost);
+        using var second = SignInRows.Browser(_api, SeedRows.HarborGrillHost);
+        var firstSession = await SessionIdAsync(await DemoAsync(first, "owner"));
+        var secondSession = await SessionIdAsync(await DemoAsync(second, "owner"));
+        var tenant = await SeedRows.TenantIdAsync(sql, "harbor-grill");
+        var stores = await InTenantAsync(tenant, db => db.Stores.OrderBy(store => store.Slug).Select(store => store.Id).Take(2).ToListAsync(TestContext.Current.CancellationToken));
+
+        using var firstRename = await first.PutAsync($"/api/backoffice/test/stores/{stores[0]}", null, TestContext.Current.CancellationToken);
+        using var secondRename = await second.PutAsync($"/api/backoffice/test/stores/{stores[1]}", null, TestContext.Current.CancellationToken);
+        var probe = await first.GetFromJsonAsync<AuditContextProbe>("/api/backoffice/test/audit-context", TestContext.Current.CancellationToken);
+
+        firstRename.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        secondRename.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        probe!.DemoSessionId.ShouldBe(firstSession);
+        var entries = await InTenantAsync(tenant, db => db.AuditLog.Where(row => row.Action == "store.updated").ToListAsync(TestContext.Current.CancellationToken));
+        entries.Single(row => row.EntityKey!.Contains(stores[0].ToString(), StringComparison.OrdinalIgnoreCase)).DemoSessionId.ShouldBe(firstSession);
+        entries.Single(row => row.EntityKey!.Contains(stores[1].ToString(), StringComparison.OrdinalIgnoreCase)).DemoSessionId.ShouldBe(secondSession);
+        entries.ShouldAllBe(row => row.ActorType == ActorType.StaffMember && row.ChainVersion == 2);
+    }
+
+    [Fact]
     public async Task The_password_path_still_refuses_a_persona()
     {
         using var browser = SignInRows.Browser(_api, SeedRows.HarborGrillHost);
@@ -224,6 +251,23 @@ public sealed class DemoSignInTests(SqlServerFixture sql) : IAsyncLifetime
         builder.UseSetting("Demo:Enabled", enabled ? "true" : "false");
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(_time));
     });
+
+    private static async Task<Guid> SessionIdAsync(HttpResponseMessage signIn)
+    {
+        using (signIn)
+        {
+            signIn.StatusCode.ShouldBe(HttpStatusCode.OK);
+            return (await signIn.Content.ReadFromJsonAsync<SignInBody>(TestContext.Current.CancellationToken))!.SessionId;
+        }
+    }
+
+    private async Task<T> InTenantAsync<T>(Guid tenantId, Func<DemoDbContext, Task<T>> work)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
+        return await work(scope.ServiceProvider.GetRequiredService<DemoDbContext>());
+    }
 
     private static Task<HttpResponseMessage> DemoAsync(HttpClient browser, string persona) =>
         browser.PostAsync($"/api/auth/demo/{Uri.EscapeDataString(persona)}", null, TestContext.Current.CancellationToken);

@@ -6,11 +6,16 @@ internal static class SchedulingExtensions
 {
     private const string JobSuffix = "Job";
 
-    /// <summary>Schedules <typeparamref name="TJob"/> every <c>Jobs:{Name}:Interval</c>, where Name is the class name without "Job".</summary>
+    /// <summary>
+    /// Schedules <typeparamref name="TJob"/> every <c>Jobs:{Name}:Interval</c>, where Name is the class name without "Job",
+    /// and once when the worker starts if <paramref name="runAtStart"/>, so a worker restarted more often than the interval
+    /// still runs it.
+    /// </summary>
     public static IServiceCollection AddScheduledJob<TJob>(
         this IServiceCollection services,
         IConfiguration configuration,
-        TimeSpan defaultInterval)
+        TimeSpan defaultInterval,
+        bool runAtStart = false)
         where TJob : class, IJob
     {
         var name = typeof(TJob).Name;
@@ -25,7 +30,7 @@ internal static class SchedulingExtensions
                 throw new InvalidOperationException($"{key} must be a positive time span; it is {interval}.");
             }
 
-            return ActivatorUtilities.CreateInstance<ScheduledJobService<TJob>>(provider, interval);
+            return ActivatorUtilities.CreateInstance<ScheduledJobService<TJob>>(provider, new JobSchedule(interval, runAtStart));
         });
 
         return services;

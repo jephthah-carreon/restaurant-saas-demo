@@ -60,6 +60,16 @@ public sealed class PlatformStepUpTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_admin_host_endpoint_that_declares_nothing_is_refused_to_signed_in_staff()
+    {
+        using var browser = await SignedInAsync();
+
+        using var response = await browser.GetAsync("/api/platform/test/undeclared", TestContext.Current.CancellationToken);
+
+        await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.Forbidden, ErrorCatalogue.PermissionDenied.Code);
+    }
+
+    [Fact]
     public async Task Stepping_up_with_a_code_or_a_recovery_code_renews_the_window()
     {
         using var browser = await SignedInAsync();

@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using Demo.Integrations.Email;
 using Demo.Jobs;
 using Demo.Platform.Email;
@@ -15,6 +16,9 @@ public sealed class EmailSendersTests
     [InlineData("Alex <alex@example.test>", false, true)]
     [InlineData("not an address", false, true)]
     [InlineData("alex@example.test.evil", false, false)]
+    [InlineData("owner@harbor-grill.example.test", false, true)]
+    [InlineData("admin@test-accounts.example.test.", false, true)]
+    [InlineData("x@evilexample.test", false, false)]
     public void Demo_mail_seeded_addresses_and_anything_unclear_stay_in_the_app(string to, bool demo, bool staysInApp) =>
         EmailSenders.StaysInApp(new EmailMessage(to, "Subject", "Body", Demo: demo)).ShouldBe(staysInApp);
 
@@ -36,6 +40,18 @@ public sealed class EmailSendersTests
     [InlineData(20, 3600)]
     public void The_wait_doubles_from_thirty_seconds_up_to_an_hour(int attempts, int seconds) =>
         EmailDeliveryJob.WaitAfter(attempts).ShouldBe(TimeSpan.FromSeconds(seconds));
+
+    [Fact]
+    public void A_recipient_refused_for_good_is_permanent_and_any_other_server_failure_is_retried()
+    {
+        EmailDeliveryJob.IsPermanent(new SmtpFailedRecipientException(SmtpStatusCode.MailboxUnavailable, "nobody@bean.test")).ShouldBeTrue();
+        EmailDeliveryJob.IsPermanent(new SmtpException(SmtpStatusCode.TransactionFailed)).ShouldBeFalse("a server-wide refusal may be our settings");
+        EmailDeliveryJob.IsPermanent(new FormatException()).ShouldBeTrue();
+        EmailDeliveryJob.IsPermanent(new SmtpFailedRecipientException(SmtpStatusCode.MailboxBusy, "nobody@bean.test")).ShouldBeFalse();
+        EmailDeliveryJob.IsPermanent(new SmtpException(SmtpStatusCode.ServiceNotAvailable)).ShouldBeFalse();
+        EmailDeliveryJob.IsPermanent(new SmtpException(SmtpStatusCode.GeneralFailure)).ShouldBeFalse();
+        EmailDeliveryJob.IsPermanent(new TimeoutException()).ShouldBeFalse();
+    }
 
     [Theory]
     [InlineData("mailpit", true)]
