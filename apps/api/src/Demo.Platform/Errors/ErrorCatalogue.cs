@@ -122,6 +122,9 @@ public static class ErrorCatalogue
     /// <summary>Another tenant already has this slug; slugs stay taken after a tenant is deleted.</summary>
     public static ErrorDefinition TenantSlugTaken { get; } = new("tenant.slug_taken", "Slug taken", 409);
 
+    /// <summary>Another store of the tenant already has this slug; an archived store keeps its slug.</summary>
+    public static ErrorDefinition StoreSlugTaken { get; } = new("store.slug_taken", "Slug taken", 409);
+
     /// <summary>The change would leave the restaurant without an Owner who has joined (D1.3d).</summary>
     public static ErrorDefinition MemberLastOwner { get; } = new("member.last_owner", "Last Owner", 409);
 
@@ -143,7 +146,7 @@ public static class ErrorCatalogue
         SettingsSharedTenant,
         InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, InviteSharedTenant, GrantRefused,
         PasswordResetInvalid,
-        DemoActionBlocked, TenantSeeded, TenantSlugTaken,
+        DemoActionBlocked, TenantSeeded, TenantSlugTaken, StoreSlugTaken,
         MemberLastOwner, MemberOwnershipRefused,
     ];
 

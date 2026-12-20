@@ -1,0 +1,55 @@
+# A tenant's stores in the admin app. Sign in first with platform-auth.http (same private environment file), then set
+# tenantId from platform-tenants.http, and storeId and storeEtag from the list. Every write needs Origin and
+# X-XSRF-TOKEN. Shared demo tenants answer 409 tenant.seeded to every write, and demo admins 403 demo.action_blocked.
+@baseUrl = https://admin.demo.localhost
+
+### List: 200 { stores: [{ id, slug, name, timeZone, taxMarket, status, etag }] }, inactive ones included; 404 for an unknown or deleted tenant
+GET {{baseUrl}}/api/platform/tenants/{{tenantId}}/stores
+
+### Add: 201 with an ETag; 400 request.invalid with errors per field; 409 store.slug_taken (an archived store keeps its slug)
+POST {{baseUrl}}/api/platform/tenants/{{tenantId}}/stores
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "slug": "auckland",
+  "name": "Harbor North Auckland",
+  "timeZone": "Pacific/Auckland",
+  "taxMarket": "au"
+}
+
+### A slug that is a page of the tenant's site: 400 with errors.Slug
+POST {{baseUrl}}/api/platform/tenants/{{tenantId}}/stores
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "slug": "checkout",
+  "name": "Checkout",
+  "timeZone": "Pacific/Auckland",
+  "taxMarket": "au"
+}
+
+### Change time zone and tax market: 200 with the new ETag; 428 request.precondition_required without If-Match; 412 request.precondition_failed when someone saved first
+PUT {{baseUrl}}/api/platform/tenants/{{tenantId}}/stores/{{storeId}}
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+If-Match: {{storeEtag}}
+Content-Type: application/json
+
+{
+  "timeZone": "Australia/Sydney",
+  "taxMarket": "au"
+}
+
+### Deactivate: 200 { status: "inactive" }; again is 200 and changes nothing
+POST {{baseUrl}}/api/platform/tenants/{{tenantId}}/stores/{{storeId}}/deactivate
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Reactivate: 200 { status: "active" }
+POST {{baseUrl}}/api/platform/tenants/{{tenantId}}/stores/{{storeId}}/reactivate
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
