@@ -20,6 +20,10 @@ internal sealed partial class ScheduledJobService<TJob>(
     ILogger<ScheduledJobService<TJob>> logger) : BackgroundService
     where TJob : class, IJob
 {
+    private const int EndAttempts = 3;
+
+    private static readonly TimeSpan _endRetryDelay = TimeSpan.FromSeconds(1);
+
     private static readonly string _jobName = typeof(TJob).Name;
 
     private PeriodicTimer? _timer;
@@ -106,13 +110,23 @@ internal sealed partial class ScheduledJobService<TJob>(
             return;
         }
 
-        try
+        // Tried again, since a run whose end is missing looks cut short.
+        for (var attempt = 1; ; attempt++)
         {
-            await runs.EndAsync(id, status, error);
-        }
-        catch (Exception exception)
-        {
-            LogNotRecorded(logger, exception, _jobName);
+            try
+            {
+                await runs.EndAsync(id, status, error);
+                return;
+            }
+            catch (Exception) when (attempt < EndAttempts)
+            {
+                await Task.Delay(_endRetryDelay, timeProvider, CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                LogNotRecorded(logger, exception, _jobName);
+                return;
+            }
         }
     }
 

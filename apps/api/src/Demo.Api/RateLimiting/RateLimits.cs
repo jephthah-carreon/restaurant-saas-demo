@@ -13,6 +13,7 @@ namespace Demo.Api.RateLimiting;
 /// </summary>
 internal static class RateLimits
 {
+    public const string AppWide = "app-wide";
     public const string SignIn = "sign-in";
     public const string DemoSignIn = "demo-sign-in";
     public const string DemoAdmin = "demo-admin";
@@ -26,12 +27,13 @@ internal static class RateLimits
             .Bind(configuration.GetSection(RateLimitOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddSingleton<RateLimitRejections>();
 
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>((limiter, settings) =>
         {
             var limits = settings.Value;
-            limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                RateLimitPartition.GetFixedWindowLimiter(ClientAddress(context), _ => Window(limits.PerIpPerMinute, _minute)));
+            limiter.GlobalLimiter = new MarkingLimiter(PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                RateLimitPartition.GetFixedWindowLimiter(ClientAddress(context), _ => Window(limits.PerIpPerMinute, _minute))));
             limiter.AddPolicy(SignIn, context => RateLimitPartition.GetFixedWindowLimiter(
                 $"{ClientAddress(context)}|{(context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText}", _ => Window(limits.SignInPerIpPerMinute, _minute)));
             limiter.AddPolicy(DemoSignIn, context => RateLimitPartition.Get(ClientAddress(context), _ => new OwnedChainedLimiter(
@@ -59,6 +61,8 @@ internal static class RateLimits
     private static async ValueTask RejectAsync(OnRejectedContext rejected, CancellationToken cancellationToken)
     {
         var context = rejected.HttpContext;
+        var policy = MarkingLimiter.Refused(context) ? null : context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+        context.RequestServices.GetRequiredService<RateLimitRejections>().Add(policy ?? AppWide);
         if (rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
         {
             context.Response.Headers.RetryAfter =

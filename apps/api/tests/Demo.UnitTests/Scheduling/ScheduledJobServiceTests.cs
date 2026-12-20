@@ -151,13 +151,24 @@ public sealed class ScheduledJobServiceTests : IDisposable
     public async Task A_run_goes_ahead_when_it_cant_be_recorded(bool startFails, bool endFails)
     {
         _log.StartFails = startFails;
-        _log.EndFails = endFails;
+        _log.EndFailures = endFails ? int.MaxValue : 0;
         using var service = CreateService<CountingJob>();
 
-        await Should.NotThrowAsync(() => service.RunOnceAsync(TestContext.Current.CancellationToken));
+        await Should.NotThrowAsync(() => RunThroughRetriesAsync(service));
 
         _runs.Count.ShouldBe(1);
         _appLock.Released.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task The_end_is_recorded_again_when_the_first_tries_fail()
+    {
+        _log.EndFailures = 2;
+        using var service = CreateService<CountingJob>();
+
+        await RunThroughRetriesAsync(service);
+
+        _log.Entries.ShouldBe(["start CountingJob every 60s", "Succeeded "]);
     }
 
     [Fact]
@@ -275,11 +286,23 @@ public sealed class ScheduledJobServiceTests : IDisposable
         }
     }
 
+    private async Task RunThroughRetriesAsync(ScheduledJobService<CountingJob> service)
+    {
+        var run = service.RunOnceAsync(TestContext.Current.CancellationToken);
+        while (!run.IsCompleted)
+        {
+            _time.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(1, TestContext.Current.CancellationToken);
+        }
+
+        await run;
+    }
+
     private sealed class FakeRunLog : IJobRunLog
     {
         public bool StartFails { get; set; }
 
-        public bool EndFails { get; set; }
+        public int EndFailures { get; set; }
 
         public List<string> Entries { get; } = [];
 
@@ -291,8 +314,13 @@ public sealed class ScheduledJobServiceTests : IDisposable
 
         public Task EndAsync(Guid run, JobRunStatus status, string? failure)
         {
+            if (EndFailures-- > 0)
+            {
+                throw new InvalidOperationException("No database.");
+            }
+
             Entries.Add($"{status} {failure}");
-            return EndFails ? throw new InvalidOperationException("No database.") : Task.CompletedTask;
+            return Task.CompletedTask;
         }
     }
 

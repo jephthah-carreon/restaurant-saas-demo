@@ -763,6 +763,10 @@ namespace Demo.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("StartedAtUtc")
+                        .HasDatabaseName("IX_JobRun_Problems")
+                        .HasFilter("[Status] IN ('Failed', 'Stopped')");
+
                     b.HasIndex("Job", "StartedAtUtc");
 
                     b.ToTable("JobRun", "ops");

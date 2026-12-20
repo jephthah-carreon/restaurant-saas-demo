@@ -32,6 +32,13 @@ namespace Demo.Data.Migrations
                 table: "JobRun",
                 columns: new[] { "Job", "StartedAtUtc" });
 
+            migrationBuilder.CreateIndex(
+                name: "IX_JobRun_Problems",
+                schema: "ops",
+                table: "JobRun",
+                column: "StartedAtUtc",
+                filter: "[Status] IN ('Failed', 'Stopped')");
+
             // The platform login may not read queued emails, which hold live links; the health page only needs how many there are.
             migrationBuilder.Sql("CREATE VIEW ops.OutgoingEmailState AS SELECT [Status], [CreatedAtUtc] FROM ops.OutgoingEmail;");
 

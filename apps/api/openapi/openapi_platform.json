@@ -2498,6 +2498,47 @@
         }
       }
     },
+    "/api/platform/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "How the platform is doing",
+        "description": "Each job's newest run and the recent ones that failed or were cut short, the outbox, email, migrations, rate limits and backups. Demo admins don't get error texts.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformHealthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/platform/auth/demo": {
       "post": {
         "tags": [
@@ -3458,6 +3499,12 @@
         "additionalProperties": false,
         "description": "A new authenticator secret, inactive until a code from it is confirmed."
       },
+      "BackupStatus": {
+        "enum": [
+          "notSetUp"
+        ],
+        "description": "Whether backups run."
+      },
       "ConfirmAuthenticatorRequest": {
         "required": [
           "code"
@@ -3528,6 +3575,33 @@
         },
         "additionalProperties": false,
         "description": "A new tenant."
+      },
+      "EmailHealthResponse": {
+        "required": [
+          "pending",
+          "sent",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "description": "Emails waiting to be sent.",
+            "format": "int32"
+          },
+          "sent": {
+            "type": "integer",
+            "description": "Emails queued in the last 24 hours that were sent.",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "description": "Emails queued in the last 24 hours that were given up on.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Email across tenants."
       },
       "ErrorCode": {
         "enum": [
@@ -3679,6 +3753,54 @@
         },
         "additionalProperties": false
       },
+      "JobResponse": {
+        "required": [
+          "job",
+          "status",
+          "startedAt",
+          "endedAt",
+          "intervalSeconds",
+          "late"
+        ],
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "string",
+            "description": "The job's name."
+          },
+          "status": {
+            "description": "How the run went, or that it is still running.",
+            "$ref": "#/components/schemas/JobRunStatus"
+          },
+          "startedAt": {
+            "description": "When it started.",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "description": "When it ended, if known.",
+            "format": "date-time"
+          },
+          "intervalSeconds": {
+            "type": "integer",
+            "description": "How often the job runs.",
+            "format": "int32"
+          },
+          "late": {
+            "type": "boolean",
+            "description": "Whether the next run should have started by now."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A job's newest run."
+      },
+      "JobRunStatus": {
+        "enum": [
+          "running",
+          "succeeded",
+          "failed",
+          "stopped"
+        ]
+      },
       "JsonElement": { },
       "Market": {
         "enum": [
@@ -3819,6 +3941,64 @@
         },
         "additionalProperties": false,
         "description": "Your MFA methods."
+      },
+      "MigrationsHealthResponse": {
+        "required": [
+          "applied",
+          "latest",
+          "pending"
+        ],
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "integer",
+            "description": "How many are in.",
+            "format": "int32"
+          },
+          "latest": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The newest one that is in."
+          },
+          "pending": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Those this API version knows that aren't in."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Database migrations."
+      },
+      "OutboxHealthResponse": {
+        "required": [
+          "pending",
+          "lagSeconds",
+          "dead"
+        ],
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "description": "Messages not handled yet.",
+            "format": "int32"
+          },
+          "lagSeconds": {
+            "type": "integer",
+            "description": "The age of the oldest one; 0 when none wait.",
+            "format": "int32"
+          },
+          "dead": {
+            "type": "integer",
+            "description": "Messages given up on.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "The outbox."
       },
       "OwnerInviteRequest": {
         "required": [
@@ -3988,6 +4168,61 @@
         "additionalProperties": false,
         "description": "A plan and its limits."
       },
+      "PlatformHealthResponse": {
+        "required": [
+          "checkedAt",
+          "jobs",
+          "problemRuns",
+          "outbox",
+          "email",
+          "migrations",
+          "rateLimits",
+          "backups"
+        ],
+        "type": "object",
+        "properties": {
+          "checkedAt": {
+            "description": "When these numbers were read.",
+            "format": "date-time"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobResponse"
+            },
+            "description": "Each job's newest run, by name."
+          },
+          "problemRuns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemRunResponse"
+            },
+            "description": "Runs of the last 7 days that failed or were cut short, newest first, at most 20."
+          },
+          "outbox": {
+            "description": "Messages waiting to be handled.",
+            "$ref": "#/components/schemas/OutboxHealthResponse"
+          },
+          "email": {
+            "description": "Queued email, across tenants.",
+            "$ref": "#/components/schemas/EmailHealthResponse"
+          },
+          "migrations": {
+            "description": "Which database migrations are in.",
+            "$ref": "#/components/schemas/MigrationsHealthResponse"
+          },
+          "rateLimits": {
+            "description": "The limits and how often each refused a request.",
+            "$ref": "#/components/schemas/RateLimitsResponse"
+          },
+          "backups": {
+            "description": "Whether backups run.",
+            "$ref": "#/components/schemas/BackupStatus"
+          }
+        },
+        "additionalProperties": false,
+        "description": "How the platform is doing."
+      },
       "PlatformSessionResponse": {
         "required": [
           "email",
@@ -4077,6 +4312,104 @@
           }
         },
         "additionalProperties": false
+      },
+      "ProblemRunResponse": {
+        "required": [
+          "id",
+          "job",
+          "status",
+          "startedAt",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The run.",
+            "format": "uuid"
+          },
+          "job": {
+            "type": "string",
+            "description": "The job's name."
+          },
+          "status": {
+            "description": "Failed, or stopped: the worker stopped first, or the end couldn't be recorded.",
+            "$ref": "#/components/schemas/JobRunStatus"
+          },
+          "startedAt": {
+            "description": "When it started.",
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What went wrong; null for demo admins and stopped runs."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A run that failed or was cut short."
+      },
+      "RateLimitResponse": {
+        "required": [
+          "limit",
+          "perMinute",
+          "perHour",
+          "rejected"
+        ],
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "string",
+            "description": "The limit's name."
+          },
+          "perMinute": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Requests allowed each minute, if it has a limit per minute.",
+            "format": "int32"
+          },
+          "perHour": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Requests allowed each hour, if it has a limit per hour.",
+            "format": "int32"
+          },
+          "rejected": {
+            "type": "integer",
+            "description": "How many requests it refused.",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A limit on requests from one client address."
+      },
+      "RateLimitsResponse": {
+        "required": [
+          "countedSince",
+          "limits"
+        ],
+        "type": "object",
+        "properties": {
+          "countedSince": {
+            "description": "When this API instance started counting refused requests.",
+            "format": "date-time"
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RateLimitResponse"
+            },
+            "description": "Each limit."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The rate limits."
       },
       "RecoveryCodesResponse": {
         "required": [
@@ -4700,6 +5033,9 @@
     },
     {
       "name": "Plans"
+    },
+    {
+      "name": "Health"
     },
     {
       "name": "Users"

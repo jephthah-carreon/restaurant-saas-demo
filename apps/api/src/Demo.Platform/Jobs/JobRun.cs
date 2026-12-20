@@ -6,7 +6,7 @@ public enum JobRunStatus
     Succeeded = 1,
     Failed = 2,
 
-    /// <summary>The worker stopped before the run ended.</summary>
+    /// <summary>The worker stopped before the run ended, or the end couldn't be recorded.</summary>
     Stopped = 3,
 }
 

@@ -8,6 +8,7 @@ using Demo.Api.Health;
 using Demo.Api.Middleware;
 using Demo.Api.OpenApi;
 using Demo.Api.PlatformAuth;
+using Demo.Api.PlatformHealth;
 using Demo.Api.PlatformTenants;
 using Demo.Api.PlatformUsers;
 using Demo.Api.RateLimiting;
@@ -53,6 +54,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseRouting();
 app.UseRateLimiter();
+app.Services.GetRequiredService<RateLimitRejections>(); // Counts from the start, not from the first refusal.
 app.UseMiddleware<HostResolutionMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -75,6 +77,7 @@ PlatformTenantEndpoints.Map(routeGroups.Platform);
 PlatformStoreEndpoints.Map(routeGroups.Platform);
 PlatformPlanEndpoints.Map(routeGroups.Platform);
 PlatformUserEndpoints.Map(routeGroups.Platform);
+PlatformHealthEndpoints.Map(routeGroups.Platform);
 DemoSignInEndpoints.MapTenant(routeGroups.Auth);
 DemoSignInEndpoints.MapPlatform(routeGroups.Platform);
 

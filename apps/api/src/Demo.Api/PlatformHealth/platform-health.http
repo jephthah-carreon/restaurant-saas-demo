@@ -1,0 +1,9 @@
+# The admin app's Health page. Sign in first with platform-auth.http (same private environment file).
+@baseUrl = https://admin.demo.localhost
+
+### Health: 200 { checkedAt, jobs, problemRuns, outbox, email, migrations, rateLimits, backups }; error texts are null for demo admins
+GET {{baseUrl}}/api/platform/health
+
+### Without a session: 401
+# @no-cookie-jar
+GET {{baseUrl}}/api/platform/health
