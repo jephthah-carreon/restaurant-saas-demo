@@ -2427,7 +2427,7 @@ export interface paths {
         put?: never;
         /**
          * Add a store
-         * @description The slug is the store's path on the tenant's host and can't change later. Not for shared demo restaurants.
+         * @description The slug is the store's path on the tenant's host and can't change later. Refused when the plan has no room for another active store. Not for shared demo restaurants.
          */
         post: {
             parameters: {
@@ -2713,7 +2713,7 @@ export interface paths {
         put?: never;
         /**
          * Reactivate a store
-         * @description The store can take orders again. Reactivating an active store changes nothing.
+         * @description The store can take orders again. Refused when the plan has no room for another active store. Reactivating an active store changes nothing.
          */
         post: {
             parameters: {
@@ -2776,6 +2776,287 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plans
+         * @description Every plan and its limits, smallest first.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanListResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/auth/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in as a temporary demo platform admin
+         * @description Makes a new staff identity for this visitor ("Demo admin #1234"), deleted after 24 hours, and signs it in for 2 hours with MFA and step-up counted as done. 404 when demo sign-in is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformSignInResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tenants/{tenantId}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A tenant's plan, use and features
+         * @description How much of each limit the tenant uses, and which features are on. The ETag is the tenant's version.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantPlanResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change a tenant's plan and features
+         * @description Needs If-Match with the tenant's ETag. A plan smaller than the tenant's use removes nothing; it refuses additions until there is room. Not for shared demo restaurants.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateTenantPlanRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantPlanResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3446,63 +3727,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/platform/auth/demo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sign in as a temporary demo platform admin
-         * @description Makes a new staff identity for this visitor ("Demo admin #1234"), deleted after 24 hours, and signs it in for 2 hours with MFA and step-up counted as done. 404 when demo sign-in is off.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PlatformSignInResponse"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Too Many Requests */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3600,11 +3824,19 @@ export interface components {
          *     - `tenant.seeded` (409): Shared demo restaurant
          *     - `tenant.slug_taken` (409): Slug taken
          *     - `store.slug_taken` (409): Slug taken
+         *     - `plan.limit_reached` (409): Plan limit reached
          *     - `member.last_owner` (409): Last Owner
          *     - `member.ownership_refused` (409): Can't change ownership
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "member.last_owner" | "member.ownership_refused";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "plan.limit_reached" | "member.last_owner" | "member.ownership_refused";
+        /** @description A feature and whether the tenant has it. */
+        FeatureResponse: {
+            /** @description The feature's key, such as `devices`. */
+            key: string;
+            /** @description Whether it is on. */
+            enabled: boolean;
+        };
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -3736,6 +3968,32 @@ export interface components {
         };
         PasswordResetRequest: {
             email: string;
+        };
+        /** @description The plans, smallest first. */
+        PlanListResponse: {
+            plans: components["schemas"]["PlanResponse"][];
+        };
+        /** @description A plan and its limits. */
+        PlanResponse: {
+            /** @description The plan's key, such as `standard`. */
+            key: string;
+            /** @description The plan's name. */
+            name: string;
+            /**
+             * Format: int32
+             * @description How many active stores it allows.
+             */
+            maxStores: number;
+            /**
+             * Format: int32
+             * @description How many people it allows, open invites included.
+             */
+            maxStaff: number;
+            /**
+             * Format: int32
+             * @description How many devices it allows.
+             */
+            maxDevices: number;
         };
         /** @description The signed-in platform session. */
         PlatformSessionResponse: {
@@ -3881,6 +4139,25 @@ export interface components {
             /** @description The tenants. */
             tenants: components["schemas"]["TenantSummaryResponse"][];
         };
+        /** @description A tenant's plan, what it uses and its features. */
+        TenantPlanResponse: {
+            /** @description The plan and its limits. */
+            plan: components["schemas"]["PlanResponse"];
+            /**
+             * Format: int32
+             * @description How many active stores the tenant has.
+             */
+            stores: number;
+            /**
+             * Format: int32
+             * @description How many people it has, open invites included.
+             */
+            staff: number;
+            /** @description Every feature and whether it is on. */
+            features: components["schemas"]["FeatureResponse"][];
+            /** @description The tenant's version, for If-Match. */
+            etag: string;
+        };
         /** @description One tenant as platform staff see it. */
         TenantResponse: {
             /**
@@ -3953,6 +4230,13 @@ export interface components {
             timeZone: string;
             /** @description The tax market: US, or AU for Australia and New Zealand. */
             taxMarket: components["schemas"]["Market"];
+        };
+        /** @description A tenant's new plan and features; send both. */
+        UpdateTenantPlanRequest: {
+            /** @description The plan's key. */
+            plan: string;
+            /** @description The features to leave on; every other one is switched off. */
+            features: string[];
         };
         /** @description A tenant's new name, market, currency and time zone; send them all. */
         UpdateTenantRequest: {

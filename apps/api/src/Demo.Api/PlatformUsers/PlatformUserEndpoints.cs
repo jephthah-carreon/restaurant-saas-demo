@@ -217,7 +217,7 @@ internal static class PlatformUserEndpoints
         });
         if (result is not { Outcome: InviteOutcome.Created, Invite: { } invite })
         {
-            return InviteEndpoints.Refused(result.Outcome);
+            return InviteEndpoints.Refused(result);
         }
 
         var member = (await ListMembersAsync(db, tenantId, demoOnly: false, time, cancellationToken))

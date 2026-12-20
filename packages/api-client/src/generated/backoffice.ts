@@ -89,7 +89,7 @@ export interface paths {
         };
         /**
          * Your permissions and stores in this restaurant
-         * @description Your effective permissions, your stores and a version that changes whenever either does. The API decides every request itself; use this to show or hide what you can do. It can lag a role change by up to 30 seconds.
+         * @description Your effective permissions, your stores and a version that changes whenever either does, and the features this restaurant has. The API decides every request itself; use this to show or hide what you can do. It can lag a role change by up to 30 seconds.
          */
         get: {
             parameters: {
@@ -1703,11 +1703,12 @@ export interface components {
          *     - `tenant.seeded` (409): Shared demo restaurant
          *     - `tenant.slug_taken` (409): Slug taken
          *     - `store.slug_taken` (409): Slug taken
+         *     - `plan.limit_reached` (409): Plan limit reached
          *     - `member.last_owner` (409): Last Owner
          *     - `member.ownership_refused` (409): Can't change ownership
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "member.last_owner" | "member.ownership_refused";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "plan.limit_reached" | "member.last_owner" | "member.ownership_refused";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -1763,6 +1764,8 @@ export interface components {
             permissions: string[];
             /** @description The stores you work in. */
             stores: components["schemas"]["MeStores"];
+            /** @description The features this restaurant has, such as `devices`. */
+            features: string[];
             /** @description Changes whenever your role, permissions or stores change. */
             version: string;
         };

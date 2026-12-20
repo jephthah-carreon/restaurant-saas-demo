@@ -5,6 +5,7 @@ using Demo.Api.OpenApi;
 using Demo.Api.PlatformAuth;
 using Demo.Api.PlatformUsers;
 using Demo.Data;
+using Demo.Data.Tenancy;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
 using Demo.Platform.Tenancy;
@@ -35,7 +36,7 @@ internal static class PlatformStoreEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         stores.MapPost("/", AddAsync)
             .WithSummary("Add a store")
-            .WithDescription("The slug is the store's path on the tenant's host and can't change later. Not for shared demo restaurants.")
+            .WithDescription("The slug is the store's path on the tenant's host and can't change later. Refused when the plan has no room for another active store. Not for shared demo restaurants.")
             .ReturnsETag(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -58,7 +59,7 @@ internal static class PlatformStoreEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
         stores.MapPost("/{storeId:guid}/reactivate", ReactivateAsync)
             .WithSummary("Reactivate a store")
-            .WithDescription("The store can take orders again. Reactivating an active store changes nothing.")
+            .WithDescription("The store can take orders again. Refused when the plan has no room for another active store. Reactivating an active store changes nothing.")
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -112,23 +113,30 @@ internal static class PlatformStoreEndpoints
         }
 
         var store = new Store { Id = SequentialIds.New(), Slug = slug, Name = name, TimeZone = request.TimeZone, TaxMarket = request.TaxMarket };
-        var added = await scopes.RunAsync(tenantId, async services =>
+        var refused = await scopes.RunAsync<ProblemHttpResult?>(tenantId, async services =>
         {
             var tenantDb = services.GetRequiredService<DemoDbContext>();
+            await using var transaction = await tenantDb.Database.BeginTransactionAsync(cancellationToken);
+            if (await FullAsync(services, cancellationToken) is { } full)
+            {
+                return full;
+            }
+
             tenantDb.Stores.Add(store);
             try
             {
                 await tenantDb.SaveChangesAsync(cancellationToken);
-                return true;
+                await transaction.CommitAsync(cancellationToken);
+                return null;
             }
             catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
             {
-                return false;
+                return ApiProblems.For(ErrorCatalogue.StoreSlugTaken, $"This restaurant already has, or had, a store at /{slug}.");
             }
         });
-        if (!added)
+        if (refused is not null)
         {
-            return ApiProblems.For(ErrorCatalogue.StoreSlugTaken, $"This restaurant already has, or had, a store at /{slug}.");
+            return refused;
         }
 
         var response = ToResponse(store);
@@ -172,7 +180,8 @@ internal static class PlatformStoreEndpoints
                 row.TimeZone = request.TimeZone;
                 row.TaxMarket = request.TaxMarket;
             },
-            row => kind == IfMatchKind.Version && version.AsSpan().SequenceEqual(row.RowVersion) ? null : PreconditionFailed(),
+            (row, _) => Task.FromResult(
+                kind == IfMatchKind.Version && version.AsSpan().SequenceEqual(row.RowVersion) ? null : PreconditionFailed()),
             cancellationToken);
         return problem is null ? Respond(context, store!) : problem;
     }
@@ -206,9 +215,21 @@ internal static class PlatformStoreEndpoints
             storeId,
             action,
             row => row.Status = status,
-            _ => null,
+            (row, services) => status == StoreStatus.Active ? ReactivationRefusalAsync(row, services, cancellationToken) : Task.FromResult<ProblemHttpResult?>(null),
             cancellationToken);
         return problem is null ? Respond(context, store!) : problem;
+    }
+
+    private static async Task<ProblemHttpResult?> ReactivationRefusalAsync(Store store, IServiceProvider services, CancellationToken cancellationToken)
+    {
+        if (store.Status == StoreStatus.Active || await FullAsync(services, cancellationToken) is not { } full)
+        {
+            return null;
+        }
+
+        // Someone may have reactivated this very store while this request waited for the limit's lock.
+        await services.GetRequiredService<DemoDbContext>().Entry(store).ReloadAsync(cancellationToken);
+        return store.Status == StoreStatus.Active ? null : full;
     }
 
     /// <summary>
@@ -221,19 +242,20 @@ internal static class PlatformStoreEndpoints
         Guid storeId,
         string? action,
         Action<Store> change,
-        Func<Store, ProblemHttpResult?> refuse,
+        Func<Store, IServiceProvider, Task<ProblemHttpResult?>> refuse,
         CancellationToken cancellationToken) =>
         scopes.RunAsync<(ProblemHttpResult?, Store?)>(tenantId, async services =>
         {
             var tenantDb = services.GetRequiredService<DemoDbContext>();
             for (var attempt = 1; attempt <= MaxAttempts; attempt++)
             {
+                await using var transaction = await tenantDb.Database.BeginTransactionAsync(cancellationToken);
                 if (await tenantDb.Stores.AsTracking().SingleOrDefaultAsync(row => row.Id == storeId, cancellationToken) is not { } store)
                 {
                     return (ApiProblems.For(ErrorCatalogue.NotFound, "This tenant has no such store."), null);
                 }
 
-                if (refuse(store) is { } refused)
+                if (await refuse(store, services) is { } refused)
                 {
                     return (refused, null);
                 }
@@ -252,6 +274,7 @@ internal static class PlatformStoreEndpoints
                 try
                 {
                     await tenantDb.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
                     return (null, store);
                 }
                 catch (DbUpdateConcurrencyException)
@@ -262,6 +285,13 @@ internal static class PlatformStoreEndpoints
 
             return (ApiProblems.For(ErrorCatalogue.Conflict, "This store changed at the same moment. Refresh and try again."), null);
         });
+
+    private static async Task<ProblemHttpResult?> FullAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        await services.GetRequiredService<PlanLimits>().FullAsync(PlanLimit.Stores, cancellationToken) is { } full
+            ? ApiProblems.For(
+                ErrorCatalogue.PlanLimitReached,
+                $"The {full.Plan} plan allows {full.Max} active {(full.Max == 1 ? "store" : "stores")}. Deactivate one or move the tenant to a larger plan.")
+            : null;
 
     private static async Task<ProblemHttpResult?> RefusalAsync(
         DemoDbContext db, Guid tenantId, HttpContext context, CancellationToken cancellationToken)

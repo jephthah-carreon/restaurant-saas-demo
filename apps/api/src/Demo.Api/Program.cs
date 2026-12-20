@@ -73,6 +73,7 @@ MeEndpoints.Map(routeGroups.Backoffice);
 PlatformAuthEndpoints.Map(routeGroups.Platform);
 PlatformTenantEndpoints.Map(routeGroups.Platform);
 PlatformStoreEndpoints.Map(routeGroups.Platform);
+PlatformPlanEndpoints.Map(routeGroups.Platform);
 PlatformUserEndpoints.Map(routeGroups.Platform);
 DemoSignInEndpoints.MapTenant(routeGroups.Auth);
 DemoSignInEndpoints.MapPlatform(routeGroups.Platform);

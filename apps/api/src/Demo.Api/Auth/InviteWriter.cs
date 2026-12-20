@@ -1,4 +1,5 @@
 using Demo.Data;
+using Demo.Data.Tenancy;
 using Demo.Platform.Access;
 using Demo.Platform.Email;
 using Demo.Platform.Identity;
@@ -24,16 +25,18 @@ internal enum InviteOutcome
     Created,
     AlreadyMember,
     Pending,
+    PlanFull,
 }
 
-/// <summary>An invite's result: the invite and its member when created.</summary>
-internal sealed record InviteResult(InviteOutcome Outcome, Invite? Invite = null);
+/// <summary>An invite's result: the invite when created, or the limit when the plan is full.</summary>
+internal sealed record InviteResult(InviteOutcome Outcome, Invite? Invite = null, PlanFull? Full = null);
 
 /// <summary>
 /// Adds a member who hasn't joined yet and emails them a one-use link, in the scope's tenant. The back office and the
 /// admin app share it; each checks who may invite whom first.
 /// </summary>
-internal sealed class InviteWriter(DemoDbContext db, UserManager<User> users, IEmailOutbox emails, TimeProvider timeProvider)
+internal sealed class InviteWriter(
+    DemoDbContext db, UserManager<User> users, IEmailOutbox emails, PlanLimits limits, TimeProvider timeProvider)
 {
     private const string OpenInviteIndex = "IX_Invite_Open";
 
@@ -58,7 +61,13 @@ internal sealed class InviteWriter(DemoDbContext db, UserManager<User> users, IE
         // An expired invite gives way to the new one: it and the member it made are ended first, so the person has one
         // record and the open-invite index never sees two.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (await limits.FullAsync(PlanLimit.Staff, cancellationToken) is { } full)
+        {
+            return new InviteResult(InviteOutcome.PlanFull, Full: full);
+        }
+
         await RevokeAsync(unaccepted, now, cancellationToken);
+
         var membershipId = draft.MembershipId;
         db.Memberships.Add(new Membership
         {

@@ -1,0 +1,34 @@
+# Plans, limits and feature switches in the admin app. Sign in first with platform-auth.http (same private environment
+# file), then set tenantId from platform-tenants.http and tenantEtag from the plan's ETag. The change needs Origin and
+# X-XSRF-TOKEN. Shared demo tenants answer it with 409 tenant.seeded, and demo admins get 403 demo.action_blocked.
+@baseUrl = https://admin.demo.localhost
+
+### Plans: 200 { plans: [{ key, name, maxStores, maxStaff, maxDevices }] }, smallest first
+GET {{baseUrl}}/api/platform/plans
+
+### A tenant's plan: 200 { plan, stores, staff, features: [{ key, enabled }], etag }; 404 for an unknown or deleted tenant
+GET {{baseUrl}}/api/platform/tenants/{{tenantId}}/plan
+
+### Change plan and features: 200 with a new ETag; 412 when the tenant changed; 428 without If-Match. Features left out are switched off
+PUT {{baseUrl}}/api/platform/tenants/{{tenantId}}/plan
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+If-Match: {{tenantEtag}}
+Content-Type: application/json
+
+{
+  "plan": "business",
+  "features": ["devices", "delivery"]
+}
+
+### An unknown plan: 400 with errors.Plan
+PUT {{baseUrl}}/api/platform/tenants/{{tenantId}}/plan
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+If-Match: {{tenantEtag}}
+Content-Type: application/json
+
+{
+  "plan": "platinum",
+  "features": []
+}
