@@ -1,4 +1,4 @@
-import { fieldErrors } from '@demo/api-client/problems';
+import { fieldErrors, isProblem } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { platform } from '../../shared/api';
 import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 import { platformSessionQuery } from '../../shared/session';
+import { tenantPlanQuery } from './plan-query';
 import { storesQuery, type Store } from './stores-query';
 import { TimeZoneField, timeZoneSchema } from './tenant-fields';
 import { marketNames, type Market } from './tenant-labels';
@@ -66,6 +67,7 @@ function StoreList({
 
   async function saved(done: string) {
     setOpen(null);
+    void queryClient.invalidateQueries({ queryKey: tenantPlanQuery(tenant.id).queryKey });
     await queryClient.invalidateQueries({ queryKey: storesQuery(tenant.id).queryKey });
     setAnnouncement(done);
     status.current?.focus();
@@ -342,6 +344,7 @@ function AddStore({ tenant }: { tenant: Tenant }) {
       form.reset(undefined, { keepDirtyValues: false });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: storesQuery(tenant.id).queryKey }),
+        queryClient.invalidateQueries({ queryKey: tenantPlanQuery(tenant.id).queryKey }),
         queryClient.invalidateQueries({ queryKey: tenantQuery(tenant.id).queryKey, exact: true }),
         queryClient.invalidateQueries({ queryKey: ['platform', 'tenants'], exact: true }),
       ]);
@@ -356,7 +359,7 @@ function AddStore({ tenant }: { tenant: Tenant }) {
       }
     }
 
-    if (response.status === 409) {
+    if (isProblem(error, 'store.slug_taken')) {
       form.setError('slug', {
         message: problemMessage(response, error, 'Another store has this slug.'),
       });

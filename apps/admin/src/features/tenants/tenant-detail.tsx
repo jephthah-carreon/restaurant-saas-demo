@@ -13,6 +13,8 @@ import { useStepUp } from '../../shared/step-up';
 import { TenantMembers } from '../users/tenant-members';
 import { TenantFields, tenantFieldsSchema, type TenantFieldValues } from './tenant-fields';
 import { statusNames } from './tenant-labels';
+import { tenantPlanQuery } from './plan-query';
+import { TenantPlan } from './tenant-plan';
 import { TenantStores } from './tenant-stores';
 import { tenantQuery, type Tenant } from './tenants-query';
 
@@ -71,6 +73,7 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
         ownVersion={ownVersion}
         onReloaded={() => setReloads((count) => count + 1)}
       />
+      <TenantPlan tenant={data} onChanged={setOwnVersion} />
       <TenantStores tenant={data} />
       <TenantMembers tenant={data} />
       <TenantActions tenant={data} onChanged={setOwnVersion} />
@@ -147,6 +150,7 @@ function EditTenant({ tenant, ownVersion, onReloaded }: EditTenantProps) {
       form.reset(valuesOf(data));
       queryClient.setQueryData(tenantQuery(tenant.id).queryKey, data);
       await queryClient.invalidateQueries({ queryKey: ['platform', 'tenants'], exact: true });
+      void queryClient.invalidateQueries({ queryKey: tenantPlanQuery(tenant.id).queryKey });
       setAnnouncement('Saved.');
       return;
     }
@@ -243,6 +247,7 @@ function TenantActions({
     onChanged(updated.etag);
     queryClient.setQueryData(tenantQuery(tenant.id).queryKey, updated);
     await queryClient.invalidateQueries({ queryKey: ['platform', 'tenants'], exact: true });
+    void queryClient.invalidateQueries({ queryKey: tenantPlanQuery(tenant.id).queryKey });
     setAnnouncement(done);
     heading.current?.focus();
   }

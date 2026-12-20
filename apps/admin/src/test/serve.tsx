@@ -23,6 +23,24 @@ export const fullSession = {
   isDemo: false,
 };
 
+export const plans = [
+  { key: 'starter', name: 'Starter', maxStores: 1, maxStaff: 10, maxDevices: 2 },
+  { key: 'standard', name: 'Standard', maxStores: 5, maxStaff: 25, maxDevices: 10 },
+  { key: 'business', name: 'Business', maxStores: 25, maxStaff: 250, maxDevices: 100 },
+];
+
+export const standardPlan = {
+  plan: plans[1],
+  stores: 2,
+  staff: 4,
+  features: [
+    { key: 'devices', enabled: true },
+    { key: 'promo-codes', enabled: true },
+    { key: 'delivery', enabled: true },
+  ],
+  etag: '"AAAAAAAAB9E="',
+};
+
 /** Answers the app's API calls from `routes` ("METHOD /path" → reply); the token endpoint always answers 204. */
 export function serve(routes: Record<string, Reply | Reply[]>) {
   const sent: Sent[] = [];

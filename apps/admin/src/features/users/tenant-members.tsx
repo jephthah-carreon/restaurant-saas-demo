@@ -12,6 +12,7 @@ import { platform } from '../../shared/api';
 import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 import { platformSessionQuery } from '../../shared/session';
 import { useStepUp } from '../../shared/step-up';
+import { tenantPlanQuery } from '../tenants/plan-query';
 import type { Tenant } from '../tenants/tenants-query';
 import { membersQuery, type Member } from './users-query';
 
@@ -75,6 +76,7 @@ function MemberList({
     try {
       const done = await work();
       if (done) {
+        void queryClient.invalidateQueries({ queryKey: tenantPlanQuery(tenant.id).queryKey });
         await queryClient.invalidateQueries({ queryKey: membersQuery(tenant.id).queryKey });
         setAnnouncement(done);
         status.current?.focus();
@@ -253,6 +255,7 @@ function InviteOwner({ tenant }: { tenant: Tenant }) {
     );
     if (data) {
       form.reset();
+      void queryClient.invalidateQueries({ queryKey: tenantPlanQuery(tenant.id).queryKey });
       await queryClient.invalidateQueries({ queryKey: membersQuery(tenant.id).queryKey });
       setAnnouncement(`Invite sent to ${data.email ?? values.email}.`);
       return;
