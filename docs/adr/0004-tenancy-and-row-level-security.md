@@ -18,7 +18,7 @@ Many restaurants share one deployment. One restaurant's data must never reach an
 4. **Tests:** an isolation sweep calls every tenant-host endpoint with another tenant's IDs, including as a single-store member. Further tests check that every `TenantId` table is under the security policy, and that a pooled connection can't leak one tenant's context to the next.
 5. **SQL Server row-level security:** each connection sets `SESSION_CONTEXT('TenantId')` read-only when it opens. The policy `platform.TenantIsolation` filters rows and blocks inserts and updates that cross tenants. It fails closed when no tenant is set.
 
-**Four database logins:** the tenant API, the platform API, jobs, and migrations. Only the platform API, jobs and migrations logins belong to `rls_cross_tenant`. The bypass therefore depends on which login is connected, which application code can't change. The platform login reads across tenants but writes only platform tables.
+**Four database logins:** the tenant API, the platform API, jobs, and migrations. Only the platform API, jobs and migrations logins belong to `rls_cross_tenant`. The bypass therefore depends on which login is connected, which application code can't change. The platform login reads across tenants but writes only platform tables. When platform staff change a tenant's or an account's rows (Owner changes, a new tenant's roles, locking an account), the API does it on the tenant login in a scope of its own, with that tenant set, so the same row-level security and the tenant's audit chain apply (note added in M2-A3).
 
 **Store scope** works inside a tenant. A member works in all stores or in a list. Store-owned rows are filtered the same way, and another store's data answers 404.
 

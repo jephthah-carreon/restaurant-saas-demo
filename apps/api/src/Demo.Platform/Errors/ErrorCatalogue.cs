@@ -122,6 +122,12 @@ public static class ErrorCatalogue
     /// <summary>Another tenant already has this slug; slugs stay taken after a tenant is deleted.</summary>
     public static ErrorDefinition TenantSlugTaken { get; } = new("tenant.slug_taken", "Slug taken", 409);
 
+    /// <summary>The change would leave the restaurant without an Owner who has joined (D1.3d).</summary>
+    public static ErrorDefinition MemberLastOwner { get; } = new("member.last_owner", "Last Owner", 409);
+
+    /// <summary>The ownership change doesn't fit the members as they are now, such as moving it to someone who hasn't joined.</summary>
+    public static ErrorDefinition MemberOwnershipRefused { get; } = new("member.ownership_refused", "Can't change ownership", 409);
+
     /// <summary>The reset link is wrong, used or expired, or was requested on another restaurant's site.</summary>
     public static ErrorDefinition PasswordResetInvalid { get; } = new("password.reset_invalid", "Reset link not valid", 400);
 
@@ -138,6 +144,7 @@ public static class ErrorCatalogue
         InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, InviteSharedTenant, GrantRefused,
         PasswordResetInvalid,
         DemoActionBlocked, TenantSeeded, TenantSlugTaken,
+        MemberLastOwner, MemberOwnershipRefused,
     ];
 
     private static readonly Dictionary<string, ErrorDefinition> _byCode = All.ToDictionary(error => error.Code);

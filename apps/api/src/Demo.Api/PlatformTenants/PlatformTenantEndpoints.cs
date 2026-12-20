@@ -4,7 +4,9 @@ using Demo.Api.Configuration;
 using Demo.Api.Errors;
 using Demo.Api.OpenApi;
 using Demo.Api.PlatformAuth;
+using Demo.Api.PlatformUsers;
 using Demo.Data;
+using Demo.Data.Access;
 using Demo.Data.Audit;
 using Demo.Data.Connections;
 using Demo.Data.Tenancy;
@@ -116,6 +118,7 @@ internal static class PlatformTenantEndpoints
         DemoDbContext db,
         IAuditWriter audit,
         ITenantHostLookup hosts,
+        TenantLoginScopes tenantScopes,
         IOptions<AppOptions> options,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -164,6 +167,11 @@ internal static class PlatformTenantEndpoints
             return SlugTaken(slug);
         }
 
+        await tenantScopes.RunAsync(tenant.Id, async services =>
+        {
+            await services.GetRequiredService<DemoDbContext>().ProvisionRolesAsync(CancellationToken.None);
+            return true;
+        });
         await hosts.ForgetHostAsync(host, cancellationToken);
         var response = await DetailAsync(db, tenant, cancellationToken);
         context.Response.Headers.ETag = response.Etag;

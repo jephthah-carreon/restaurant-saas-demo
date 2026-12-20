@@ -22,7 +22,10 @@ const tenant = {
   createdAt: '2026-12-18T01:00:00Z',
   etag,
 };
-const session = { 'GET /api/platform/auth/session': Response.json(fullSession) };
+const session = {
+  'GET /api/platform/auth/session': Response.json(fullSession),
+  'GET /api/platform/tenants/t1/members': Response.json({ members: [] }),
+};
 
 test('creating a tenant sends its fields and opens it', async () => {
   const user = userEvent.setup();

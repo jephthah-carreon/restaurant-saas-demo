@@ -9,6 +9,7 @@ using Demo.Api.Middleware;
 using Demo.Api.OpenApi;
 using Demo.Api.PlatformAuth;
 using Demo.Api.PlatformTenants;
+using Demo.Api.PlatformUsers;
 using Demo.Api.RateLimiting;
 using Demo.Api.Security;
 using Demo.Api.Settings;
@@ -71,6 +72,7 @@ SecuritySettingsEndpoints.Map(routeGroups.Backoffice);
 MeEndpoints.Map(routeGroups.Backoffice);
 PlatformAuthEndpoints.Map(routeGroups.Platform);
 PlatformTenantEndpoints.Map(routeGroups.Platform);
+PlatformUserEndpoints.Map(routeGroups.Platform);
 DemoSignInEndpoints.MapTenant(routeGroups.Auth);
 DemoSignInEndpoints.MapPlatform(routeGroups.Platform);
 

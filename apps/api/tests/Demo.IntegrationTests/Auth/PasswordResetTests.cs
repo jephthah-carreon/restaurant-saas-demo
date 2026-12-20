@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -180,6 +181,23 @@ public sealed class PasswordResetTests(SqlServerFixture sql) : IAsyncLifetime
             await ConfirmAsync(browser, tokens[0], SignInRows.NewPassword()), HttpStatusCode.BadRequest, "password.reset_invalid");
         (await SignInRows.LockoutAsync(sql, _userId)).ShouldBe((null, 0));
         await SignInRows.SignedInAsync(browser, _email, newPassword);
+    }
+
+    [Fact]
+    public async Task A_reset_doesnt_end_a_lock_by_staff()
+    {
+        using var browser = SignInRows.Browser(_api, _host);
+        await RequestAsync(browser, _email);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, _email)).Body);
+        await SignInRows.SetLockoutEndAsync(sql, _userId, User.StaffLockEnd);
+        _time.Advance(TimeSpan.FromMinutes(6));
+
+        (await RequestAsync(browser, _email)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        await InviteTests.ShouldBeProblemAsync(
+            await ConfirmAsync(browser, token, SignInRows.NewPassword()), HttpStatusCode.BadRequest, "password.reset_invalid");
+
+        (await InviteRows.QueuedTokensAsync(sql, _email)).ShouldHaveSingleItem();
+        (await SignInRows.LockoutAsync(sql, _userId)).LockoutEnd.ShouldBe(User.StaffLockEnd);
     }
 
     [Fact]

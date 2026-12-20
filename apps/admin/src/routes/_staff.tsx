@@ -75,6 +75,14 @@ function StaffLayout() {
               Tenants
             </Link>
           </li>
+          <li>
+            <Link
+              to="/users"
+              className="block rounded-md px-3 py-2 hover:bg-zinc-800 aria-[current=page]:bg-zinc-800 aria-[current=page]:font-medium"
+            >
+              Users
+            </Link>
+          </li>
         </ul>
         <div className="mt-auto flex flex-col gap-2 border-t border-zinc-700 px-2 pt-4 text-sm">
           <p className="font-medium">{session?.displayName}</p>

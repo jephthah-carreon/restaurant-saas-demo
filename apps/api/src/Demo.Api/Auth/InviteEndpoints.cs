@@ -11,7 +11,6 @@ using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Demo.Api.Auth;
@@ -22,7 +21,6 @@ namespace Demo.Api.Auth;
 /// </summary>
 internal static class InviteEndpoints
 {
-    private const string OpenInviteIndex = "IX_Invite_Open";
     private const int MaxInviterNameInSubject = 120;
 
     public static void MapBackoffice(RouteGroupBuilder backoffice)
@@ -68,9 +66,7 @@ internal static class InviteEndpoints
         InviteRequest request,
         DemoDbContext db,
         IMemberAccessProvider members,
-        UserManager<User> users,
-        IEmailOutbox emails,
-        TimeProvider timeProvider,
+        InviteWriter invites,
         ITenantContext tenant,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -82,20 +78,9 @@ internal static class InviteEndpoints
             return ApiProblems.For(ErrorCatalogue.InviteSharedTenant, "This is a shared demo restaurant, so it can't invite people.");
         }
 
-        var normalizedEmail = users.NormalizeEmail(request.Email);
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        if (await users.FindByEmailAsync(request.Email) is { } existing
-            && await db.Memberships.IncludeArchived().AnyAsync(membership => membership.UserId == existing.Id, cancellationToken))
+        if (await invites.RefusalAsync(request.Email, cancellationToken) is { } refusal)
         {
-            return ApiProblems.For(ErrorCatalogue.InviteAlreadyMember, "That email already belongs to a member here.");
-        }
-
-        var unaccepted = await db.Invites
-            .Where(invite => invite.NormalizedEmail == normalizedEmail && invite.AcceptedAtUtc == null && invite.RevokedAtUtc == null)
-            .ToListAsync(cancellationToken);
-        if (unaccepted.Any(invite => invite.ExpiresAtUtc > now))
-        {
-            return ApiProblems.For(ErrorCatalogue.InvitePending, "That email already has an open invite here.");
+            return Refused(refusal);
         }
 
         var role = await db.Roles.Where(role => role.Id == request.RoleId).Select(role => new { role.Id, role.SystemKey })
@@ -124,46 +109,23 @@ internal static class InviteEndpoints
                     [new("missing", check.Missing)]);
         }
 
-        // An expired invite gives way to the new one: it and the member it made are ended first, so the person has one
-        // record and the open-invite index never sees two.
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await RevokeAsync(db, unaccepted, now, cancellationToken);
-        db.Memberships.Add(new Membership
+        var result = await invites.CreateAsync(
+            new InviteDraft(
+                membershipId,
+                request.Email,
+                request.DisplayName,
+                role.Id,
+                request.AllStores,
+                storeIds,
+                AccountLinks.RequestHost(context),
+                Subject(access.DisplayName)),
+            cancellationToken);
+        if (result.Invite is not { } invite)
         {
-            Id = membershipId,
-            RoleId = role.Id,
-            DisplayName = request.DisplayName,
-            AllStores = request.AllStores,
-        });
-        db.MembershipStores.AddRange(storeIds.Select(storeId => new MembershipStore { MembershipId = membershipId, StoreId = storeId }));
-        var (token, hash) = AccountTokens.New();
-        var invite = new Invite
-        {
-            Id = SequentialIds.New(),
-            MembershipId = membershipId,
-            Email = request.Email,
-            NormalizedEmail = normalizedEmail,
-            TokenHash = hash,
-            ExpiresAtUtc = now + AccountTokens.InviteLifetime,
-        };
-        db.Invites.Add(invite);
-        emails.Enqueue(new EmailMessage(
-            request.Email,
-            Subject(access.DisplayName),
-            $"You've been invited to join as {request.DisplayName}.\n\nAccept within 7 days: {AccountLinks.For(context, "accept-invite", token)}"
-                + "\n\nIf you weren't expecting this, ignore this email."));
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 } sql
-            && sql.Message.Contains(OpenInviteIndex, StringComparison.Ordinal))
-        {
-            return ApiProblems.For(ErrorCatalogue.InvitePending, "That email already has an open invite here.");
+            return Refused(result.Outcome);
         }
 
-        return TypedResults.Created((string?)null, new InviteResponse(invite.Id, membershipId, AsInstant(invite.ExpiresAtUtc)));
+        return TypedResults.Created((string?)null, new InviteResponse(invite.Id, invite.MembershipId, AsInstant(invite.ExpiresAtUtc)));
     }
 
     private static async Task<Results<Ok<InviteLookupResponse>, ProblemHttpResult>> LookupAsync(
@@ -278,29 +240,6 @@ internal static class InviteEndpoints
         return failures;
     }
 
-    private static async Task RevokeAsync(DemoDbContext db, List<Invite> invites, DateTime now, CancellationToken cancellationToken)
-    {
-        if (invites.Count == 0)
-        {
-            return;
-        }
-
-        var memberIds = invites.Select(invite => invite.MembershipId).ToList();
-        foreach (var member in await db.Memberships
-            .Where(membership => memberIds.Contains(membership.Id) && membership.UserId == null)
-            .ToListAsync(cancellationToken))
-        {
-            member.ArchivedAtUtc = now;
-        }
-
-        foreach (var invite in invites)
-        {
-            invite.RevokedAtUtc = now;
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
     /// <summary>
     /// The invite with this token and its member, when it can still be accepted: not used, revoked or expired, and its
     /// member not removed.
@@ -332,6 +271,10 @@ internal static class InviteEndpoints
 
         return name.Length == 0 ? "You've been invited to join a team" : $"{name} invited you to join their team";
     }
+
+    internal static ProblemHttpResult Refused(InviteOutcome outcome) => outcome == InviteOutcome.AlreadyMember
+        ? ApiProblems.For(ErrorCatalogue.InviteAlreadyMember, "That email already belongs to a member here.")
+        : ApiProblems.For(ErrorCatalogue.InvitePending, "That email already has an open invite here.");
 
     private static DateTimeOffset AsInstant(DateTime utc) => new(utc, TimeSpan.Zero);
 

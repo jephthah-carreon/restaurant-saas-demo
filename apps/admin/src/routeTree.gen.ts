@@ -13,6 +13,7 @@ import { Route as StaffRouteImport } from './routes/_staff'
 import { Route as MfaSetupRouteImport } from './routes/mfa-setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as StaffIndexRouteImport } from './routes/_staff/index'
+import { Route as StaffUsersRouteImport } from './routes/_staff/users'
 import { Route as DemoStartRouteImport } from './routes/demo/start'
 import { Route as StaffTenantsTenantIdRouteImport } from './routes/_staff/tenants/$tenantId'
 import { Route as StaffTenantsNewRouteImport } from './routes/_staff/tenants/new'
@@ -36,6 +37,11 @@ const StaffIndexRoute = StaffIndexRouteImport.update({
   path: '/',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffUsersRoute = StaffUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => StaffRoute,
+} as any)
 const DemoStartRoute = DemoStartRouteImport.update({
   id: '/demo/start',
   path: '/demo/start',
@@ -56,6 +62,7 @@ export interface FileRoutesByFullPath {
   '/': typeof StaffIndexRoute
   '/mfa-setup': typeof MfaSetupRoute
   '/sign-in': typeof SignInRoute
+  '/users': typeof StaffUsersRoute
   '/demo/start': typeof DemoStartRoute
   '/tenants/$tenantId': typeof StaffTenantsTenantIdRoute
   '/tenants/new': typeof StaffTenantsNewRoute
@@ -63,6 +70,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/mfa-setup': typeof MfaSetupRoute
   '/sign-in': typeof SignInRoute
+  '/users': typeof StaffUsersRoute
   '/demo/start': typeof DemoStartRoute
   '/': typeof StaffIndexRoute
   '/tenants/$tenantId': typeof StaffTenantsTenantIdRoute
@@ -73,6 +81,7 @@ export interface FileRoutesById {
   '/_staff': typeof StaffRouteWithChildren
   '/mfa-setup': typeof MfaSetupRoute
   '/sign-in': typeof SignInRoute
+  '/_staff/users': typeof StaffUsersRoute
   '/demo/start': typeof DemoStartRoute
   '/_staff/': typeof StaffIndexRoute
   '/_staff/tenants/$tenantId': typeof StaffTenantsTenantIdRoute
@@ -84,6 +93,7 @@ export interface FileRouteTypes {
     | '/'
     | '/mfa-setup'
     | '/sign-in'
+    | '/users'
     | '/demo/start'
     | '/tenants/$tenantId'
     | '/tenants/new'
@@ -91,6 +101,7 @@ export interface FileRouteTypes {
   to:
     | '/mfa-setup'
     | '/sign-in'
+    | '/users'
     | '/demo/start'
     | '/'
     | '/tenants/$tenantId'
@@ -100,6 +111,7 @@ export interface FileRouteTypes {
     | '/_staff'
     | '/mfa-setup'
     | '/sign-in'
+    | '/_staff/users'
     | '/demo/start'
     | '/_staff/'
     | '/_staff/tenants/$tenantId'
@@ -143,6 +155,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffIndexRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/_staff/users': {
+      id: '/_staff/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof StaffUsersRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/demo/start': {
       id: '/demo/start'
       path: '/demo/start'
@@ -168,12 +187,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface StaffRouteChildren {
+  StaffUsersRoute: typeof StaffUsersRoute
   StaffIndexRoute: typeof StaffIndexRoute
   StaffTenantsTenantIdRoute: typeof StaffTenantsTenantIdRoute
   StaffTenantsNewRoute: typeof StaffTenantsNewRoute
 }
 
 const StaffRouteChildren: StaffRouteChildren = {
+  StaffUsersRoute: StaffUsersRoute,
   StaffIndexRoute: StaffIndexRoute,
   StaffTenantsTenantIdRoute: StaffTenantsTenantIdRoute,
   StaffTenantsNewRoute: StaffTenantsNewRoute,

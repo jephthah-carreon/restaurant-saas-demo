@@ -10,6 +10,7 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { platform } from '../../shared/api';
 import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 import { useStepUp } from '../../shared/step-up';
+import { TenantMembers } from '../users/tenant-members';
 import { TenantFields, tenantFieldsSchema, type TenantFieldValues } from './tenant-fields';
 import { statusNames } from './tenant-labels';
 import { tenantQuery, type Tenant } from './tenants-query';
@@ -69,6 +70,7 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
         ownVersion={ownVersion}
         onReloaded={() => setReloads((count) => count + 1)}
       />
+      <TenantMembers tenant={data} />
       <TenantActions tenant={data} onChanged={setOwnVersion} />
     </div>
   );

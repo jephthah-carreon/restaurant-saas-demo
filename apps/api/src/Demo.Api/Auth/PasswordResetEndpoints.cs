@@ -56,7 +56,7 @@ internal static class PasswordResetEndpoints
         var user = await users.FindByEmailAsync(request.Email);
         // Demo personas are shared, so nobody resets them (as with MFA). A link sent in the last few minutes isn't sent
         // again, so repeated requests can't use up the day's mail (D19.2 (5)).
-        if (user?.Email is not null && !user.IsDemoPersona
+        if (user?.Email is not null && !user.IsDemoPersona && !user.IsLockedByStaff
             && await sessions.FindMembershipAsync(user.Id, cancellationToken) is not null
             && !await resets.SentSinceAsync(user.Id, now - PasswordResets.Cooldown, cancellationToken))
         {
@@ -74,7 +74,7 @@ internal static class PasswordResetEndpoints
                 user.Email,
                 "Reset your password",
                 "Someone asked to reset the password for this email.\n\n"
-                    + $"Set a new one within 30 minutes: {AccountLinks.For(context, "reset-password", token)}\n\n"
+                    + $"Set a new one within 30 minutes: {AccountLinks.For(AccountLinks.RequestHost(context), "reset-password", token)}\n\n"
                     + "If it wasn't you, ignore this email; your password stays the same."));
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -116,6 +116,11 @@ internal static class PasswordResetEndpoints
         }
 
         await db.Entry(user).ReloadAsync(cancellationToken);
+        if (user.IsLockedByStaff)
+        {
+            return ResetInvalid();
+        }
+
         user.PasswordHash = users.PasswordHasher.HashPassword(user, request.NewPassword);
         user.LockoutEnd = null;
         user.AccessFailedCount = 0;

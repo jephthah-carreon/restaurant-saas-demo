@@ -183,8 +183,9 @@ internal static class SignInRows
     public static Task UpdateSecurityStampAsync(SqlServerFixture sql, Guid userId) =>
         ChangeAccountAsync(sql, userId, (users, user) => users.UpdateSecurityStampAsync(user));
 
+    /// <summary>Locks the account as failed sign-ins do, on the wall clock.</summary>
     public static Task LockOutAsync(SqlServerFixture sql, Guid userId) =>
-        ChangeAccountAsync(sql, userId, (users, user) => users.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue));
+        SetLockoutEndAsync(sql, userId, DateTimeOffset.UtcNow.AddMinutes(15));
 
     private static async Task ChangeAccountAsync(
         SqlServerFixture sql, Guid userId, Func<UserManager<User>, User, Task<IdentityResult>> change)

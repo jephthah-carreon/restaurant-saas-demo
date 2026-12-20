@@ -36,7 +36,7 @@ public static class TenantRoles
     }
 
     /// <summary>
-    /// Whether the member is the tenant's only active Owner who can sign in, so removing or demoting them would leave
+    /// Whether the member is the tenant's only active Owner who has joined, so removing or demoting them would leave
     /// none. Run it inside the transaction that makes the change: it locks the Owner rows it reads until that
     /// transaction ends, so two Owners demoting each other at once can't both pass. Call it before the transaction's first
     /// audited save: that save takes the tenant's audit chain lock, and taking the row locks after it, in the opposite order
