@@ -13,6 +13,7 @@ import { useStepUp } from '../../shared/step-up';
 import { TenantMembers } from '../users/tenant-members';
 import { TenantFields, tenantFieldsSchema, type TenantFieldValues } from './tenant-fields';
 import { statusNames } from './tenant-labels';
+import { TenantStores } from './tenant-stores';
 import { tenantQuery, type Tenant } from './tenants-query';
 
 export function TenantDetail({ tenantId }: { tenantId: string }) {
@@ -70,6 +71,7 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
         ownVersion={ownVersion}
         onReloaded={() => setReloads((count) => count + 1)}
       />
+      <TenantStores tenant={data} />
       <TenantMembers tenant={data} />
       <TenantActions tenant={data} onChanged={setOwnVersion} />
     </div>
