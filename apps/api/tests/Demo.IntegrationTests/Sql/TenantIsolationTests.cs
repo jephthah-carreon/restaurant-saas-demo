@@ -162,7 +162,7 @@ public sealed class TenantIsolationTests(SqlServerFixture sql) : IAsyncLifetime
 
         await ShouldBeRefusedAsync<CrossTenantWriteException>(_tenantA, db =>
         {
-            db.Stores.Update(new Store { Id = storeId, TenantId = _tenantB, Slug = "b-main", Name = "Taken over", TimeZone = "UTC" });
+            db.Stores.Update(new Store { Id = storeId, TenantId = _tenantB, Slug = "b-main", Name = "Taken over", TimeZone = "UTC", TaxMarket = Market.US });
             return Task.CompletedTask;
         });
 
@@ -179,7 +179,7 @@ public sealed class TenantIsolationTests(SqlServerFixture sql) : IAsyncLifetime
 
         await ShouldBeRefusedAsync<DbUpdateConcurrencyException>(_tenantA, db =>
         {
-            var forged = new Store { Id = storeId, TenantId = _tenantA, Slug = "b-main", Name = "Taken over", TimeZone = "UTC" };
+            var forged = new Store { Id = storeId, TenantId = _tenantA, Slug = "b-main", Name = "Taken over", TimeZone = "UTC", TaxMarket = Market.US };
             db.Stores.Attach(forged);
             db.Entry(forged).Property(row => row.RowVersion).OriginalValue = rowVersion;
             if (delete)
@@ -286,6 +286,7 @@ public sealed class TenantIsolationTests(SqlServerFixture sql) : IAsyncLifetime
         Slug = slug,
         Name = $"Store {slug}",
         TimeZone = "America/New_York",
+        TaxMarket = Market.US,
     };
 
     private async Task AddEveryKindOfStoreAsync()

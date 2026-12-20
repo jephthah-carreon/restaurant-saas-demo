@@ -153,11 +153,11 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
     }
 
     /// <summary>Runs <c>db/provision.sql</c> as sqlcmd would, with its variables set as the Compose service sets them.</summary>
-    public async Task ProvisionAsync()
+    public async Task ProvisionAsync(string database = DatabaseName)
     {
         var variables = new Dictionary<string, string>
         {
-            ["DEMO_DATABASE"] = DatabaseName,
+            ["DEMO_DATABASE"] = database,
             ["DEMO_TENANT_API_PASSWORD"] = _passwords[DbLogin.TenantApi],
             ["DEMO_PLATFORM_API_PASSWORD"] = _passwords[DbLogin.PlatformApi],
             ["DEMO_JOBS_PASSWORD"] = _passwords[DbLogin.Jobs],

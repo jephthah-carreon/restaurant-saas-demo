@@ -25,6 +25,7 @@ const tenant = {
 const session = {
   'GET /api/platform/auth/session': Response.json(fullSession),
   'GET /api/platform/tenants/t1/members': Response.json({ members: [] }),
+  'GET /api/platform/tenants/t1/stores': Response.json({ stores: [] }),
 };
 
 test('creating a tenant sends its fields and opens it', async () => {

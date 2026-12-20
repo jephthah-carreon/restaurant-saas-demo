@@ -19,6 +19,9 @@ public sealed class Store : IHasStandardColumns, ITenantOwned, IArchivable
     /// <summary>The IANA time zone id, such as <c>America/New_York</c>.</summary>
     public required string TimeZone { get; set; }
 
+    /// <summary>The tax rules the store sells under; it starts as the tenant's market.</summary>
+    public required Market TaxMarket { get; set; }
+
     /// <summary>The local hour at which the store's business day ends and closeout runs.</summary>
     public int CloseoutHour { get; set; } = DefaultCloseoutHour;
 

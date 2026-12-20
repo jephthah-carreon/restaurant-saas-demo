@@ -80,6 +80,7 @@ erDiagram
         rowversion RowVersion
         varchar Slug
         varchar Status
+        varchar TaxMarket
         uniqueidentifier TenantId FK
         varchar TimeZone
         datetime2 UpdatedAtUtc

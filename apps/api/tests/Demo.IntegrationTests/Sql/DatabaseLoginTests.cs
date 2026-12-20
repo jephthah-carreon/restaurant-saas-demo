@@ -80,7 +80,7 @@ public sealed class DatabaseLoginTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("INSERT INTO app.Store (Id, TenantId, Slug, Name, TimeZone, CloseoutHour, Status, CreatedAtUtc, UpdatedAtUtc) VALUES (NEWID(), NEWID(), 'p', 'p', 'UTC', 4, 'Active', SYSUTCDATETIME(), SYSUTCDATETIME())")]
+    [InlineData("INSERT INTO app.Store (Id, TenantId, Slug, Name, TimeZone, TaxMarket, CloseoutHour, Status, CreatedAtUtc, UpdatedAtUtc) VALUES (NEWID(), NEWID(), 'p', 'p', 'UTC', 'US', 4, 'Active', SYSUTCDATETIME(), SYSUTCDATETIME())")]
     [InlineData("UPDATE app.Store SET Name = N'Changed'")]
     [InlineData("DELETE FROM app.Store")]
     public async Task The_platform_api_login_cannot_write_tenant_rows(string statement)

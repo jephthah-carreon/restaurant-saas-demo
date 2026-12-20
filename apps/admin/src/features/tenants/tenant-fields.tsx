@@ -1,11 +1,16 @@
 import { Field } from '@demo/ui/field';
 import { useId } from 'react';
-import { useFormContext, useWatch } from 'react-hook-form';
+import { useFormContext, useWatch, type UseFormRegisterReturn } from 'react-hook-form';
 import { z } from 'zod';
 import { marketNames, type Market } from './tenant-labels';
 
 /** The currencies a market's prices can be in; AU covers Australia and New Zealand. */
 export const currencies: Record<Market, readonly string[]> = { us: ['USD'], au: ['AUD', 'NZD'] };
+
+export const timeZoneSchema = z
+  .string()
+  .trim()
+  .min(1, 'Choose a time zone, such as America/New_York.');
 
 export const tenantFieldsSchema = z
   .object({
@@ -16,7 +21,7 @@ export const tenantFieldsSchema = z
       .max(200, 'Use up to 200 characters.'),
     market: z.enum(['us', 'au']),
     currency: z.string(),
-    timeZone: z.string().trim().min(1, 'Choose a time zone, such as America/New_York.'),
+    timeZone: timeZoneSchema,
   })
   .refine((values) => currencies[values.market].includes(values.currency), {
     path: ['currency'],
@@ -37,7 +42,6 @@ export function TenantFields({ marketLocked = false }: { marketLocked?: boolean 
     formState: { errors },
   } = useFormContext<TenantFieldValues>();
   const market = useWatch({ control, name: 'market' });
-  const zoneList = useId();
   return (
     <>
       <Field.Root error={errors.name?.message}>
@@ -76,9 +80,23 @@ export function TenantFields({ marketLocked = false }: { marketLocked?: boolean 
         </Field.Select>
         <Field.Error />
       </Field.Root>
-      <Field.Root error={errors.timeZone?.message}>
-        <Field.Label>Time zone</Field.Label>
-        <Field.Control list={zoneList} autoComplete="off" {...register('timeZone')} />
+      <TimeZoneField error={errors.timeZone?.message} {...register('timeZone')} />
+    </>
+  );
+}
+
+/** An IANA time zone, with the browser's own list to pick from. */
+export function TimeZoneField({
+  label = 'Time zone',
+  error,
+  ...control
+}: UseFormRegisterReturn & { label?: string; error: string | undefined }) {
+  const zoneList = useId();
+  return (
+    <>
+      <Field.Root error={error}>
+        <Field.Label>{label}</Field.Label>
+        <Field.Control list={zoneList} autoComplete="off" {...control} />
         <Field.Hint>An IANA name, such as America/New_York or Australia/Sydney.</Field.Hint>
         <Field.Error />
       </Field.Root>

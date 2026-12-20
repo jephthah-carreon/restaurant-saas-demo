@@ -6,7 +6,10 @@ import { fullSession, open, problem, serve } from '../../test/serve';
 afterEach(() => vi.unstubAllGlobals());
 
 const wait = { timeout: 3000 };
-const session = { 'GET /api/platform/auth/session': Response.json(fullSession) };
+const session = {
+  'GET /api/platform/auth/session': Response.json(fullSession),
+  'GET /api/platform/tenants/t1/stores': Response.json({ stores: [] }),
+};
 const demoSession = {
   'GET /api/platform/auth/session': Response.json({ ...fullSession, isDemo: true }),
 };
