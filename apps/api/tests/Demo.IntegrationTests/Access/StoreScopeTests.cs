@@ -117,7 +117,7 @@ public sealed class StoreScopeTests(SqlServerFixture sql) : IAsyncLifetime
         await using (var adding = Scoped(services, StoreScope.Only(_chicago)))
         {
             var db = adding.ServiceProvider.GetRequiredService<DemoDbContext>();
-            db.Stores.Add(new Store { Slug = "denver", Name = "denver", TimeZone = "America/Denver" });
+            db.Stores.Add(new Store { Slug = "denver", Name = "denver", TimeZone = "America/Denver", TaxMarket = Market.US });
             await Should.ThrowAsync<StoreScopeWriteException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
         }
 
@@ -141,7 +141,7 @@ public sealed class StoreScopeTests(SqlServerFixture sql) : IAsyncLifetime
         await using (var everywhere = Scoped(services, StoreScope.All))
         {
             var db = everywhere.ServiceProvider.GetRequiredService<DemoDbContext>();
-            db.Stores.Add(new Store { Slug = "denver", Name = "denver", TimeZone = "America/Denver" });
+            db.Stores.Add(new Store { Slug = "denver", Name = "denver", TimeZone = "America/Denver", TaxMarket = Market.US });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
@@ -203,7 +203,7 @@ public sealed class StoreScopeTests(SqlServerFixture sql) : IAsyncLifetime
 
     private Task<Guid> AddStoreAsync(string slug) => InTenantAsync(async db =>
     {
-        var store = new Store { Slug = slug, Name = slug, TimeZone = "America/Chicago" };
+        var store = new Store { Slug = slug, Name = slug, TimeZone = "America/Chicago", TaxMarket = Market.US };
         db.Stores.Add(store);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return store.Id;

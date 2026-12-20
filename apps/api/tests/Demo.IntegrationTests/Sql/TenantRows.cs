@@ -69,7 +69,7 @@ internal static class TenantRows
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
         var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
-        db.Stores.Add(new Store { Slug = slug, Name = $"Store {slug}", TimeZone = "America/New_York" });
+        db.Stores.Add(new Store { Slug = slug, Name = $"Store {slug}", TimeZone = "America/New_York", TaxMarket = Market.US });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 }

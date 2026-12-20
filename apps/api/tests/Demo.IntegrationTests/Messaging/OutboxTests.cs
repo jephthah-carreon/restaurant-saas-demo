@@ -226,7 +226,7 @@ public sealed class OutboxTests(SqlServerFixture sql) : IAsyncLifetime
 
     private static OutboxProcessor Processor(IServiceProvider services) => services.GetRequiredService<OutboxProcessor>();
 
-    private static Store NewStore(string slug) => new() { Id = SequentialIds.New(), Name = slug, Slug = slug, TimeZone = "UTC" };
+    private static Store NewStore(string slug) => new() { Id = SequentialIds.New(), Name = slug, Slug = slug, TimeZone = "UTC", TaxMarket = Market.US };
 
     private Task<int> EnqueueAsync(IServiceProvider services, StoreOpened message) => InTenantAsync(services, scope =>
     {

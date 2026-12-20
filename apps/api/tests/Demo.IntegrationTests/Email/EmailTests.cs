@@ -37,7 +37,7 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
         await InTenantAsync(services, _tenant, async scope =>
         {
             var db = scope.GetRequiredService<DemoDbContext>();
-            db.Stores.Add(new Store { Id = SequentialIds.New(), Name = "Boston", Slug = "boston", TimeZone = "UTC" });
+            db.Stores.Add(new Store { Id = SequentialIds.New(), Name = "Boston", Slug = "boston", TimeZone = "UTC", TaxMarket = Market.US });
             scope.GetRequiredService<IEmailOutbox>().Enqueue(new EmailMessage("owner@bean.test", "Store added", "Boston is open."));
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 

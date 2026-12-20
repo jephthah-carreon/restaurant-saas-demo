@@ -80,7 +80,7 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
         var storeSlugs = await db.Stores.IncludeArchived().Select(store => store.Slug).ToListAsync(cancellationToken);
         db.Stores.AddRange(seed.Stores
             .Where(store => !storeSlugs.Contains(store.Slug))
-            .Select(store => new Store { Slug = store.Slug, Name = store.Name, TimeZone = store.TimeZone }));
+            .Select(store => new Store { Slug = store.Slug, Name = store.Name, TimeZone = store.TimeZone, TaxMarket = seed.Market }));
         await db.SaveChangesAsync(cancellationToken);
         await db.ProvisionRolesAsync(cancellationToken);
 

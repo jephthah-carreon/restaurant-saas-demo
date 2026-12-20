@@ -91,6 +91,7 @@ public sealed class MigrationTests(SqlServerFixture sql)
             "UpdatedAtUtc datetime2 NOT NULL",
             "UpdatedBy uniqueidentifier NULL",
             "RowVersion timestamp NOT NULL",
+            "TaxMarket varchar(32) NOT NULL",
         ]);
     }
 

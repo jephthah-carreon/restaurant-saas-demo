@@ -152,7 +152,7 @@ public sealed class AuditLogTests(SqlServerFixture sql) : IAsyncLifetime
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
         var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
-        db.Stores.Add(new Store { Slug = "unaudited", Name = "Unaudited", TimeZone = "America/Chicago" });
+        db.Stores.Add(new Store { Slug = "unaudited", Name = "Unaudited", TimeZone = "America/Chicago", TaxMarket = Market.US });
 
         await Should.ThrowAsync<AuditContextMissingException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
 
@@ -230,7 +230,7 @@ public sealed class AuditLogTests(SqlServerFixture sql) : IAsyncLifetime
         await AddStoreAsync("boise");
         await InTenantAsync(async db =>
         {
-            var store = new Store { Slug = "boise", Name = "Second", TimeZone = "America/Boise" };
+            var store = new Store { Slug = "boise", Name = "Second", TimeZone = "America/Boise", TaxMarket = Market.US };
             db.Stores.Add(store);
             await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
             store.Slug = "boise-two";
@@ -301,7 +301,7 @@ public sealed class AuditLogTests(SqlServerFixture sql) : IAsyncLifetime
 
     private Task<Guid> AddStoreAsync(string slug) => InTenantAsync(async db =>
     {
-        var store = new Store { Slug = slug, Name = slug, TimeZone = "America/Chicago" };
+        var store = new Store { Slug = slug, Name = slug, TimeZone = "America/Chicago", TaxMarket = Market.US };
         db.Stores.Add(store);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return store.Id;

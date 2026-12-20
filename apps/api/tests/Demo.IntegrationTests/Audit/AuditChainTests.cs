@@ -192,7 +192,7 @@ public sealed class AuditChainTests(SqlServerFixture sql) : IAsyncLifetime
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
         var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
-        db.Stores.Add(new Store { Slug = "retry", Name = "retry", TimeZone = "America/Chicago" });
+        db.Stores.Add(new Store { Slug = "retry", Name = "retry", TimeZone = "America/Chicago", TaxMarket = Market.US });
 
         await Should.ThrowAsync<SigningKeyMissingException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
         await WriteAsync(_tenant, "between");

@@ -196,7 +196,7 @@ public sealed class RowLevelSecurityTests(SqlServerFixture sql) : IAsyncLifetime
 
     private async Task<Guid> AddStoreAsync(Guid tenantId, string slug) => await InTenantAsync(tenantId, async db =>
     {
-        var store = new Store { Slug = slug, Name = $"Store {slug}", TimeZone = "America/Chicago" };
+        var store = new Store { Slug = slug, Name = $"Store {slug}", TimeZone = "America/Chicago", TaxMarket = Market.US };
         db.Stores.Add(store);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return store.Id;
@@ -233,8 +233,8 @@ public sealed class RowLevelSecurityTests(SqlServerFixture sql) : IAsyncLifetime
     private static async Task<int> InsertStoreAsync(SqlConnection connection, Guid tenantId, string slug)
     {
         await using var command = new SqlCommand("""
-            INSERT INTO app.Store (Id, TenantId, Slug, Name, TimeZone, CloseoutHour, Status, CreatedAtUtc, UpdatedAtUtc)
-            VALUES (NEWID(), @tenantId, @slug, @slug, 'America/Chicago', 4, 'Active', SYSUTCDATETIME(), SYSUTCDATETIME())
+            INSERT INTO app.Store (Id, TenantId, Slug, Name, TimeZone, TaxMarket, CloseoutHour, Status, CreatedAtUtc, UpdatedAtUtc)
+            VALUES (NEWID(), @tenantId, @slug, @slug, 'America/Chicago', 'US', 4, 'Active', SYSUTCDATETIME(), SYSUTCDATETIME())
             """, connection);
         command.Parameters.AddWithValue("@tenantId", tenantId);
         command.Parameters.AddWithValue("@slug", slug);

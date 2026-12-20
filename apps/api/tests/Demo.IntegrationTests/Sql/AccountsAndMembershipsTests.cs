@@ -235,7 +235,7 @@ public sealed class AccountsAndMembershipsTests(SqlServerFixture sql) : IAsyncLi
 
     private Task<Guid> AddStoreAsync(Guid tenantId, string slug) => InTenantAsync(tenantId, async db =>
     {
-        var store = new Store { Slug = slug, Name = $"Store {slug}", TimeZone = "America/New_York" };
+        var store = new Store { Slug = slug, Name = $"Store {slug}", TimeZone = "America/New_York", TaxMarket = Market.US };
         db.Stores.Add(store);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return store.Id;

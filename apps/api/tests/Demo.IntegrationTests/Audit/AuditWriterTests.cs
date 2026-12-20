@@ -179,7 +179,7 @@ public sealed class AuditWriterTests(SqlServerFixture sql) : IAsyncLifetime
 
     private Task<Guid> AddStoreAsync(string slug) => InTenantAsync(async (db, _) =>
     {
-        var store = new Store { Slug = slug, Name = slug, TimeZone = "America/Chicago" };
+        var store = new Store { Slug = slug, Name = slug, TimeZone = "America/Chicago", TaxMarket = Market.US };
         db.Stores.Add(store);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return store.Id;

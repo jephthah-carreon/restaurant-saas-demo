@@ -59,7 +59,7 @@ public sealed class WebhookInboxTests(SqlServerFixture sql) : IAsyncLifetime
 
         await InScopeAsync(services, async (db, inbox) =>
         {
-            db.Stores.Add(new Store { Id = SequentialIds.New(), Name = "Second", Slug = "second", TimeZone = "UTC" });
+            db.Stores.Add(new Store { Id = SequentialIds.New(), Name = "Second", Slug = "second", TimeZone = "UTC", TaxMarket = Market.US });
             inbox.Record("stripe-us", "evt_1", _payload);
             var failure = await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
             WebhookInbox.IsDuplicate(failure).ShouldBeTrue();
@@ -75,13 +75,13 @@ public sealed class WebhookInboxTests(SqlServerFixture sql) : IAsyncLifetime
         await using var services = sql.CreateServices(TimeProvider.System);
         await InScopeAsync(services, async (db, inbox) =>
         {
-            db.Stores.Add(new Store { Id = SequentialIds.New(), Name = "First", Slug = "same", TimeZone = "UTC" });
+            db.Stores.Add(new Store { Id = SequentialIds.New(), Name = "First", Slug = "same", TimeZone = "UTC", TaxMarket = Market.US });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         });
 
         await InScopeAsync(services, async (db, inbox) =>
         {
-            db.Stores.Add(new Store { Id = SequentialIds.New(), Name = "Second", Slug = "same", TimeZone = "UTC" });
+            db.Stores.Add(new Store { Id = SequentialIds.New(), Name = "Second", Slug = "same", TimeZone = "UTC", TaxMarket = Market.US });
             inbox.Record("stripe-us", "evt_2", _payload);
             var failure = await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
             WebhookInbox.IsDuplicate(failure).ShouldBeFalse();
