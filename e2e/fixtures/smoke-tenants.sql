@@ -11,8 +11,8 @@ INSERT INTO @Tenants (Slug, Name) VALUES (N'smoke-a', N'Smoke A'), (N'smoke-b', 
 
 BEGIN TRANSACTION;
 
-INSERT INTO platform.Tenant (Id, Slug, Name, Market, Currency, Status, IsSeeded, CreatedAtUtc, UpdatedAtUtc)
-SELECT NEWID(), t.Slug, t.Name, 'US', 'USD', 'Active', 0, SYSUTCDATETIME(), SYSUTCDATETIME()
+INSERT INTO platform.Tenant (Id, Slug, Name, Market, Currency, TimeZone, Status, IsSeeded, CreatedAtUtc, UpdatedAtUtc)
+SELECT NEWID(), t.Slug, t.Name, 'US', 'USD', 'America/New_York', 'Active', 0, SYSUTCDATETIME(), SYSUTCDATETIME()
 FROM @Tenants AS t
 WHERE NOT EXISTS (SELECT 1 FROM platform.Tenant AS existing WHERE existing.Slug = t.Slug);
 
