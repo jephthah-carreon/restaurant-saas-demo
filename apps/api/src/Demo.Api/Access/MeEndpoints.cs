@@ -1,5 +1,8 @@
 using Demo.Api.Auth;
+using Demo.Data;
+using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 
 namespace Demo.Api.Access;
 
@@ -11,7 +14,8 @@ internal static class MeEndpoints
         backoffice.MapGet("/me", GetAsync)
             .WithTags("You")
             .WithSummary("Your permissions and stores in this restaurant")
-            .WithDescription("Your effective permissions, your stores and a version that changes whenever either does. "
+            .WithDescription("Your effective permissions, your stores and a version that changes whenever either does, and the features "
+                + "this restaurant has. "
                 + "The API decides every request itself; use this to show or hide what you can do. It can lag a role change by "
                 + "up to 30 seconds.")
             .RequireSignedIn()
@@ -21,19 +25,21 @@ internal static class MeEndpoints
     }
 
     private static async Task<Results<Ok<MeResponse>, ProblemHttpResult>> GetAsync(
-        IMemberAccessProvider members, CancellationToken cancellationToken)
+        IMemberAccessProvider members, DemoDbContext db, ITenantContext tenant, CancellationToken cancellationToken)
     {
         if (await members.GetAsync(cancellationToken) is not { } member)
         {
             return AccessProblems.PermissionDenied("You are no longer a member of this restaurant.");
         }
 
+        var disabled = await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.DisabledFeatures).SingleAsync(cancellationToken);
         return TypedResults.Ok(new MeResponse(
             member.MembershipId,
             member.DisplayName,
             new MeRole(member.RoleId, member.RoleName),
             [.. member.Permissions.Order(StringComparer.Ordinal)],
             new MeStores(member.Stores.AllStores, [.. member.Stores.StoreIds.Order()]),
+            Features.Except(disabled),
             member.Version));
     }
 }
@@ -44,9 +50,10 @@ internal static class MeEndpoints
 /// <param name="Role">Your role.</param>
 /// <param name="Permissions">Your effective permission keys, sorted.</param>
 /// <param name="Stores">The stores you work in.</param>
+/// <param name="Features">The features this restaurant has, such as <c>devices</c>.</param>
 /// <param name="Version">Changes whenever your role, permissions or stores change.</param>
 public sealed record MeResponse(
-    Guid MembershipId, string DisplayName, MeRole Role, IReadOnlyList<string> Permissions, MeStores Stores, string Version);
+    Guid MembershipId, string DisplayName, MeRole Role, IReadOnlyList<string> Permissions, MeStores Stores, IReadOnlyList<string> Features, string Version);
 
 /// <summary>Your role.</summary>
 /// <param name="Id">The role's id.</param>

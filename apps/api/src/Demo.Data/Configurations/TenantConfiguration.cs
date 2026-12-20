@@ -15,5 +15,8 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(tenant => tenant.Name).HasMaxLength(200);
         builder.Property(tenant => tenant.Currency).HasMaxLength(3).IsFixedLength().IsUnicode(false);
         builder.Property(tenant => tenant.TimeZone).HasMaxLength(64).IsUnicode(false);
+        builder.Property(tenant => tenant.PlanKey).HasMaxLength(PlanConfiguration.KeyLength).IsUnicode(false).HasDefaultValue(PlanKeys.Standard);
+        builder.HasOne<Plan>().WithMany().HasForeignKey(tenant => tenant.PlanKey).OnDelete(DeleteBehavior.NoAction);
+        builder.PrimitiveCollection(tenant => tenant.DisabledFeatures).HasDefaultValueSql("N'[]'");
     }
 }

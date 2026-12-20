@@ -32,6 +32,7 @@ public static class DataServiceCollectionExtensions
         services.TryAddScoped<DatabaseLoginContext>();
         services.TryAddScoped<TenantContext>();
         services.TryAddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
+        services.TryAddScoped<PlanLimits>();
         services.TryAddScoped<StoreScopeContext>();
         services.TryAddScoped<IStoreScopeContext>(provider => provider.GetRequiredService<StoreScopeContext>());
         services.TryAddSingleton<TenantStampingInterceptor>();

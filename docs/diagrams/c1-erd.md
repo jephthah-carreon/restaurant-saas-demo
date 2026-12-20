@@ -221,6 +221,14 @@ erDiagram
         datetime2 RevokedAtUtc "null"
         uniqueidentifier TenantId FK
     }
+    Plan {
+        varchar Key PK
+        int MaxDevices
+        int MaxStaff
+        int MaxStores
+        nvarchar Name
+        int SortOrder
+    }
     PlatformUser {
         uniqueidentifier Id PK
         int AccessFailedCount
@@ -262,9 +270,11 @@ erDiagram
         uniqueidentifier CreatedBy "null"
         char Currency
         datetime2 DeletedAtUtc "null"
+        nvarchar DisabledFeatures
         bit IsSeeded
         varchar Market
         nvarchar Name
+        varchar PlanKey FK
         rowversion RowVersion
         varchar Slug UK
         varchar Status
@@ -299,6 +309,7 @@ erDiagram
     Membership ||--o{ Invite : "TenantId, MembershipId"
     Membership ||--o{ MembershipStore : "TenantId, MembershipId"
     Membership ||--o{ UserSession : "TenantId, MembershipId"
+    Plan ||--o{ Tenant : "PlanKey"
     PlatformUser ||--o{ PlatformUserPasskey : "UserId"
     PlatformUser ||--o{ PlatformUserToken : "UserId"
     Role ||--o{ Membership : "TenantId, RoleId"
@@ -326,7 +337,7 @@ erDiagram
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops
-    class PlatformUser,PlatformUserPasskey,PlatformUserToken,Tenant,TenantHost,TenantPlacement platform
+    class Plan,PlatformUser,PlatformUserPasskey,PlatformUserToken,Tenant,TenantHost,TenantPlacement platform
 ```
 
 <!-- erd:end -->

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
-import { fullSession, open, problem, serve } from '../../test/serve';
+import { fullSession, open, plans, problem, serve, standardPlan } from '../../test/serve';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -9,6 +9,8 @@ const wait = { timeout: 3000 };
 const session = {
   'GET /api/platform/auth/session': Response.json(fullSession),
   'GET /api/platform/tenants/t1/stores': Response.json({ stores: [] }),
+  'GET /api/platform/plans': Response.json({ plans }),
+  'GET /api/platform/tenants/t1/plan': Response.json(standardPlan),
 };
 const demoSession = {
   'GET /api/platform/auth/session': Response.json({ ...fullSession, isDemo: true }),

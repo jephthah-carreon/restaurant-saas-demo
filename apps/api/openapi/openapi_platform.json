@@ -2047,7 +2047,7 @@
           "Stores"
         ],
         "summary": "Add a store",
-        "description": "The slug is the store's path on the tenant's host and can't change later. Not for shared demo restaurants.",
+        "description": "The slug is the store's path on the tenant's host and can't change later. Refused when the plan has no room for another active store. Not for shared demo restaurants.",
         "parameters": [
           {
             "name": "tenantId",
@@ -2374,7 +2374,7 @@
           "Stores"
         ],
         "summary": "Reactivate a store",
-        "description": "The store can take orders again. Reactivating an active store changes nothing.",
+        "description": "The store can take orders again. Refused when the plan has no room for another active store. Reactivating an active store changes nothing.",
         "parameters": [
           {
             "name": "tenantId",
@@ -2446,6 +2446,285 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/plans": {
+      "get": {
+        "tags": [
+          "Plans"
+        ],
+        "summary": "The plans",
+        "description": "Every plan and its limits, smallest first.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/auth/demo": {
+      "post": {
+        "tags": [
+          "Demo"
+        ],
+        "summary": "Sign in as a temporary demo platform admin",
+        "description": "Makes a new staff identity for this visitor (\"Demo admin #1234\"), deleted after 24 hours, and signs it in for 2 hours with MFA and step-up counted as done. 404 when demo sign-in is off.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSignInResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/tenants/{tenantId}/plan": {
+      "get": {
+        "tags": [
+          "Plans"
+        ],
+        "summary": "A tenant's plan, use and features",
+        "description": "How much of each limit the tenant uses, and which features are on. The ETag is the tenant's version.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantPlanResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Plans"
+        ],
+        "summary": "Change a tenant's plan and features",
+        "description": "Needs If-Match with the tenant's ETag. A plan smaller than the tenant's use removes nothing; it refuses additions until there is room. Not for shared demo restaurants.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantPlanResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3084,47 +3363,6 @@
           }
         }
       }
-    },
-    "/api/platform/auth/demo": {
-      "post": {
-        "tags": [
-          "Demo"
-        ],
-        "summary": "Sign in as a temporary demo platform admin",
-        "description": "Makes a new staff identity for this visitor (\"Demo admin #1234\"), deleted after 24 hours, and signs it in for 2 hours with MFA and step-up counted as done. 404 when demo sign-in is off.",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlatformSignInResponse"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -3332,11 +3570,31 @@
           "tenant.seeded",
           "tenant.slug_taken",
           "store.slug_taken",
+          "plan.limit_reached",
           "member.last_owner",
           "member.ownership_refused"
         ],
         "type": "string",
-        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.seeded` (409): Shared demo restaurant\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership"
+        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.seeded` (409): Shared demo restaurant\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `plan.limit_reached` (409): Plan limit reached\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership"
+      },
+      "FeatureResponse": {
+        "required": [
+          "key",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The feature's key, such as `devices`."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether it is on."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A feature and whether the tenant has it."
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -3676,6 +3934,59 @@
           }
         },
         "additionalProperties": false
+      },
+      "PlanListResponse": {
+        "required": [
+          "plans"
+        ],
+        "type": "object",
+        "properties": {
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanResponse"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "description": "The plans, smallest first."
+      },
+      "PlanResponse": {
+        "required": [
+          "key",
+          "name",
+          "maxStores",
+          "maxStaff",
+          "maxDevices"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The plan's key, such as `standard`."
+          },
+          "name": {
+            "type": "string",
+            "description": "The plan's name."
+          },
+          "maxStores": {
+            "type": "integer",
+            "description": "How many active stores it allows.",
+            "format": "int32"
+          },
+          "maxStaff": {
+            "type": "integer",
+            "description": "How many people it allows, open invites included.",
+            "format": "int32"
+          },
+          "maxDevices": {
+            "type": "integer",
+            "description": "How many devices it allows.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A plan and its limits."
       },
       "PlatformSessionResponse": {
         "required": [
@@ -4029,6 +4340,45 @@
         "additionalProperties": false,
         "description": "Every tenant that isn't deleted, by name."
       },
+      "TenantPlanResponse": {
+        "required": [
+          "plan",
+          "stores",
+          "staff",
+          "features",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "plan": {
+            "description": "The plan and its limits.",
+            "$ref": "#/components/schemas/PlanResponse"
+          },
+          "stores": {
+            "type": "integer",
+            "description": "How many active stores the tenant has.",
+            "format": "int32"
+          },
+          "staff": {
+            "type": "integer",
+            "description": "How many people it has, open invites included.",
+            "format": "int32"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeatureResponse"
+            },
+            "description": "Every feature and whether it is on."
+          },
+          "etag": {
+            "type": "string",
+            "description": "The tenant's version, for If-Match."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A tenant's plan, what it uses and its features."
+      },
       "TenantResponse": {
         "required": [
           "id",
@@ -4182,6 +4532,30 @@
         "additionalProperties": false,
         "description": "A store's new time zone and tax market; send both."
       },
+      "UpdateTenantPlanRequest": {
+        "required": [
+          "plan",
+          "features"
+        ],
+        "type": "object",
+        "properties": {
+          "plan": {
+            "maxLength": 32,
+            "type": "string",
+            "description": "The plan's key."
+          },
+          "features": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The features to leave on; every other one is switched off."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A tenant's new plan and features; send both."
+      },
       "UpdateTenantRequest": {
         "required": [
           "name",
@@ -4323,6 +4697,9 @@
     },
     {
       "name": "Stores"
+    },
+    {
+      "name": "Plans"
     },
     {
       "name": "Users"

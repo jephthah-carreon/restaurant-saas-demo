@@ -37,6 +37,8 @@ public sealed class MigrationTests(SqlServerFixture sql)
             "RowVersion timestamp NOT NULL",
             "DeletedAtUtc datetime2 NULL",
             "TimeZone varchar(64) NOT NULL",
+            "DisabledFeatures nvarchar(-1) NOT NULL",
+            "PlanKey varchar(32) NOT NULL",
         ]);
     }
 

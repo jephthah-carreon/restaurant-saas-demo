@@ -125,6 +125,9 @@ public static class ErrorCatalogue
     /// <summary>Another store of the tenant already has this slug; an archived store keeps its slug.</summary>
     public static ErrorDefinition StoreSlugTaken { get; } = new("store.slug_taken", "Slug taken", 409);
 
+    /// <summary>The tenant's plan has no room for one more.</summary>
+    public static ErrorDefinition PlanLimitReached { get; } = new("plan.limit_reached", "Plan limit reached", 409);
+
     /// <summary>The change would leave the restaurant without an Owner who has joined (D1.3d).</summary>
     public static ErrorDefinition MemberLastOwner { get; } = new("member.last_owner", "Last Owner", 409);
 
@@ -146,7 +149,7 @@ public static class ErrorCatalogue
         SettingsSharedTenant,
         InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, InviteSharedTenant, GrantRefused,
         PasswordResetInvalid,
-        DemoActionBlocked, TenantSeeded, TenantSlugTaken, StoreSlugTaken,
+        DemoActionBlocked, TenantSeeded, TenantSlugTaken, StoreSlugTaken, PlanLimitReached,
         MemberLastOwner, MemberOwnershipRefused,
     ];
 

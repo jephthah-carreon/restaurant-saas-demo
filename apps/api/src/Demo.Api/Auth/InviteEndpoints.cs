@@ -80,7 +80,7 @@ internal static class InviteEndpoints
 
         if (await invites.RefusalAsync(request.Email, cancellationToken) is { } refusal)
         {
-            return Refused(refusal);
+            return Refused(new InviteResult(refusal));
         }
 
         var role = await db.Roles.Where(role => role.Id == request.RoleId).Select(role => new { role.Id, role.SystemKey })
@@ -122,7 +122,7 @@ internal static class InviteEndpoints
             cancellationToken);
         if (result.Invite is not { } invite)
         {
-            return Refused(result.Outcome);
+            return Refused(result);
         }
 
         return TypedResults.Created((string?)null, new InviteResponse(invite.Id, invite.MembershipId, AsInstant(invite.ExpiresAtUtc)));
@@ -272,9 +272,14 @@ internal static class InviteEndpoints
         return name.Length == 0 ? "You've been invited to join a team" : $"{name} invited you to join their team";
     }
 
-    internal static ProblemHttpResult Refused(InviteOutcome outcome) => outcome == InviteOutcome.AlreadyMember
-        ? ApiProblems.For(ErrorCatalogue.InviteAlreadyMember, "That email already belongs to a member here.")
-        : ApiProblems.For(ErrorCatalogue.InvitePending, "That email already has an open invite here.");
+    internal static ProblemHttpResult Refused(InviteResult result) => result switch
+    {
+        { Outcome: InviteOutcome.AlreadyMember } => ApiProblems.For(ErrorCatalogue.InviteAlreadyMember, "That email already belongs to a member here."),
+        { Full: { } full } => ApiProblems.For(
+            ErrorCatalogue.PlanLimitReached,
+            $"The {full.Plan} plan allows {full.Max} people, open invites included. Remove someone or withdraw an invite first, or move to a larger plan."),
+        _ => ApiProblems.For(ErrorCatalogue.InvitePending, "That email already has an open invite here."),
+    };
 
     private static DateTimeOffset AsInstant(DateTime utc) => new(utc, TimeSpan.Zero);
 

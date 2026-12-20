@@ -805,6 +805,35 @@ namespace Demo.Data.Migrations
                     b.ToTable("ProcessedWebhook", "ops");
                 });
 
+            modelBuilder.Entity("Demo.Platform.Tenancy.Plan", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<int>("MaxDevices")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxStaff")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxStores")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("Plan", "platform");
+                });
+
             modelBuilder.Entity("Demo.Platform.Tenancy.Store", b =>
                 {
                     b.Property<Guid>("Id")
@@ -898,6 +927,12 @@ namespace Demo.Data.Migrations
                     b.Property<DateTime?>("DeletedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.PrimitiveCollection<string>("DisabledFeatures")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValueSql("N'[]'");
+
                     b.Property<bool>("IsSeeded")
                         .HasColumnType("bit");
 
@@ -911,6 +946,14 @@ namespace Demo.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("PlanKey")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)")
+                        .HasDefaultValue("standard");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -943,6 +986,8 @@ namespace Demo.Data.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PlanKey");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -1370,6 +1415,15 @@ namespace Demo.Data.Migrations
                     b.HasOne("Demo.Platform.Tenancy.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Demo.Platform.Tenancy.Tenant", b =>
+                {
+                    b.HasOne("Demo.Platform.Tenancy.Plan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanKey")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
