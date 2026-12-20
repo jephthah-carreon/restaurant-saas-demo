@@ -15,7 +15,7 @@ The demo needs scheduled background work: refreshing report summaries and a nigh
 - `Demo.Jobs` holds the jobs. Each implements `IJob` (`Task RunAsync(CancellationToken)`) and knows nothing about timers or hosts.
 - `Demo.Worker` is a .NET worker container. Each job gets one `BackgroundService` with a `PeriodicTimer` driven by `TimeProvider`; the interval comes from configuration (`Jobs:Heartbeat:Interval` for `HeartbeatJob`).
 - **No overlap:** before each run, the worker takes a SQL Server application lock (`sp_getapplock`, session-owned, timeout 0) named after the job. If another run holds it, this run is skipped and logged. The lock lives in `Demo.Data` (`SqlAppLock`).
-- Each run is an OpenTelemetry span. Once the database schema exists, each run also writes a `JobRun` row (job, start, end, status, rows, error) for the admin app's health page and the job-freshness check in `/health/ready`.
+- Each run is an OpenTelemetry span. Each run also writes a `JobRun` row (job, start, end, status, interval, error) for the admin app's health page, and later for the job-freshness check in `/health/ready`. Jobs log how many rows they touched; the row doesn't repeat it. A row that can't be written is logged and never stops the job.
 - **The outbox dispatcher stays in the API.** It reads events saved with each business change (the outbox) and pushes them to browsers over SignalR, the realtime connection the API holds. Running it anywhere else would need a backplane, a shared message bus between SignalR servers.
 - **No job framework in v1.** Revisit Hangfire if one-off retried jobs appear, Quartz.NET if schedules multiply.
 

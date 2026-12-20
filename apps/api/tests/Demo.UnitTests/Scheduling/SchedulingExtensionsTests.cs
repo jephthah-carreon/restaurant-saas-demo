@@ -1,6 +1,8 @@
+using Demo.Data.JobRuns;
 using Demo.Data.Locking;
 using Demo.Jobs;
 using Demo.Platform.Audit;
+using Demo.Platform.Jobs;
 using Demo.Worker.Scheduling;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -77,6 +79,7 @@ public sealed class SchedulingExtensionsTests : IDisposable
             .AddLogging()
             .AddSingleton<TimeProvider>(_time)
             .AddSingleton<IAppLock, FreeAppLock>()
+            .AddSingleton<IJobRunLog, NoRunLog>()
             .AddSingleton(_runs)
             .AddScheduledJob<SignalJob>(configuration, _defaultInterval, runAtStart)
             .BuildServiceProvider();
@@ -89,6 +92,13 @@ public sealed class SchedulingExtensionsTests : IDisposable
             runs.Release();
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class NoRunLog : IJobRunLog
+    {
+        public Task<Guid> StartAsync(string job, TimeSpan interval, CancellationToken cancellationToken) => Task.FromResult(Guid.Empty);
+
+        public Task EndAsync(Guid run, JobRunStatus status, string? failure) => Task.CompletedTask;
     }
 
     private sealed class FreeAppLock : IAppLock

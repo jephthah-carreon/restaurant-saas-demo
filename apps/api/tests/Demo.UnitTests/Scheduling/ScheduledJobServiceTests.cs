@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Demo.Data.JobRuns;
 using Demo.Data.Locking;
 using Demo.Jobs;
 using Demo.Platform.Audit;
+using Demo.Platform.Jobs;
 using Demo.Worker.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -18,6 +20,7 @@ public sealed class ScheduledJobServiceTests : IDisposable
     private readonly FakeTimeProvider _time = new();
     private readonly FakeAppLock _appLock = new();
     private readonly JobRuns _runs = new();
+    private readonly FakeRunLog _log = new();
     private readonly ServiceProvider _services;
 
     public ScheduledJobServiceTests() =>
@@ -71,6 +74,7 @@ public sealed class ScheduledJobServiceTests : IDisposable
 
         _runs.Count.ShouldBe(0);
         _appLock.Requests.ShouldBe(["job:CountingJob"]);
+        _log.Entries.ShouldBeEmpty();
     }
 
     [Fact]
@@ -121,7 +125,39 @@ public sealed class ScheduledJobServiceTests : IDisposable
         await service.StopAsync(TestContext.Current.CancellationToken).WaitAsync(_wait, TestContext.Current.CancellationToken);
 
         _appLock.Released.ShouldBe(1);
+        _log.Entries.ShouldBe(["start BlockingJob every 60s", "Stopped "]);
         service.ExecuteTask.ShouldNotBeNull().IsCompleted.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Each_run_is_recorded_with_its_interval_and_how_it_ended()
+    {
+        using var counting = CreateService<CountingJob>();
+        using var failing = CreateService<FailingJob>();
+
+        await counting.RunOnceAsync(TestContext.Current.CancellationToken);
+        await failing.RunOnceAsync(TestContext.Current.CancellationToken);
+
+        _log.Entries.ShouldBe(
+        [
+            "start CountingJob every 60s", "Succeeded ",
+            "start FailingJob every 60s", "Failed InvalidOperationException: Job failed.",
+        ]);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task A_run_goes_ahead_when_it_cant_be_recorded(bool startFails, bool endFails)
+    {
+        _log.StartFails = startFails;
+        _log.EndFails = endFails;
+        using var service = CreateService<CountingJob>();
+
+        await Should.NotThrowAsync(() => service.RunOnceAsync(TestContext.Current.CancellationToken));
+
+        _runs.Count.ShouldBe(1);
+        _appLock.Released.ShouldBe(1);
     }
 
     [Fact]
@@ -161,6 +197,7 @@ public sealed class ScheduledJobServiceTests : IDisposable
         new(
             _services.GetRequiredService<IServiceScopeFactory>(),
             _appLock,
+            _log,
             _time,
             new JobSchedule(_interval, runAtStart),
             NullLogger<ScheduledJobService<TJob>>.Instance);
@@ -235,6 +272,27 @@ public sealed class ScheduledJobServiceTests : IDisposable
         {
             runs.Record();
             return Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+    }
+
+    private sealed class FakeRunLog : IJobRunLog
+    {
+        public bool StartFails { get; set; }
+
+        public bool EndFails { get; set; }
+
+        public List<string> Entries { get; } = [];
+
+        public Task<Guid> StartAsync(string job, TimeSpan interval, CancellationToken cancellationToken)
+        {
+            Entries.Add($"start {job} every {interval.TotalSeconds}s");
+            return StartFails ? throw new InvalidOperationException("No database.") : Task.FromResult(Guid.NewGuid());
+        }
+
+        public Task EndAsync(Guid run, JobRunStatus status, string? failure)
+        {
+            Entries.Add($"{status} {failure}");
+            return EndFails ? throw new InvalidOperationException("No database.") : Task.CompletedTask;
         }
     }
 
