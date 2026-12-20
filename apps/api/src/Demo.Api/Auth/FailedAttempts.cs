@@ -32,7 +32,7 @@ internal sealed class FailedAttempts(DemoDbContext db, IOptions<IdentityOptions>
             .Where(user => user.Id == userId && user.LockoutEnabled)
             .ExecuteUpdateAsync(
                 setters => setters
-                    .SetProperty(user => user.LockoutEnd, user => user.AccessFailedCount + 1 >= limit ? lockoutEnd : user.LockoutEnd)
+                    .SetProperty(user => user.LockoutEnd, user => user.AccessFailedCount + 1 >= limit && user.LockoutEnd != User.StaffLockEnd ? lockoutEnd : user.LockoutEnd)
                     .SetProperty(user => user.AccessFailedCount, user => user.AccessFailedCount + 1 >= limit ? 0 : user.AccessFailedCount + 1)
                     .SetProperty(user => user.ConcurrencyStamp, Guid.NewGuid().ToString())
                     .SetProperty(user => EF.Property<DateTime>(user, nameof(IHasStandardColumns.UpdatedAtUtc)), now.UtcDateTime),

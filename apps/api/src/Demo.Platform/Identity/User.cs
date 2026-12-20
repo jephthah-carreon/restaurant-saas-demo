@@ -12,6 +12,11 @@ public sealed class User : IdentityUser<Guid>, IHasStandardColumns
     /// <summary>A seeded demo account, which some account actions skip.</summary>
     public bool IsDemoPersona { get; set; }
 
+    /// <summary>The lockout end of a lock by platform staff, which only staff end; failed sign-ins lock for minutes.</summary>
+    public static DateTimeOffset StaffLockEnd => DateTimeOffset.MaxValue;
+
+    public bool IsLockedByStaff => LockoutEnd == StaffLockEnd;
+
     public DateTime CreatedAtUtc { get; private set; }
 
     public Guid? CreatedBy { get; private set; }

@@ -1,6 +1,7 @@
 using System.Net;
 using Demo.Api.Auth;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -51,6 +52,18 @@ public sealed class LockoutTests(SqlServerFixture sql) : IAsyncLifetime
         using var right = await SignInRows.SignInAsync(browser, _email, _password);
         right.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await SignInRows.SessionRowsAsync(sql)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_failure_that_reaches_the_limit_doesnt_shorten_a_lock_by_staff()
+    {
+        await WrongPasswordsAsync(4);
+        await SignInRows.SetLockoutEndAsync(sql, _userId, User.StaffLockEnd);
+
+        await using var scope = _api.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<FailedAttempts>().CountAsync(_userId, TestContext.Current.CancellationToken);
+
+        (await SignInRows.LockoutAsync(sql, _userId)).ShouldBe((User.StaffLockEnd, 0));
     }
 
     [Fact]
