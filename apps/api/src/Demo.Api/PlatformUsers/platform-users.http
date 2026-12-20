@@ -1,0 +1,58 @@
+# People across tenants in the admin app. Sign in first with platform-auth.http (same private environment file), then set
+# email, userId, tenantId and membership ids from the responses. Every write needs Origin and X-XSRF-TOKEN.
+# Reset MFA, sign out and ownership transfer need MFA in the last 5 minutes (403 auth.step_up_required: step up in
+# platform-auth.http). Demo accounts answer 403 demo.action_blocked; demo admins only see demo accounts and change nothing.
+@baseUrl = https://admin.demo.localhost
+
+### Find by the whole email: 200 { id, email, isDemoPersona, isLocked, mfaEnabled, memberships[] }; 404 for no account or part of an address; 400 without an email
+GET {{baseUrl}}/api/platform/users?email={{email}}
+
+### Lock: 200 with the account; every session in every tenant ends; 403 demo.action_blocked for a demo account; 404 unknown
+POST {{baseUrl}}/api/platform/users/{{userId}}/lock
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Unlock: 200; also ends a lock from failed sign-ins
+POST {{baseUrl}}/api/platform/users/{{userId}}/unlock
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Reset MFA: 200 with mfaEnabled false; removes the authenticator, passkeys and recovery codes and ends every session
+POST {{baseUrl}}/api/platform/users/{{userId}}/reset-mfa
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Sign out everywhere: 200; ends every session in every tenant
+POST {{baseUrl}}/api/platform/users/{{userId}}/sign-out
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### A tenant's members, Owners first: 200 { members: [{ membershipId, userId, displayName, email, role, isOwner, status, ... }] }
+GET {{baseUrl}}/api/platform/tenants/{{tenantId}}/members
+
+### Invite an Owner: 201 with the member; the email links to the tenant's own host; 409 invite.pending, invite.already_member, invite.shared_tenant (seeded)
+POST {{baseUrl}}/api/platform/tenants/{{tenantId}}/owners
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "email": "new-owner@example.test",
+  "displayName": "New Owner"
+}
+
+### Transfer ownership: 200 with the members; 409 member.ownership_refused (from isn't an Owner, or to hasn't joined or is one); 409 tenant.seeded
+POST {{baseUrl}}/api/platform/tenants/{{tenantId}}/ownership
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{
+  "fromMembershipId": "{{ownerMembershipId}}",
+  "toMembershipId": "{{memberMembershipId}}"
+}
+
+### Remove an Owner (or withdraw an Owner's invite): 204; 409 member.last_owner for the last Owner who has joined; 404 not an Owner
+DELETE {{baseUrl}}/api/platform/tenants/{{tenantId}}/owners/{{ownerMembershipId}}
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}

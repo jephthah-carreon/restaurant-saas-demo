@@ -6,6 +6,7 @@ using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.PlatformAuth;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -77,6 +78,20 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
         var entry = (await EntriesAsync(id)).ShouldHaveSingleItem();
         entry.Action.ShouldBe("tenant.created");
         JsonDocument.Parse(entry.Changes!).RootElement.GetProperty("slug").GetString().ShouldBe("harbor-north");
+    }
+
+    [Fact]
+    public async Task A_created_tenant_has_its_system_roles()
+    {
+        var id = (await BodyAsync(await CreateAsync("harbor-roles"))).GetProperty("id").GetGuid();
+
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        var keys = await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Roles.IgnoreTenantFilter()
+            .Where(role => role.TenantId == id && role.IsSystem)
+            .Select(role => role.SystemKey)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        keys.ShouldBe(SystemRoles.All.Select(definition => (string?)definition.Key), ignoreOrder: true);
     }
 
     [Theory]

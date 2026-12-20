@@ -79,6 +79,7 @@ internal static class PlatformSignInServiceCollectionExtensions
         services.AddScoped<PlatformCookieEvents>();
         services.AddScoped<PlatformMfa>();
         services.AddScoped<PlatformAudit>();
+        services.AddScoped<PlatformUsers.TenantLoginScopes>();
         return services;
     }
 
