@@ -1846,7 +1846,7 @@ export interface paths {
         };
         /**
          * List every tenant
-         * @description Each tenant with its status and how many stores it has, by name. Reads across tenants as the platform database login.
+         * @description Each tenant that isn't deleted, by name, with its status, market and how many stores it has.
          */
         get: {
             parameters: {
@@ -1887,7 +1887,477 @@ export interface paths {
             };
         };
         put?: never;
+        /**
+         * Create a tenant
+         * @description Adds the tenant, its host {slug}.<domain> and its placement in the main database. The slug can't change later. Not for demo admins.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateTenantRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tenants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One tenant
+         * @description The tenant with its hosts. The ETag header (and etag) is the version to send in If-Match when changing it.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change a tenant's name, market, currency or time zone
+         * @description Needs If-Match with the tenant's ETag. The demo's shared tenants keep their market and currency.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateTenantRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         post?: never;
+        /**
+         * Delete a tenant
+         * @description A soft delete: the tenant leaves every list, its hosts stop being served, its sessions end and its slug stays taken. Needs If-Match and MFA in the last 5 minutes.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tenants/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend a tenant
+         * @description Its hosts stop being served and every session in it ends. Needs MFA in the last 5 minutes. Suspending a suspended tenant changes nothing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tenants/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reactivate a suspended tenant
+         * @description Its hosts are served again; ended sessions stay ended. Reactivating an active tenant changes nothing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1982,6 +2452,19 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        /** @description A new tenant. */
+        CreateTenantRequest: {
+            /** @description The host label, such as `harbor-grill`: 3–63 lower-case letters, digits and hyphens, not reserved. It can't change later. */
+            slug: string;
+            /** @description The restaurant's name. */
+            name: string;
+            /** @description The tax market: US, or AU for Australia and New Zealand. */
+            market: components["schemas"]["Market"];
+            /** @description USD for the US market; AUD or NZD for AU. */
+            currency: string;
+            /** @description An IANA time zone, such as `America/New_York`. */
+            timeZone: string;
+        };
         /**
          * @description The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:
          *
@@ -1994,6 +2477,8 @@ export interface components {
          *     - `request.rate_limited` (429): Too many requests
          *     - `request.rejected` (400): Request not accepted
          *     - `server.error` (500): Something went wrong
+         *     - `request.precondition_required` (428): Send the version you changed
+         *     - `request.precondition_failed` (412): Changed by someone else
          *     - `permission.denied` (403): Permission denied
          *     - `permission.all_stores_required` (403): All stores required
          *     - `auth.sign_in_failed` (401): Sign-in failed
@@ -2018,9 +2503,12 @@ export interface components {
          *     - `invite.shared_tenant` (409): Shared demo restaurant
          *     - `permission.grant_refused` (403): Can't give that access
          *     - `password.reset_invalid` (400): Reset link not valid
+         *     - `demo.action_blocked` (403): Not available in the demo
+         *     - `tenant.seeded` (409): Shared demo restaurant
+         *     - `tenant.slug_taken` (409): Slug taken
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -2043,6 +2531,11 @@ export interface components {
             token: string;
         };
         JsonElement: unknown;
+        /**
+         * @description The tax market a tenant trades in.
+         * @enum {unknown}
+         */
+        Market: "us" | "au";
         /**
          * @description A way to give the second factor.
          * @enum {unknown}
@@ -2107,6 +2600,8 @@ export interface components {
              * @description Until when risky actions are allowed without stepping up again; null before MFA is given.
              */
             stepUpUntil: unknown;
+            /** @description Whether this is a temporary demo admin, who can look around but not create tenants. */
+            isDemo: boolean;
         };
         /** @description A platform session started. */
         PlatformSignInResponse: {
@@ -2190,17 +2685,60 @@ export interface components {
             /** @description The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint answers 403 `auth.mfa_setup_required`. */
             mfaSetupRequired: boolean;
         };
-        /** @description Every tenant, by name. */
+        /** @description A host name a tenant is served at. */
+        TenantHostResponse: {
+            /** @description The host name. */
+            host: string;
+            /** @description The host its links and emails use. */
+            isPrimary: boolean;
+        };
+        /** @description Every tenant that isn't deleted, by name. */
         TenantListResponse: {
             /** @description The tenants. */
             tenants: components["schemas"]["TenantSummaryResponse"][];
+        };
+        /** @description One tenant as platform staff see it. */
+        TenantResponse: {
+            /**
+             * Format: uuid
+             * @description The tenant's id.
+             */
+            id: string;
+            /** @description The tenant's slug, its host label; it can't change. */
+            slug: string;
+            /** @description The restaurant's name. */
+            name: string;
+            /** @description The tax market. */
+            market: components["schemas"]["Market"];
+            /** @description The ISO 4217 code its amounts are in. */
+            currency: string;
+            /** @description Its IANA time zone. */
+            timeZone: string;
+            /** @description Active or suspended. */
+            status: components["schemas"]["TenantStatus"];
+            /** @description One of the demo's shared restaurants: it can't be suspended or deleted, or change market or currency. */
+            isSeeded: boolean;
+            /**
+             * Format: int32
+             * @description How many stores it has, archived ones not counted.
+             */
+            storeCount: number;
+            /** @description The host names it is served at, the primary one first. */
+            hosts: components["schemas"]["TenantHostResponse"][];
+            /**
+             * Format: date-time
+             * @description When it was created.
+             */
+            createdAt: unknown;
+            /** @description The tenant's version, for If-Match. */
+            etag: string;
         };
         /**
          * @description Whether a tenant can trade.
          * @enum {unknown}
          */
-        TenantStatus: "active" | "suspended";
-        /** @description One tenant as platform staff see it. */
+        TenantStatus: "active" | "suspended" | "deleted";
+        /** @description One tenant in the list. */
         TenantSummaryResponse: {
             /**
              * Format: uuid
@@ -2211,13 +2749,30 @@ export interface components {
             slug: string;
             /** @description The restaurant's name. */
             name: string;
-            /** @description Whether the tenant is active. */
+            /** @description Active or suspended. */
             status: components["schemas"]["TenantStatus"];
+            /** @description The tax market. */
+            market: components["schemas"]["Market"];
+            /** @description One of the demo's shared restaurants. */
+            isSeeded: boolean;
             /**
              * Format: int32
              * @description How many stores it has, archived ones not counted.
              */
             storeCount: number;
+            /** @description The tenant's version, for If-Match. */
+            etag: string;
+        };
+        /** @description A tenant's new name, market, currency and time zone; send them all. */
+        UpdateTenantRequest: {
+            /** @description The restaurant's name. */
+            name: string;
+            /** @description The tax market: US, or AU for Australia and New Zealand. */
+            market: components["schemas"]["Market"];
+            /** @description USD for the US market; AUD or NZD for AU. */
+            currency: string;
+            /** @description An IANA time zone, such as `America/New_York`. */
+            timeZone: string;
         };
     };
     responses: never;

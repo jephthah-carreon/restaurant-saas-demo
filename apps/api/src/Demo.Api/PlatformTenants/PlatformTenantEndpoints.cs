@@ -1,0 +1,547 @@
+using System.ComponentModel.DataAnnotations;
+using Demo.Api.Concurrency;
+using Demo.Api.Configuration;
+using Demo.Api.Errors;
+using Demo.Api.OpenApi;
+using Demo.Api.PlatformAuth;
+using Demo.Data;
+using Demo.Data.Audit;
+using Demo.Data.Connections;
+using Demo.Data.Tenancy;
+using Demo.Platform.Audit;
+using Demo.Platform.Errors;
+using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace Demo.Api.PlatformTenants;
+
+/// <summary>
+/// Tenants as an account (D1.2g): platform staff list, create, edit, suspend, reactivate and delete them, across every
+/// tenant (D6.5). Every change is an entry on the platform chain; the demo's own tenants keep their market, currency and
+/// status (D1.2m).
+/// </summary>
+internal static class PlatformTenantEndpoints
+{
+    private const string SeededReason = "This is one of the demo's shared restaurants, so it can't be suspended or deleted, or change market or currency.";
+
+    public static void Map(RouteGroupBuilder platform)
+    {
+        var tenants = platform.MapGroup("/tenants")
+            .WithTags("Tenants")
+            .RequirePlatformStaff();
+
+        tenants.MapGet("/", ListAsync)
+            .WithSummary("List every tenant")
+            .WithDescription("Each tenant that isn't deleted, by name, with its status, market and how many stores it has.");
+        tenants.MapGet("/{id:guid}", GetAsync)
+            .WithSummary("One tenant")
+            .WithDescription("The tenant with its hosts. The ETag header (and etag) is the version to send in If-Match when changing it.")
+            .ReturnsETag(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        tenants.MapPost("/", CreateAsync)
+            .WithSummary("Create a tenant")
+            .WithDescription("Adds the tenant, its host {slug}.<domain> and its placement in the main database. The slug can't change later. Not for demo admins.")
+            .ReturnsETag(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        tenants.MapPut("/{id:guid}", UpdateAsync)
+            .WithSummary("Change a tenant's name, market, currency or time zone")
+            .WithDescription("Needs If-Match with the tenant's ETag. The demo's shared tenants keep their market and currency.")
+            .RequiresIfMatch()
+            .ReturnsETag(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+        tenants.MapPost("/{id:guid}/suspend", SuspendAsync)
+            .RequireRecentMfa()
+            .WithSummary("Suspend a tenant")
+            .WithDescription("Its hosts stop being served and every session in it ends. Needs MFA in the last 5 minutes. Suspending a suspended tenant changes nothing.")
+            .ReturnsETag(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        tenants.MapPost("/{id:guid}/reactivate", ReactivateAsync)
+            .WithSummary("Reactivate a suspended tenant")
+            .WithDescription("Its hosts are served again; ended sessions stay ended. Reactivating an active tenant changes nothing.")
+            .ReturnsETag(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        tenants.MapDelete("/{id:guid}", DeleteAsync)
+            .RequireRecentMfa()
+            .WithSummary("Delete a tenant")
+            .WithDescription("A soft delete: the tenant leaves every list, its hosts stop being served, its sessions end and its slug stays taken. "
+                + "Needs If-Match and MFA in the last 5 minutes.")
+            .RequiresIfMatch()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+    }
+
+    private static async Task<Ok<TenantListResponse>> ListAsync(DemoDbContext db, CancellationToken cancellationToken)
+    {
+        var tenants = await db.Tenants
+            .Where(tenant => tenant.Status != TenantStatus.Deleted)
+            .OrderBy(tenant => tenant.Name)
+            .ThenBy(tenant => tenant.Id)
+            .Select(tenant => new
+            {
+                tenant.Id,
+                tenant.Slug,
+                tenant.Name,
+                tenant.Status,
+                tenant.Market,
+                tenant.IsSeeded,
+                StoreCount = db.Stores.IgnoreTenantFilter().Count(store => store.TenantId == tenant.Id),
+                tenant.RowVersion,
+            })
+            .ToListAsync(cancellationToken);
+        return TypedResults.Ok(new TenantListResponse([.. tenants.Select(tenant => new TenantSummaryResponse(
+            tenant.Id, tenant.Slug, tenant.Name, tenant.Status, tenant.Market, tenant.IsSeeded, tenant.StoreCount, ETags.For(tenant.RowVersion)))]));
+    }
+
+    private static async Task<Results<Ok<TenantResponse>, ProblemHttpResult>> GetAsync(
+        Guid id, DemoDbContext db, HttpContext context, CancellationToken cancellationToken) =>
+        await FindAsync(db, id, cancellationToken) is { } tenant
+            ? Respond(context, await DetailAsync(db, tenant, cancellationToken))
+            : NotFound();
+
+    private static async Task<Results<Created<TenantResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
+        CreateTenantRequest request,
+        DemoDbContext db,
+        IAuditWriter audit,
+        ITenantHostLookup hosts,
+        IOptions<AppOptions> options,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        if (PlatformSession.IsDemo(context.User))
+        {
+            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, "Demo admins can't create tenants yet.");
+        }
+
+        var slug = request.Slug.Trim();
+        var errors = Problems(request.Name, request.Market, request.Currency, request.TimeZone);
+        if (TenantRules.SlugProblems(slug) is { Count: > 0 } slugProblems)
+        {
+            errors[nameof(request.Slug)] = [.. slugProblems];
+        }
+
+        if (errors.Count > 0)
+        {
+            return ApiProblems.Validation(errors);
+        }
+
+        if (await db.Tenants.AnyAsync(tenant => tenant.Slug == slug, cancellationToken))
+        {
+            return SlugTaken(slug);
+        }
+
+        var tenant = new Tenant
+        {
+            Slug = slug,
+            Name = request.Name.Trim(),
+            Market = request.Market,
+            Currency = request.Currency,
+            TimeZone = request.TimeZone,
+        };
+        var host = $"{slug}.{options.Value.BaseDomain}";
+        db.Tenants.Add(tenant);
+        db.TenantHosts.Add(new TenantHost { TenantId = tenant.Id, Host = host, IsPrimary = true });
+        db.TenantPlacements.Add(new TenantPlacement { TenantId = tenant.Id, DatabaseKey = DatabaseKeys.Main, Region = options.Value.Region });
+        audit.Record(Entry("tenant.created", tenant.Id, new { tenant.Slug, Market = tenant.Market.ToString(), tenant.Currency }));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return SlugTaken(slug);
+        }
+
+        await hosts.ForgetHostAsync(host, cancellationToken);
+        var response = await DetailAsync(db, tenant, cancellationToken);
+        context.Response.Headers.ETag = response.Etag;
+        return TypedResults.Created($"/api/platform/tenants/{tenant.Id}", response);
+    }
+
+    private static async Task<Results<Ok<TenantResponse>, ValidationProblem, ProblemHttpResult>> UpdateAsync(
+        Guid id,
+        UpdateTenantRequest request,
+        DemoDbContext db,
+        IAuditWriter audit,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var (kind, version) = ETags.ReadIfMatch(context.Request);
+        if (kind == IfMatchKind.Missing)
+        {
+            return PreconditionRequired();
+        }
+
+        if (await FindAsync(db, id, cancellationToken) is not { } tenant)
+        {
+            return NotFound();
+        }
+
+        if (kind == IfMatchKind.Unmatched || !version.AsSpan().SequenceEqual(tenant.RowVersion))
+        {
+            return PreconditionFailed();
+        }
+
+        var errors = Problems(request.Name, request.Market, request.Currency, request.TimeZone);
+        if (errors.Count > 0)
+        {
+            return ApiProblems.Validation(errors);
+        }
+
+        if (tenant.IsSeeded && (request.Market != tenant.Market || request.Currency != tenant.Currency))
+        {
+            return Seeded();
+        }
+
+        var changes = new Dictionary<string, object>();
+        Change(changes, "name", tenant.Name, request.Name.Trim(), value => tenant.Name = value);
+        Change(changes, "market", tenant.Market.ToString(), request.Market.ToString(), _ => tenant.Market = request.Market);
+        Change(changes, "currency", tenant.Currency, request.Currency, value => tenant.Currency = value);
+        Change(changes, "timeZone", tenant.TimeZone, request.TimeZone, value => tenant.TimeZone = value);
+        if (changes.Count > 0)
+        {
+            db.Entry(tenant).Property(row => row.RowVersion).OriginalValue = version;
+            audit.Record(Entry("tenant.updated", tenant.Id, new { Changes = changes }));
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return PreconditionFailed();
+            }
+        }
+
+        return Respond(context, await DetailAsync(db, tenant, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<TenantResponse>, ProblemHttpResult>> SuspendAsync(
+        Guid id,
+        DemoDbContext db,
+        IAuditWriter audit,
+        BulkAudit bulk,
+        ITenantHostLookup hosts,
+        TimeProvider time,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        if (await FindAsync(db, id, cancellationToken) is not { } tenant)
+        {
+            return NotFound();
+        }
+
+        if (tenant.IsSeeded)
+        {
+            return Seeded();
+        }
+
+        if (tenant.Status == TenantStatus.Active)
+        {
+            tenant.Status = TenantStatus.Suspended;
+            audit.Record(Entry("tenant.suspended", tenant.Id));
+            if (await EndAsync(db, bulk, hosts, tenant, time, cancellationToken) is { } conflict)
+            {
+                return conflict;
+            }
+        }
+
+        return Respond(context, await DetailAsync(db, tenant, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<TenantResponse>, ProblemHttpResult>> ReactivateAsync(
+        Guid id,
+        DemoDbContext db,
+        IAuditWriter audit,
+        ITenantHostLookup hosts,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        if (await FindAsync(db, id, cancellationToken) is not { } tenant)
+        {
+            return NotFound();
+        }
+
+        if (tenant.Status == TenantStatus.Suspended)
+        {
+            tenant.Status = TenantStatus.Active;
+            audit.Record(Entry("tenant.reactivated", tenant.Id));
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return ChangedWhileSaving();
+            }
+
+            foreach (var host in await HostNamesAsync(db, tenant.Id, cancellationToken))
+            {
+                await hosts.ForgetHostAsync(host, cancellationToken);
+            }
+        }
+
+        return Respond(context, await DetailAsync(db, tenant, cancellationToken));
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(
+        Guid id,
+        DemoDbContext db,
+        IAuditWriter audit,
+        BulkAudit bulk,
+        ITenantHostLookup hosts,
+        TimeProvider time,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var (kind, version) = ETags.ReadIfMatch(context.Request);
+        if (kind == IfMatchKind.Missing)
+        {
+            return PreconditionRequired();
+        }
+
+        if (await FindAsync(db, id, cancellationToken) is not { } tenant)
+        {
+            return NotFound();
+        }
+
+        if (kind == IfMatchKind.Unmatched || !version.AsSpan().SequenceEqual(tenant.RowVersion))
+        {
+            return PreconditionFailed();
+        }
+
+        if (tenant.IsSeeded)
+        {
+            return Seeded();
+        }
+
+        db.Entry(tenant).Property(row => row.RowVersion).OriginalValue = version;
+        tenant.Status = TenantStatus.Deleted;
+        tenant.DeletedAtUtc = time.GetUtcNow().UtcDateTime;
+        audit.Record(Entry("tenant.deleted", tenant.Id));
+        return await EndAsync(db, bulk, hosts, tenant, time, cancellationToken) is { } conflict
+            ? conflict
+            : TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// Saves a suspend or delete together with the end of the tenant's open sessions, in one transaction, then stops
+    /// serving its hosts. The platform login changes the sessions only through the named procedure (D6.5 (3)).
+    /// </summary>
+    private static async Task<ProblemHttpResult?> EndAsync(
+        DemoDbContext db, BulkAudit bulk, ITenantHostLookup hosts, Tenant tenant, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow().UtcDateTime;
+        try
+        {
+            await bulk.ExecuteSqlAsync(
+                $"EXEC ops.EndTenantSessions @TenantId = {tenant.Id}, @EndedAtUtc = {now}",
+                new AuditIntent("tenant.sessions_ended", "UserSession", tenant.Id.ToString("D")),
+                cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return tenant.Status == TenantStatus.Deleted ? PreconditionFailed() : ChangedWhileSaving();
+        }
+
+        await hosts.ForgetTenantAsync(tenant.Id, cancellationToken);
+        return null;
+    }
+
+    private static Task<Tenant?> FindAsync(DemoDbContext db, Guid id, CancellationToken cancellationToken) =>
+        db.Tenants.SingleOrDefaultAsync(tenant => tenant.Id == id && tenant.Status != TenantStatus.Deleted, cancellationToken);
+
+    private static Task<List<string>> HostNamesAsync(DemoDbContext db, Guid tenantId, CancellationToken cancellationToken) =>
+        db.TenantHosts.Where(host => host.TenantId == tenantId).Select(host => host.Host).ToListAsync(cancellationToken);
+
+    private static async Task<TenantResponse> DetailAsync(DemoDbContext db, Tenant tenant, CancellationToken cancellationToken)
+    {
+        var hosts = await db.TenantHosts
+            .Where(host => host.TenantId == tenant.Id)
+            .OrderByDescending(host => host.IsPrimary)
+            .ThenBy(host => host.Host)
+            .Select(host => new TenantHostResponse(host.Host, host.IsPrimary))
+            .ToListAsync(cancellationToken);
+        var storeCount = await db.Stores.IgnoreTenantFilter().CountAsync(store => store.TenantId == tenant.Id, cancellationToken);
+        return new TenantResponse(
+            tenant.Id,
+            tenant.Slug,
+            tenant.Name,
+            tenant.Market,
+            tenant.Currency,
+            tenant.TimeZone,
+            tenant.Status,
+            tenant.IsSeeded,
+            storeCount,
+            hosts,
+            new DateTimeOffset(tenant.CreatedAtUtc, TimeSpan.Zero),
+            ETags.For(tenant.RowVersion));
+    }
+
+    private static Ok<TenantResponse> Respond(HttpContext context, TenantResponse tenant)
+    {
+        context.Response.Headers.ETag = tenant.Etag;
+        return TypedResults.Ok(tenant);
+    }
+
+    private static Dictionary<string, string[]> Problems(string name, Market market, string currency, string timeZone)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (name.Trim().Length is 0 or > TenantRules.NameMaxLength)
+        {
+            errors[nameof(CreateTenantRequest.Name)] = [$"Enter a name of up to {TenantRules.NameMaxLength} characters."];
+        }
+
+        if (!Enum.IsDefined(market))
+        {
+            errors[nameof(CreateTenantRequest.Market)] = ["Choose US or AU."];
+        }
+        else if (!TenantRules.CurrenciesFor(market).Contains(currency))
+        {
+            errors[nameof(CreateTenantRequest.Currency)] = [$"Use {string.Join(" or ", TenantRules.CurrenciesFor(market))} for this market."];
+        }
+
+        if (!TenantRules.IsTimeZone(timeZone))
+        {
+            errors[nameof(CreateTenantRequest.TimeZone)] = ["Choose a time zone such as America/New_York."];
+        }
+
+        return errors;
+    }
+
+    private static void Change(Dictionary<string, object> changes, string field, string before, string after, Action<string> apply)
+    {
+        if (before != after)
+        {
+            changes[field] = new { From = before, To = after };
+            apply(after);
+        }
+    }
+
+    private static AuditIntent Entry(string action, Guid tenantId, object? details = null) =>
+        new(action, nameof(Tenant), tenantId.ToString("D"), Details: details);
+
+    private static ProblemHttpResult NotFound() => ApiProblems.For(ErrorCatalogue.NotFound, "No tenant has this id.");
+
+    private static ProblemHttpResult Seeded() => ApiProblems.For(ErrorCatalogue.TenantSeeded, SeededReason);
+
+    private static ProblemHttpResult SlugTaken(string slug) =>
+        ApiProblems.For(ErrorCatalogue.TenantSlugTaken, $"Another tenant has the slug {slug}. Slugs stay taken after a tenant is deleted.");
+
+    private static ProblemHttpResult PreconditionRequired() =>
+        ApiProblems.For(ErrorCatalogue.PreconditionRequired, "Send If-Match with the ETag of the tenant you read.");
+
+    private static ProblemHttpResult PreconditionFailed() =>
+        ApiProblems.For(ErrorCatalogue.PreconditionFailed, "Someone changed this tenant since you opened it. Reload it to see their change.");
+
+    private static ProblemHttpResult ChangedWhileSaving() =>
+        ApiProblems.For(ErrorCatalogue.Conflict, "The tenant changed while saving this. Try again.");
+}
+
+/// <summary>Every tenant that isn't deleted, by name.</summary>
+/// <param name="Tenants">The tenants.</param>
+public sealed record TenantListResponse(IReadOnlyList<TenantSummaryResponse> Tenants);
+
+/// <summary>One tenant in the list.</summary>
+/// <param name="Id">The tenant's id.</param>
+/// <param name="Slug">The tenant's slug, its host label.</param>
+/// <param name="Name">The restaurant's name.</param>
+/// <param name="Status">Active or suspended.</param>
+/// <param name="Market">The tax market.</param>
+/// <param name="IsSeeded">One of the demo's shared restaurants.</param>
+/// <param name="StoreCount">How many stores it has, archived ones not counted.</param>
+/// <param name="Etag">The tenant's version, for If-Match.</param>
+public sealed record TenantSummaryResponse(
+    Guid Id, string Slug, string Name, TenantStatus Status, Market Market, bool IsSeeded, int StoreCount, string Etag);
+
+/// <summary>One tenant as platform staff see it.</summary>
+/// <param name="Id">The tenant's id.</param>
+/// <param name="Slug">The tenant's slug, its host label; it can't change.</param>
+/// <param name="Name">The restaurant's name.</param>
+/// <param name="Market">The tax market.</param>
+/// <param name="Currency">The ISO 4217 code its amounts are in.</param>
+/// <param name="TimeZone">Its IANA time zone.</param>
+/// <param name="Status">Active or suspended.</param>
+/// <param name="IsSeeded">One of the demo's shared restaurants: it can't be suspended or deleted, or change market or currency.</param>
+/// <param name="StoreCount">How many stores it has, archived ones not counted.</param>
+/// <param name="Hosts">The host names it is served at, the primary one first.</param>
+/// <param name="CreatedAt">When it was created.</param>
+/// <param name="Etag">The tenant's version, for If-Match.</param>
+public sealed record TenantResponse(
+    Guid Id,
+    string Slug,
+    string Name,
+    Market Market,
+    string Currency,
+    string TimeZone,
+    TenantStatus Status,
+    bool IsSeeded,
+    int StoreCount,
+    IReadOnlyList<TenantHostResponse> Hosts,
+    DateTimeOffset CreatedAt,
+    string Etag);
+
+/// <summary>A host name a tenant is served at.</summary>
+/// <param name="Host">The host name.</param>
+/// <param name="IsPrimary">The host its links and emails use.</param>
+public sealed record TenantHostResponse(string Host, bool IsPrimary);
+
+/// <summary>A new tenant.</summary>
+public sealed record CreateTenantRequest
+{
+    /// <summary>The host label, such as <c>harbor-grill</c>: 3–63 lower-case letters, digits and hyphens, not reserved. It can't change later.</summary>
+    [Required]
+    [MaxLength(TenantRules.SlugMaxLength + 10)]
+    public required string Slug { get; init; }
+
+    /// <summary>The restaurant's name.</summary>
+    [Required]
+    [MaxLength(TenantRules.NameMaxLength + 10)]
+    public required string Name { get; init; }
+
+    /// <summary>The tax market: US, or AU for Australia and New Zealand.</summary>
+    public required Market Market { get; init; }
+
+    /// <summary>USD for the US market; AUD or NZD for AU.</summary>
+    [Required]
+    [MaxLength(3)]
+    public required string Currency { get; init; }
+
+    /// <summary>An IANA time zone, such as <c>America/New_York</c>.</summary>
+    [Required]
+    [MaxLength(64)]
+    public required string TimeZone { get; init; }
+}
+
+/// <summary>A tenant's new name, market, currency and time zone; send them all.</summary>
+public sealed record UpdateTenantRequest
+{
+    /// <summary>The restaurant's name.</summary>
+    [Required]
+    [MaxLength(TenantRules.NameMaxLength + 10)]
+    public required string Name { get; init; }
+
+    /// <summary>The tax market: US, or AU for Australia and New Zealand.</summary>
+    public required Market Market { get; init; }
+
+    /// <summary>USD for the US market; AUD or NZD for AU.</summary>
+    [Required]
+    [MaxLength(3)]
+    public required string Currency { get; init; }
+
+    /// <summary>An IANA time zone, such as <c>America/New_York</c>.</summary>
+    [Required]
+    [MaxLength(64)]
+    public required string TimeZone { get; init; }
+}

@@ -46,7 +46,7 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
         var tenant = await db.Tenants.SingleOrDefaultAsync(row => row.Slug == seed.Slug, cancellationToken);
         if (tenant is null)
         {
-            tenant = new Tenant { Slug = seed.Slug, Name = seed.Name, Market = seed.Market, Currency = seed.Currency, IsSeeded = true };
+            tenant = new Tenant { Slug = seed.Slug, Name = seed.Name, Market = seed.Market, Currency = seed.Currency, TimeZone = seed.Stores[0].TimeZone, IsSeeded = true };
             db.Tenants.Add(tenant);
         }
         else if (!tenant.IsSeeded)

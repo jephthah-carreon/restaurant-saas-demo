@@ -1420,18 +1420,8 @@
           "Tenants"
         ],
         "summary": "List every tenant",
-        "description": "Each tenant with its status and how many stores it has, by name. Reads across tenants as the platform database login.",
+        "description": "Each tenant that isn't deleted, by name, with its status, market and how many stores it has.",
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantListResponse"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -1444,6 +1434,542 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Create a tenant",
+        "description": "Adds the tenant, its host {slug}.<domain> and its placement in the main database. The slug can't change later. Not for demo admins.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTenantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/tenants/{id}": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "One tenant",
+        "description": "The tenant with its hosts. The ETag header (and etag) is the version to send in If-Match when changing it.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Change a tenant's name, market, currency or time zone",
+        "description": "Needs If-Match with the tenant's ETag. The demo's shared tenants keep their market and currency.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Delete a tenant",
+        "description": "A soft delete: the tenant leaves every list, its hosts stop being served, its sessions end and its slug stays taken. Needs If-Match and MFA in the last 5 minutes.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/tenants/{id}/suspend": {
+      "post": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Suspend a tenant",
+        "description": "Its hosts stop being served and every session in it ends. Needs MFA in the last 5 minutes. Suspending a suspended tenant changes nothing.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/tenants/{id}/reactivate": {
+      "post": {
+        "tags": [
+          "Tenants"
+        ],
+        "summary": "Reactivate a suspended tenant",
+        "description": "Its hosts are served again; ended sessions stay ended. Reactivating an active tenant changes nothing.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1591,6 +2117,44 @@
         },
         "additionalProperties": false
       },
+      "CreateTenantRequest": {
+        "required": [
+          "slug",
+          "name",
+          "market",
+          "currency",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "maxLength": 73,
+            "type": "string",
+            "description": "The host label, such as `harbor-grill`: 3–63 lower-case letters, digits and hyphens, not reserved. It can't change later."
+          },
+          "name": {
+            "maxLength": 210,
+            "type": "string",
+            "description": "The restaurant's name."
+          },
+          "market": {
+            "description": "The tax market: US, or AU for Australia and New Zealand.",
+            "$ref": "#/components/schemas/Market"
+          },
+          "currency": {
+            "maxLength": 3,
+            "type": "string",
+            "description": "USD for the US market; AUD or NZD for AU."
+          },
+          "timeZone": {
+            "maxLength": 64,
+            "type": "string",
+            "description": "An IANA time zone, such as `America/New_York`."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A new tenant."
+      },
       "ErrorCode": {
         "enum": [
           "request.malformed_json",
@@ -1602,6 +2166,8 @@
           "request.rate_limited",
           "request.rejected",
           "server.error",
+          "request.precondition_required",
+          "request.precondition_failed",
           "permission.denied",
           "permission.all_stores_required",
           "auth.sign_in_failed",
@@ -1625,10 +2191,13 @@
           "invite.pending",
           "invite.shared_tenant",
           "permission.grant_refused",
-          "password.reset_invalid"
+          "password.reset_invalid",
+          "demo.action_blocked",
+          "tenant.seeded",
+          "tenant.slug_taken"
         ],
         "type": "string",
-        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid"
+        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.seeded` (409): Shared demo restaurant\n- `tenant.slug_taken` (409): Slug taken"
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -1714,6 +2283,13 @@
         "additionalProperties": false
       },
       "JsonElement": { },
+      "Market": {
+        "enum": [
+          "us",
+          "au"
+        ],
+        "description": "The tax market a tenant trades in."
+      },
       "MfaMethod": {
         "enum": [
           "authenticator",
@@ -1834,7 +2410,8 @@
           "displayName",
           "mfaSetupRequired",
           "expiresAt",
-          "stepUpUntil"
+          "stepUpUntil",
+          "isDemo"
         ],
         "type": "object",
         "properties": {
@@ -1857,6 +2434,10 @@
           "stepUpUntil": {
             "description": "Until when risky actions are allowed without stepping up again; null before MFA is given.",
             "format": "date-time"
+          },
+          "isDemo": {
+            "type": "boolean",
+            "description": "Whether this is a temporary demo admin, who can look around but not create tenants."
           }
         },
         "additionalProperties": false,
@@ -2071,6 +2652,25 @@
         "additionalProperties": false,
         "description": "The session a sign-in started."
       },
+      "TenantHostResponse": {
+        "required": [
+          "host",
+          "isPrimary"
+        ],
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "The host name."
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "The host its links and emails use."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A host name a tenant is served at."
+      },
       "TenantListResponse": {
         "required": [
           "tenants"
@@ -2086,12 +2686,87 @@
           }
         },
         "additionalProperties": false,
-        "description": "Every tenant, by name."
+        "description": "Every tenant that isn't deleted, by name."
+      },
+      "TenantResponse": {
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "market",
+          "currency",
+          "timeZone",
+          "status",
+          "isSeeded",
+          "storeCount",
+          "hosts",
+          "createdAt",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The tenant's id.",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string",
+            "description": "The tenant's slug, its host label; it can't change."
+          },
+          "name": {
+            "type": "string",
+            "description": "The restaurant's name."
+          },
+          "market": {
+            "description": "The tax market.",
+            "$ref": "#/components/schemas/Market"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The ISO 4217 code its amounts are in."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "Its IANA time zone."
+          },
+          "status": {
+            "description": "Active or suspended.",
+            "$ref": "#/components/schemas/TenantStatus"
+          },
+          "isSeeded": {
+            "type": "boolean",
+            "description": "One of the demo's shared restaurants: it can't be suspended or deleted, or change market or currency."
+          },
+          "storeCount": {
+            "type": "integer",
+            "description": "How many stores it has, archived ones not counted.",
+            "format": "int32"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantHostResponse"
+            },
+            "description": "The host names it is served at, the primary one first."
+          },
+          "createdAt": {
+            "description": "When it was created.",
+            "format": "date-time"
+          },
+          "etag": {
+            "type": "string",
+            "description": "The tenant's version, for If-Match."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One tenant as platform staff see it."
       },
       "TenantStatus": {
         "enum": [
           "active",
-          "suspended"
+          "suspended",
+          "deleted"
         ],
         "description": "Whether a tenant can trade."
       },
@@ -2101,7 +2776,10 @@
           "slug",
           "name",
           "status",
-          "storeCount"
+          "market",
+          "isSeeded",
+          "storeCount",
+          "etag"
         ],
         "type": "object",
         "properties": {
@@ -2119,17 +2797,61 @@
             "description": "The restaurant's name."
           },
           "status": {
-            "description": "Whether the tenant is active.",
+            "description": "Active or suspended.",
             "$ref": "#/components/schemas/TenantStatus"
+          },
+          "market": {
+            "description": "The tax market.",
+            "$ref": "#/components/schemas/Market"
+          },
+          "isSeeded": {
+            "type": "boolean",
+            "description": "One of the demo's shared restaurants."
           },
           "storeCount": {
             "type": "integer",
             "description": "How many stores it has, archived ones not counted.",
             "format": "int32"
+          },
+          "etag": {
+            "type": "string",
+            "description": "The tenant's version, for If-Match."
           }
         },
         "additionalProperties": false,
-        "description": "One tenant as platform staff see it."
+        "description": "One tenant in the list."
+      },
+      "UpdateTenantRequest": {
+        "required": [
+          "name",
+          "market",
+          "currency",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 210,
+            "type": "string",
+            "description": "The restaurant's name."
+          },
+          "market": {
+            "description": "The tax market: US, or AU for Australia and New Zealand.",
+            "$ref": "#/components/schemas/Market"
+          },
+          "currency": {
+            "maxLength": 3,
+            "type": "string",
+            "description": "USD for the US market; AUD or NZD for AU."
+          },
+          "timeZone": {
+            "maxLength": 64,
+            "type": "string",
+            "description": "An IANA time zone, such as `America/New_York`."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A tenant's new name, market, currency and time zone; send them all."
       }
     }
   },

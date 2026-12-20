@@ -207,6 +207,7 @@ public sealed class DemoSignInTests(SqlServerFixture sql) : IAsyncLifetime
         secondSignIn.StatusCode.ShouldBe(HttpStatusCode.OK);
         session.GetProperty("displayName").GetString()!.ShouldMatch(@"^Demo admin #\d{4}$");
         session.GetProperty("mfaSetupRequired").GetBoolean().ShouldBeFalse();
+        session.GetProperty("isDemo").GetBoolean().ShouldBeTrue();
         tenants.StatusCode.ShouldBe(HttpStatusCode.OK);
         stepUp.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         ended.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);

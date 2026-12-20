@@ -5,4 +5,7 @@ public enum TenantStatus
 {
     Active,
     Suspended,
+
+    /// <summary>Soft-deleted: out of every list, its hosts no longer served.</summary>
+    Deleted,
 }

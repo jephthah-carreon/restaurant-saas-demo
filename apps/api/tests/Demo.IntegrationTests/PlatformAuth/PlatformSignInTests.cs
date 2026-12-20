@@ -91,6 +91,7 @@ public sealed class PlatformSignInTests(SqlServerFixture sql) : IAsyncLifetime
         confirm.StatusCode.ShouldBe(HttpStatusCode.OK);
         codes.Count.ShouldBe(10);
         session.GetProperty("mfaSetupRequired").GetBoolean().ShouldBeFalse();
+        session.GetProperty("isDemo").GetBoolean().ShouldBeFalse();
         tenants.StatusCode.ShouldBe(HttpStatusCode.OK);
         await ProblemResponse.ShouldBeAsync(again, HttpStatusCode.Conflict, ErrorCatalogue.MfaAuthenticatorOn.Code);
     }

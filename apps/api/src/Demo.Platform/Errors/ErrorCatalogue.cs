@@ -29,6 +29,12 @@ public static class ErrorCatalogue
     /// <summary>Too many requests from this caller; <c>Retry-After</c> says when to try again.</summary>
     public static ErrorDefinition RateLimited { get; } = new("request.rate_limited", "Too many requests", 429);
 
+    /// <summary>An update or delete without <c>If-Match</c>, or with <c>If-Match: *</c> (D5.2).</summary>
+    public static ErrorDefinition PreconditionRequired { get; } = new("request.precondition_required", "Send the version you changed", 428);
+
+    /// <summary>The record changed since the client read it: its <c>If-Match</c> no longer matches (D5.2).</summary>
+    public static ErrorDefinition PreconditionFailed { get; } = new("request.precondition_failed", "Changed by someone else", 412);
+
     /// <summary>
     /// The request was refused for a reason with no code of its own: a value that couldn't be bound, an unsupported method
     /// or media type. Sent with the status that fits, not always 400.
@@ -107,6 +113,15 @@ public static class ErrorCatalogue
     /// <summary>The grant ceiling refused the role or stores the invite would give (D1.3d, D6.4); <c>missing</c> lists the keys.</summary>
     public static ErrorDefinition GrantRefused { get; } = new("permission.grant_refused", "Can't give that access", 403);
 
+    /// <summary>Not available while signed in as a demo account (D21.1 (7)).</summary>
+    public static ErrorDefinition DemoActionBlocked { get; } = new("demo.action_blocked", "Not available in the demo", 403);
+
+    /// <summary>One of the demo's own tenants: it can't be suspended or deleted, or change market or currency (D1.2m).</summary>
+    public static ErrorDefinition TenantSeeded { get; } = new("tenant.seeded", "Shared demo restaurant", 409);
+
+    /// <summary>Another tenant already has this slug; slugs stay taken after a tenant is deleted.</summary>
+    public static ErrorDefinition TenantSlugTaken { get; } = new("tenant.slug_taken", "Slug taken", 409);
+
     /// <summary>The reset link is wrong, used or expired, or was requested on another restaurant's site.</summary>
     public static ErrorDefinition PasswordResetInvalid { get; } = new("password.reset_invalid", "Reset link not valid", 400);
 
@@ -114,6 +129,7 @@ public static class ErrorCatalogue
     public static IReadOnlyList<ErrorDefinition> All { get; } =
     [
         MalformedJson, ValidationFailed, Unauthenticated, Forbidden, NotFound, Conflict, RateLimited, Rejected, ServerError,
+        PreconditionRequired, PreconditionFailed,
         PermissionDenied, AllStoresRequired,
         SignInFailed, SecondFactorFailed, MfaSetupRequired, StepUpRequired,
         DemoPersona, MfaDemoPersona, MfaAuthenticatorOn, MfaCodeInvalid, MfaOff, MfaRequiredByTenant, MfaPasskeyLimit, MfaPasskeyInvalid,
@@ -121,6 +137,7 @@ public static class ErrorCatalogue
         SettingsSharedTenant,
         InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, InviteSharedTenant, GrantRefused,
         PasswordResetInvalid,
+        DemoActionBlocked, TenantSeeded, TenantSlugTaken,
     ];
 
     private static readonly Dictionary<string, ErrorDefinition> _byCode = All.ToDictionary(error => error.Code);
@@ -138,6 +155,8 @@ public static class ErrorCatalogue
         403 => Forbidden,
         404 => NotFound,
         409 => Conflict,
+        412 => PreconditionFailed,
+        428 => PreconditionRequired,
         429 => RateLimited,
         >= 500 => ServerError,
         _ => Rejected,

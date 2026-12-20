@@ -889,6 +889,9 @@ namespace Demo.Data.Migrations
                         .HasColumnType("char(3)")
                         .IsFixedLength();
 
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("IsSeeded")
                         .HasColumnType("bit");
 
@@ -920,6 +923,12 @@ namespace Demo.Data.Migrations
                         .HasMaxLength(32)
                         .IsUnicode(false)
                         .HasColumnType("varchar(32)");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime2");

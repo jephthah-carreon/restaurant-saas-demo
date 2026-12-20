@@ -1,4 +1,5 @@
 using Demo.Data.Tenancy;
+using Demo.Platform.Tenancy;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Internal;
@@ -23,6 +24,34 @@ public sealed class TenantHostLookupTests(SqlServerFixture sql) : IAsyncLifetime
         await TenantRows.AddHostAsync(sql, tenantId, "found.demo.localhost");
 
         (await FindAsync(services, "found.demo.localhost")).ShouldBe(tenantId);
+    }
+
+    [Theory]
+    [InlineData(TenantStatus.Suspended)]
+    [InlineData(TenantStatus.Deleted)]
+    public async Task Does_not_serve_a_tenant_that_is_not_active(TenantStatus status)
+    {
+        await using var services = sql.CreateServices(_time, UseFakeClock);
+        var tenantId = await TenantRows.AddPlacedTenantAsync(sql, "host-inactive");
+        await TenantRows.AddHostAsync(sql, tenantId, "inactive.demo.localhost");
+        await TenantRows.SetStatusAsync(sql, tenantId, status);
+
+        (await FindAsync(services, "inactive.demo.localhost")).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Forgetting_a_host_drops_an_unknown_answer_at_once()
+    {
+        await using var services = sql.CreateServices(_time, UseFakeClock);
+        var tenantId = await TenantRows.AddPlacedTenantAsync(sql, "host-back");
+        await TenantRows.AddHostAsync(sql, tenantId, "back.demo.localhost");
+        await TenantRows.SetStatusAsync(sql, tenantId, TenantStatus.Suspended);
+        (await FindAsync(services, "back.demo.localhost")).ShouldBeNull();
+        await TenantRows.SetStatusAsync(sql, tenantId, TenantStatus.Active);
+
+        await Lookup(services).ForgetHostAsync("back.demo.localhost", TestContext.Current.CancellationToken);
+
+        (await FindAsync(services, "back.demo.localhost")).ShouldBe(tenantId);
     }
 
     [Fact]

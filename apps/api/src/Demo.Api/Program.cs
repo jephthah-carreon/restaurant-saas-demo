@@ -8,6 +8,7 @@ using Demo.Api.Health;
 using Demo.Api.Middleware;
 using Demo.Api.OpenApi;
 using Demo.Api.PlatformAuth;
+using Demo.Api.PlatformTenants;
 using Demo.Api.RateLimiting;
 using Demo.Api.Security;
 using Demo.Api.Settings;

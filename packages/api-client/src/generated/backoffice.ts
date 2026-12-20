@@ -1673,6 +1673,8 @@ export interface components {
          *     - `request.rate_limited` (429): Too many requests
          *     - `request.rejected` (400): Request not accepted
          *     - `server.error` (500): Something went wrong
+         *     - `request.precondition_required` (428): Send the version you changed
+         *     - `request.precondition_failed` (412): Changed by someone else
          *     - `permission.denied` (403): Permission denied
          *     - `permission.all_stores_required` (403): All stores required
          *     - `auth.sign_in_failed` (401): Sign-in failed
@@ -1697,9 +1699,12 @@ export interface components {
          *     - `invite.shared_tenant` (409): Shared demo restaurant
          *     - `permission.grant_refused` (403): Can't give that access
          *     - `password.reset_invalid` (400): Reset link not valid
+         *     - `demo.action_blocked` (403): Not available in the demo
+         *     - `tenant.seeded` (409): Shared demo restaurant
+         *     - `tenant.slug_taken` (409): Slug taken
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
