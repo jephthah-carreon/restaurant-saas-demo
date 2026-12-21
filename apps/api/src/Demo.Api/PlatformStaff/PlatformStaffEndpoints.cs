@@ -1,9 +1,11 @@
 using Demo.Api.Errors;
 using Demo.Api.PlatformAuth;
 using Demo.Data;
+using Demo.Data.Support;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
 using Demo.Platform.Identity;
+using Demo.Platform.Support;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -28,13 +30,13 @@ internal static class PlatformStaffEndpoints
         staff.MapPost("/{id:guid}/sign-out", SignOutAsync)
             .RequireRecentMfa()
             .WithSummary("End a staff member's sessions")
-            .WithDescription("Every admin session they have ends within 5 minutes. They can sign in again. Needs MFA in the last 5 minutes.")
+            .WithDescription("Every admin session they have ends within 5 minutes, and any support session at once. They can sign in again. Needs MFA in the last 5 minutes.")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         staff.MapPost("/{id:guid}/suspend", SuspendAsync)
             .RequireRecentMfa()
             .WithSummary("Suspend a staff member")
-            .WithDescription("They can't sign in until unsuspended, and their admin sessions end within 5 minutes. Needs MFA in the last 5 minutes. "
+            .WithDescription("They can't sign in until unsuspended, their admin sessions end within 5 minutes and any support session ends at once. Needs MFA in the last 5 minutes. "
                 + "Nobody can suspend themselves. Suspending a suspended account changes nothing.")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -58,11 +60,11 @@ internal static class PlatformStaffEndpoints
     }
 
     private static Task<Results<Ok<StaffMemberResponse>, UnauthorizedHttpResult, ProblemHttpResult>> SignOutAsync(
-        Guid id, SignInManager<PlatformUser> signIn, IAuditWriter audit, HttpContext context) =>
-        ChangeAsync(id, "platform.signed_out_by_staff", ownAccount: true, _ => true, signIn, audit, context);
+        Guid id, SignInManager<PlatformUser> signIn, SupportSessions support, IAuditWriter audit, HttpContext context) =>
+        ChangeAsync(id, "platform.signed_out_by_staff", ownAccount: true, _ => true, signIn, support, audit, context);
 
     private static Task<Results<Ok<StaffMemberResponse>, UnauthorizedHttpResult, ProblemHttpResult>> SuspendAsync(
-        Guid id, SignInManager<PlatformUser> signIn, IAuditWriter audit, HttpContext context) =>
+        Guid id, SignInManager<PlatformUser> signIn, SupportSessions support, IAuditWriter audit, HttpContext context) =>
         ChangeAsync(id, "platform.staff_suspended", ownAccount: false, user =>
         {
             if (user.IsSuspended)
@@ -73,10 +75,10 @@ internal static class PlatformStaffEndpoints
             user.LockoutEnabled = true;
             user.LockoutEnd = User.StaffLockEnd;
             return true;
-        }, signIn, audit, context);
+        }, signIn, support, audit, context);
 
     private static Task<Results<Ok<StaffMemberResponse>, UnauthorizedHttpResult, ProblemHttpResult>> UnsuspendAsync(
-        Guid id, SignInManager<PlatformUser> signIn, IAuditWriter audit, HttpContext context) =>
+        Guid id, SignInManager<PlatformUser> signIn, SupportSessions support, IAuditWriter audit, HttpContext context) =>
         ChangeAsync(id, "platform.staff_unsuspended", ownAccount: false, user =>
         {
             if (!user.IsSuspended)
@@ -87,10 +89,11 @@ internal static class PlatformStaffEndpoints
             user.LockoutEnd = null;
             user.AccessFailedCount = 0;
             return true;
-        }, signIn, audit, context);
+        }, signIn, support, audit, context);
 
     /// <summary>
-    /// Changes an account and its security stamp, which ends its sessions, with the audit entry in the same save. A change
+    /// Changes an account and its security stamp, which ends its sessions, and ends any support session it has, with the audit
+    /// entries in the same save. A change
     /// that returns <see langword="false"/> had nothing to do.
     /// </summary>
     private static async Task<Results<Ok<StaffMemberResponse>, UnauthorizedHttpResult, ProblemHttpResult>> ChangeAsync(
@@ -99,6 +102,7 @@ internal static class PlatformStaffEndpoints
         bool ownAccount,
         Func<PlatformUser, bool> change,
         SignInManager<PlatformUser> signIn,
+        SupportSessions support,
         IAuditWriter audit,
         HttpContext context)
     {
@@ -128,6 +132,10 @@ internal static class PlatformStaffEndpoints
         if (change(user))
         {
             audit.Record(new AuditIntent(action, PlatformAudit.EntityType, id.ToString("D")));
+            await support.EndAllAsync(
+                support.NotEnded.Where(session => session.PlatformUserId == id),
+                id == me ? SupportSessionEnd.Manual : SupportSessionEnd.Revoked,
+                context.RequestAborted);
             if (!(await users.UpdateSecurityStampAsync(user)).Succeeded)
             {
                 return ApiProblems.For(ErrorCatalogue.Conflict, "The account changed at the same time. Try again.");

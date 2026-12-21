@@ -14,6 +14,7 @@ import { useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { platform } from '../../shared/api';
 import { useStepUp } from '../../shared/step-up';
+import { TenantSupport } from '../support/tenant-support';
 import { TenantMembers } from '../users/tenant-members';
 import { TenantFields, tenantFieldsSchema, type TenantFieldValues } from './tenant-fields';
 import { statusNames } from './tenant-labels';
@@ -80,6 +81,7 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
       <TenantPlan tenant={data} onChanged={setOwnVersion} />
       <TenantStores tenant={data} />
       <TenantMembers tenant={data} />
+      <TenantSupport tenant={data} />
       <TenantActions tenant={data} onChanged={setOwnVersion} />
     </div>
   );
@@ -363,8 +365,8 @@ function TenantActions({
             <>
               <Dialog.Title>Suspend {tenant.name}?</Dialog.Title>
               <Dialog.Description>
-                Its storefront and back office stop working, and everyone signed in to it is signed
-                out. You can reactivate it later.
+                Its storefront and back office stop working, and everyone in it is signed out,
+                support sessions included. You can reactivate it later.
               </Dialog.Description>
               <div className="flex justify-end gap-3">
                 <Dialog.Close render={<Button variant="ghost" />}>Cancel</Dialog.Close>

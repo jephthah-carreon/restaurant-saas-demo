@@ -93,6 +93,14 @@ function StaffLayout() {
           </li>
           <li>
             <Link
+              to="/support"
+              className="block rounded-md px-3 py-2 hover:bg-zinc-800 aria-[current=page]:bg-zinc-800 aria-[current=page]:font-medium"
+            >
+              Support sessions
+            </Link>
+          </li>
+          <li>
+            <Link
               to="/health"
               className="block rounded-md px-3 py-2 hover:bg-zinc-800 aria-[current=page]:bg-zinc-800 aria-[current=page]:font-medium"
             >

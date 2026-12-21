@@ -14,13 +14,14 @@ type Action = 'sign-out' | 'suspend' | 'unsuspend';
 const actionText: Record<Action, { button: string; confirm: string; done: string }> = {
   'sign-out': {
     button: 'End sessions',
-    confirm: 'Their admin sessions end within 5 minutes. They can sign in again.',
+    confirm:
+      'Their admin sessions end within 5 minutes and any support session ends now. They can sign in again.',
     done: 'Sessions ended for',
   },
   suspend: {
     button: 'Suspend',
     confirm:
-      'They can’t sign in until someone unsuspends them, and their admin sessions end within 5 minutes.',
+      'They can’t sign in until someone unsuspends them, their admin sessions end within 5 minutes and any support session ends now.',
     done: 'Suspended',
   },
   unsuspend: {

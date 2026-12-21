@@ -5,8 +5,10 @@ using Demo.Api.Errors;
 using Demo.Api.RateLimiting;
 using Demo.Api.Security;
 using Demo.Data;
+using Demo.Data.Support;
 using Demo.Platform.Errors;
 using Demo.Platform.Identity;
+using Demo.Platform.Support;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -46,7 +48,7 @@ internal static class PlatformAuthEndpoints
         auth.MapPost("/sign-out", SignOutAsync)
             .AllowAnonymousAccess()
             .WithSummary("Sign out")
-            .WithDescription("Ends this session at once and the account's other platform sessions within 5 minutes.");
+            .WithDescription("Ends this session and any support session at once, and the account's other platform sessions within 5 minutes.");
         auth.MapGet("/session", Session)
             .RequireSignedIn(PlatformAuthentication.SetupAllowedPolicy)
             .WithSummary("The signed-in platform session")
@@ -171,15 +173,23 @@ internal static class PlatformAuthEndpoints
     }
 
     private static async Task<NoContent> SignOutAsync(
-        SignInManager<PlatformUser> signIn, PlatformAudit audit, DemoDbContext db, HttpContext context, CancellationToken cancellationToken)
+        SignInManager<PlatformUser> signIn,
+        PlatformAudit audit,
+        SupportSessions support,
+        DemoDbContext db,
+        HttpContext context,
+        CancellationToken cancellationToken)
     {
         var current = (await context.AuthenticateAsync(PlatformAuthentication.Scheme)).Principal;
         if (current is not null && await signIn.UserManager.GetUserAsync(current) is { } user)
         {
+            var supportSessions = support.NotEnded.Where(session => session.PlatformUserId == user.Id);
+            await support.EndAllAsync(supportSessions, SupportSessionEnd.Manual, cancellationToken);
             audit.RecordSignedOut(user);
             if (!(await signIn.UserManager.UpdateSecurityStampAsync(user)).Succeeded)
             {
                 db.ChangeTracker.Clear();
+                await support.EndAllAsync(supportSessions, SupportSessionEnd.Manual, cancellationToken);
                 await audit.SignedOutAsync(user, cancellationToken);
             }
         }

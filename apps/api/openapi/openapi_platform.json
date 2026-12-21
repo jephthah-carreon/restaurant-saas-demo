@@ -1220,7 +1220,7 @@
           "Platform sign-in"
         ],
         "summary": "Sign out",
-        "description": "Ends this session at once and the account's other platform sessions within 5 minutes.",
+        "description": "Ends this session and any support session at once, and the account's other platform sessions within 5 minutes.",
         "responses": {
           "204": {
             "description": "No Content"
@@ -3452,7 +3452,7 @@
           "Platform staff"
         ],
         "summary": "End a staff member's sessions",
-        "description": "Every admin session they have ends within 5 minutes. They can sign in again. Needs MFA in the last 5 minutes.",
+        "description": "Every admin session they have ends within 5 minutes, and any support session at once. They can sign in again. Needs MFA in the last 5 minutes.",
         "parameters": [
           {
             "name": "id",
@@ -3524,7 +3524,7 @@
           "Platform staff"
         ],
         "summary": "Suspend a staff member",
-        "description": "They can't sign in until unsuspended, and their admin sessions end within 5 minutes. Needs MFA in the last 5 minutes. Nobody can suspend themselves. Suspending a suspended account changes nothing.",
+        "description": "They can't sign in until unsuspended, their admin sessions end within 5 minutes and any support session ends at once. Needs MFA in the last 5 minutes. Nobody can suspend themselves. Suspending a suspended account changes nothing.",
         "parameters": [
           {
             "name": "id",
@@ -3651,6 +3651,181 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/support-sessions": {
+      "get": {
+        "tags": [
+          "Support sessions"
+        ],
+        "summary": "Open support sessions",
+        "description": "Every admin's open sessions, oldest first. A demo admin gets only their own.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportSessionListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Support sessions"
+        ],
+        "summary": "Start a support session in a tenant",
+        "description": "Needs a reason, which the tenant sees in its audit log, and MFA in the last 5 minutes. It lasts at most 60 minutes, or 15 without use, and an admin has one at a time. Demo admins can start one only in the demo's shared restaurants.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSupportSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportSessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/support-sessions/{id}/end": {
+      "post": {
+        "tags": [
+          "Support sessions"
+        ],
+        "summary": "End a support session",
+        "description": "Your own or a colleague's; it stops working at once. Ending a session that has ended changes nothing.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3902,12 +4077,13 @@
           "tenant.slug_taken",
           "store.slug_taken",
           "staff.own_account",
+          "support.session_active",
           "plan.limit_reached",
           "member.last_owner",
           "member.ownership_refused"
         ],
         "type": "string",
-        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.seeded` (409): Shared demo restaurant\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `plan.limit_reached` (409): Plan limit reached\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership"
+        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.seeded` (409): Shared demo restaurant\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `plan.limit_reached` (409): Plan limit reached\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership"
       },
       "FeatureResponse": {
         "required": [
@@ -4884,6 +5060,26 @@
         "additionalProperties": false,
         "description": "A member of platform staff."
       },
+      "StartSupportSessionRequest": {
+        "required": [
+          "tenantId",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "description": "The tenant to help.",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why, such as a ticket number: up to 500 characters. The tenant sees it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A support session to start."
+      },
       "StoreListResponse": {
         "required": [
           "stores"
@@ -4951,6 +5147,74 @@
           "inactive"
         ],
         "description": "Whether a store takes orders. Archiving a store is separate: an archived store is removed."
+      },
+      "SupportSessionListResponse": {
+        "required": [
+          "sessions"
+        ],
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportSessionResponse"
+            },
+            "description": "Each session, oldest first."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Open support sessions."
+      },
+      "SupportSessionResponse": {
+        "required": [
+          "id",
+          "tenantId",
+          "tenantName",
+          "adminName",
+          "isYours",
+          "reason",
+          "startedAt",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The session.",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "description": "The tenant it is in.",
+            "format": "uuid"
+          },
+          "tenantName": {
+            "type": "string",
+            "description": "The tenant's name."
+          },
+          "adminName": {
+            "type": "string",
+            "description": "Who started it."
+          },
+          "isYours": {
+            "type": "boolean",
+            "description": "Whether the signed-in person started it."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why, in their words."
+          },
+          "startedAt": {
+            "description": "When it started.",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "description": "When it ends however active it stays; it also ends after 15 minutes without use.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "An open support session."
       },
       "TenantHostResponse": {
         "required": [
@@ -5357,6 +5621,9 @@
     },
     {
       "name": "Platform staff"
+    },
+    {
+      "name": "Support sessions"
     }
   ]
 }

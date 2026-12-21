@@ -273,6 +273,17 @@ erDiagram
         nvarchar Name PK
         nvarchar Value "null"
     }
+    SupportSession {
+        uniqueidentifier Id PK
+        datetime2 EndedAtUtc "null"
+        varchar EndedBy "null"
+        datetime2 ExpiresAtUtc
+        datetime2 LastSeenAtUtc
+        uniqueidentifier PlatformUserId FK
+        nvarchar Reason
+        datetime2 StartedAtUtc
+        uniqueidentifier TenantId FK
+    }
     Tenant {
         uniqueidentifier Id PK
         datetime2 CreatedAtUtc
@@ -321,6 +332,7 @@ erDiagram
     Plan ||--o{ Tenant : "PlanKey"
     PlatformUser ||--o{ PlatformUserPasskey : "UserId"
     PlatformUser ||--o{ PlatformUserToken : "UserId"
+    PlatformUser ||--o{ SupportSession : "PlatformUserId"
     Role ||--o{ Membership : "TenantId, RoleId"
     Role ||--o{ RolePermission : "TenantId, RoleId"
     Store ||--o{ MembershipStore : "TenantId, StoreId"
@@ -332,6 +344,7 @@ erDiagram
     Tenant ||--o{ Role : "TenantId"
     Tenant ||--o{ RolePermission : "TenantId"
     Tenant ||--o{ Store : "TenantId"
+    Tenant ||--o{ SupportSession : "TenantId"
     Tenant ||--o{ TenantHost : "TenantId"
     Tenant ||--o| TenantPlacement : "TenantId"
     Tenant ||--o| TenantSettings : "TenantId"
@@ -346,7 +359,7 @@ erDiagram
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops
-    class Plan,PlatformUser,PlatformUserPasskey,PlatformUserToken,Tenant,TenantHost,TenantPlacement platform
+    class Plan,PlatformUser,PlatformUserPasskey,PlatformUserToken,SupportSession,Tenant,TenantHost,TenantPlacement platform
 ```
 
 <!-- erd:end -->
@@ -356,3 +369,4 @@ erDiagram
 - **Designed but not built yet:** `PaymentAccount` and the tenant's payment columns (M4). A `Kind` on `TenantHost` was dropped (D25.4).
 - **Built differently from the first board draft:** an invite points at the membership it fills in (`Invite.MembershipId`), so its role and stores live on that membership rather than on the invite and an `InviteStore` table. That membership has no account until the invite is accepted, which is why `Membership.UserId` is nullable. A demo persona is a membership with a `DemoPersonaKey` as well as an account flagged `IsDemoPersona`. Passkeys are Identity's own `UserPasskey` table (schema version 3).
 - Platform staff have their own accounts in `platform.PlatformUser`, apart from restaurant staff. `AuditLog` has no foreign keys.
+- `platform.SupportSession` (M2) records platform staff entering a tenant. It has a `TenantId` and is under row-level security, so a tenant sees only its own, but platform staff write it.

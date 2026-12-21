@@ -128,6 +128,9 @@ public static class ErrorCatalogue
     /// <summary>Staff can't suspend or unsuspend themselves; a colleague does it.</summary>
     public static ErrorDefinition StaffOwnAccount { get; } = new("staff.own_account", "Not on your own account", 409);
 
+    /// <summary>The admin already has a support session open; each has one at a time.</summary>
+    public static ErrorDefinition SupportSessionActive { get; } = new("support.session_active", "Support session already open", 409);
+
     /// <summary>The tenant's plan has no room for one more.</summary>
     public static ErrorDefinition PlanLimitReached { get; } = new("plan.limit_reached", "Plan limit reached", 409);
 
@@ -152,7 +155,7 @@ public static class ErrorCatalogue
         SettingsSharedTenant,
         InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, InviteSharedTenant, GrantRefused,
         PasswordResetInvalid,
-        DemoActionBlocked, TenantSeeded, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, PlanLimitReached,
+        DemoActionBlocked, TenantSeeded, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, PlanLimitReached,
         MemberLastOwner, MemberOwnershipRefused,
     ];
 

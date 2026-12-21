@@ -5,6 +5,7 @@ using Demo.Platform.Email;
 using Demo.Platform.Identity;
 using Demo.Platform.Jobs;
 using Demo.Platform.Messaging;
+using Demo.Platform.Support;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -47,6 +48,8 @@ public sealed class DemoDbContext(
     public DbSet<Invite> Invites => Set<Invite>();
 
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
+
+    public DbSet<SupportSession> SupportSessions => Set<SupportSession>();
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 
