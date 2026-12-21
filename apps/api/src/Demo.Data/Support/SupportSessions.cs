@@ -1,9 +1,12 @@
+using System.Data;
+using System.Data.Common;
 using System.Text.Json;
 using Demo.Data.Audit;
 using Demo.Platform.Audit;
 using Demo.Platform.Support;
 using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Demo.Data.Support;
 
@@ -48,17 +51,39 @@ public sealed class SupportSessions(DemoDbContext db, AuditContextHolder audit, 
     public async Task<TenantStatus> LockTenantAsync(Guid tenantId, CancellationToken cancellationToken)
     {
         var resource = $"support-tenant:{tenantId:N}";
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            DECLARE @result int;
-            EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
-            IF @result < 0 THROW 51000, 'The tenant''s support sessions stayed locked.', 1;
-            """,
-            cancellationToken);
+        await using (var command = db.Database.GetDbConnection().CreateCommand())
+        {
+            command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction()
+                ?? throw new InvalidOperationException("Locking a tenant's support sessions needs a transaction.");
+            command.CommandText = "sp_getapplock";
+            command.CommandType = CommandType.StoredProcedure;
+            Add(command, "@Resource", resource);
+            Add(command, "@LockMode", "Exclusive");
+            Add(command, "@LockOwner", "Transaction");
+            Add(command, "@LockTimeout", 15_000);
+            var result = Add(command, "@Result", null);
+            result.DbType = DbType.Int32;
+            result.Direction = ParameterDirection.ReturnValue;
+            await command.ExecuteNonQueryAsync(cancellationToken);
+            if (result.Value is not int status || status < 0)
+            {
+                throw new TimeoutException($"The support sessions of tenant {tenantId} stayed locked.");
+            }
+        }
+
         return await db.Tenants.AsNoTracking()
             .Where(tenant => tenant.Id == tenantId)
             .Select(tenant => tenant.Status)
             .SingleAsync(cancellationToken);
+    }
+
+    private static DbParameter Add(DbCommand command, string name, object? value)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value ?? DBNull.Value;
+        command.Parameters.Add(parameter);
+        return parameter;
     }
 
     public SupportSession Start(Guid platformUserId, Guid tenantId, string reason)
