@@ -13,6 +13,8 @@ namespace Demo.Api.Support;
 /// <summary>The tenant host's end of a support session's handoff (D1.2k): the admin app's one-time code for a support cookie.</summary>
 internal static class SupportSignInEndpoints
 {
+    /// <summary>How long the support cookie outlives its session, so an ended session is refused rather than ignored.</summary>
+    public static readonly TimeSpan CookieGrace = TimeSpan.FromMinutes(5);
     public static void Map(RouteGroupBuilder auth)
     {
         auth.MapPost("/support", SignInAsync)
@@ -39,11 +41,12 @@ internal static class SupportSignInEndpoints
         await context.SignInAsync(
             SupportAuthentication.Scheme,
             SupportAuthentication.Principal(visit.Id, visit.PlatformUserId, tenantId, visit.AdminName),
-            // Persistent, so the browser drops the cookie when the session reaches its limit: an expired ticket is never
-            // checked, and the cookie would otherwise keep choosing the support scheme over a staff session here.
+            // Persistent, so the browser drops the cookie soon after the session's limit: an expired ticket is never checked,
+            // and the cookie would otherwise keep choosing the support scheme over a staff session here. The grace keeps the
+            // ticket valid a little longer, so a browser whose clock runs behind still has it checked, refused and deleted.
             new AuthenticationProperties
             {
-                ExpiresUtc = new DateTimeOffset(visit.ExpiresAtUtc, TimeSpan.Zero),
+                ExpiresUtc = new DateTimeOffset(visit.ExpiresAtUtc, TimeSpan.Zero) + CookieGrace,
                 IsPersistent = true,
                 AllowRefresh = false,
             });

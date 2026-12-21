@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Demo.Api.Support;
 using Demo.Data;
 using Demo.Data.Audit;
 using Demo.Data.Support;
@@ -11,6 +13,7 @@ using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
+using Demo.Platform.Support;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -170,6 +173,19 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
 
         await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.Forbidden, ErrorCatalogue.SupportReadOnly.Code);
         (await EntriesAsync(SupportVisits.WriteRefusedAction)).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task The_support_cookie_lasts_until_shortly_after_the_session_ends()
+    {
+        var sessionEnd = _time.GetUtcNow() + SupportSession.Absolute;
+        using var browser = TenantBrowser();
+
+        using var exchanged = await ExchangeAsync(browser, await HandoffCodeAsync());
+
+        var cookie = exchanged.Headers.GetValues("Set-Cookie").Single(header => header.StartsWith(SupportAuthentication.CookieName + "=", StringComparison.Ordinal));
+        var expires = DateTimeOffset.Parse(cookie.Split(';').Select(part => part.Trim()).Single(part => part.StartsWith("expires=", StringComparison.OrdinalIgnoreCase))["expires=".Length..], CultureInfo.InvariantCulture);
+        expires.ShouldBeInRange(sessionEnd + SupportSignInEndpoints.CookieGrace - TimeSpan.FromSeconds(2), sessionEnd + SupportSignInEndpoints.CookieGrace);
     }
 
     [Fact]
