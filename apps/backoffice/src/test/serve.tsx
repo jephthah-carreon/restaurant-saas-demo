@@ -27,6 +27,7 @@ export const owner: Me = {
   features: ['devices'],
   version: '1',
   demo: null,
+  support: null,
 };
 
 export const signedOutReply = () => new Response(null, { status: 401 });

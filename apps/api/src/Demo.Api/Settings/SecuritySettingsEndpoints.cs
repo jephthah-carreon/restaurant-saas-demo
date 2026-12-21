@@ -1,5 +1,6 @@
 using Demo.Api.Access;
 using Demo.Api.Errors;
+using Demo.Api.Support;
 using Demo.Data;
 using Demo.Platform.Access;
 using Demo.Platform.Errors;
@@ -27,6 +28,7 @@ internal static class SecuritySettingsEndpoints
 
         settings.MapGet("/", GetAsync)
             .RequireSignedIn()
+            .AllowSupportSession()
             .WithSummary("This restaurant's security settings")
             .WithDescription("Whether staff must use MFA, and whether you can change it; when you can't, the reason to show.");
         settings.MapPut("/", PutAsync)

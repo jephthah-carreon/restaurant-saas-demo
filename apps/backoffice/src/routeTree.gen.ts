@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as MfaSetupRouteImport } from './routes/mfa-setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
@@ -29,6 +30,11 @@ const MfaSetupRoute = MfaSetupRouteImport.update({
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -56,6 +62,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/mfa-setup': typeof MfaSetupRoute
   '/sign-in': typeof SignInRoute
+  '/support': typeof SupportRoute
   '/$': typeof AppSplatRoute
   '/account': typeof AppAccountRoute
   '/settings/security': typeof AppSettingsSecurityRoute
@@ -63,6 +70,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/mfa-setup': typeof MfaSetupRoute
   '/sign-in': typeof SignInRoute
+  '/support': typeof SupportRoute
   '/$': typeof AppSplatRoute
   '/account': typeof AppAccountRoute
   '/': typeof AppIndexRoute
@@ -73,6 +81,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/mfa-setup': typeof MfaSetupRoute
   '/sign-in': typeof SignInRoute
+  '/support': typeof SupportRoute
   '/_app/$': typeof AppSplatRoute
   '/_app/account': typeof AppAccountRoute
   '/_app/': typeof AppIndexRoute
@@ -81,14 +90,28 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/mfa-setup' | '/sign-in' | '/$' | '/account' | '/settings/security'
+    | '/'
+    | '/mfa-setup'
+    | '/sign-in'
+    | '/support'
+    | '/$'
+    | '/account'
+    | '/settings/security'
   fileRoutesByTo: FileRoutesByTo
-  to: '/mfa-setup' | '/sign-in' | '/$' | '/account' | '/' | '/settings/security'
+  to:
+    | '/mfa-setup'
+    | '/sign-in'
+    | '/support'
+    | '/$'
+    | '/account'
+    | '/'
+    | '/settings/security'
   id:
     | '__root__'
     | '/_app'
     | '/mfa-setup'
     | '/sign-in'
+    | '/support'
     | '/_app/$'
     | '/_app/account'
     | '/_app/'
@@ -99,6 +122,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   MfaSetupRoute: typeof MfaSetupRoute
   SignInRoute: typeof SignInRoute
+  SupportRoute: typeof SupportRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -122,6 +146,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-in'
       fullPath: '/sign-in'
       preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -175,6 +206,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   MfaSetupRoute: MfaSetupRoute,
   SignInRoute: SignInRoute,
+  SupportRoute: SupportRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

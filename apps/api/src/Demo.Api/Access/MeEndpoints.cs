@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Demo.Api.Auth;
+using Demo.Api.Support;
 using Demo.Data;
+using Demo.Data.Support;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -16,17 +18,20 @@ internal static class MeEndpoints
             .WithTags("You")
             .WithSummary("Your permissions and stores in this restaurant")
             .WithDescription("Your effective permissions, your stores and a version that changes whenever either does, the features this "
-                + "restaurant has and, in a demo session, the personas you can switch to. "
+                + "restaurant has and, in a demo session, the personas you can switch to; in a support session, the Platform Support set in "
+                + "every store and when the session ends. "
                 + "The API decides every request itself; use this to show or hide what you can do. It can lag a role change by "
                 + "up to 30 seconds.")
             .RequireSignedIn()
+            .AllowSupportSession()
             .NeverCached()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
     private static async Task<Results<Ok<MeResponse>, ProblemHttpResult>> GetAsync(
-        IMemberAccessProvider members, DemoDbContext db, ITenantContext tenant, ClaimsPrincipal user, CancellationToken cancellationToken)
+        IMemberAccessProvider members, DemoDbContext db, SupportVisits visits, ITenantContext tenant, ClaimsPrincipal user,
+        CancellationToken cancellationToken)
     {
         if (await members.GetAsync(cancellationToken) is not { } member)
         {
@@ -52,8 +57,14 @@ internal static class MeEndpoints
             member.Version,
             user.HasClaim(claim => claim.Type == TenantClaimTypes.DemoSession)
                 ? await DemoAsync(db, member.MembershipId, cancellationToken)
-                : null));
+                : null,
+            SupportAuthentication.Caller(user) is { } support ? await SupportAsync(visits, support, cancellationToken) : null));
     }
+
+    private static async Task<MeSupport?> SupportAsync(SupportVisits visits, SupportCaller support, CancellationToken cancellationToken) =>
+        await visits.FindLiveAsync(support.SessionId, cancellationToken) is { } visit
+            ? new MeSupport(visit.Id, visit.AdminName, new DateTimeOffset(visit.ExpiresAtUtc, TimeSpan.Zero), ReadOnly: true)
+            : null;
 
     private static async Task<MeDemo?> DemoAsync(DemoDbContext db, Guid membershipId, CancellationToken cancellationToken)
     {
@@ -79,6 +90,7 @@ internal static class MeEndpoints
 /// <param name="Features">The features this restaurant has, such as <c>devices</c>.</param>
 /// <param name="Version">Changes whenever your role, permissions or stores change.</param>
 /// <param name="Demo">The demo persona you are signed in as; null in a real session.</param>
+/// <param name="Support">The support session you are in; null for the restaurant's own staff.</param>
 public sealed record MeResponse(
     Guid MembershipId,
     string DisplayName,
@@ -88,7 +100,15 @@ public sealed record MeResponse(
     MeStores Stores,
     IReadOnlyList<string> Features,
     string Version,
-    MeDemo? Demo);
+    MeDemo? Demo,
+    MeSupport? Support);
+
+/// <summary>The support session this is (D1.2k): platform staff in the restaurant's back office.</summary>
+/// <param name="SessionId">The support session.</param>
+/// <param name="AdminName">The platform staff member.</param>
+/// <param name="EndsAt">When it ends however active it stays; it also ends after 15 minutes without use.</param>
+/// <param name="ReadOnly">Whether it can only look.</param>
+public sealed record MeSupport(Guid SessionId, string AdminName, DateTimeOffset EndsAt, bool ReadOnly);
 
 /// <summary>Your role.</summary>
 /// <param name="Id">The role's id.</param>

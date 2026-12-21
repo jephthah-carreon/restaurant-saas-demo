@@ -55,5 +55,17 @@ public sealed class SupportSessionTests
         Should.Throw<InvalidOperationException>(() => session.End(SupportSessionEnd.Manual, _start));
     }
 
-    private static SupportSession New() => SupportSession.Start(Guid.NewGuid(), Guid.NewGuid(), "Ticket 1042", _start);
+    [Fact]
+    public void A_new_handoff_code_replaces_the_last_and_works_for_60_seconds()
+    {
+        var session = New();
+        session.IssueHandoff([1], _start);
+
+        session.IssueHandoff([2], _start.AddSeconds(10));
+
+        session.HandoffCodeHash.ShouldBe([(byte)2]);
+        session.HandoffExpiresAtUtc.ShouldBe(_start.AddSeconds(70));
+    }
+
+    private static SupportSession New() => SupportSession.Start(Guid.NewGuid(), Guid.NewGuid(), "Avery", "Ticket 1042", _start);
 }

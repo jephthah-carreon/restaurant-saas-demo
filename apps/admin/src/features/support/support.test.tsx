@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { fullSession, open, plans, problem, serve, standardPlan } from '../../test/serve';
 
 const wait = { timeout: 10_000 };
@@ -116,6 +116,71 @@ test('a refused start shows why and keeps the reason for the next try', async ()
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   await user.click(screen.getByRole('button', { name: 'Start support session' }));
   expect(screen.getByLabelText('Reason')).toHaveValue('Ticket 1042');
+});
+
+test('your open session here opens the back office in a new tab', async () => {
+  const user = userEvent.setup();
+  const tab = { opener: window as Window | null, location: { href: '' }, close: vi.fn() };
+  const opened = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+  const url = 'https://olive.demo.localhost/manage/support#code=abc';
+  const sent = serve({
+    ...page,
+    [`GET ${sessions}`]: open1(mine),
+    [`POST ${sessions}/x1/handoff`]: Response.json({ url }),
+  });
+  open('/tenants/t1');
+
+  await user.click(await screen.findByRole('button', { name: 'Open back office' }, wait));
+
+  expect(await screen.findByText('Opening the back office of Olive Kitchen.')).toBeVisible();
+  expect(opened).toHaveBeenCalledWith('', '_blank');
+  expect(tab.location.href).toBe(url);
+  expect(tab.opener).toBeNull();
+  expect(
+    sent.some(({ method, path }) => method === 'POST' && path === `${sessions}/x1/handoff`),
+  ).toBe(true);
+  opened.mockRestore();
+});
+
+test('a blocked tab leaves a link to open instead', async () => {
+  const user = userEvent.setup();
+  const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+  const url = 'https://olive.demo.localhost/manage/support#code=abc';
+  serve({
+    ...page,
+    [`GET ${sessions}`]: open1(mine),
+    [`POST ${sessions}/x1/handoff`]: Response.json({ url }),
+  });
+  open('/tenants/t1');
+
+  await user.click(await screen.findByRole('button', { name: 'Open back office' }, wait));
+
+  expect(await screen.findByRole('link', { name: 'Open the back office' })).toHaveAttribute(
+    'href',
+    url,
+  );
+  opened.mockRestore();
+});
+
+test('a refused handoff closes the tab and says why', async () => {
+  const user = userEvent.setup();
+  const tab = { opener: null, location: { href: '' }, close: vi.fn() };
+  const opened = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+  serve({
+    ...page,
+    [`GET ${sessions}`]: open1(mine),
+    [`POST ${sessions}/x1/handoff`]: problem(404, 'not_found', {
+      detail: 'You have no open support session with that id.',
+    }),
+  });
+  open('/tenants/t1');
+
+  await user.click(await screen.findByRole('button', { name: 'Open back office' }, wait));
+
+  expect(await screen.findByText('You have no open support session with that id.')).toBeVisible();
+  expect(tab.close).toHaveBeenCalled();
+  expect(tab.location.href).toBe('');
+  opened.mockRestore();
 });
 
 test('an open session elsewhere has to end first', async () => {

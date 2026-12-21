@@ -14,4 +14,7 @@ internal static class AccessProblems
 
     public static ProblemHttpResult AllStoresRequired() => ApiProblems.For(
         ErrorCatalogue.AllStoresRequired, "This changes the whole restaurant, so it needs access to every store.");
+
+    public static ProblemHttpResult SupportReadOnly() => ApiProblems.For(
+        ErrorCatalogue.SupportReadOnly, "A support session can look but not change anything. This attempt is in the restaurant's audit log.");
 }

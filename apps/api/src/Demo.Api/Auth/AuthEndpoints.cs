@@ -5,6 +5,7 @@ using Demo.Api.Access;
 using Demo.Api.Errors;
 using Demo.Api.RateLimiting;
 using Demo.Api.Security;
+using Demo.Api.Support;
 using Demo.Data;
 using Demo.Platform.Errors;
 using Demo.Platform.Identity;
@@ -58,6 +59,7 @@ internal static class AuthEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         endpoints.MapPost("/sign-out", SignOutAsync)
             .AllowAnonymousAccess()
+            .AllowSupportSession()
             .WithSummary("Sign out this browser");
         endpoints.MapGet("/csrf-token", IssueCsrfToken)
             .AllowAnonymousAccess()
@@ -208,6 +210,14 @@ internal static class AuthEndpoints
     private static async Task<NoContent> SignOutAsync(
         SignInManager<User> signIn, SessionStore sessions, HttpContext context, CancellationToken cancellationToken)
     {
+        if (SupportAuthentication.IsSupport(context.User))
+        {
+            // Leaves the session open for the admin to end from the admin app, and any staff session here as it is.
+            await context.SignOutAsync(SupportAuthentication.Scheme);
+            CsrfDefences.ClearToken(context);
+            return TypedResults.NoContent();
+        }
+
         if (CurrentSession(context.User, signIn) is { } current)
         {
             await sessions.RevokeAsync(current.SessionId, current.UserId, cancellationToken);
@@ -215,6 +225,7 @@ internal static class AuthEndpoints
 
         await context.SignOutAsync(IdentityConstants.ApplicationScheme);
         await context.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+        await context.SignOutAsync(SupportAuthentication.Scheme);
         CsrfDefences.ClearToken(context);
         return TypedResults.NoContent();
     }
@@ -301,6 +312,8 @@ internal static class AuthEndpoints
         bool mfaSetupRequired = false,
         bool demo = false)
     {
+        // A support cookie left in this browser, even one past its end, would otherwise take precedence over the session.
+        await context.SignOutAsync(SupportAuthentication.Scheme);
         if (CurrentSession(context.User, signIn) is { } previous)
         {
             await sessions.RevokeAsync(previous.SessionId, previous.UserId, cancellationToken);

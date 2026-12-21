@@ -1,4 +1,7 @@
 using System.Security.Claims;
+using Demo.Api.Support;
+using Demo.Data;
+using Demo.Data.Support;
 using Demo.Platform.Access;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Authorization;
@@ -95,12 +98,15 @@ internal sealed class EndpointAccessEnforced
 /// when the body is malformed. A session from another tenant passes through to the tenant filter, which answers 404.
 /// For signed-in staff it also sets the scope's stores to the member's (none without a membership), so the store scope
 /// filter and the save check see them (D6.4). On the admin host, with no tenant, a declared permission is refused,
-/// since only restaurant members hold permissions.
+/// since only restaurant members hold permissions. A support session (D1.2k) is refused a change with
+/// <c>support.read_only</c>, recorded in the tenant's audit log, and an endpoint for signed-in staff, such as their own
+/// MFA, unless the endpoint allows it.
 /// </summary>
 internal sealed class EndpointAccessMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(
-        HttpContext context, IMemberAccessProvider members, ITenantContext tenant, StoreScopeContext storeScope)
+        HttpContext context, IMemberAccessProvider members, ITenantContext tenant, StoreScopeContext storeScope, SupportVisits visits,
+        DemoDbContext db)
     {
         var endpoint = context.GetEndpoint();
         if (endpoint?.Metadata.GetMetadata<EndpointAccessEnforced>() is null || IsOtherTenantsSession(context.User, tenant))
@@ -116,6 +122,17 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
             return;
         }
 
+        var support = SupportAuthentication.Caller(context.User) is { } caller && endpoint.Metadata.GetMetadata<SupportSessionAllowed>() is null
+            ? caller
+            : null;
+        if (support is not null && !IsSafe(context.Request.Method))
+        {
+            visits.RecordWriteRefused(support.SessionId, context.Request.Method, (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? context.Request.Path);
+            await db.SaveChangesAsync(context.RequestAborted);
+            await AccessProblems.SupportReadOnly().ExecuteAsync(context);
+            return;
+        }
+
         if (context.User.Identity?.IsAuthenticated == true && declared.Any(access => access.Kind != EndpointAccessKind.Anonymous))
         {
             var member = tenant.TenantId is null ? null : await members.GetAsync(context.RequestAborted);
@@ -125,6 +142,13 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
             }
 
             var required = declared.Where(access => access.Kind == EndpointAccessKind.Permission).Select(access => access.Permission!);
+            if (support is not null && !required.Any())
+            {
+                await AccessProblems.PermissionDenied("A support session can't use this; it's for the restaurant's own staff.", permission: null)
+                    .ExecuteAsync(context);
+                return;
+            }
+
             if (required.FirstOrDefault(permission => member?.Has(permission) != true) is { } missing)
             {
                 await Denied(missing).ExecuteAsync(context);
@@ -140,6 +164,8 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
 
         await next(context);
     }
+
+    private static bool IsSafe(string method) => HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method);
 
     internal static bool IsOtherTenantsSession(ClaimsPrincipal user, ITenantContext tenant) =>
         user.Identity?.IsAuthenticated == true

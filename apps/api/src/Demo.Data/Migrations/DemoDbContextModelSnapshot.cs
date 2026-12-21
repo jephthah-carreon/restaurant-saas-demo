@@ -852,6 +852,11 @@ namespace Demo.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AdminName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime?>("EndedAtUtc")
                         .IsConcurrencyToken()
                         .HasColumnType("datetime2");
@@ -862,6 +867,14 @@ namespace Demo.Data.Migrations
                         .HasColumnType("varchar(32)");
 
                     b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("HandoffCodeHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
+                    b.Property<DateTime?>("HandoffExpiresAtUtc")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime>("LastSeenAtUtc")
@@ -882,6 +895,11 @@ namespace Demo.Data.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("HandoffCodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("IX_SupportSession_HandoffCode")
+                        .HasFilter("[HandoffCodeHash] IS NOT NULL");
 
                     b.HasIndex("PlatformUserId")
                         .IsUnique()

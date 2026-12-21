@@ -1,5 +1,6 @@
 using Demo.Api.Auth;
 using Demo.Api.Configuration;
+using Demo.Api.Support;
 using Demo.Data.Identity;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
@@ -25,12 +26,15 @@ internal static class PlatformSignInServiceCollectionExtensions
             .AddClaimsPrincipalFactory<PlatformClaimsFactory>();
 
         // A request is authenticated with the session of its host's kind: platform staff on the admin host, tenant staff
-        // elsewhere. Antiforgery tokens and authorization policies without a scheme then see the same user.
+        // elsewhere, or a support session on a tenant's host when its cookie is there. Antiforgery tokens and
+        // authorization policies without a scheme then see the same user.
         services.AddAuthentication(options => options.DefaultScheme = PlatformAuthentication.HostSessionScheme)
             .AddPolicyScheme(PlatformAuthentication.HostSessionScheme, displayName: null, options =>
                 options.ForwardDefaultSelector = context => IsAdminHost(context)
                     ? PlatformAuthentication.Scheme
-                    : IdentityConstants.ApplicationScheme)
+                    : context.Request.Cookies.ContainsKey(SupportAuthentication.CookieName)
+                        ? SupportAuthentication.Scheme
+                        : IdentityConstants.ApplicationScheme)
             .AddCookie(PlatformAuthentication.Scheme, options =>
             {
                 options.Cookie.Name = PlatformAuthentication.SessionCookieName;

@@ -1,5 +1,8 @@
+using System.Buffers.Text;
 using System.Data;
 using System.Data.Common;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Demo.Data.Audit;
 using Demo.Platform.Audit;
@@ -89,10 +92,24 @@ public sealed class SupportSessions(DemoDbContext db, AuditContextHolder audit, 
     public SupportSession Start(Guid platformUserId, Guid tenantId, string reason)
     {
         var actor = AuditEntries.Require(audit, "Starting a support session");
-        var session = db.SupportSessions.Add(SupportSession.Start(platformUserId, tenantId, reason, Now)).Entity;
+        var session = db.SupportSessions.Add(SupportSession.Start(platformUserId, tenantId, actor.ActorName, reason, Now)).Entity;
         Record(session, actor, StartedAction, new { ExpiresAt = session.ExpiresAtUtc }, reason);
         return session;
     }
+
+    /// <summary>
+    /// A new one-time code that opens <paramref name="session"/> on its tenant's host; only its hash is kept. Saved with the
+    /// caller's next save.
+    /// </summary>
+    public string IssueHandoff(SupportSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var code = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
+        session.IssueHandoff(HashHandoff(code), Now);
+        return code;
+    }
+
+    public static byte[] HashHandoff(string code) => SHA256.HashData(Encoding.UTF8.GetBytes(code));
 
     /// <summary>Ends a session. When it had already reached a limit, the entry says so, and that the system ended it.</summary>
     public void End(SupportSession session, SupportSessionEnd how)
