@@ -195,13 +195,17 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
         var userId = await SignInRows.AddAccountAsync(sql, email, _password);
         await SignInRows.AddMemberAsync(sql, _tenant, userId);
         using var browser = await SupportBrowserAsync();
-        for (var minutes = 0; minutes < 60; minutes += 10)
+        for (var minutes = 0; minutes < 50; minutes += 10)
         {
             _time.Advance(TimeSpan.FromMinutes(10));
             await browser.GetAsync(Me, Token);
         }
 
-        (await browser.GetAsync(Me, Token)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        _time.Advance(TimeSpan.FromMinutes(10));
+        using var ended = await browser.GetAsync(Me, Token);
+        ended.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        ended.Headers.GetValues("Set-Cookie").ShouldContain(header =>
+            header.StartsWith(SupportAuthentication.CookieName + "=;", StringComparison.Ordinal) && header.Contains("1970", StringComparison.Ordinal));
         await SignInRows.SignedInAsync(browser, email, _password);
         var me = await browser.GetFromJsonAsync<JsonElement>(Me, Token);
 
