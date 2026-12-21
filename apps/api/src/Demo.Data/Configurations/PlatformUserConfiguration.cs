@@ -23,6 +23,7 @@ internal sealed class PlatformUserConfiguration :
         builder.Property(user => user.Email).HasMaxLength(IdentityNameLength);
         builder.Property(user => user.NormalizedEmail).HasMaxLength(IdentityNameLength);
         builder.Property(user => user.ConcurrencyStamp).IsConcurrencyToken();
+        builder.Ignore(user => user.IsSuspended);
         builder.Property(user => user.DisplayName).HasMaxLength(PlatformUser.MaxDisplayNameLength);
         builder.HasIndex(user => user.NormalizedUserName).IsUnique();
         builder.HasIndex(user => user.NormalizedEmail).IsUnique();
