@@ -219,7 +219,8 @@ internal static class PlatformAuthEndpoints
         CancellationToken cancellationToken)
     {
         var users = signIn.UserManager;
-        if (await users.GetUserAsync(context.User) is not { } user)
+        // Giving MFA reissues the cookie with a new stamp, so a session that was ended is refused here, not at the next 5-minute check.
+        if (await signIn.ValidateSecurityStampAsync(context.User) is not { } user)
         {
             return TypedResults.Unauthorized();
         }
@@ -246,9 +247,10 @@ internal static class PlatformAuthEndpoints
         ApiProblems.For(ErrorCatalogue.MfaCodeInvalid, "The code is incorrect or has expired.");
 
     private static async Task<Results<Ok<AuthenticatorSetupResponse>, UnauthorizedHttpResult, ProblemHttpResult>> SetUpAuthenticatorAsync(
-        UserManager<PlatformUser> users, PlatformMfa mfa, HttpContext context)
+        SignInManager<PlatformUser> signIn, PlatformMfa mfa, HttpContext context)
     {
-        if (await users.GetUserAsync(context.User) is not { } user)
+        var users = signIn.UserManager;
+        if (await signIn.ValidateSecurityStampAsync(context.User) is not { } user)
         {
             return TypedResults.Unauthorized();
         }
@@ -271,13 +273,14 @@ internal static class PlatformAuthEndpoints
 
     private static async Task<Results<Ok<RecoveryCodesResponse>, UnauthorizedHttpResult, ProblemHttpResult>> ConfirmAuthenticatorAsync(
         ConfirmAuthenticatorRequest request,
-        UserManager<PlatformUser> users,
+        SignInManager<PlatformUser> signIn,
         PlatformMfa mfa,
         AuthenticatorCodes<PlatformUser> codes,
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        if (await users.GetUserAsync(context.User) is not { } user)
+        var users = signIn.UserManager;
+        if (await signIn.ValidateSecurityStampAsync(context.User) is not { } user)
         {
             return TypedResults.Unauthorized();
         }

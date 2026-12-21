@@ -3404,6 +3404,263 @@
           }
         }
       }
+    },
+    "/api/platform/staff": {
+      "get": {
+        "tags": [
+          "Platform staff"
+        ],
+        "summary": "Platform staff",
+        "description": "Every staff account by name, without the demo's temporary admins. A demo admin gets only their own account.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/staff/{id}/sign-out": {
+      "post": {
+        "tags": [
+          "Platform staff"
+        ],
+        "summary": "End a staff member's sessions",
+        "description": "Every admin session they have ends within 5 minutes. They can sign in again. Needs MFA in the last 5 minutes.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMemberResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/staff/{id}/suspend": {
+      "post": {
+        "tags": [
+          "Platform staff"
+        ],
+        "summary": "Suspend a staff member",
+        "description": "They can't sign in until unsuspended, and their admin sessions end within 5 minutes. Needs MFA in the last 5 minutes. Nobody can suspend themselves. Suspending a suspended account changes nothing.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMemberResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/staff/{id}/unsuspend": {
+      "post": {
+        "tags": [
+          "Platform staff"
+        ],
+        "summary": "Let a suspended staff member sign in again",
+        "description": "Needs MFA in the last 5 minutes. On an account that isn't suspended it changes nothing.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMemberResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3644,12 +3901,13 @@
           "tenant.seeded",
           "tenant.slug_taken",
           "store.slug_taken",
+          "staff.own_account",
           "plan.limit_reached",
           "member.last_owner",
           "member.ownership_refused"
         ],
         "type": "string",
-        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.seeded` (409): Shared demo restaurant\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `plan.limit_reached` (409): Plan limit reached\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership"
+        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.seeded` (409): Shared demo restaurant\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `plan.limit_reached` (409): Plan limit reached\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership"
       },
       "FeatureResponse": {
         "required": [
@@ -4569,6 +4827,63 @@
         "additionalProperties": false,
         "description": "The session a sign-in started."
       },
+      "StaffListResponse": {
+        "required": [
+          "staff"
+        ],
+        "type": "object",
+        "properties": {
+          "staff": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffMemberResponse"
+            },
+            "description": "Each account, by name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Platform staff."
+      },
+      "StaffMemberResponse": {
+        "required": [
+          "id",
+          "displayName",
+          "email",
+          "mfaEnabled",
+          "isSuspended",
+          "isYou"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The account.",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Their name."
+          },
+          "email": {
+            "type": "string",
+            "description": "Their email."
+          },
+          "mfaEnabled": {
+            "type": "boolean",
+            "description": "Whether MFA is set up; until then they can only set it up."
+          },
+          "isSuspended": {
+            "type": "boolean",
+            "description": "Whether a colleague has suspended them."
+          },
+          "isYou": {
+            "type": "boolean",
+            "description": "Whether this is the signed-in person."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A member of platform staff."
+      },
       "StoreListResponse": {
         "required": [
           "stores"
@@ -5039,6 +5354,9 @@
     },
     {
       "name": "Users"
+    },
+    {
+      "name": "Platform staff"
     }
   ]
 }

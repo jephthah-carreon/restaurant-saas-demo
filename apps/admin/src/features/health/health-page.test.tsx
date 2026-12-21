@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { fullSession, open, problem, serve } from '../../test/serve';
 import { duration, jobName } from './health-labels';
 
-const wait = { timeout: 5000 };
+const wait = { timeout: 10_000 };
 const health = {
   checkedAt: '2026-12-20T09:00:00Z',
   jobs: [

@@ -4,6 +4,7 @@ import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
 import { Field } from '@demo/ui/field';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   use,
@@ -17,6 +18,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from './api';
 import { problemMessage, unreachableMessage } from './problem-message';
+import { platformSessionKey } from './session';
 
 interface Result {
   response: Response;
@@ -57,6 +59,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { code: '' } });
   const { errors, isSubmitting } = form.formState;
 
+  const queryClient = useQueryClient();
   const prompt = useRef<Promise<boolean> | null>(null);
 
   const askForCode = useCallback<AskForCode>(() => {
@@ -82,6 +85,9 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
     });
     if (response.ok) {
       close(true);
+    } else if (response.status === 401) {
+      close(false);
+      queryClient.setQueryData(platformSessionKey, null);
     } else {
       form.setError('root', {
         message: problemMessage(response, error, "That code wasn't accepted. Try again."),

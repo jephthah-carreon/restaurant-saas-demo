@@ -1,0 +1,22 @@
+# Platform staff in the admin app. Sign in first with platform-auth.http (same private environment file), then set staffId
+# from the list. Every write needs Origin, X-XSRF-TOKEN and MFA in the last 5 minutes (403 auth.step_up_required).
+# Demo admins see only themselves and change nothing (403 demo.action_blocked).
+@baseUrl = https://admin.demo.localhost
+
+### List: 200 { staff[] }
+GET {{baseUrl}}/api/platform/staff
+
+### End a person's sessions: 200; 404 unknown
+POST {{baseUrl}}/api/platform/staff/{{staffId}}/sign-out
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Suspend: 200 with isSuspended true; 409 staff.own_account on yourself
+POST {{baseUrl}}/api/platform/staff/{{staffId}}/suspend
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+
+### Unsuspend: 200 with isSuspended false
+POST {{baseUrl}}/api/platform/staff/{{staffId}}/unsuspend
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}

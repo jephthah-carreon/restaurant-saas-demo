@@ -1,9 +1,11 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { problem, serve } from '../test/serve';
 import { platform } from './api';
+import { platformSessionKey } from './session';
 import { StepUpProvider, useStepUp } from './step-up';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -49,13 +51,17 @@ function TwoWrites() {
   );
 }
 
-function renderHarness() {
+function renderInProviders(children: ReactNode) {
+  const queryClient = new QueryClient();
   render(
-    <StepUpProvider>
-      <Harness />
-    </StepUpProvider>,
+    <QueryClientProvider client={queryClient}>
+      <StepUpProvider>{children}</StepUpProvider>
+    </QueryClientProvider>,
   );
+  return queryClient;
 }
+
+const renderHarness = () => renderInProviders(<Harness />);
 
 const stepUpRequired = () => problem(403, 'auth.step_up_required');
 
@@ -124,11 +130,7 @@ test('two writes refused at once share one prompt and both finish', async () => 
     ],
     'POST /api/platform/auth/step-up': new Response(null, { status: 204 }),
   });
-  render(
-    <StepUpProvider>
-      <TwoWrites />
-    </StepUpProvider>,
-  );
+  renderInProviders(<TwoWrites />);
 
   await user.click(screen.getByRole('button', { name: 'Write twice' }));
   expect(await screen.findAllByRole('dialog')).toHaveLength(1);
@@ -153,4 +155,22 @@ test('a lost connection while confirming says so', async () => {
   await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't reach the server.");
+});
+
+test('a session that ended meanwhile closes the prompt and is forgotten', async () => {
+  const user = userEvent.setup();
+  serve({
+    'POST /api/platform/auth/sign-out': stepUpRequired(),
+    'POST /api/platform/auth/step-up': new Response(null, { status: 401 }),
+  });
+  const queryClient = renderHarness();
+  queryClient.setQueryData(platformSessionKey, { displayName: 'Blake' });
+
+  await user.click(screen.getByRole('button', { name: 'Write' }));
+  await user.type(await screen.findByLabelText('Code'), '123456');
+  await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(screen.getByRole('status')).toHaveTextContent('403');
+  expect(queryClient.getQueryData(platformSessionKey)).toBeNull();
 });

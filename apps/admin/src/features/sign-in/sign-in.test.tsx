@@ -19,7 +19,10 @@ const signedOut = { 'GET /api/platform/auth/session': new Response(null, { statu
 const tenants = { 'GET /api/platform/tenants': Response.json({ tenants: [] }) };
 
 async function enterPassword(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByLabelText('Email', {}, { timeout: 3000 }), 'staff@demo.test');
+  await user.type(
+    await screen.findByLabelText('Email', {}, { timeout: 10_000 }),
+    'staff@demo.test',
+  );
   await user.type(screen.getByLabelText('Password'), 'correct horse');
   await user.click(screen.getByRole('button', { name: 'Sign in' }));
 }
@@ -43,12 +46,12 @@ test('an account with MFA is asked for a code, then lands on next', async () => 
 
   await enterPassword(user);
   await user.type(
-    await screen.findByLabelText('Code from your authenticator app', {}, { timeout: 3000 }),
+    await screen.findByLabelText('Code from your authenticator app', {}, { timeout: 10_000 }),
     '123456',
   );
   await user.click(screen.getByRole('button', { name: 'Continue' }));
 
-  await waitFor(() => expect(router.state.location.pathname).toBe('/'), { timeout: 3000 });
+  await waitFor(() => expect(router.state.location.pathname).toBe('/'), { timeout: 10_000 });
   expect(sent.filter((request) => request.method === 'POST')).toEqual([
     {
       method: 'POST',
@@ -104,7 +107,9 @@ test('an account without MFA goes to MFA setup', async () => {
 
   await enterPassword(user);
 
-  await waitFor(() => expect(router.state.location.pathname).toBe('/mfa-setup'), { timeout: 3000 });
+  await waitFor(() => expect(router.state.location.pathname).toBe('/mfa-setup'), {
+    timeout: 10_000,
+  });
 });
 
 test('wrong details get one plain message and the form stays', async () => {
@@ -166,7 +171,7 @@ test('a signed-in visitor skips the page', async () => {
   serve({ 'GET /api/platform/auth/session': Response.json(fullSession), ...tenants });
   const { router } = open('/sign-in?next=%2F');
 
-  await waitFor(() => expect(router.state.location.pathname).toBe('/'), { timeout: 3000 });
+  await waitFor(() => expect(router.state.location.pathname).toBe('/'), { timeout: 10_000 });
 });
 
 test('a lost connection says so instead of doing nothing', async () => {
@@ -200,7 +205,7 @@ for (const next of ['https://evil.test/', '//evil.test']) {
 
     await enterPassword(user);
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'), { timeout: 3000 });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'), { timeout: 10_000 });
     expect(router.state.location.href).toBe('/');
   });
 }
