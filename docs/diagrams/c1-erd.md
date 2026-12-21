@@ -166,6 +166,15 @@ erDiagram
         nvarchar Name PK
         nvarchar Value "null"
     }
+    JobRun {
+        uniqueidentifier Id PK
+        datetime2 EndedAtUtc "null"
+        nvarchar Error "null"
+        int IntervalSeconds
+        varchar Job
+        datetime2 StartedAtUtc
+        varchar Status
+    }
     OutboxMessage {
         uniqueidentifier Id PK
         int Attempts
@@ -336,7 +345,7 @@ erDiagram
     class Invite,Membership,MembershipStore,Role,RolePermission,Store,TenantSettings app
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
-    class OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops
+    class JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops
     class Plan,PlatformUser,PlatformUserPasskey,PlatformUserToken,Tenant,TenantHost,TenantPlacement platform
 ```
 

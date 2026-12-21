@@ -1,22 +1,29 @@
 using System.Diagnostics;
+using Demo.Data.JobRuns;
 using Demo.Data.Locking;
 using Demo.Jobs;
 using Demo.Platform.Audit;
+using Demo.Platform.Jobs;
 
 namespace Demo.Worker.Scheduling;
 
 /// <summary>
 /// Runs <typeparamref name="TJob"/> every interval, and first at start when the schedule says so, skipping a run while
-/// another holds the job's lock.
+/// another holds the job's lock. Each run is recorded, but a run goes ahead when its record can't be written.
 /// </summary>
 internal sealed partial class ScheduledJobService<TJob>(
     IServiceScopeFactory scopeFactory,
     IAppLock appLock,
+    IJobRunLog runs,
     TimeProvider timeProvider,
     JobSchedule schedule,
     ILogger<ScheduledJobService<TJob>> logger) : BackgroundService
     where TJob : class, IJob
 {
+    private const int EndAttempts = 3;
+
+    private static readonly TimeSpan _endRetryDelay = TimeSpan.FromSeconds(1);
+
     private static readonly string _jobName = typeof(TJob).Name;
 
     private PeriodicTimer? _timer;
@@ -58,10 +65,23 @@ internal sealed partial class ScheduledJobService<TJob>(
                 return;
             }
 
-            await using var scope = scopeFactory.CreateAsyncScope();
-            scope.ServiceProvider.GetRequiredService<AuditContextHolder>()
-                .Use(AuditContext.System($"job:{_jobName}", activity?.TraceId.ToString()));
-            await scope.ServiceProvider.GetRequiredService<TJob>().RunAsync(cancellationToken);
+            var run = await StartedAsync(cancellationToken);
+            try
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                scope.ServiceProvider.GetRequiredService<AuditContextHolder>()
+                    .Use(AuditContext.System($"job:{_jobName}", activity?.TraceId.ToString()));
+                await scope.ServiceProvider.GetRequiredService<TJob>().RunAsync(cancellationToken);
+            }
+            catch (Exception exception)
+            {
+                await (cancellationToken.IsCancellationRequested
+                    ? EndedAsync(run, JobRunStatus.Stopped)
+                    : EndedAsync(run, JobRunStatus.Failed, $"{exception.GetType().Name}: {exception.Message}"));
+                throw;
+            }
+
+            await EndedAsync(run, JobRunStatus.Succeeded);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -69,6 +89,49 @@ internal sealed partial class ScheduledJobService<TJob>(
             LogFailed(logger, exception, _jobName);
         }
     }
+
+    private async Task<Guid?> StartedAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await runs.StartAsync(_jobName, schedule.Interval, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            LogNotRecorded(logger, exception, _jobName);
+            return null;
+        }
+    }
+
+    private async Task EndedAsync(Guid? run, JobRunStatus status, string? error = null)
+    {
+        if (run is not { } id)
+        {
+            return;
+        }
+
+        // Tried again, since a run whose end is missing looks cut short.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await runs.EndAsync(id, status, error);
+                return;
+            }
+            catch (Exception) when (attempt < EndAttempts)
+            {
+                await Task.Delay(_endRetryDelay, timeProvider, CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                LogNotRecorded(logger, exception, _jobName);
+                return;
+            }
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A run of {Job} couldn't be recorded")]
+    private static partial void LogNotRecorded(ILogger logger, Exception exception, string job);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Skipped {Job}: another run holds its lock")]
     private static partial void LogSkipped(ILogger logger, string job);

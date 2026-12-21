@@ -728,6 +728,47 @@ namespace Demo.Data.Migrations
                     b.ToTable("UserSession", "ops");
                 });
 
+            modelBuilder.Entity("Demo.Platform.Jobs.JobRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("EndedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("IntervalSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Job")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("StartedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAtUtc")
+                        .HasDatabaseName("IX_JobRun_Problems")
+                        .HasFilter("[Status] IN ('Failed', 'Stopped')");
+
+                    b.HasIndex("Job", "StartedAtUtc");
+
+                    b.ToTable("JobRun", "ops");
+                });
+
             modelBuilder.Entity("Demo.Platform.Messaging.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")

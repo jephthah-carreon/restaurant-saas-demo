@@ -2839,6 +2839,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the platform is doing
+         * @description Each job's newest run and the recent ones that failed or were cut short, the outbox, email, migrations, rate limits and backups. Demo admins don't get error texts.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformHealthResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/auth/demo": {
         parameters: {
             query?: never;
@@ -3760,6 +3817,11 @@ export interface components {
             /** @description The same secret as an otpauth:// link, for a QR code. */
             authenticatorUri: string;
         };
+        /**
+         * @description Whether backups run.
+         * @enum {unknown}
+         */
+        BackupStatus: "notSetUp";
         /** @description A code from the authenticator app being set up. */
         ConfirmAuthenticatorRequest: {
             /** @description The 6-digit code the app shows now. */
@@ -3781,6 +3843,24 @@ export interface components {
             currency: string;
             /** @description An IANA time zone, such as `America/New_York`. */
             timeZone: string;
+        };
+        /** @description Email across tenants. */
+        EmailHealthResponse: {
+            /**
+             * Format: int32
+             * @description Emails waiting to be sent.
+             */
+            pending: number;
+            /**
+             * Format: int32
+             * @description Emails queued in the last 24 hours that were sent.
+             */
+            sent: number;
+            /**
+             * Format: int32
+             * @description Emails queued in the last 24 hours that were given up on.
+             */
+            failed: number;
         };
         /**
          * @description The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:
@@ -3858,6 +3938,32 @@ export interface components {
         InviteTokenRequest: {
             token: string;
         };
+        /** @description A job's newest run. */
+        JobResponse: {
+            /** @description The job's name. */
+            job: string;
+            /** @description How the run went, or that it is still running. */
+            status: components["schemas"]["JobRunStatus"];
+            /**
+             * Format: date-time
+             * @description When it started.
+             */
+            startedAt: unknown;
+            /**
+             * Format: date-time
+             * @description When it ended, if known.
+             */
+            endedAt: unknown;
+            /**
+             * Format: int32
+             * @description How often the job runs.
+             */
+            intervalSeconds: number;
+            /** @description Whether the next run should have started by now. */
+            late: boolean;
+        };
+        /** @enum {unknown} */
+        JobRunStatus: "running" | "succeeded" | "failed" | "stopped";
         JsonElement: unknown;
         /**
          * @description The tax market a tenant trades in.
@@ -3921,6 +4027,36 @@ export interface components {
             passkeys: components["schemas"]["PasskeyResponse"][];
             /** @description Whether this restaurant requires MFA for all staff. */
             requiredByTenant: boolean;
+        };
+        /** @description Database migrations. */
+        MigrationsHealthResponse: {
+            /**
+             * Format: int32
+             * @description How many are in.
+             */
+            applied: number;
+            /** @description The newest one that is in. */
+            latest: null | string;
+            /** @description Those this API version knows that aren't in. */
+            pending: string[];
+        };
+        /** @description The outbox. */
+        OutboxHealthResponse: {
+            /**
+             * Format: int32
+             * @description Messages not handled yet.
+             */
+            pending: number;
+            /**
+             * Format: int32
+             * @description The age of the oldest one; 0 when none wait.
+             */
+            lagSeconds: number;
+            /**
+             * Format: int32
+             * @description Messages given up on.
+             */
+            dead: number;
         };
         /** @description Who to invite as an Owner. */
         OwnerInviteRequest: {
@@ -3995,6 +4131,28 @@ export interface components {
              */
             maxDevices: number;
         };
+        /** @description How the platform is doing. */
+        PlatformHealthResponse: {
+            /**
+             * Format: date-time
+             * @description When these numbers were read.
+             */
+            checkedAt: unknown;
+            /** @description Each job's newest run, by name. */
+            jobs: components["schemas"]["JobResponse"][];
+            /** @description Runs of the last 7 days that failed or were cut short, newest first, at most 20. */
+            problemRuns: components["schemas"]["ProblemRunResponse"][];
+            /** @description Messages waiting to be handled. */
+            outbox: components["schemas"]["OutboxHealthResponse"];
+            /** @description Queued email, across tenants. */
+            email: components["schemas"]["EmailHealthResponse"];
+            /** @description Which database migrations are in. */
+            migrations: components["schemas"]["MigrationsHealthResponse"];
+            /** @description The limits and how often each refused a request. */
+            rateLimits: components["schemas"]["RateLimitsResponse"];
+            /** @description Whether backups run. */
+            backups: components["schemas"]["BackupStatus"];
+        };
         /** @description The signed-in platform session. */
         PlatformSessionResponse: {
             /** @description The account's email. */
@@ -4028,6 +4186,55 @@ export interface components {
             status?: null | number;
             detail?: null | string;
             instance?: null | string;
+        };
+        /** @description A run that failed or was cut short. */
+        ProblemRunResponse: {
+            /**
+             * Format: uuid
+             * @description The run.
+             */
+            id: string;
+            /** @description The job's name. */
+            job: string;
+            /** @description Failed, or stopped: the worker stopped first, or the end couldn't be recorded. */
+            status: components["schemas"]["JobRunStatus"];
+            /**
+             * Format: date-time
+             * @description When it started.
+             */
+            startedAt: unknown;
+            /** @description What went wrong; null for demo admins and stopped runs. */
+            error: null | string;
+        };
+        /** @description A limit on requests from one client address. */
+        RateLimitResponse: {
+            /** @description The limit's name. */
+            limit: string;
+            /**
+             * Format: int32
+             * @description Requests allowed each minute, if it has a limit per minute.
+             */
+            perMinute: null | number;
+            /**
+             * Format: int32
+             * @description Requests allowed each hour, if it has a limit per hour.
+             */
+            perHour: null | number;
+            /**
+             * Format: int64
+             * @description How many requests it refused.
+             */
+            rejected: number;
+        };
+        /** @description The rate limits. */
+        RateLimitsResponse: {
+            /**
+             * Format: date-time
+             * @description When this API instance started counting refused requests.
+             */
+            countedSince: unknown;
+            /** @description Each limit. */
+            limits: components["schemas"]["RateLimitResponse"][];
         };
         /** @description Recovery codes, shown only this once; each works once in place of a second factor. */
         RecoveryCodesResponse: {

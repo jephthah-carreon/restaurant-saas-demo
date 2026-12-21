@@ -3,6 +3,7 @@ using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Email;
 using Demo.Platform.Identity;
+using Demo.Platform.Jobs;
 using Demo.Platform.Messaging;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -54,6 +55,8 @@ public sealed class DemoDbContext(
     public DbSet<ProcessedWebhook> ProcessedWebhooks => Set<ProcessedWebhook>();
 
     public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
+
+    public DbSet<JobRun> JobRuns => Set<JobRun>();
 
     /// <summary>The scope's tenant, or <see langword="null"/> when none is set.</summary>
     internal Guid? ScopeTenantId => tenant.TenantId;
