@@ -1,3 +1,4 @@
+import { problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Field } from '@demo/ui/field';
@@ -8,7 +9,6 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from '../../shared/api';
-import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 import { platformSessionKey } from '../../shared/session';
 
 interface Secret {

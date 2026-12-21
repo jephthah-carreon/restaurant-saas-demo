@@ -1,4 +1,4 @@
-import { isProblem } from '@demo/api-client/problems';
+import { isProblem, problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
@@ -10,7 +10,6 @@ import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from '../../shared/api';
-import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 import { platformSessionQuery } from '../../shared/session';
 import { useStepUp } from '../../shared/step-up';
 import { userQuery, type UserAccount } from './users-query';

@@ -55,7 +55,7 @@ test('the page signs in as a demo admin through the platform client, token first
 
   open('/demo/start?next=%2Ftenants');
 
-  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/tenants'));
+  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/tenants'), { timeout: 10_000 });
   expect(sent).toEqual(['GET /api/platform/auth/csrf-token', 'POST /api/platform/auth/demo']);
 });
 

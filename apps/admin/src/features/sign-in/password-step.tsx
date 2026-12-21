@@ -1,3 +1,4 @@
+import { problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Field } from '@demo/ui/field';
@@ -5,7 +6,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from '../../shared/api';
-import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 
 const schema = z.object({
   email: z.string().trim().min(1, 'Enter your email address.'),

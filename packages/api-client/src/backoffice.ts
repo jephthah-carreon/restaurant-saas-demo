@@ -1,6 +1,6 @@
 import createClient, { type ClientOptions } from 'openapi-fetch';
 import { csrfFetch } from './csrf';
-import type { paths } from './generated/backoffice';
+import type { components, paths } from './generated/backoffice';
 
 export type BackofficePaths = paths;
 
@@ -12,3 +12,5 @@ export function createBackofficeClient(options: ClientOptions = {}) {
     fetch: csrfFetch(options.fetch),
   });
 }
+
+export type BackofficeSchemas = components['schemas'];

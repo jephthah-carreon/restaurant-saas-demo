@@ -1,10 +1,10 @@
 import { safeNextPath } from '@demo/api-client/demo';
+import { AuthPage } from '@demo/ui/auth-page';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { PasswordStep, type PasswordOutcome } from '../features/sign-in/password-step';
 import { SecondFactorStep } from '../features/sign-in/second-factor-step';
-import { AuthPage } from '../shared/auth-page';
 import { platformSessionKey, platformSessionQuery } from '../shared/session';
 
 interface SignInSearch {
