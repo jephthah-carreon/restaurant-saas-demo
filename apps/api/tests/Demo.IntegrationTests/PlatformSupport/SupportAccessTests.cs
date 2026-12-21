@@ -161,6 +161,37 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
         (await VerifyChainsAsync()).ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task A_change_through_an_endpoint_open_to_anyone_is_refused_too()
+    {
+        using var browser = await SupportBrowserAsync();
+
+        using var refused = await browser.PostAsJsonAsync("/api/auth/sign-in", new { email = "someone@example.test", password = "x" }, Token);
+
+        await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.Forbidden, ErrorCatalogue.SupportReadOnly.Code);
+        (await EntriesAsync(SupportVisits.WriteRefusedAction)).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task After_the_60_minutes_the_restaurants_own_staff_can_sign_in_in_the_same_browser()
+    {
+        var email = SignInRows.NewEmail("olive");
+        var userId = await SignInRows.AddAccountAsync(sql, email, _password);
+        await SignInRows.AddMemberAsync(sql, _tenant, userId);
+        using var browser = await SupportBrowserAsync();
+        for (var minutes = 0; minutes < 60; minutes += 10)
+        {
+            _time.Advance(TimeSpan.FromMinutes(10));
+            await browser.GetAsync(Me, Token);
+        }
+
+        (await browser.GetAsync(Me, Token)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        await SignInRows.SignedInAsync(browser, email, _password);
+        var me = await browser.GetFromJsonAsync<JsonElement>(Me, Token);
+
+        me.GetProperty("support").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
     [Theory]
     [InlineData("/api/auth/mfa/")]
     [InlineData("/api/auth/sessions/")]

@@ -59,6 +59,7 @@ internal static class AuthEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         endpoints.MapPost("/sign-out", SignOutAsync)
             .AllowAnonymousAccess()
+            .AllowSupportSession()
             .WithSummary("Sign out this browser");
         endpoints.MapGet("/csrf-token", IssueCsrfToken)
             .AllowAnonymousAccess()
@@ -224,6 +225,7 @@ internal static class AuthEndpoints
 
         await context.SignOutAsync(IdentityConstants.ApplicationScheme);
         await context.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+        await context.SignOutAsync(SupportAuthentication.Scheme);
         CsrfDefences.ClearToken(context);
         return TypedResults.NoContent();
     }
@@ -310,6 +312,8 @@ internal static class AuthEndpoints
         bool mfaSetupRequired = false,
         bool demo = false)
     {
+        // A support cookie left in this browser, even one past its end, would otherwise take precedence over the session.
+        await context.SignOutAsync(SupportAuthentication.Scheme);
         if (CurrentSession(context.User, signIn) is { } previous)
         {
             await sessions.RevokeAsync(previous.SessionId, previous.UserId, cancellationToken);

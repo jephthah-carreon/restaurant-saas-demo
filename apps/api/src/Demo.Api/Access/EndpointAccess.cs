@@ -122,6 +122,17 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
             return;
         }
 
+        var support = SupportAuthentication.Caller(context.User) is { } caller && endpoint.Metadata.GetMetadata<SupportSessionAllowed>() is null
+            ? caller
+            : null;
+        if (support is not null && !IsSafe(context.Request.Method))
+        {
+            visits.RecordWriteRefused(support.SessionId, context.Request.Method, (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? context.Request.Path);
+            await db.SaveChangesAsync(context.RequestAborted);
+            await AccessProblems.SupportReadOnly().ExecuteAsync(context);
+            return;
+        }
+
         if (context.User.Identity?.IsAuthenticated == true && declared.Any(access => access.Kind != EndpointAccessKind.Anonymous))
         {
             var member = tenant.TenantId is null ? null : await members.GetAsync(context.RequestAborted);
@@ -131,23 +142,11 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
             }
 
             var required = declared.Where(access => access.Kind == EndpointAccessKind.Permission).Select(access => access.Permission!);
-            if (SupportAuthentication.Caller(context.User) is { } support
-                && endpoint.Metadata.GetMetadata<SupportSessionAllowed>() is null)
+            if (support is not null && !required.Any())
             {
-                if (!IsSafe(context.Request.Method))
-                {
-                    visits.RecordWriteRefused(support.SessionId, context.Request.Method, (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? context.Request.Path);
-                    await db.SaveChangesAsync(context.RequestAborted);
-                    await AccessProblems.SupportReadOnly().ExecuteAsync(context);
-                    return;
-                }
-
-                if (!required.Any())
-                {
-                    await AccessProblems.PermissionDenied("A support session can't use this; it's for the restaurant's own staff.", permission: null)
-                        .ExecuteAsync(context);
-                    return;
-                }
+                await AccessProblems.PermissionDenied("A support session can't use this; it's for the restaurant's own staff.", permission: null)
+                    .ExecuteAsync(context);
+                return;
             }
 
             if (required.FirstOrDefault(permission => member?.Has(permission) != true) is { } missing)

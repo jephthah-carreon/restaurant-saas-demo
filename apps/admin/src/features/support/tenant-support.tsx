@@ -40,7 +40,12 @@ function SupportAccess({ tenant }: { tenant: Tenant }) {
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { reason: '' } });
   const mine = sessions.data?.find((open) => open.isYours);
 
+  const [blockedUrl, setBlockedUrl] = useState<string>();
+
   const openBackOffice = async (id: string) => {
+    // Opened in the click itself: a tab opened after the request may be blocked as a popup.
+    const tab = window.open('', '_blank');
+    setBlockedUrl(undefined);
     let url: string | undefined;
     const opened = await run(
       async () => {
@@ -51,12 +56,17 @@ function SupportAccess({ tenant }: { tenant: Tenant }) {
         return result;
       },
       {
-        done: `Opened the back office of ${tenant.name} in a new tab.`,
+        done: `Opening the back office of ${tenant.name}.`,
         fallback: "Couldn't open the back office. Try again.",
       },
     );
-    if (opened && url) {
-      window.open(url, '_blank', 'noopener');
+    if (!opened || !url) {
+      tab?.close();
+    } else if (tab) {
+      tab.opener = null;
+      tab.location.href = url;
+    } else {
+      setBlockedUrl(url);
     }
   };
 
@@ -107,6 +117,15 @@ function SupportAccess({ tenant }: { tenant: Tenant }) {
         >
           Open back office
         </Button>
+      ) : null}
+      {blockedUrl ? (
+        <p>
+          Your browser blocked the new tab.{' '}
+          <a href={blockedUrl} target="_blank" rel="noopener noreferrer" className="underline">
+            Open the back office
+          </a>{' '}
+          within a minute.
+        </p>
       ) : null}
       {mine && mine.tenantId !== tenant.id ? (
         <p>You have a session open in {mine.tenantName}. End it before you start one here.</p>

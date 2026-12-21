@@ -18,6 +18,7 @@ internal static class SupportSignInEndpoints
         auth.MapPost("/support", SignInAsync)
             .WithRateLimit(RateLimits.SignIn)
             .AllowAnonymousAccess()
+            .AllowSupportSession()
             .WithTags("Support")
             .WithSummary("Enter this restaurant's back office through a support session")
             .WithDescription("Exchanges the one-time code from the admin app's link for a support sign-in in this browser, until the "
@@ -38,7 +39,14 @@ internal static class SupportSignInEndpoints
         await context.SignInAsync(
             SupportAuthentication.Scheme,
             SupportAuthentication.Principal(visit.Id, visit.PlatformUserId, tenantId, visit.AdminName),
-            new AuthenticationProperties { ExpiresUtc = new DateTimeOffset(visit.ExpiresAtUtc, TimeSpan.Zero), AllowRefresh = false });
+            // Persistent, so the browser drops the cookie when the session reaches its limit: an expired ticket is never
+            // checked, and the cookie would otherwise keep choosing the support scheme over a staff session here.
+            new AuthenticationProperties
+            {
+                ExpiresUtc = new DateTimeOffset(visit.ExpiresAtUtc, TimeSpan.Zero),
+                IsPersistent = true,
+                AllowRefresh = false,
+            });
         CsrfDefences.ClearToken(context);
         return TypedResults.NoContent();
     }

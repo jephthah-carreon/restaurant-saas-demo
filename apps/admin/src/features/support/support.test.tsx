@@ -120,7 +120,8 @@ test('a refused start shows why and keeps the reason for the next try', async ()
 
 test('your open session here opens the back office in a new tab', async () => {
   const user = userEvent.setup();
-  const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+  const tab = { opener: window as Window | null, location: { href: '' }, close: vi.fn() };
+  const opened = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
   const url = 'https://olive.demo.localhost/manage/support#code=abc';
   const sent = serve({
     ...page,
@@ -131,19 +132,40 @@ test('your open session here opens the back office in a new tab', async () => {
 
   await user.click(await screen.findByRole('button', { name: 'Open back office' }, wait));
 
-  expect(
-    await screen.findByText('Opened the back office of Olive Kitchen in a new tab.'),
-  ).toBeVisible();
-  expect(opened).toHaveBeenCalledWith(url, '_blank', 'noopener');
+  expect(await screen.findByText('Opening the back office of Olive Kitchen.')).toBeVisible();
+  expect(opened).toHaveBeenCalledWith('', '_blank');
+  expect(tab.location.href).toBe(url);
+  expect(tab.opener).toBeNull();
   expect(
     sent.some(({ method, path }) => method === 'POST' && path === `${sessions}/x1/handoff`),
   ).toBe(true);
   opened.mockRestore();
 });
 
-test('a refused handoff opens nothing and says why', async () => {
+test('a blocked tab leaves a link to open instead', async () => {
   const user = userEvent.setup();
   const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+  const url = 'https://olive.demo.localhost/manage/support#code=abc';
+  serve({
+    ...page,
+    [`GET ${sessions}`]: open1(mine),
+    [`POST ${sessions}/x1/handoff`]: Response.json({ url }),
+  });
+  open('/tenants/t1');
+
+  await user.click(await screen.findByRole('button', { name: 'Open back office' }, wait));
+
+  expect(await screen.findByRole('link', { name: 'Open the back office' })).toHaveAttribute(
+    'href',
+    url,
+  );
+  opened.mockRestore();
+});
+
+test('a refused handoff closes the tab and says why', async () => {
+  const user = userEvent.setup();
+  const tab = { opener: null, location: { href: '' }, close: vi.fn() };
+  const opened = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
   serve({
     ...page,
     [`GET ${sessions}`]: open1(mine),
@@ -156,7 +178,8 @@ test('a refused handoff opens nothing and says why', async () => {
   await user.click(await screen.findByRole('button', { name: 'Open back office' }, wait));
 
   expect(await screen.findByText('You have no open support session with that id.')).toBeVisible();
-  expect(opened).not.toHaveBeenCalled();
+  expect(tab.close).toHaveBeenCalled();
+  expect(tab.location.href).toBe('');
   opened.mockRestore();
 });
 
