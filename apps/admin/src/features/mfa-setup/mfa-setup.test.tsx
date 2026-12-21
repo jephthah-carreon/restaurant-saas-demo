@@ -50,6 +50,31 @@ test('setup shows the key, refuses a wrong code, then shows the recovery codes o
   await waitFor(() => expect(router.state.location.pathname).toBe('/'), wait);
 });
 
+test.each(['start', 'confirm'])(
+  'a session ended before the %s step goes to sign-in',
+  async (step) => {
+    const user = userEvent.setup();
+    const ended = new Response(null, { status: 401 });
+    serve({
+      'GET /api/platform/auth/session': Response.json(setupSession),
+      'POST /api/platform/auth/mfa/authenticator/setup':
+        step === 'start'
+          ? ended
+          : Response.json({ sharedKey: 'abcd', authenticatorUri: 'otpauth://totp/Demo:staff' }),
+      'POST /api/platform/auth/mfa/authenticator/confirm': ended,
+    });
+    const { router } = open('/mfa-setup');
+
+    await user.click(await screen.findByRole('button', { name: 'Start setup' }, wait));
+    if (step === 'confirm') {
+      await user.type(await screen.findByLabelText('Code from the app'), '123456');
+      await user.click(screen.getByRole('button', { name: 'Turn on MFA' }));
+    }
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'), wait);
+  },
+);
+
 test('without a session the page sends you to sign in', async () => {
   serve({ 'GET /api/platform/auth/session': new Response(null, { status: 401 }) });
   const { router } = open('/mfa-setup');

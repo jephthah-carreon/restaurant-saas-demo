@@ -28,6 +28,11 @@ export function MfaSetup() {
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { code: '' } });
   const { errors, isSubmitting } = form.formState;
 
+  async function signInAgain() {
+    queryClient.setQueryData(platformSessionKey, null);
+    await navigate({ to: '/sign-in' });
+  }
+
   async function start() {
     setStarting(true);
     setStartError(undefined);
@@ -37,6 +42,8 @@ export function MfaSetup() {
       );
       if (data) {
         setSecret(data);
+      } else if (response.status === 401) {
+        await signInAgain();
       } else {
         setStartError(problemMessage(response, error, "Couldn't start the setup. Try again."));
       }
@@ -56,6 +63,8 @@ export function MfaSetup() {
     );
     if (data) {
       setRecoveryCodes(data.recoveryCodes);
+    } else if (response.status === 401) {
+      await signInAgain();
     } else {
       form.setError('root', {
         message: problemMessage(response, error, "That code wasn't accepted."),
