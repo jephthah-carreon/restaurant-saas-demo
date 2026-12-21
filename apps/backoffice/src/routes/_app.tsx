@@ -1,6 +1,13 @@
 import { Button } from '@demo/ui/button';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, Outlet, useNavigate, useRouter } from '@tanstack/react-router';
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  useNavigate,
+  useRouter,
+  type LinkProps,
+} from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { Breadcrumbs } from '../features/shell/breadcrumbs';
 import { PersonaBanner } from '../features/shell/persona-banner';
@@ -57,14 +64,9 @@ function Shell({ me }: { me: Me }) {
           <p className="px-2 text-lg font-semibold">{me.restaurant}</p>
           <StoreSwitcher />
           <ul className="flex flex-col gap-1">
-            <li>
-              <Link
-                to="/"
-                className="block rounded-md px-3 py-2 hover:bg-zinc-800 aria-[current=page]:bg-zinc-800 aria-[current=page]:font-medium"
-              >
-                Home
-              </Link>
-            </li>
+            <NavItem to="/">Home</NavItem>
+            <NavItem to="/account">Your account</NavItem>
+            <NavItem to="/settings/security">Security</NavItem>
           </ul>
           <div className="mt-auto flex flex-col gap-2 border-t border-zinc-700 px-2 pt-4 text-sm">
             <p className="font-medium">{me.displayName}</p>
@@ -79,6 +81,20 @@ function Shell({ me }: { me: Me }) {
         </main>
       </div>
     </SessionProvider>
+  );
+}
+
+function NavItem({ to, children }: { to: LinkProps['to']; children: string }) {
+  return (
+    <li>
+      <Link
+        to={to}
+        activeOptions={{ exact: to === '/' }}
+        className="block rounded-md px-3 py-2 hover:bg-zinc-800 aria-[current=page]:bg-zinc-800 aria-[current=page]:font-medium"
+      >
+        {children}
+      </Link>
+    </li>
   );
 }
 

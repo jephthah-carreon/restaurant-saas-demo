@@ -149,7 +149,11 @@ test('whoever signs in next sees nothing the last person had loaded', async () =
   queryClient.setQueryData(['orders'], 'the orders Olive saw');
   await act(() =>
     queryClient
-      .fetchQuery({ queryKey: ['orders'], queryFn: () => Promise.reject(new SessionEndedError()) })
+      .fetchQuery({
+        queryKey: ['orders'],
+        staleTime: 0,
+        queryFn: () => Promise.reject(new SessionEndedError()),
+      })
       .catch(() => undefined),
   );
 

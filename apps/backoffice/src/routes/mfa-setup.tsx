@@ -1,10 +1,13 @@
 import { AuthPage } from '@demo/ui/auth-page';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
-import { sessionQuery } from '../shared/session';
+import { useEffect, useState } from 'react';
+import { AuthenticatorSetup } from '../features/mfa/authenticator-setup';
+import { PasskeySetup } from '../features/mfa/passkey-setup';
+import { RecoveryCodes } from '../features/mfa/recovery-codes';
+import { sessionKey, sessionQuery } from '../shared/session';
 import { signOut } from '../shared/sign-out';
 
 export const Route = createFileRoute('/mfa-setup')({
@@ -20,24 +23,52 @@ export const Route = createFileRoute('/mfa-setup')({
 function MfaSetupPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>();
   const [failed, setFailed] = useState(false);
+  // Not refetched: the session is a full one while the recovery codes are still on screen.
+  const { data: session } = useQuery({ ...sessionQuery(), enabled: false });
+  const ended = session?.state === 'signed-out';
 
-  async function leave() {
-    if (await signOut(queryClient)) {
-      await navigate({ to: '/sign-in' });
-    } else {
-      setFailed(true);
+  useEffect(() => {
+    if (ended) {
+      void navigate({ to: '/sign-in' });
     }
+  }, [ended, navigate]);
+
+  async function finish() {
+    queryClient.removeQueries({ queryKey: sessionKey });
+    await navigate({ to: '/' });
+  }
+
+  function added(codes: string[]) {
+    if (codes.length > 0) {
+      setRecoveryCodes(codes);
+    } else {
+      void finish();
+    }
+  }
+
+  if (recoveryCodes) {
+    return (
+      <AuthPage title="Save your recovery codes">
+        <RecoveryCodes codes={recoveryCodes} onSaved={() => void finish()} />
+      </AuthPage>
+    );
   }
 
   return (
     <AuthPage title="Set up a second step">
       {failed ? <Banner.Danger>Couldn't sign out. Try again.</Banner.Danger> : null}
       <p>
-        This restaurant asks everyone for a second step when they sign in, and your account has none
-        yet.
+        This restaurant asks everyone for a second step when they sign in. Add one of these to carry
+        on.
       </p>
-      <Button variant="secondary" onClick={() => void leave()}>
+      <AuthenticatorSetup onAdded={added} />
+      <PasskeySetup onAdded={added} />
+      <Button
+        variant="ghost"
+        onClick={() => void signOut(queryClient).then((ok) => setFailed(!ok))}
+      >
         Sign out
       </Button>
     </AuthPage>

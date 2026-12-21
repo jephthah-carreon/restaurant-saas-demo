@@ -1,4 +1,4 @@
-import { createMemoryHistory } from '@tanstack/react-router';
+import { createMemoryHistory, type RouterHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import { vi } from 'vitest';
 import { App } from '../App';
@@ -71,9 +71,11 @@ export function problem(status: number, code: string, extra: Record<string, unkn
 }
 
 /** Renders the app at `path` as the browser shows it, `/manage/` included. */
-export function open(path: string) {
+export function open(
+  path: string,
+  history: RouterHistory = createMemoryHistory({ initialEntries: [path] }),
+) {
   const queryClient = createQueryClient();
-  const history = createMemoryHistory({ initialEntries: [path] });
   const router = createAppRouter(queryClient, history);
   render(<App queryClient={queryClient} router={router} />);
   return { queryClient, history };
