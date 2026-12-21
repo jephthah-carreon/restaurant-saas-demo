@@ -58,7 +58,7 @@ export function MfaSetup() {
     const { data, error, response } = await platform.POST(
       '/api/platform/auth/mfa/authenticator/confirm',
       {
-        body: { code },
+        body: { code: code.replace(/\s/g, '') },
       },
     );
     if (data) {

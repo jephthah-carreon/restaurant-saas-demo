@@ -78,7 +78,7 @@ internal static class MeEndpoints
 /// <param name="Stores">The stores you work in.</param>
 /// <param name="Features">The features this restaurant has, such as <c>devices</c>.</param>
 /// <param name="Version">Changes whenever your role, permissions or stores change.</param>
-/// <param name="Demo">The demo persona you are signed in as; absent in a real session.</param>
+/// <param name="Demo">The demo persona you are signed in as; null in a real session.</param>
 public sealed record MeResponse(
     Guid MembershipId,
     string DisplayName,

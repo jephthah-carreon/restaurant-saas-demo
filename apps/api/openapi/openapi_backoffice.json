@@ -1676,7 +1676,7 @@
                 "type": "null"
               },
               {
-                "description": "The demo persona you are signed in as; absent in a real session.",
+                "description": "The demo persona you are signed in as; null in a real session.",
                 "$ref": "#/components/schemas/MeDemo"
               }
             ]

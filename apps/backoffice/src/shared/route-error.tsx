@@ -1,0 +1,56 @@
+import { Button } from '@demo/ui/button';
+import { Link, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { ProblemError } from './api';
+
+/** What a page shows when its guard or its data was refused. */
+export function RouteError({ error }: ErrorComponentProps) {
+  const router = useRouter();
+  if (error instanceof ProblemError && error.status === 403) {
+    return (
+      <Message title="You don't have access to this page">
+        {error.permission ? (
+          <p>
+            Your role doesn't include the <code>{error.permission}</code> permission. Ask an Owner
+            if you need it.
+          </p>
+        ) : (
+          <p>Your account can't see this page. Ask an Owner if you need it.</p>
+        )}
+      </Message>
+    );
+  }
+
+  if (error instanceof ProblemError && error.status === 404) {
+    return <NotFoundPage />;
+  }
+
+  return (
+    <Message title="This page didn't load">
+      <p>Check your connection and try again.</p>
+      <Button onClick={() => void router.invalidate()} className="self-start">
+        Try again
+      </Button>
+    </Message>
+  );
+}
+
+export function NotFoundPage() {
+  return (
+    <Message title="Page not found">
+      <p>There's nothing at this address, or it belongs to a store you don't work in.</p>
+      <Link to="/" className="self-start underline">
+        Go to the home page
+      </Link>
+    </Message>
+  );
+}
+
+function Message({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-2xl font-semibold">{title}</h1>
+      {children}
+    </div>
+  );
+}

@@ -136,7 +136,7 @@ public sealed class MeTests(SqlServerFixture sql) : IAsyncLifetime
         persona.GetProperty("personas").EnumerateArray()
             .Select(row => (row.GetProperty("key").GetString(), row.GetProperty("role").GetString()))
             .ShouldBe([("manager", SystemRoleKeys.Manager), ("owner", SystemRoleKeys.Owner)]);
-        (member.TryGetProperty("demo", out var none) && none.ValueKind != JsonValueKind.Null).ShouldBeFalse();
+        member.GetProperty("demo").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     [Fact]

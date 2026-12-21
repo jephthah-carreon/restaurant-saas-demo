@@ -3,7 +3,7 @@ import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Field } from '@demo/ui/field';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from '../../shared/api';
@@ -16,11 +16,13 @@ export function SecondFactorStep({ onDone }: { onDone: () => void }) {
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { value: '' } });
   const { errors, isSubmitting } = form.formState;
 
+  useEffect(() => form.setFocus('value'), [form]);
+
   const submit = form.handleSubmit(async ({ value }) => {
     const { data, error, response } = await platform.POST(
       '/api/platform/auth/sign-in/second-factor',
       {
-        body: recovery ? { recoveryCode: value } : { code: value },
+        body: recovery ? { recoveryCode: value } : { code: value.replace(/\s/g, '') },
       },
     );
     if (data) {

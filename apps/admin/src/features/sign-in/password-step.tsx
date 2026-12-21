@@ -3,6 +3,7 @@ import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Field } from '@demo/ui/field';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from '../../shared/api';
@@ -20,6 +21,8 @@ export function PasswordStep({ onDone }: { onDone: (outcome: PasswordOutcome) =>
     defaultValues: { email: '', password: '' },
   });
   const { errors, isSubmitting } = form.formState;
+
+  useEffect(() => form.setFocus('email'), [form]);
 
   const submit = form.handleSubmit(async (values) => {
     const { data, error, response } = await platform.POST('/api/platform/auth/sign-in', {

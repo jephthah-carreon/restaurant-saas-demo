@@ -80,7 +80,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
 
   const submit = form.handleSubmit(async ({ code }) => {
     const { error, response } = await platform.POST('/api/platform/auth/step-up', {
-      body: { code },
+      body: { code: code.replace(/\s/g, '') },
     });
     if (response.ok) {
       close(true);

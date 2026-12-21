@@ -1,0 +1,105 @@
+import { Button } from '@demo/ui/button';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { createFileRoute, Link, Outlet, useNavigate, useRouter } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
+import { Breadcrumbs } from '../features/shell/breadcrumbs';
+import { PersonaBanner } from '../features/shell/persona-banner';
+import { StoreSwitcher } from '../features/shell/store-switcher';
+import { SessionEndedError } from '../shared/api';
+import { requireSession, sessionKey, sessionQuery, signedOut, type Me } from '../shared/session';
+import { SessionProvider } from '../shared/session-provider';
+import { signOut } from '../shared/sign-out';
+
+export const Route = createFileRoute('/_app')({
+  beforeLoad: requireSession,
+  component: AppLayout,
+});
+
+function AppLayout() {
+  const { data: session } = useSuspenseQuery(sessionQuery());
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (session.state === 'signed-out') {
+      void navigate({ to: '/sign-in', search: { next: router.state.location.href } });
+    } else if (session.state === 'mfa-setup') {
+      void navigate({ to: '/mfa-setup' });
+    }
+  }, [session, navigate, router]);
+
+  useEffect(
+    () =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (
+          event.type === 'updated' &&
+          event.action.type === 'error' &&
+          event.action.error instanceof SessionEndedError
+        ) {
+          queryClient.setQueryData(sessionKey, signedOut);
+        }
+      }),
+    [queryClient],
+  );
+
+  return session.state === 'signed-in' ? <Shell me={session.me} /> : null;
+}
+
+function Shell({ me }: { me: Me }) {
+  return (
+    <SessionProvider me={me}>
+      <div className="flex min-h-dvh flex-wrap font-sans">
+        <nav
+          aria-label="Back office"
+          className="flex w-full flex-col gap-6 bg-zinc-900 p-4 text-zinc-100 md:min-h-dvh md:w-60"
+        >
+          <p className="px-2 text-lg font-semibold">{me.restaurant}</p>
+          <StoreSwitcher />
+          <ul className="flex flex-col gap-1">
+            <li>
+              <Link
+                to="/"
+                className="block rounded-md px-3 py-2 hover:bg-zinc-800 aria-[current=page]:bg-zinc-800 aria-[current=page]:font-medium"
+              >
+                Home
+              </Link>
+            </li>
+          </ul>
+          <div className="mt-auto flex flex-col gap-2 border-t border-zinc-700 px-2 pt-4 text-sm">
+            <p className="font-medium">{me.displayName}</p>
+            <p className="text-zinc-300">{me.role.name}</p>
+            <SignOutButton />
+          </div>
+        </nav>
+        <main className="flex min-w-0 flex-[999_1_560px] flex-col gap-6 p-6 md:p-10">
+          <PersonaBanner />
+          <Breadcrumbs />
+          <Outlet />
+        </main>
+      </div>
+    </SessionProvider>
+  );
+}
+
+function SignOutButton() {
+  const queryClient = useQueryClient();
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <>
+      <Button
+        variant="secondary"
+        onClick={() => void signOut(queryClient).then((done) => setFailed(!done))}
+        className="self-start"
+      >
+        Sign out
+      </Button>
+      {failed ? (
+        <p role="alert" className="text-red-300">
+          Couldn't sign out. Try again.
+        </p>
+      ) : null}
+    </>
+  );
+}
