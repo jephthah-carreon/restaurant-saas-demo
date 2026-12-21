@@ -6,9 +6,9 @@ import { tenantUrl } from '../../support/hosts';
 test('/manage on a tenant host asks a signed-out visitor to sign in', async ({ page }) => {
   const errors = trackConsoleErrors(page);
 
-  await page.goto(`${tenantUrl('acme')}/manage`);
+  await page.goto(`${tenantUrl('harbor-grill')}/manage`);
 
-  await page.waitForURL(`${tenantUrl('acme')}/manage/sign-in?next=%2F`);
+  await page.waitForURL(`${tenantUrl('harbor-grill')}/manage/sign-in?next=%2F`);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Sign in to the back office' }),
   ).toBeVisible();
