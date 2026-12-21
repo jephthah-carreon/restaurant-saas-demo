@@ -41,14 +41,17 @@ export const standardPlan = {
   etag: '"AAAAAAAAB9E="',
 };
 
-/** Answers the app's API calls from `routes` ("METHOD /path" → reply); the token endpoint always answers 204. */
+/**
+ * Answers the app's API calls from `routes` ("METHOD /path" → reply); the token endpoint always answers 204, and there
+ * are no open support sessions unless a test sets some.
+ */
 export function serve(routes: Record<string, Reply | Reply[]>) {
   const sent: Sent[] = [];
   const queues = new Map(
-    Object.entries(routes).map(([key, reply]) => [
-      key,
-      Array.isArray(reply) ? [...reply] : [reply],
-    ]),
+    Object.entries<Reply | Reply[]>({
+      'GET /api/platform/support-sessions': Response.json({ sessions: [] }),
+      ...routes,
+    }).map(([key, reply]) => [key, Array.isArray(reply) ? [...reply] : [reply]]),
   );
   vi.stubGlobal('fetch', async (request: Request) => {
     const path = new URL(request.url).pathname;

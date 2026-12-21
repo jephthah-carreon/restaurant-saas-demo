@@ -15,6 +15,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as StaffIndexRouteImport } from './routes/_staff/index'
 import { Route as StaffHealthRouteImport } from './routes/_staff/health'
 import { Route as StaffStaffRouteImport } from './routes/_staff/staff'
+import { Route as StaffSupportRouteImport } from './routes/_staff/support'
 import { Route as StaffUsersRouteImport } from './routes/_staff/users'
 import { Route as DemoStartRouteImport } from './routes/demo/start'
 import { Route as StaffTenantsTenantIdRouteImport } from './routes/_staff/tenants/$tenantId'
@@ -49,6 +50,11 @@ const StaffStaffRoute = StaffStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffSupportRoute = StaffSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffUsersRoute = StaffUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -76,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/health': typeof StaffHealthRoute
   '/staff': typeof StaffStaffRoute
+  '/support': typeof StaffSupportRoute
   '/users': typeof StaffUsersRoute
   '/demo/start': typeof DemoStartRoute
   '/tenants/$tenantId': typeof StaffTenantsTenantIdRoute
@@ -86,6 +93,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/health': typeof StaffHealthRoute
   '/staff': typeof StaffStaffRoute
+  '/support': typeof StaffSupportRoute
   '/users': typeof StaffUsersRoute
   '/demo/start': typeof DemoStartRoute
   '/': typeof StaffIndexRoute
@@ -99,6 +107,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/_staff/health': typeof StaffHealthRoute
   '/_staff/staff': typeof StaffStaffRoute
+  '/_staff/support': typeof StaffSupportRoute
   '/_staff/users': typeof StaffUsersRoute
   '/demo/start': typeof DemoStartRoute
   '/_staff/': typeof StaffIndexRoute
@@ -113,6 +122,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/health'
     | '/staff'
+    | '/support'
     | '/users'
     | '/demo/start'
     | '/tenants/$tenantId'
@@ -123,6 +133,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/health'
     | '/staff'
+    | '/support'
     | '/users'
     | '/demo/start'
     | '/'
@@ -135,6 +146,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/_staff/health'
     | '/_staff/staff'
+    | '/_staff/support'
     | '/_staff/users'
     | '/demo/start'
     | '/_staff/'
@@ -193,6 +205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffStaffRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/_staff/support': {
+      id: '/_staff/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof StaffSupportRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/_staff/users': {
       id: '/_staff/users'
       path: '/users'
@@ -227,6 +246,7 @@ declare module '@tanstack/react-router' {
 interface StaffRouteChildren {
   StaffHealthRoute: typeof StaffHealthRoute
   StaffStaffRoute: typeof StaffStaffRoute
+  StaffSupportRoute: typeof StaffSupportRoute
   StaffUsersRoute: typeof StaffUsersRoute
   StaffIndexRoute: typeof StaffIndexRoute
   StaffTenantsTenantIdRoute: typeof StaffTenantsTenantIdRoute
@@ -236,6 +256,7 @@ interface StaffRouteChildren {
 const StaffRouteChildren: StaffRouteChildren = {
   StaffHealthRoute: StaffHealthRoute,
   StaffStaffRoute: StaffStaffRoute,
+  StaffSupportRoute: StaffSupportRoute,
   StaffUsersRoute: StaffUsersRoute,
   StaffIndexRoute: StaffIndexRoute,
   StaffTenantsTenantIdRoute: StaffTenantsTenantIdRoute,

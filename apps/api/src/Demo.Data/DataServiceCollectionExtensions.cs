@@ -3,6 +3,7 @@ using Demo.Data.Connections;
 using Demo.Data.Email;
 using Demo.Data.Interceptors;
 using Demo.Data.Messaging;
+using Demo.Data.Support;
 using Demo.Data.Tenancy;
 using Demo.Platform.Access;
 using Demo.Platform.Actors;
@@ -41,6 +42,7 @@ public static class DataServiceCollectionExtensions
         services.TryAddScoped<AuditInterceptor>();
         services.TryAddScoped<IAuditWriter, AuditWriter>();
         services.TryAddScoped<BulkAudit>();
+        services.TryAddScoped<SupportSessions>();
         services.TryAddSingleton<ISigningKeyProvider, ConfiguredSigningKeys>();
         services.TryAddScoped<AuditChainInterceptor>();
         services.TryAddScoped<AuditChainVerifier>();

@@ -1,0 +1,20 @@
+# Support sessions in the admin app. Sign in first with platform-auth.http (same private environment file), then set tenantId
+# from platform-tenants.http and supportSessionId from the list. Every write needs Origin and X-XSRF-TOKEN; starting also
+# needs MFA in the last 5 minutes (403 auth.step_up_required).
+@baseUrl = https://admin.demo.localhost
+
+### Open sessions: 200 { sessions[] }
+GET {{baseUrl}}/api/platform/support-sessions
+
+### Start: 201; 400 without a reason; 409 support.session_active with one already open
+POST {{baseUrl}}/api/platform/support-sessions
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{ "tenantId": "{{tenantId}}", "reason": "Ticket 1042: the menu page is empty" }
+
+### End your own or a colleague's: 204; 404 unknown
+POST {{baseUrl}}/api/platform/support-sessions/{{supportSessionId}}/end
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}

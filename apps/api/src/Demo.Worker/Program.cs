@@ -16,6 +16,7 @@ builder.Services.AddScheduledJob<HeartbeatJob>(builder.Configuration, TimeSpan.F
 builder.Services.AddScheduledJob<ExpiredSessionsJob>(builder.Configuration, TimeSpan.FromHours(1));
 builder.Services.AddScheduledJob<MessagingRetentionJob>(builder.Configuration, TimeSpan.FromHours(1));
 builder.Services.AddScheduledJob<JobRunRetentionJob>(builder.Configuration, TimeSpan.FromHours(1));
+builder.Services.AddScheduledJob<SupportSessionLimitsJob>(builder.Configuration, TimeSpan.FromMinutes(1));
 builder.Services.AddEmailSenders(builder.Configuration);
 builder.Services.AddScheduledJob<EmailDeliveryJob>(builder.Configuration, TimeSpan.FromSeconds(15));
 builder.Services.AddScheduledJob<AuditChainVerificationJob>(builder.Configuration, TimeSpan.FromDays(1), runAtStart: true);

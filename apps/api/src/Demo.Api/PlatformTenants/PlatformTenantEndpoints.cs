@@ -9,9 +9,11 @@ using Demo.Data;
 using Demo.Data.Access;
 using Demo.Data.Audit;
 using Demo.Data.Connections;
+using Demo.Data.Support;
 using Demo.Data.Tenancy;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
+using Demo.Platform.Support;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Data.SqlClient;
@@ -240,6 +242,7 @@ internal static class PlatformTenantEndpoints
         DemoDbContext db,
         IAuditWriter audit,
         BulkAudit bulk,
+        SupportSessions support,
         ITenantHostLookup hosts,
         TimeProvider time,
         HttpContext context,
@@ -259,7 +262,7 @@ internal static class PlatformTenantEndpoints
         {
             tenant.Status = TenantStatus.Suspended;
             audit.Record(Entry("tenant.suspended", tenant.Id));
-            if (await EndAsync(db, bulk, hosts, tenant, time, cancellationToken) is { } conflict)
+            if (await EndAsync(db, bulk, support, hosts, tenant, time, cancellationToken) is { } conflict)
             {
                 return conflict;
             }
@@ -308,6 +311,7 @@ internal static class PlatformTenantEndpoints
         DemoDbContext db,
         IAuditWriter audit,
         BulkAudit bulk,
+        SupportSessions support,
         ITenantHostLookup hosts,
         TimeProvider time,
         HttpContext context,
@@ -338,19 +342,29 @@ internal static class PlatformTenantEndpoints
         tenant.Status = TenantStatus.Deleted;
         tenant.DeletedAtUtc = time.GetUtcNow().UtcDateTime;
         audit.Record(Entry("tenant.deleted", tenant.Id));
-        return await EndAsync(db, bulk, hosts, tenant, time, cancellationToken) is { } conflict
+        return await EndAsync(db, bulk, support, hosts, tenant, time, cancellationToken) is { } conflict
             ? conflict
             : TypedResults.NoContent();
     }
 
     /// <summary>
-    /// Saves a suspend or delete together with the end of the tenant's open sessions, in one transaction, then stops
+    /// Saves a suspend or delete together with the end of the tenant's open sessions, support sessions included, in one transaction, then stops
     /// serving its hosts. The platform login changes the sessions only through the named procedure (D6.5 (3)).
     /// </summary>
     private static async Task<ProblemHttpResult?> EndAsync(
-        DemoDbContext db, BulkAudit bulk, ITenantHostLookup hosts, Tenant tenant, TimeProvider time, CancellationToken cancellationToken)
+        DemoDbContext db,
+        BulkAudit bulk,
+        SupportSessions support,
+        ITenantHostLookup hosts,
+        Tenant tenant,
+        TimeProvider time,
+        CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await support.LockTenantAsync(tenant.Id, cancellationToken);
+        await support.EndAllAsync(
+            support.NotEnded.Where(session => session.TenantId == tenant.Id), SupportSessionEnd.Revoked, cancellationToken);
         try
         {
             await bulk.ExecuteSqlAsync(
@@ -362,6 +376,8 @@ internal static class PlatformTenantEndpoints
         {
             return tenant.Status == TenantStatus.Deleted ? PreconditionFailed() : ChangedWhileSaving();
         }
+
+        await transaction.CommitAsync(cancellationToken);
 
         await hosts.ForgetTenantAsync(tenant.Id, cancellationToken);
         return null;

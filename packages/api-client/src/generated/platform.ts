@@ -1571,7 +1571,7 @@ export interface paths {
         put?: never;
         /**
          * Sign out
-         * @description Ends this session at once and the account's other platform sessions within 5 minutes.
+         * @description Ends this session and any support session at once, and the account's other platform sessions within 5 minutes.
          */
         post: {
             parameters: {
@@ -3852,7 +3852,7 @@ export interface paths {
         put?: never;
         /**
          * End a staff member's sessions
-         * @description Every admin session they have ends within 5 minutes. They can sign in again. Needs MFA in the last 5 minutes.
+         * @description Every admin session they have ends within 5 minutes, and any support session at once. They can sign in again. Needs MFA in the last 5 minutes.
          */
         post: {
             parameters: {
@@ -3929,7 +3929,7 @@ export interface paths {
         put?: never;
         /**
          * Suspend a staff member
-         * @description They can't sign in until unsuspended, and their admin sessions end within 5 minutes. Needs MFA in the last 5 minutes. Nobody can suspend themselves. Suspending a suspended account changes nothing.
+         * @description They can't sign in until unsuspended, their admin sessions end within 5 minutes and any support session ends at once. Needs MFA in the last 5 minutes. Nobody can suspend themselves. Suspending a suspended account changes nothing.
          */
         post: {
             parameters: {
@@ -4072,6 +4072,201 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/support-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open support sessions
+         * @description Every admin's open sessions, oldest first. A demo admin gets only their own.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportSessionListResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Start a support session in a tenant
+         * @description Needs a reason, which the tenant sees in its audit log, and MFA in the last 5 minutes. It lasts at most 60 minutes, or 15 without use, and an admin has one at a time. Demo admins can start one only in the demo's shared restaurants.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartSupportSessionRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportSessionResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/support-sessions/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a support session
+         * @description Your own or a colleague's; it stops working at once. Ending a session that has ended changes nothing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4193,12 +4388,13 @@ export interface components {
          *     - `tenant.slug_taken` (409): Slug taken
          *     - `store.slug_taken` (409): Slug taken
          *     - `staff.own_account` (409): Not on your own account
+         *     - `support.session_active` (409): Support session already open
          *     - `plan.limit_reached` (409): Plan limit reached
          *     - `member.last_owner` (409): Last Owner
          *     - `member.ownership_refused` (409): Can't change ownership
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "plan.limit_reached" | "member.last_owner" | "member.ownership_refused";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "plan.limit_reached" | "member.last_owner" | "member.ownership_refused";
         /** @description A feature and whether the tenant has it. */
         FeatureResponse: {
             /** @description The feature's key, such as `devices`. */
@@ -4617,6 +4813,16 @@ export interface components {
             /** @description Whether this is the signed-in person. */
             isYou: boolean;
         };
+        /** @description A support session to start. */
+        StartSupportSessionRequest: {
+            /**
+             * Format: uuid
+             * @description The tenant to help.
+             */
+            tenantId: string;
+            /** @description Why, such as a ticket number: up to 500 characters. The tenant sees it. */
+            reason: string;
+        };
         /** @description A tenant's stores, by name. */
         StoreListResponse: {
             stores: components["schemas"]["StoreResponse"][];
@@ -4646,6 +4852,42 @@ export interface components {
          * @enum {unknown}
          */
         StoreStatus: "active" | "inactive";
+        /** @description Open support sessions. */
+        SupportSessionListResponse: {
+            /** @description Each session, oldest first. */
+            sessions: components["schemas"]["SupportSessionResponse"][];
+        };
+        /** @description An open support session. */
+        SupportSessionResponse: {
+            /**
+             * Format: uuid
+             * @description The session.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The tenant it is in.
+             */
+            tenantId: string;
+            /** @description The tenant's name. */
+            tenantName: string;
+            /** @description Who started it. */
+            adminName: string;
+            /** @description Whether the signed-in person started it. */
+            isYours: boolean;
+            /** @description Why, in their words. */
+            reason: string;
+            /**
+             * Format: date-time
+             * @description When it started.
+             */
+            startedAt: unknown;
+            /**
+             * Format: date-time
+             * @description When it ends however active it stays; it also ends after 15 minutes without use.
+             */
+            expiresAt: unknown;
+        };
         /** @description A host name a tenant is served at. */
         TenantHostResponse: {
             /** @description The host name. */

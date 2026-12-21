@@ -1,0 +1,124 @@
+import { Banner } from '@demo/ui/banner';
+import { Button } from '@demo/ui/button';
+import { Dialog } from '@demo/ui/dialog';
+import { Field } from '@demo/ui/field';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { platform } from '../../shared/api';
+import { platformSessionQuery } from '../../shared/session';
+import type { Tenant } from '../tenants/tenants-query';
+import { endSession } from './end-session';
+import { supportSessionsQuery } from './support-query';
+import { SupportSessionList } from './support-session-list';
+import { useSupportWrite } from './use-support-write';
+
+const schema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, 'Enter a reason.')
+    .max(500, 'Keep the reason to 500 characters.'),
+});
+
+/** The tenant's open support sessions, and starting one. Shown while its back office runs. */
+export function TenantSupport({ tenant }: { tenant: Tenant }) {
+  const session = useQuery(platformSessionQuery());
+  if (tenant.status !== 'active' || !session.data || (session.data.isDemo && !tenant.isSeeded)) {
+    return null;
+  }
+
+  return <SupportAccess tenant={tenant} />;
+}
+
+function SupportAccess({ tenant }: { tenant: Tenant }) {
+  const sessions = useQuery(supportSessionsQuery());
+  const { run, busy, message, announcement, status } = useSupportWrite();
+  const [asking, setAsking] = useState(false);
+  const form = useForm({ resolver: zodResolver(schema), defaultValues: { reason: '' } });
+  const mine = sessions.data?.find((open) => open.isYours);
+
+  const start = form.handleSubmit(async ({ reason }) => {
+    setAsking(false);
+    const started = await run(
+      () =>
+        platform.POST('/api/platform/support-sessions', { body: { tenantId: tenant.id, reason } }),
+      {
+        done: `Support session started in ${tenant.name}.`,
+        fallback: "Couldn't start the session. Try again.",
+      },
+    );
+    if (started) {
+      form.reset();
+    }
+  });
+
+  return (
+    <section aria-labelledby="tenant-support" className="flex flex-col gap-4">
+      <h2 id="tenant-support" className="text-xl font-semibold">
+        Support access
+      </h2>
+      <p ref={status} tabIndex={-1} role="status" className="outline-none">
+        {announcement}
+      </p>
+      {message ? <Banner.Danger>{message}</Banner.Danger> : null}
+      {sessions.isPending ? (
+        <p>Loading support sessions…</p>
+      ) : sessions.data ? (
+        <SupportSessionList
+          sessions={sessions.data.filter((open) => open.tenantId === tenant.id)}
+          busy={busy}
+          onEnd={(open) => void endSession(run, open)}
+        />
+      ) : (
+        <Banner.Danger>
+          The support sessions didn&rsquo;t load. Refresh the page to try again.
+        </Banner.Danger>
+      )}
+      {mine && mine.tenantId !== tenant.id ? (
+        <p>You have a session open in {mine.tenantName}. End it before you start one here.</p>
+      ) : null}
+      {mine ? null : (
+        <Dialog.Root open={asking} onOpenChange={setAsking}>
+          <Dialog.Trigger
+            render={
+              <Button
+                variant="secondary"
+                disabled={busy}
+                focusableWhenDisabled
+                className="self-start"
+              />
+            }
+          >
+            Start support session
+          </Dialog.Trigger>
+          <Dialog.Popup>
+            <form
+              noValidate
+              onSubmit={(event) => void start(event)}
+              className="flex flex-col gap-4"
+            >
+              <Dialog.Title>Start a support session in {tenant.name}?</Dialog.Title>
+              <Dialog.Description>
+                It lasts up to 60 minutes and ends after 15 minutes without use. The restaurant sees
+                your name and the reason in its audit log.
+              </Dialog.Description>
+              <Field.Root error={form.formState.errors.reason?.message}>
+                <Field.Label>Reason</Field.Label>
+                <Field.Control type="text" autoComplete="off" {...form.register('reason')} />
+                <Field.Hint>Such as a ticket number and what you&rsquo;ll look at.</Field.Hint>
+                <Field.Error />
+              </Field.Root>
+              <div className="flex justify-end gap-3">
+                <Dialog.Close render={<Button variant="ghost" />}>Cancel</Dialog.Close>
+                <Button type="submit">Start session</Button>
+              </div>
+            </form>
+          </Dialog.Popup>
+        </Dialog.Root>
+      )}
+    </section>
+  );
+}
