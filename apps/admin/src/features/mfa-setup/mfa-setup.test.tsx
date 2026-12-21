@@ -5,7 +5,7 @@ import { fullSession, open, problem, serve } from '../../test/serve';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const wait = { timeout: 3000 };
+const wait = { timeout: 10_000 };
 const setupSession = { ...fullSession, mfaSetupRequired: true };
 
 test('setup shows the key, refuses a wrong code, then shows the recovery codes once', async () => {

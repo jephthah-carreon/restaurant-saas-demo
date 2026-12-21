@@ -28,6 +28,8 @@ export function defineAppConfig({ port, base = '/' }) {
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test-setup.ts'],
+      // A test's first render loads its route's code, which is slow on a busy machine.
+      testTimeout: 20_000,
       // Vitest leaves BASE_URL at '/' whatever `base` is; the router's basepath reads it.
       env: { BASE_URL: base },
     },

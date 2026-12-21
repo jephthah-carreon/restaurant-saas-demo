@@ -5,7 +5,7 @@ import { fullSession, open, plans, problem, serve, standardPlan } from '../../te
 
 afterEach(() => vi.unstubAllGlobals());
 
-const wait = { timeout: 3000 };
+const wait = { timeout: 10_000 };
 const tenant = {
   id: 't1',
   slug: 'harbor-north',

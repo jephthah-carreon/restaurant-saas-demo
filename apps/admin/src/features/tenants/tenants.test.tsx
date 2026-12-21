@@ -5,7 +5,7 @@ import { fullSession, open, serve } from '../../test/serve';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const wait = { timeout: 3000 };
+const wait = { timeout: 10_000 };
 const harbor = {
   id: '1',
   slug: 'harbor-grill',

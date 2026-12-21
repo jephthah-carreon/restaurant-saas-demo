@@ -5,7 +5,7 @@ import { fullSession, open, plans, problem, serve, standardPlan } from '../../te
 
 afterEach(() => vi.unstubAllGlobals());
 
-const wait = { timeout: 3000 };
+const wait = { timeout: 10_000 };
 const session = {
   'GET /api/platform/auth/session': Response.json(fullSession),
   'GET /api/platform/tenants/t1/stores': Response.json({ stores: [] }),
