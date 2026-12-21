@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Demo.Api.PlatformAuth;
@@ -190,7 +191,16 @@ internal static class PlatformAuthEndpoints
             {
                 db.ChangeTracker.Clear();
                 await support.EndAllAsync(supportSessions, SupportSessionEnd.Manual, cancellationToken);
-                await audit.SignedOutAsync(user, cancellationToken);
+                try
+                {
+                    await audit.SignedOutAsync(user, cancellationToken);
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    // A support session ended in the same moment, with its own entry; the sign-out still goes ahead.
+                    db.ChangeTracker.Clear();
+                    await audit.SignedOutAsync(user, cancellationToken);
+                }
             }
         }
 

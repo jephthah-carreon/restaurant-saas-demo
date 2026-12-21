@@ -2,6 +2,7 @@ using System.Text.Json;
 using Demo.Data.Audit;
 using Demo.Platform.Audit;
 using Demo.Platform.Support;
+using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace Demo.Data.Support;
@@ -38,6 +39,16 @@ public sealed class SupportSessions(DemoDbContext db, AuditContextHolder audit, 
         var idleSince = now - SupportSession.Idle;
         return NotEnded.Where(session => session.ExpiresAtUtc <= now || session.LastSeenAtUtc <= idleSince);
     }
+
+    /// <summary>
+    /// The tenant's status, read with an update lock held until the transaction ends. Starting a session and ending a
+    /// tenant's sessions both take it first, so one waits for the other and none is missed.
+    /// </summary>
+    public Task<TenantStatus> LockTenantAsync(Guid tenantId, CancellationToken cancellationToken) => db.Tenants
+        .FromSql($"SELECT * FROM [platform].[Tenant] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {tenantId}")
+        .AsNoTracking()
+        .Select(tenant => tenant.Status)
+        .SingleAsync(cancellationToken);
 
     public SupportSession Start(Guid platformUserId, Guid tenantId, string reason)
     {

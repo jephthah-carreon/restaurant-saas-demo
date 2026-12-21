@@ -361,6 +361,8 @@ internal static class PlatformTenantEndpoints
         CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow().UtcDateTime;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await support.LockTenantAsync(tenant.Id, cancellationToken);
         await support.EndAllAsync(
             support.NotEnded.Where(session => session.TenantId == tenant.Id), SupportSessionEnd.Revoked, cancellationToken);
         try
@@ -374,6 +376,8 @@ internal static class PlatformTenantEndpoints
         {
             return tenant.Status == TenantStatus.Deleted ? PreconditionFailed() : ChangedWhileSaving();
         }
+
+        await transaction.CommitAsync(cancellationToken);
 
         await hosts.ForgetTenantAsync(tenant.Id, cancellationToken);
         return null;

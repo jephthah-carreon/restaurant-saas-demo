@@ -76,7 +76,7 @@ internal static class SupportSessionEndpoints
             return TypedResults.Unauthorized();
         }
 
-        var reason = request.Reason.Trim();
+        var reason = request.Reason?.Trim() ?? "";
         if (reason.Length is 0 or > SupportSession.MaxReasonLength)
         {
             return ApiProblems.Validation(new Dictionary<string, string[]>
@@ -100,7 +100,7 @@ internal static class SupportSessionEndpoints
 
         if (tenant.Status != TenantStatus.Active)
         {
-            return ApiProblems.For(ErrorCatalogue.Conflict, "This tenant is suspended, so its back office isn't running. Reactivate it first.");
+            return Suspended();
         }
 
         if (await support.Open().AnyAsync(session => session.PlatformUserId == me.Id, cancellationToken))
@@ -116,6 +116,12 @@ internal static class SupportSessionEndpoints
                 support.PastLimit().Where(session => session.PlatformUserId == me.Id), SupportSessionEnd.TimeLimit, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
 
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            if (await support.LockTenantAsync(tenant.Id, cancellationToken) != TenantStatus.Active)
+            {
+                return Suspended();
+            }
+
             started = support.Start(me.Id, tenant.Id, reason);
             // Saves the session and a new concurrency stamp on the account together, so of this and a suspension at the
             // same moment only one goes through.
@@ -123,6 +129,8 @@ internal static class SupportSessionEndpoints
             {
                 return Changed();
             }
+
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -173,6 +181,9 @@ internal static class SupportSessionEndpoints
 
     private static ProblemHttpResult AlreadyOpen() =>
         ApiProblems.For(ErrorCatalogue.SupportSessionActive, "You already have a support session open. End it before you start another.");
+
+    private static ProblemHttpResult Suspended() =>
+        ApiProblems.For(ErrorCatalogue.Conflict, "This tenant is suspended, so its back office isn't running. Reactivate it first.");
 
     private static ProblemHttpResult Changed() =>
         ApiProblems.For(ErrorCatalogue.Conflict, "Your account changed at the same time. Try again.");

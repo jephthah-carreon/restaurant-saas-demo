@@ -15,6 +15,7 @@ using Demo.Platform.Support;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -83,10 +84,14 @@ public sealed class SupportSessionsTests(SqlServerFixture sql) : IAsyncLifetime
 
     [Theory]
     [InlineData("   ")]
+    [InlineData("long")]
     [InlineData(null)]
-    public async Task A_reason_that_is_blank_or_too_long_is_refused(string? reason)
+    public async Task A_reason_that_is_missing_blank_or_too_long_is_refused(string? reason)
     {
-        using var response = await StartAsync(_me.Browser, _tenant, reason ?? new string('x', SupportSession.MaxReasonLength + 1));
+        using var response = await _me.Browser.PostAsJsonAsync(
+            Sessions,
+            new { tenantId = _tenant, reason = reason == "long" ? new string('x', SupportSession.MaxReasonLength + 1) : reason },
+            Token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await ListAsync(_me.Browser)).ShouldBeEmpty();
@@ -139,6 +144,21 @@ public sealed class SupportSessionsTests(SqlServerFixture sql) : IAsyncLifetime
         {
             response.Dispose();
         }
+    }
+
+    [Fact]
+    public async Task The_database_keeps_an_admin_to_one_open_session()
+    {
+        await using var services = sql.CreateServices(_time, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var now = _time.GetUtcNow().UtcDateTime;
+        db.SupportSessions.AddRange(
+            SupportSession.Start(_me.Id, _tenant, Reason, now), SupportSession.Start(_me.Id, _tenant, Reason, now));
+
+        var refused = await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync(Token));
+
+        refused.InnerException.ShouldBeOfType<SqlException>().Number.ShouldBe(2601);
     }
 
     [Fact]
