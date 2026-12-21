@@ -41,14 +41,25 @@ public sealed class SupportSessions(DemoDbContext db, AuditContextHolder audit, 
     }
 
     /// <summary>
-    /// The tenant's status, read with an update lock held until the transaction ends. Starting a session and ending a
-    /// tenant's sessions both take it first, so one waits for the other and none is missed.
+    /// The tenant's status, read under a lock on the tenant's support sessions held until the transaction ends. Starting a
+    /// session and ending a tenant's sessions both take it first, so one waits for the other and none is missed. It is
+    /// an app lock of its own, taken before any audit-chain lock, so it can't deadlock with other audited saves.
     /// </summary>
-    public Task<TenantStatus> LockTenantAsync(Guid tenantId, CancellationToken cancellationToken) => db.Tenants
-        .FromSql($"SELECT * FROM [platform].[Tenant] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {tenantId}")
-        .AsNoTracking()
-        .Select(tenant => tenant.Status)
-        .SingleAsync(cancellationToken);
+    public async Task<TenantStatus> LockTenantAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var resource = $"support-tenant:{tenantId:N}";
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            DECLARE @result int;
+            EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
+            IF @result < 0 THROW 51000, 'The tenant''s support sessions stayed locked.', 1;
+            """,
+            cancellationToken);
+        return await db.Tenants.AsNoTracking()
+            .Where(tenant => tenant.Id == tenantId)
+            .Select(tenant => tenant.Status)
+            .SingleAsync(cancellationToken);
+    }
 
     public SupportSession Start(Guid platformUserId, Guid tenantId, string reason)
     {
