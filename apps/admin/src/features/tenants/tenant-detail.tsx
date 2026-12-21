@@ -1,4 +1,9 @@
-import { fieldErrors, isProblem } from '@demo/api-client/problems';
+import {
+  fieldErrors,
+  isProblem,
+  problemMessage,
+  unreachableMessage,
+} from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
@@ -8,7 +13,6 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { platform } from '../../shared/api';
-import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 import { useStepUp } from '../../shared/step-up';
 import { TenantMembers } from '../users/tenant-members';
 import { TenantFields, tenantFieldsSchema, type TenantFieldValues } from './tenant-fields';

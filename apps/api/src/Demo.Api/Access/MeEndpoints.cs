@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Demo.Api.Auth;
 using Demo.Data;
 using Demo.Platform.Tenancy;
@@ -14,8 +15,8 @@ internal static class MeEndpoints
         backoffice.MapGet("/me", GetAsync)
             .WithTags("You")
             .WithSummary("Your permissions and stores in this restaurant")
-            .WithDescription("Your effective permissions, your stores and a version that changes whenever either does, and the features "
-                + "this restaurant has. "
+            .WithDescription("Your effective permissions, your stores and a version that changes whenever either does, the features this "
+                + "restaurant has and, in a demo session, the personas you can switch to. "
                 + "The API decides every request itself; use this to show or hide what you can do. It can lag a role change by "
                 + "up to 30 seconds.")
             .RequireSignedIn()
@@ -25,35 +26,69 @@ internal static class MeEndpoints
     }
 
     private static async Task<Results<Ok<MeResponse>, ProblemHttpResult>> GetAsync(
-        IMemberAccessProvider members, DemoDbContext db, ITenantContext tenant, CancellationToken cancellationToken)
+        IMemberAccessProvider members, DemoDbContext db, ITenantContext tenant, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         if (await members.GetAsync(cancellationToken) is not { } member)
         {
             return AccessProblems.PermissionDenied("You are no longer a member of this restaurant.");
         }
 
-        var disabled = await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.DisabledFeatures).SingleAsync(cancellationToken);
+        var restaurant = await db.Tenants
+            .Where(row => row.Id == tenant.TenantId)
+            .Select(row => new { row.Name, row.DisabledFeatures })
+            .SingleAsync(cancellationToken);
+        var stores = await db.Stores
+            .OrderBy(store => store.Name).ThenBy(store => store.Id)
+            .Select(store => new MeStore(store.Id, store.Name))
+            .ToListAsync(cancellationToken);
         return TypedResults.Ok(new MeResponse(
             member.MembershipId,
             member.DisplayName,
+            restaurant.Name,
             new MeRole(member.RoleId, member.RoleName),
             [.. member.Permissions.Order(StringComparer.Ordinal)],
-            new MeStores(member.Stores.AllStores, [.. member.Stores.StoreIds.Order()]),
-            Features.Except(disabled),
-            member.Version));
+            new MeStores(member.Stores.AllStores, [.. member.Stores.StoreIds.Order()], stores),
+            Features.Except(restaurant.DisabledFeatures),
+            member.Version,
+            user.HasClaim(claim => claim.Type == TenantClaimTypes.DemoSession)
+                ? await DemoAsync(db, member.MembershipId, cancellationToken)
+                : null));
+    }
+
+    private static async Task<MeDemo?> DemoAsync(DemoDbContext db, Guid membershipId, CancellationToken cancellationToken)
+    {
+        var personas = await db.Memberships
+            .Where(membership => membership.DemoPersonaKey != null)
+            .Join(db.Roles, membership => membership.RoleId, role => role.Id,
+                (membership, role) => new { membership.Id, Key = membership.DemoPersonaKey!, Role = role.Name })
+            .OrderBy(persona => persona.Key)
+            .ToListAsync(cancellationToken);
+        return personas.Find(persona => persona.Id == membershipId) is { } current
+            ? new MeDemo(current.Key, [.. personas.Select(persona => new MePersona(persona.Key, persona.Role))])
+            : null;
     }
 }
 
 /// <summary>What you may do in this restaurant.</summary>
 /// <param name="MembershipId">Your membership here; the audit log names you by it.</param>
 /// <param name="DisplayName">Your name in this restaurant.</param>
+/// <param name="Restaurant">The restaurant's name.</param>
 /// <param name="Role">Your role.</param>
 /// <param name="Permissions">Your effective permission keys, sorted.</param>
 /// <param name="Stores">The stores you work in.</param>
 /// <param name="Features">The features this restaurant has, such as <c>devices</c>.</param>
 /// <param name="Version">Changes whenever your role, permissions or stores change.</param>
+/// <param name="Demo">The demo persona you are signed in as; null in a real session.</param>
 public sealed record MeResponse(
-    Guid MembershipId, string DisplayName, MeRole Role, IReadOnlyList<string> Permissions, MeStores Stores, IReadOnlyList<string> Features, string Version);
+    Guid MembershipId,
+    string DisplayName,
+    string Restaurant,
+    MeRole Role,
+    IReadOnlyList<string> Permissions,
+    MeStores Stores,
+    IReadOnlyList<string> Features,
+    string Version,
+    MeDemo? Demo);
 
 /// <summary>Your role.</summary>
 /// <param name="Id">The role's id.</param>
@@ -63,4 +98,20 @@ public sealed record MeRole(Guid Id, string Name);
 /// <summary>The stores you work in.</summary>
 /// <param name="AllStores">Whether you work in every store, including ones added later.</param>
 /// <param name="StoreIds">Your stores, when you don't work in all of them.</param>
-public sealed record MeStores(bool AllStores, IReadOnlyList<Guid> StoreIds);
+/// <param name="Open">Your stores by name, without archived ones.</param>
+public sealed record MeStores(bool AllStores, IReadOnlyList<Guid> StoreIds, IReadOnlyList<MeStore> Open);
+
+/// <summary>A store you work in.</summary>
+/// <param name="Id">The store's id.</param>
+/// <param name="Name">The store's name.</param>
+public sealed record MeStore(Guid Id, string Name);
+
+/// <summary>The demo persona this session belongs to.</summary>
+/// <param name="Persona">The persona's key, such as <c>manager</c>.</param>
+/// <param name="Personas">Every persona of this restaurant, this one included.</param>
+public sealed record MeDemo(string Persona, IReadOnlyList<MePersona> Personas);
+
+/// <summary>A demo persona you can sign in as.</summary>
+/// <param name="Key">The key to sign in with.</param>
+/// <param name="Role">The persona's role.</param>
+public sealed record MePersona(string Key, string Role);

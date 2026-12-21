@@ -31,8 +31,8 @@ function StaffLayout() {
       queryClient.getQueryCache().subscribe((event) => {
         if (
           event.type === 'updated' &&
-          event.query.state.error instanceof SessionEndedError &&
-          queryClient.getQueryData(platformSessionKey) !== null
+          event.action.type === 'error' &&
+          event.action.error instanceof SessionEndedError
         ) {
           queryClient.setQueryData(platformSessionKey, null);
         }

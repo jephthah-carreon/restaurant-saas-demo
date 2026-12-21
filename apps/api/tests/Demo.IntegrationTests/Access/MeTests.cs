@@ -76,6 +76,70 @@ public sealed class MeTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Me_names_the_restaurant_and_only_the_members_open_stores()
+    {
+        var (browser, membershipId, _) = await MemberAsync(null, Platform.Access.Permissions.Reports.Read);
+        using var owned = browser;
+        var chicago = await AddStoreAsync("chicago");
+        var closed = await AddStoreAsync("closed");
+        await AddStoreAsync("austin");
+        await InTenantAsync(async db =>
+        {
+            var membership = await db.Memberships.SingleAsync(row => row.Id == membershipId, TestContext.Current.CancellationToken);
+            membership.AllStores = false;
+            db.MembershipStores.Add(new MembershipStore { MembershipId = membershipId, StoreId = chicago });
+            db.MembershipStores.Add(new MembershipStore { MembershipId = membershipId, StoreId = closed });
+            (await db.Stores.SingleAsync(store => store.Id == closed, TestContext.Current.CancellationToken)).ArchivedAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+        var name = await InTenantAsync(db => db.Tenants.Where(row => row.Id == _tenant).Select(row => row.Name)
+            .SingleAsync(TestContext.Current.CancellationToken));
+
+        var me = await ReadAsync(await browser.GetAsync(Path, TestContext.Current.CancellationToken));
+
+        me.GetProperty("restaurant").GetString().ShouldBe(name);
+        me.GetProperty("stores").GetProperty("open").EnumerateArray()
+            .Select(store => (store.GetProperty("id").GetGuid(), store.GetProperty("name").GetString()))
+            .ShouldBe([(chicago, "chicago")]);
+    }
+
+    [Fact]
+    public async Task An_owner_gets_every_open_store_by_name()
+    {
+        var (browser, _, _) = await MemberAsync(SystemRoleKeys.Owner);
+        using var owned = browser;
+        await AddStoreAsync("chicago");
+        await AddStoreAsync("austin");
+
+        var me = await ReadAsync(await browser.GetAsync(Path, TestContext.Current.CancellationToken));
+
+        me.GetProperty("stores").GetProperty("open").EnumerateArray().Select(store => store.GetProperty("name").GetString())
+            .ShouldBe(["austin", "chicago"]);
+    }
+
+    [Fact]
+    public async Task A_demo_session_names_its_persona_and_the_others_and_a_password_session_does_not()
+    {
+        await AddPersonaAsync("owner", SystemRoleKeys.Owner);
+        await AddPersonaAsync("manager", SystemRoleKeys.Manager);
+        await using var api = sql.Api.WithWebHostBuilder(builder => builder.UseSetting("Demo:Enabled", "true"));
+        using var demo = SignInRows.Browser(api, _host);
+        using var signIn = await demo.PostAsync("/api/auth/demo/manager", null, TestContext.Current.CancellationToken);
+        signIn.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var (real, _, _) = await MemberAsync(SystemRoleKeys.Reports);
+        using var owned = real;
+
+        var persona = (await ReadAsync(await demo.GetAsync(Path, TestContext.Current.CancellationToken))).GetProperty("demo");
+        var member = await ReadAsync(await real.GetAsync(Path, TestContext.Current.CancellationToken));
+
+        persona.GetProperty("persona").GetString().ShouldBe("manager");
+        persona.GetProperty("personas").EnumerateArray()
+            .Select(row => (row.GetProperty("key").GetString(), row.GetProperty("role").GetString()))
+            .ShouldBe([("manager", SystemRoleKeys.Manager), ("owner", SystemRoleKeys.Owner)]);
+        member.GetProperty("demo").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
     public async Task The_version_stays_while_access_stays_and_changes_when_it_changes()
     {
         var (browser, membershipId, roleId) = await MemberAsync(null, Platform.Access.Permissions.Reports.Read);
@@ -180,6 +244,18 @@ public sealed class MeTests(SqlServerFixture sql) : IAsyncLifetime
         var browser = SignInRows.Browser(sql.Api, _host);
         await SignInRows.SignedInAsync(browser, email, _password);
         return (browser, membershipId, roleId);
+    }
+
+    private async Task AddPersonaAsync(string key, string role)
+    {
+        var userId = await SignInRows.AddAccountAsync(sql, SignInRows.NewEmail(key), null);
+        await SignInRows.MakeDemoPersonaAsync(sql, userId);
+        var membershipId = await SignInRows.AddMemberWithRoleAsync(sql, _tenant, userId, role);
+        await InTenantAsync(async db =>
+        {
+            (await db.Memberships.SingleAsync(row => row.Id == membershipId, TestContext.Current.CancellationToken)).DemoPersonaKey = key;
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
     }
 
     private Task<Guid> UserIdAsync(Guid membershipId) => InTenantAsync(db => db.Memberships.Where(row => row.Id == membershipId)

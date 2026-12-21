@@ -1,10 +1,10 @@
+import { problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Field } from '@demo/ui/field';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { platform } from '../../shared/api';
-import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 import { platformSessionQuery } from '../../shared/session';
 import { plansQuery, tenantPlanQuery, type Plan, type TenantPlan as PlanData } from './plan-query';
 import { tenantQuery, type Tenant } from './tenants-query';

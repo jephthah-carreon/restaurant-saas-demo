@@ -82,7 +82,7 @@
           "You"
         ],
         "summary": "Your permissions and stores in this restaurant",
-        "description": "Your effective permissions, your stores and a version that changes whenever either does, and the features this restaurant has. The API decides every request itself; use this to show or hide what you can do. It can lag a role change by up to 30 seconds.",
+        "description": "Your effective permissions, your stores and a version that changes whenever either does, the features this restaurant has and, in a demo session, the personas you can switch to. The API decides every request itself; use this to show or hide what you can do. It can lag a role change by up to 30 seconds.",
         "responses": {
           "200": {
             "description": "OK",
@@ -1576,15 +1576,58 @@
         "additionalProperties": false
       },
       "JsonElement": { },
+      "MeDemo": {
+        "required": [
+          "persona",
+          "personas"
+        ],
+        "type": "object",
+        "properties": {
+          "persona": {
+            "type": "string",
+            "description": "The persona's key, such as `manager`."
+          },
+          "personas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MePersona"
+            },
+            "description": "Every persona of this restaurant, this one included."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The demo persona this session belongs to."
+      },
+      "MePersona": {
+        "required": [
+          "key",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The key to sign in with."
+          },
+          "role": {
+            "type": "string",
+            "description": "The persona's role."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A demo persona you can sign in as."
+      },
       "MeResponse": {
         "required": [
           "membershipId",
           "displayName",
+          "restaurant",
           "role",
           "permissions",
           "stores",
           "features",
-          "version"
+          "version",
+          "demo"
         ],
         "type": "object",
         "properties": {
@@ -1596,6 +1639,10 @@
           "displayName": {
             "type": "string",
             "description": "Your name in this restaurant."
+          },
+          "restaurant": {
+            "type": "string",
+            "description": "The restaurant's name."
           },
           "role": {
             "description": "Your role.",
@@ -1622,6 +1669,17 @@
           "version": {
             "type": "string",
             "description": "Changes whenever your role, permissions or stores change."
+          },
+          "demo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The demo persona you are signed in as; null in a real session.",
+                "$ref": "#/components/schemas/MeDemo"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -1647,10 +1705,31 @@
         "additionalProperties": false,
         "description": "Your role."
       },
+      "MeStore": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The store's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The store's name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A store you work in."
+      },
       "MeStores": {
         "required": [
           "allStores",
-          "storeIds"
+          "storeIds",
+          "open"
         ],
         "type": "object",
         "properties": {
@@ -1665,6 +1744,13 @@
               "format": "uuid"
             },
             "description": "Your stores, when you don't work in all of them."
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeStore"
+            },
+            "description": "Your stores by name, without archived ones."
           }
         },
         "additionalProperties": false,

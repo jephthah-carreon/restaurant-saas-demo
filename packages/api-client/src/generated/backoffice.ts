@@ -89,7 +89,7 @@ export interface paths {
         };
         /**
          * Your permissions and stores in this restaurant
-         * @description Your effective permissions, your stores and a version that changes whenever either does, and the features this restaurant has. The API decides every request itself; use this to show or hide what you can do. It can lag a role change by up to 30 seconds.
+         * @description Your effective permissions, your stores and a version that changes whenever either does, the features this restaurant has and, in a demo session, the personas you can switch to. The API decides every request itself; use this to show or hide what you can do. It can lag a role change by up to 30 seconds.
          */
         get: {
             parameters: {
@@ -1750,6 +1750,20 @@ export interface components {
             token: string;
         };
         JsonElement: unknown;
+        /** @description The demo persona this session belongs to. */
+        MeDemo: {
+            /** @description The persona's key, such as `manager`. */
+            persona: string;
+            /** @description Every persona of this restaurant, this one included. */
+            personas: components["schemas"]["MePersona"][];
+        };
+        /** @description A demo persona you can sign in as. */
+        MePersona: {
+            /** @description The key to sign in with. */
+            key: string;
+            /** @description The persona's role. */
+            role: string;
+        };
         /** @description What you may do in this restaurant. */
         MeResponse: {
             /**
@@ -1759,6 +1773,8 @@ export interface components {
             membershipId: string;
             /** @description Your name in this restaurant. */
             displayName: string;
+            /** @description The restaurant's name. */
+            restaurant: string;
             /** @description Your role. */
             role: components["schemas"]["MeRole"];
             /** @description Your effective permission keys, sorted. */
@@ -1769,6 +1785,7 @@ export interface components {
             features: string[];
             /** @description Changes whenever your role, permissions or stores change. */
             version: string;
+            demo: null | components["schemas"]["MeDemo"];
         };
         /** @description Your role. */
         MeRole: {
@@ -1780,12 +1797,24 @@ export interface components {
             /** @description The role's name. */
             name: string;
         };
+        /** @description A store you work in. */
+        MeStore: {
+            /**
+             * Format: uuid
+             * @description The store's id.
+             */
+            id: string;
+            /** @description The store's name. */
+            name: string;
+        };
         /** @description The stores you work in. */
         MeStores: {
             /** @description Whether you work in every store, including ones added later. */
             allStores: boolean;
             /** @description Your stores, when you don't work in all of them. */
             storeIds: string[];
+            /** @description Your stores by name, without archived ones. */
+            open: components["schemas"]["MeStore"][];
         };
         /**
          * @description A way to give the second factor.

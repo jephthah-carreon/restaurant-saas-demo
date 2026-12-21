@@ -1,11 +1,10 @@
-import { isProblem } from '@demo/api-client/problems';
+import { isProblem, problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { platform } from '../../shared/api';
-import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 import { platformSessionKey, platformSessionQuery } from '../../shared/session';
 import { useStepUp } from '../../shared/step-up';
 import { staffQuery, type StaffMember } from './staff-query';

@@ -1,4 +1,4 @@
-import { isProblem } from '@demo/api-client/problems';
+import { isProblem, problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
@@ -17,7 +17,6 @@ import {
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from './api';
-import { problemMessage, unreachableMessage } from './problem-message';
 import { platformSessionKey } from './session';
 
 interface Result {
@@ -81,7 +80,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
 
   const submit = form.handleSubmit(async ({ code }) => {
     const { error, response } = await platform.POST('/api/platform/auth/step-up', {
-      body: { code },
+      body: { code: code.replace(/\s/g, '') },
     });
     if (response.ok) {
       close(true);

@@ -1,11 +1,12 @@
 import { safeNextPath } from '@demo/api-client/demo';
+import { AuthPage } from '@demo/ui/auth-page';
+import { Button } from '@demo/ui/button';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { PasswordStep, type PasswordOutcome } from '../features/sign-in/password-step';
 import { SecondFactorStep } from '../features/sign-in/second-factor-step';
-import { AuthPage } from '../shared/auth-page';
-import { platformSessionKey, platformSessionQuery } from '../shared/session';
+import { platformSessionQuery } from '../shared/session';
 
 interface SignInSearch {
   next?: string;
@@ -35,7 +36,7 @@ function SignInPage() {
       return;
     }
 
-    queryClient.removeQueries({ queryKey: platformSessionKey });
+    queryClient.clear();
     if (outcome === 'set-up-mfa') {
       await navigate({ to: '/mfa-setup' });
     } else {
@@ -48,7 +49,12 @@ function SignInPage() {
       {step === 'password' ? (
         <PasswordStep onDone={(outcome) => void finish(outcome)} />
       ) : (
-        <SecondFactorStep onDone={() => void finish('signed-in')} />
+        <>
+          <SecondFactorStep onDone={() => void finish('signed-in')} />
+          <Button variant="ghost" onClick={() => setStep('password')}>
+            Start again
+          </Button>
+        </>
       )}
     </AuthPage>
   );

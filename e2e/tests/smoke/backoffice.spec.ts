@@ -3,14 +3,15 @@ import { trackConsoleErrors } from '../../support/console';
 import { expectFaviconLoads } from '../../support/favicon';
 import { tenantUrl } from '../../support/hosts';
 
-test('/manage on a tenant host redirects to the back office hello page', async ({ page }) => {
+test('/manage on a tenant host asks a signed-out visitor to sign in', async ({ page }) => {
   const errors = trackConsoleErrors(page);
 
-  await page.goto(`${tenantUrl('acme')}/manage`);
+  await page.goto(`${tenantUrl('harbor-grill')}/manage`);
 
-  await expect(page).toHaveURL(`${tenantUrl('acme')}/manage/`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Back office' })).toBeVisible();
-  await expect(page.getByText(`Hello from ${new URL(page.url()).host}`)).toBeVisible();
+  await page.waitForURL(`${tenantUrl('harbor-grill')}/manage/sign-in?next=%2F`);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sign in to the back office' }),
+  ).toBeVisible();
   await expectFaviconLoads(page);
-  expect(errors).toEqual([]);
+  expect(errors.filter((error) => !error.includes('401'))).toEqual([]);
 });

@@ -1,4 +1,9 @@
-import { fieldErrors, isProblem } from '@demo/api-client/problems';
+import {
+  fieldErrors,
+  isProblem,
+  problemMessage,
+  unreachableMessage,
+} from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
@@ -9,7 +14,6 @@ import { useMemo, useRef, useState } from 'react';
 import { useForm, type UseFormRegisterReturn } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from '../../shared/api';
-import { problemMessage, unreachableMessage } from '../../shared/problem-message';
 import { platformSessionQuery } from '../../shared/session';
 import { tenantPlanQuery } from './plan-query';
 import { storesQuery, type Store } from './stores-query';

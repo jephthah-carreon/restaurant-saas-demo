@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+/** A page with one card in the middle, for signing in and the steps around it. */
 export function AuthPage({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="bg-muted grid min-h-dvh place-items-center p-6 font-sans">
