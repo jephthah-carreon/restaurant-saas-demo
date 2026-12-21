@@ -1,3 +1,4 @@
+using Demo.Api.Auth;
 using Demo.Api.Errors;
 using Demo.Api.PlatformAuth;
 using Demo.Data;
@@ -40,7 +41,54 @@ internal static class SupportSessionEndpoints
             .WithSummary("End a support session")
             .WithDescription("Your own or a colleague's; it stops working at once. Ending a session that has ended changes nothing.")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        sessions.MapPost("/{id:guid}/handoff", HandoffAsync)
+            .NeverCached()
+            .WithSummary("Open your support session in the tenant's back office")
+            .WithDescription("A link to the tenant's back office with a code that signs this browser in to your open session there. "
+                + "The code works once, for 60 seconds; asking again replaces it. 404 unless the session is yours and open.")
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
+
+    private static async Task<Results<Ok<SupportHandoffResponse>, UnauthorizedHttpResult, ProblemHttpResult>> HandoffAsync(
+        Guid id,
+        DemoDbContext db,
+        SupportSessions support,
+        SignInManager<PlatformUser> signIn,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        if (await signIn.ValidateSecurityStampAsync(context.User) is not { } me)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var session = await support.Open().SingleOrDefaultAsync(row => row.Id == id && row.PlatformUserId == me.Id, cancellationToken);
+        var host = session is null
+            ? null
+            : await db.TenantHosts
+                .Where(row => row.TenantId == session.TenantId && row.IsPrimary)
+                .Select(row => row.Host)
+                .FirstOrDefaultAsync(cancellationToken);
+        if (session is null || host is null)
+        {
+            return NoOpenSession();
+        }
+
+        var code = support.IssueHandoff(session);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return NoOpenSession();
+        }
+
+        return TypedResults.Ok(new SupportHandoffResponse($"https://{host}/manage/support#code={code}"));
+    }
+
+    private static ProblemHttpResult NoOpenSession() =>
+        ApiProblems.For(ErrorCatalogue.NotFound, "You have no open support session with that id.");
 
     private static async Task<Ok<SupportSessionListResponse>> ListAsync(
         DemoDbContext db, SupportSessions support, UserManager<PlatformUser> users, HttpContext context, CancellationToken cancellationToken)
@@ -208,6 +256,10 @@ public sealed record StartSupportSessionRequest
     /// <summary>Why, such as a ticket number: up to 500 characters. The tenant sees it.</summary>
     public required string Reason { get; init; }
 }
+
+/// <summary>A one-time link into the tenant's back office.</summary>
+/// <param name="Url">Open it within 60 seconds; the code is in the fragment, so it doesn't reach server logs.</param>
+public sealed record SupportHandoffResponse(string Url);
 
 /// <summary>Open support sessions.</summary>
 /// <param name="Sessions">Each session, oldest first.</param>

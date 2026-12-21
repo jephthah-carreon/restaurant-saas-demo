@@ -5,9 +5,11 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Demo.Api.Access;
+using Demo.Api.Support;
 using Demo.Data;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
+using Demo.IntegrationTests.PlatformAuth;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
 using Demo.Platform.Errors;
@@ -18,8 +20,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Demo.IntegrationTests.Access;
 
 /// <summary>
-/// Permission matrix (D8.3 (6)): every tenant-host endpoint against each seeded role, a single-store Manager and a
-/// signed-out caller, with the expected answer worked out from the endpoint's declaration and the role's set in code. An
+/// Permission matrix (D8.3 (6)): every tenant-host endpoint against each seeded role, a single-store Manager, a
+/// signed-out caller and a support session (D1.2k), with the expected answer worked out from the endpoint's declaration and the role's set in code. An
 /// endpoint any staff member may call is called once, as the first role, in a session of its own. Writes the matrix as Markdown
 /// to <c>PERMISSION_MATRIX_PATH</c> (CI publishes it).
 /// </summary>
@@ -33,11 +35,12 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
     private readonly string _host = $"matrix-{Guid.NewGuid():N}.demo.localhost";
     private readonly string _password = SignInRows.NewPassword();
     private readonly List<Actor> _actors = [];
+    private Guid _tenant;
 
     public async ValueTask InitializeAsync()
     {
         await sql.ResetAsync();
-        var tenant = await TenantRows.AddPlacedTenantAsync(sql, "matrix");
+        var tenant = _tenant = await TenantRows.AddPlacedTenantAsync(sql, "matrix");
         await TenantRows.AddHostAsync(sql, tenant, _host);
         await TenantRows.AddStoreAsync(sql, tenant, "main");
         await TenantRows.AddStoreAsync(sql, tenant, "second");
@@ -135,6 +138,31 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
             }
         }
 
+        using (var support = await SupportBrowserAsync())
+        {
+            foreach (var endpoint in endpoints.Where(endpoint => endpoint.Access.Count > 0))
+            {
+                if (endpoint.Access.All(access => access.Kind == EndpointAccessKind.Anonymous))
+                {
+                    cells[(endpoint.Key, SupportSessionColumn)] = "anyone";
+                    continue;
+                }
+
+                var permissions = endpoint.Access.Where(access => access.Kind == EndpointAccessKind.Permission).Select(access => access.Permission!).ToList();
+                var expected = endpoint.SupportAllowed ? "allowed"
+                    : endpoint.Method is not ("GET" or "HEAD") ? $"403 {ErrorCatalogue.SupportReadOnly.Code}"
+                    : permissions.Count == 0 ? "403 staff only"
+                    : permissions.FirstOrDefault(permission => !SupportAccess.Granted.Contains(permission)) is { } missing ? $"403 {missing}"
+                    : "allowed";
+                var (actual, status) = await CallAsync(support, endpoint);
+                cells[(endpoint.Key, SupportSessionColumn)] = actual == "allowed" ? $"✅ {status}" : actual.StartsWith("403 ", StringComparison.Ordinal) ? $"⛔ {actual[4..]}" : $"❓ {actual}";
+                if (actual != expected)
+                {
+                    mismatches.Add($"support session {endpoint.Key}: expected {expected}, got {actual}");
+                }
+            }
+        }
+
         await WriteReportAsync(endpoints, cells);
         mismatches.ShouldBeEmpty();
         expectedCells.ShouldContain("allowed");
@@ -174,7 +202,8 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
 
         using var problem = JsonDocument.Parse(body);
         var code = problem.RootElement.GetProperty("code").GetString();
-        return (code == ErrorCatalogue.PermissionDenied.Code ? $"403 {problem.RootElement.GetProperty("permission").GetString()}"
+        return (code == ErrorCatalogue.PermissionDenied.Code
+                ? problem.RootElement.TryGetProperty("permission", out var permission) ? $"403 {permission.GetString()}" : "403 staff only"
             : code == ErrorCatalogue.AllStoresRequired.Code ? "403 all stores"
             : $"{status} {code}", status);
     }
@@ -188,17 +217,16 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
             + "✅ the caller gets past the access check, with the status the endpoint then answered (a 400 or 404 is the endpoint "
             + "refusing the empty sample request, not the access check); ⛔ refused with the permission it lacks, or 401 when "
             + "signed out. \"any staff\" endpoints have no role check and are called once, as the first role; \"anyone\" "
-            + "endpoints have no access check.");
+            + "endpoints have no access check. The support session holds the Platform Support set in every store; it can't "
+            + "change anything (support.read_only) or use the staff's own account endpoints (staff only).");
         report.AppendLine();
         report.AppendLine(CultureInfo.InvariantCulture, $"| Endpoint | Needs | {string.Join(" | ", _actors.Select(actor => actor.Name))} | {SignedOutColumn} | {SupportSessionColumn} |");
         report.AppendLine(CultureInfo.InvariantCulture, $"| --- | --- | {string.Join(" | ", _actors.Select(_ => "---"))} | --- | --- |");
         foreach (var endpoint in endpoints.OrderBy(endpoint => endpoint.Route, StringComparer.Ordinal).ThenBy(endpoint => endpoint.Method, StringComparer.Ordinal))
         {
-            report.AppendLine(CultureInfo.InvariantCulture, $"| `{endpoint.Key}` | {endpoint.Needs} | {string.Join(" | ", _actors.Select(actor => cells[(endpoint.Key, actor.Name)]))} | {cells.GetValueOrDefault((endpoint.Key, SignedOutColumn), "undeclared")} | not built |");
+            report.AppendLine(CultureInfo.InvariantCulture, $"| `{endpoint.Key}` | {endpoint.Needs} | {string.Join(" | ", _actors.Select(actor => cells[(endpoint.Key, actor.Name)]))} | {cells.GetValueOrDefault((endpoint.Key, SignedOutColumn), "undeclared")} | {cells.GetValueOrDefault((endpoint.Key, SupportSessionColumn), "undeclared")} |");
         }
 
-        report.AppendLine();
-        report.AppendLine("Support sessions arrive with M2-B (#74); their column fills in then.");
         var path = Environment.GetEnvironmentVariable("PERMISSION_MATRIX_PATH") is { Length: > 0 } configured
             ? configured
             : Path.Combine(AppContext.BaseDirectory, "permission-matrix.md");
@@ -218,8 +246,28 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
                     method,
                     endpoint.RoutePattern.RawText!,
                     [.. endpoint.Metadata.GetOrderedMetadata<EndpointAccess>()],
-                    endpoint.Metadata.GetMetadata<AllStoresRequired>() is not null))),
+                    endpoint.Metadata.GetMetadata<AllStoresRequired>() is not null,
+                    endpoint.Metadata.GetMetadata<SupportSessionAllowed>() is not null))),
     ];
+
+    /// <summary>A browser on the tenant's host in a support session, entered through the admin app's link.</summary>
+    private async Task<HttpClient> SupportBrowserAsync()
+    {
+        var email = SignInRows.NewEmail("support");
+        var adminId = await PlatformRows.AddStaffAsync(sql, email, _password);
+        var (key, _) = await PlatformRows.AddMfaAsync(sql, adminId);
+        using var admin = PlatformRows.Browser(sql.Api);
+        await PlatformRows.SignedInAsync(admin, email, _password, SignInRows.CodeFor(key, DateTimeOffset.UtcNow));
+        using var started = await admin.PostAsJsonAsync("/api/platform/support-sessions", new { tenantId = _tenant, reason = "Matrix" }, Ct);
+        var session = (await started.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+        using var handoff = await admin.PostAsync($"/api/platform/support-sessions/{session}/handoff", null, Ct);
+        var url = new Uri((await handoff.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("url").GetString()!);
+
+        var browser = SignInRows.Browser(sql.Api, _host);
+        using var exchanged = await browser.PostAsJsonAsync("/api/auth/support", new { code = url.Fragment["#code=".Length..] }, Ct);
+        exchanged.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        return browser;
+    }
 
     private async Task<Actor> AddActorAsync(Guid tenant, string name, RoleDefinition role, string? systemKey, bool allStores)
     {
@@ -252,7 +300,7 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
 
     private sealed record Actor(string Name, string Email, string? SystemKey, IReadOnlySet<string> Permissions, bool AllStores);
 
-    private sealed record MatrixEndpoint(string Method, string Route, IReadOnlyList<EndpointAccess> Access, bool AllStores)
+    private sealed record MatrixEndpoint(string Method, string Route, IReadOnlyList<EndpointAccess> Access, bool AllStores, bool SupportAllowed)
     {
         public string Key => $"{Method} {Route}";
 

@@ -24,6 +24,9 @@ public sealed class SupportSession
 {
     public const int MaxReasonLength = 500;
 
+    /// <summary>How long a handoff code opens the session on the tenant's host.</summary>
+    public static readonly TimeSpan HandoffLifetime = TimeSpan.FromSeconds(60);
+
     /// <summary>The longest a session lasts; there is no renewal, only a new session with a new reason.</summary>
     public static readonly TimeSpan Absolute = TimeSpan.FromMinutes(60);
 
@@ -35,6 +38,9 @@ public sealed class SupportSession
     public required Guid PlatformUserId { get; init; }
 
     public required Guid TenantId { get; init; }
+
+    /// <summary>The admin's name when the session started; the tenant host can't read platform accounts.</summary>
+    public required string AdminName { get; init; }
 
     /// <summary>Why the admin started it, in their words; the tenant sees it.</summary>
     public required string Reason { get; init; }
@@ -50,10 +56,16 @@ public sealed class SupportSession
 
     public SupportSessionEnd? EndedBy { get; private set; }
 
-    public static SupportSession Start(Guid platformUserId, Guid tenantId, string reason, DateTime now) => new()
+    /// <summary>The SHA-256 of the one-time code that opens the session on the tenant's host; cleared when it's used.</summary>
+    public byte[]? HandoffCodeHash { get; private set; }
+
+    public DateTime? HandoffExpiresAtUtc { get; private set; }
+
+    public static SupportSession Start(Guid platformUserId, Guid tenantId, string adminName, string reason, DateTime now) => new()
     {
         PlatformUserId = platformUserId,
         TenantId = tenantId,
+        AdminName = adminName,
         Reason = reason,
         StartedAtUtc = now,
         LastSeenAtUtc = now,
@@ -68,6 +80,13 @@ public sealed class SupportSession
             ? (SupportSessionEnd.Idle, idleAt)
             : (SupportSessionEnd.TimeLimit, ExpiresAtUtc);
         return now >= at ? (limit, at) : null;
+    }
+
+    /// <summary>Replaces any earlier handoff code with this one, for <see cref="HandoffLifetime"/>.</summary>
+    public void IssueHandoff(byte[] codeHash, DateTime now)
+    {
+        HandoffCodeHash = codeHash;
+        HandoffExpiresAtUtc = now + HandoffLifetime;
     }
 
     /// <summary>

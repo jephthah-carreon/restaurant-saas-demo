@@ -14,4 +14,10 @@ public static class TenantClaimTypes
 
     /// <summary>On a demo persona's session (D7.2 (1)): the session's id, which tells visitors sharing the persona apart.</summary>
     public const string DemoSession = "demo_session";
+
+    /// <summary>On a support session's cookie (D1.2k): the support session's id, which each request checks.</summary>
+    public const string SupportSession = "support_session";
+
+    /// <summary>On a support session's cookie: the platform staff member's account id.</summary>
+    public const string PlatformUser = "platform_user";
 }

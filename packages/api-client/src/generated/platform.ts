@@ -1374,6 +1374,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter this restaurant's back office through a support session
+         * @description Exchanges the one-time code from the admin app's link for a support sign-in in this browser, until the session ends. The code works once, within 60 seconds of the link, and only on its tenant's host.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SupportSignInRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/auth/csrf-token": {
         parameters: {
             query?: never;
@@ -4267,6 +4326,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/support-sessions/{id}/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open your support session in the tenant's back office
+         * @description A link to the tenant's back office with a code that signs this browser in to your open session there. The code works once, for 60 seconds; asking again replaces it. 404 unless the session is yours and open.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportHandoffResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4389,12 +4516,14 @@ export interface components {
          *     - `store.slug_taken` (409): Slug taken
          *     - `staff.own_account` (409): Not on your own account
          *     - `support.session_active` (409): Support session already open
+         *     - `support.read_only` (403): Support session is read-only
+         *     - `support.handoff_invalid` (400): Support link no longer works
          *     - `plan.limit_reached` (409): Plan limit reached
          *     - `member.last_owner` (409): Last Owner
          *     - `member.ownership_refused` (409): Can't change ownership
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "plan.limit_reached" | "member.last_owner" | "member.ownership_refused";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "member.last_owner" | "member.ownership_refused";
         /** @description A feature and whether the tenant has it. */
         FeatureResponse: {
             /** @description The feature's key, such as `devices`. */
@@ -4852,6 +4981,11 @@ export interface components {
          * @enum {unknown}
          */
         StoreStatus: "active" | "inactive";
+        /** @description A one-time link into the tenant's back office. */
+        SupportHandoffResponse: {
+            /** @description Open it within 60 seconds; the code is in the fragment, so it doesn't reach server logs. */
+            url: string;
+        };
         /** @description Open support sessions. */
         SupportSessionListResponse: {
             /** @description Each session, oldest first. */
@@ -4887,6 +5021,11 @@ export interface components {
              * @description When it ends however active it stays; it also ends after 15 minutes without use.
              */
             expiresAt: unknown;
+        };
+        /** @description The code from the admin app's link. */
+        SupportSignInRequest: {
+            /** @description The `code` from the link's fragment. */
+            code: string;
         };
         /** @description A host name a tenant is served at. */
         TenantHostResponse: {

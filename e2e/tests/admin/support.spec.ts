@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { trackConsoleErrors } from '../../support/console';
 import { signInAsDemoAdmin } from '../../support/personas';
 
-test('a demo admin starts a support session in a shared restaurant and ends it', async ({
+test('a demo admin starts a support session in a shared restaurant, opens its back office and ends it', async ({
   page,
 }) => {
   const errors = trackConsoleErrors(page);
@@ -13,6 +13,14 @@ test('a demo admin starts a support session in a shared restaurant and ends it',
   await page.getByLabel('Reason').fill('Checking the menu');
   await page.getByRole('button', { name: 'Start session' }).click();
   await expect(page.getByText('Support session started in Harbor Grill.')).toBeVisible();
+
+  const opened = page.context().waitForEvent('page');
+  await page.getByRole('button', { name: 'Open back office' }).click();
+  const backOffice = await opened;
+  await expect(backOffice.getByText(/^Support: Demo admin #\d+ \(platform staff\)$/)).toBeVisible();
+  await expect(backOffice.getByText('Platform Support')).toBeVisible();
+  expect(new URL(backOffice.url()).hash).toBe('');
+  await backOffice.close();
 
   await page.getByRole('link', { name: 'Support sessions' }).click();
   const open = page.getByRole('main').getByRole('listitem');

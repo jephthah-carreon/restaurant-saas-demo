@@ -40,6 +40,26 @@ function SupportAccess({ tenant }: { tenant: Tenant }) {
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { reason: '' } });
   const mine = sessions.data?.find((open) => open.isYours);
 
+  const openBackOffice = async (id: string) => {
+    let url: string | undefined;
+    const opened = await run(
+      async () => {
+        const result = await platform.POST('/api/platform/support-sessions/{id}/handoff', {
+          params: { path: { id } },
+        });
+        url = result.data?.url;
+        return result;
+      },
+      {
+        done: `Opened the back office of ${tenant.name} in a new tab.`,
+        fallback: "Couldn't open the back office. Try again.",
+      },
+    );
+    if (opened && url) {
+      window.open(url, '_blank', 'noopener');
+    }
+  };
+
   const start = form.handleSubmit(async ({ reason }) => {
     setAsking(false);
     const started = await run(
@@ -77,6 +97,17 @@ function SupportAccess({ tenant }: { tenant: Tenant }) {
           The support sessions didn&rsquo;t load. Refresh the page to try again.
         </Banner.Danger>
       )}
+      {mine && mine.tenantId === tenant.id ? (
+        <Button
+          variant="secondary"
+          disabled={busy}
+          focusableWhenDisabled
+          className="self-start"
+          onClick={() => void openBackOffice(mine.id)}
+        >
+          Open back office
+        </Button>
+      ) : null}
       {mine && mine.tenantId !== tenant.id ? (
         <p>You have a session open in {mine.tenantName}. End it before you start one here.</p>
       ) : null}

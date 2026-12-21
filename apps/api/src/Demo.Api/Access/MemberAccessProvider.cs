@@ -1,3 +1,4 @@
+using Demo.Api.Support;
 using Demo.Data.Access;
 using Demo.Platform.Access;
 using Demo.Platform.Tenancy;
@@ -5,7 +6,10 @@ using Microsoft.AspNetCore.Identity;
 
 namespace Demo.Api.Access;
 
-/// <summary>The signed-in member's access in the host's tenant, loaded once per request.</summary>
+/// <summary>
+/// The signed-in member's access in the host's tenant, loaded once per request. A support session gets the fixed Platform
+/// Support set in every store (D1.2k).
+/// </summary>
 public interface IMemberAccessProvider
 {
     /// <summary>The member's access, or <see langword="null"/> when nobody is signed in or the account has no membership.</summary>
@@ -23,7 +27,19 @@ internal sealed class MemberAccessProvider(
     private async Task<MemberAccess?> LoadAsync(CancellationToken cancellationToken)
     {
         var user = http.HttpContext?.User;
-        if (user?.Identity?.IsAuthenticated != true || !Guid.TryParse(users.GetUserId(user), out var userId))
+        if (user?.Identity?.IsAuthenticated != true)
+        {
+            return null;
+        }
+
+        if (SupportAuthentication.Caller(user) is { } support)
+        {
+            return support.TenantId == tenant.TenantId
+                ? new MemberAccess(Guid.Empty, support.DisplayName, Guid.Empty, SupportAccess.RoleName, SupportAccess.Granted, StoreScope.All)
+                : null;
+        }
+
+        if (!Guid.TryParse(users.GetUserId(user), out var userId))
         {
             return null;
         }

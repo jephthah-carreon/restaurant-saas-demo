@@ -13,6 +13,8 @@ internal sealed class SupportSessionConfiguration : IEntityTypeConfiguration<Sup
         builder.ToTable(nameof(SupportSession), Schemas.Platform);
 
         builder.Property(session => session.Reason).HasMaxLength(SupportSession.MaxReasonLength);
+        builder.Property(session => session.AdminName).HasMaxLength(PlatformUser.MaxDisplayNameLength);
+        builder.Property(session => session.HandoffCodeHash).HasMaxLength(32).IsFixedLength();
         // Two people ending a session at once: the second save finds it already ended.
         builder.Property(session => session.EndedAtUtc).IsConcurrencyToken();
 
@@ -21,6 +23,10 @@ internal sealed class SupportSessionConfiguration : IEntityTypeConfiguration<Sup
             .HasFilter("[EndedAtUtc] IS NULL")
             .HasDatabaseName("IX_SupportSession_OpenPerAdmin");
         builder.HasIndex(session => new { session.TenantId, session.StartedAtUtc });
+        builder.HasIndex(session => session.HandoffCodeHash)
+            .IsUnique()
+            .HasFilter("[HandoffCodeHash] IS NOT NULL")
+            .HasDatabaseName("IX_SupportSession_HandoffCode");
         // A temporary demo admin's sessions go with them; the tenant's audit log keeps the record.
         builder.HasOne<PlatformUser>().WithMany().HasForeignKey(session => session.PlatformUserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Tenant>().WithMany().HasForeignKey(session => session.TenantId).OnDelete(DeleteBehavior.NoAction);

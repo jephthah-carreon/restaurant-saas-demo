@@ -89,7 +89,7 @@ export interface paths {
         };
         /**
          * Your permissions and stores in this restaurant
-         * @description Your effective permissions, your stores and a version that changes whenever either does, the features this restaurant has and, in a demo session, the personas you can switch to. The API decides every request itself; use this to show or hide what you can do. It can lag a role change by up to 30 seconds.
+         * @description Your effective permissions, your stores and a version that changes whenever either does, the features this restaurant has and, in a demo session, the personas you can switch to; in a support session, the Platform Support set in every store and when the session ends. The API decides every request itself; use this to show or hide what you can do. It can lag a role change by up to 30 seconds.
          */
         get: {
             parameters: {
@@ -1630,6 +1630,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter this restaurant's back office through a support session
+         * @description Exchanges the one-time code from the admin app's link for a support sign-in in this browser, until the session ends. The code works once, within 60 seconds of the link, and only on its tenant's host.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SupportSignInRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1705,12 +1764,14 @@ export interface components {
          *     - `store.slug_taken` (409): Slug taken
          *     - `staff.own_account` (409): Not on your own account
          *     - `support.session_active` (409): Support session already open
+         *     - `support.read_only` (403): Support session is read-only
+         *     - `support.handoff_invalid` (400): Support link no longer works
          *     - `plan.limit_reached` (409): Plan limit reached
          *     - `member.last_owner` (409): Last Owner
          *     - `member.ownership_refused` (409): Can't change ownership
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "plan.limit_reached" | "member.last_owner" | "member.ownership_refused";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "member.last_owner" | "member.ownership_refused";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -1787,6 +1848,7 @@ export interface components {
             /** @description Changes whenever your role, permissions or stores change. */
             version: string;
             demo: null | components["schemas"]["MeDemo"];
+            support: null | components["schemas"]["MeSupport"];
         };
         /** @description Your role. */
         MeRole: {
@@ -1816,6 +1878,23 @@ export interface components {
             storeIds: string[];
             /** @description Your stores by name, without archived ones. */
             open: components["schemas"]["MeStore"][];
+        };
+        /** @description The support session this is (D1.2k): platform staff in the restaurant's back office. */
+        MeSupport: {
+            /**
+             * Format: uuid
+             * @description The support session.
+             */
+            sessionId: string;
+            /** @description The platform staff member. */
+            adminName: string;
+            /**
+             * Format: date-time
+             * @description When it ends however active it stays; it also ends after 15 minutes without use.
+             */
+            endsAt: unknown;
+            /** @description Whether it can only look. */
+            readOnly: boolean;
         };
         /**
          * @description A way to give the second factor.
@@ -1953,6 +2032,11 @@ export interface components {
             expiresAt: unknown;
             /** @description The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint answers 403 `auth.mfa_setup_required`. */
             mfaSetupRequired: boolean;
+        };
+        /** @description The code from the admin app's link. */
+        SupportSignInRequest: {
+            /** @description The `code` from the link's fragment. */
+            code: string;
         };
     };
     responses: never;

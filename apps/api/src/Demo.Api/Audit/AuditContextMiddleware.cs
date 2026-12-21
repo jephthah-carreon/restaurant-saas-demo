@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Demo.Api.Access;
 using Demo.Api.PlatformAuth;
+using Demo.Api.Support;
 using Demo.Data;
 using Demo.Platform.Audit;
 using Demo.Platform.Identity;
@@ -13,7 +14,7 @@ namespace Demo.Api.Audit;
 /// Sets each request's audit context once, after authentication (D5.5 (8)): the signed-in staff member with their
 /// name at the time (as cached with their access, so a rename shows within 30 seconds) and, on a demo persona's
 /// session, that session's id (D7.2 (1)); on the admin host, the signed-in platform staff member as they are named now
-/// (D1.2l); or an anonymous caller; with the IP address, user agent and trace id.
+/// (D1.2l); on a support session, the platform staff member and the session (D1.2k); or an anonymous caller; with the IP address, user agent and trace id.
 /// </summary>
 internal sealed class AuditContextMiddleware(RequestDelegate next)
 {
@@ -57,6 +58,13 @@ internal sealed class AuditContextMiddleware(RequestDelegate next)
     private static async Task<AuditContext> ContextForAsync(
         HttpContext context, IMemberAccessProvider members, ITenantContext tenant, UserManager<User> users)
     {
+        if (SupportAuthentication.Caller(context.User) is { } support)
+        {
+            return support.TenantId == tenant.TenantId
+                ? PlatformAudit.Actor(Anonymous(context, userId: null), support.PlatformUserId, support.AdminName) with { SupportSessionId = support.SessionId }
+                : Anonymous(context, userId: null);
+        }
+
         Guid? userId = Guid.TryParse(users.GetUserId(context.User), out var id) ? id : null;
         var anonymous = Anonymous(context, userId);
 

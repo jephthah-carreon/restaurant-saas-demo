@@ -154,7 +154,7 @@ public sealed class SupportSessionsTests(SqlServerFixture sql) : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
         var now = _time.GetUtcNow().UtcDateTime;
         db.SupportSessions.AddRange(
-            SupportSession.Start(_me.Id, _tenant, Reason, now), SupportSession.Start(_me.Id, _tenant, Reason, now));
+            SupportSession.Start(_me.Id, _tenant, "Avery", Reason, now), SupportSession.Start(_me.Id, _tenant, "Avery", Reason, now));
 
         var refused = await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync(Token));
 

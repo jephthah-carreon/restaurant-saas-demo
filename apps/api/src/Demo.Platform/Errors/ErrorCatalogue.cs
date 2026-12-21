@@ -131,6 +131,12 @@ public static class ErrorCatalogue
     /// <summary>The admin already has a support session open; each has one at a time.</summary>
     public static ErrorDefinition SupportSessionActive { get; } = new("support.session_active", "Support session already open", 409);
 
+    /// <summary>A support session tried to change something; it can only look.</summary>
+    public static ErrorDefinition SupportReadOnly { get; } = new("support.read_only", "Support session is read-only", 403);
+
+    /// <summary>The support link's code is unknown, used, expired, or its session has ended.</summary>
+    public static ErrorDefinition SupportHandoffInvalid { get; } = new("support.handoff_invalid", "Support link no longer works", 400);
+
     /// <summary>The tenant's plan has no room for one more.</summary>
     public static ErrorDefinition PlanLimitReached { get; } = new("plan.limit_reached", "Plan limit reached", 409);
 
@@ -155,7 +161,7 @@ public static class ErrorCatalogue
         SettingsSharedTenant,
         InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, InviteSharedTenant, GrantRefused,
         PasswordResetInvalid,
-        DemoActionBlocked, TenantSeeded, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, PlanLimitReached,
+        DemoActionBlocked, TenantSeeded, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, SupportReadOnly, SupportHandoffInvalid, PlanLimitReached,
         MemberLastOwner, MemberOwnershipRefused,
     ];
 
