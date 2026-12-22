@@ -18,6 +18,7 @@ import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AppAuditRouteImport } from './routes/_app/audit'
 import { Route as AppDevicesRouteImport } from './routes/_app/devices'
+import { Route as AppHoursRouteImport } from './routes/_app/hours'
 import { Route as AppMenuRouteImport } from './routes/_app/menu'
 import { Route as AppNoticesRouteImport } from './routes/_app/notices'
 import { Route as AppMenuIndexRouteImport } from './routes/_app/menu.index'
@@ -70,6 +71,11 @@ const AppDevicesRoute = AppDevicesRouteImport.update({
   path: '/devices',
   getParentRoute: () => AppRoute,
 } as any)
+const AppHoursRoute = AppHoursRouteImport.update({
+  id: '/hours',
+  path: '/hours',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMenuRoute = AppMenuRouteImport.update({
   id: '/menu',
   path: '/menu',
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AppAccountRoute
   '/audit': typeof AppAuditRoute
   '/devices': typeof AppDevicesRoute
+  '/hours': typeof AppHoursRoute
   '/menu': typeof AppMenuRouteWithChildren
   '/notices': typeof AppNoticesRoute
   '/menu/modifiers': typeof AppMenuModifiersRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/account': typeof AppAccountRoute
   '/audit': typeof AppAuditRoute
   '/devices': typeof AppDevicesRoute
+  '/hours': typeof AppHoursRoute
   '/notices': typeof AppNoticesRoute
   '/': typeof AppIndexRoute
   '/menu/modifiers': typeof AppMenuModifiersRoute
@@ -149,6 +157,7 @@ export interface FileRoutesById {
   '/_app/account': typeof AppAccountRoute
   '/_app/audit': typeof AppAuditRoute
   '/_app/devices': typeof AppDevicesRoute
+  '/_app/hours': typeof AppHoursRoute
   '/_app/menu': typeof AppMenuRouteWithChildren
   '/_app/notices': typeof AppNoticesRoute
   '/_app/': typeof AppIndexRoute
@@ -169,6 +178,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/audit'
     | '/devices'
+    | '/hours'
     | '/menu'
     | '/notices'
     | '/menu/modifiers'
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/audit'
     | '/devices'
+    | '/hours'
     | '/notices'
     | '/'
     | '/menu/modifiers'
@@ -202,6 +213,7 @@ export interface FileRouteTypes {
     | '/_app/account'
     | '/_app/audit'
     | '/_app/devices'
+    | '/_app/hours'
     | '/_app/menu'
     | '/_app/notices'
     | '/_app/'
@@ -284,6 +296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDevicesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/hours': {
+      id: '/_app/hours'
+      path: '/hours'
+      fullPath: '/hours'
+      preLoaderRoute: typeof AppHoursRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/menu': {
       id: '/_app/menu'
       path: '/menu'
@@ -356,6 +375,7 @@ interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppAuditRoute: typeof AppAuditRoute
   AppDevicesRoute: typeof AppDevicesRoute
+  AppHoursRoute: typeof AppHoursRoute
   AppMenuRoute: typeof AppMenuRouteWithChildren
   AppNoticesRoute: typeof AppNoticesRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -368,6 +388,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppAuditRoute: AppAuditRoute,
   AppDevicesRoute: AppDevicesRoute,
+  AppHoursRoute: AppHoursRoute,
   AppMenuRoute: AppMenuRouteWithChildren,
   AppNoticesRoute: AppNoticesRoute,
   AppIndexRoute: AppIndexRoute,

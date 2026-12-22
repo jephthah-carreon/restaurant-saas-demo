@@ -4,7 +4,8 @@ import { Field } from '@demo/ui/field';
 import { useForm } from 'react-hook-form';
 import { backoffice } from '../../shared/api';
 import type { StoreMenuEntry } from './store-menu-query';
-import { FormProblem, useSave } from './use-save';
+import { FormProblem } from '../../shared/use-save';
+import { useMenuSave } from './use-save';
 
 const hourMs = 3_600_000;
 
@@ -32,7 +33,7 @@ export function SoldOutForm({
   onSaved: () => Promise<void>;
 }) {
   const form = useForm({ defaultValues: { hours: '' } });
-  const { save } = useSave(form, noField, `Couldn't mark ${name} sold out. Try again.`);
+  const { save } = useMenuSave(form, noField, `Couldn't mark ${name} sold out. Try again.`);
   const { errors, isSubmitting } = form.formState;
 
   const submit = form.handleSubmit(async ({ hours }) => {

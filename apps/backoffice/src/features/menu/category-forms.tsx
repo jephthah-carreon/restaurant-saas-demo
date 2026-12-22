@@ -7,7 +7,8 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { backoffice } from '../../shared/api';
 import { menuQuery, type Menu, type MenuCategory } from './menu-query';
-import { FormProblem, StaleBanner, useSave } from './use-save';
+import { FormProblem, StaleBanner } from '../../shared/use-save';
+import { useMenuSave } from './use-save';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter a name.').max(60, 'Use up to 60 characters.'),
@@ -21,7 +22,7 @@ export function AddCategory({ onAdded }: { onAdded: (added: MenuCategory) => Pro
     resolver: zodResolver(schema),
     defaultValues: { name: '' },
   });
-  const { save } = useSave(form, formField, "Couldn't add the category. Try again.");
+  const { save } = useMenuSave(form, formField, "Couldn't add the category. Try again.");
   const { errors, isSubmitting } = form.formState;
 
   const submit = form.handleSubmit(async (body) => {
@@ -72,7 +73,7 @@ export function RenameCategory({
     resolver: zodResolver(schema),
     defaultValues: { name: category.name },
   });
-  const { save, stale, reload } = useSave(
+  const { save, stale, reload } = useMenuSave(
     form,
     formField,
     "Couldn't rename the category. Try again.",
