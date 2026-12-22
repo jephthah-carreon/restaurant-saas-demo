@@ -179,12 +179,15 @@ erDiagram
         datetime2 CreatedAtUtc
         uniqueidentifier CreatedBy "null"
         nvarchar Name
+        int PreviousCloseoutHour "null"
+        varchar PreviousTimeZone "null"
         rowversion RowVersion
         varchar Slug
         varchar Status
         varchar TaxMarket
         uniqueidentifier TenantId FK
         varchar TimeZone
+        date TradingDayChangesOn "null"
         datetime2 UpdatedAtUtc
         uniqueidentifier UpdatedBy "null"
     }
@@ -209,6 +212,19 @@ erDiagram
         bit IsHidden
         uniqueidentifier ModifierOptionId FK
         decimal PriceDelta "null"
+        rowversion RowVersion
+        uniqueidentifier StoreId FK
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    StoreOpeningPeriod {
+        uniqueidentifier Id PK
+        time ClosesAt
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        varchar Day
+        time OpensAt
         rowversion RowVersion
         uniqueidentifier StoreId FK
         uniqueidentifier TenantId FK
@@ -552,6 +568,7 @@ erDiagram
     Store ||--o{ MembershipStore : "TenantId, StoreId"
     Store ||--o{ StoreMenuItem : "TenantId, StoreId"
     Store ||--o{ StoreModifierOption : "TenantId, StoreId"
+    Store ||--o{ StoreOpeningPeriod : "TenantId, StoreId"
     Store ||--o| StorePaymentSettings : "TenantId, StoreId"
     Store ||--o{ StoreSoldOut : "TenantId, StoreId"
     TaxCategory ||--o{ MenuItem : "TenantId, TaxCategoryId"
@@ -574,6 +591,7 @@ erDiagram
     Tenant ||--o{ Store : "TenantId"
     Tenant ||--o{ StoreMenuItem : "TenantId"
     Tenant ||--o{ StoreModifierOption : "TenantId"
+    Tenant ||--o{ StoreOpeningPeriod : "TenantId"
     Tenant ||--o{ StorePaymentSettings : "TenantId"
     Tenant ||--o{ StoreSoldOut : "TenantId"
     Tenant ||--o{ SupportSession : "TenantId"
@@ -589,7 +607,7 @@ erDiagram
     User ||--o{ UserLogin : "UserId"
     User ||--o{ UserPasskey : "UserId"
     User ||--o{ UserToken : "UserId"
-    class Category,CategoryItem,Device,Invite,Membership,MembershipStore,Menu,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StorePaymentSettings,StoreSoldOut,TaxCategory,TenantSettings app
+    class Category,CategoryItem,Device,Invite,Membership,MembershipStore,Menu,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StoreOpeningPeriod,StorePaymentSettings,StoreSoldOut,TaxCategory,TenantSettings app
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops

@@ -1802,6 +1802,14 @@ namespace Demo.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int?>("PreviousCloseoutHour")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PreviousTimeZone")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -1836,6 +1844,9 @@ namespace Demo.Data.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(64)");
 
+                    b.Property<DateOnly?>("TradingDayChangesOn")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -1847,7 +1858,67 @@ namespace Demo.Data.Migrations
                     b.HasIndex("TenantId", "Slug")
                         .IsUnique();
 
-                    b.ToTable("Store", "app");
+                    b.ToTable("Store", "app", t =>
+                        {
+                            t.HasCheckConstraint("CK_Store_CloseoutHour", "[CloseoutHour] BETWEEN 0 AND 11");
+
+                            t.HasCheckConstraint("CK_Store_PreviousTradingDay", "([PreviousTimeZone] IS NULL AND [PreviousCloseoutHour] IS NULL AND [TradingDayChangesOn] IS NULL) OR ([PreviousTimeZone] IS NOT NULL AND [PreviousCloseoutHour] IS NOT NULL AND [TradingDayChangesOn] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Demo.Platform.Tenancy.StoreOpeningPeriod", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<TimeOnly>("ClosesAt")
+                        .HasPrecision(0)
+                        .HasColumnType("time(0)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Day")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<TimeOnly>("OpensAt")
+                        .HasPrecision(0)
+                        .HasColumnType("time(0)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "StoreId", "Day", "OpensAt")
+                        .IsUnique();
+
+                    b.ToTable("StoreOpeningPeriod", "app");
                 });
 
             modelBuilder.Entity("Demo.Platform.Tenancy.Tenant", b =>
@@ -2623,6 +2694,22 @@ namespace Demo.Data.Migrations
                     b.HasOne("Demo.Platform.Tenancy.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Demo.Platform.Tenancy.StoreOpeningPeriod", b =>
+                {
+                    b.HasOne("Demo.Platform.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Platform.Tenancy.Store", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StoreId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });

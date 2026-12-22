@@ -94,6 +94,9 @@ public sealed class MigrationTests(SqlServerFixture sql)
             "UpdatedBy uniqueidentifier NULL",
             "RowVersion timestamp NOT NULL",
             "TaxMarket varchar(32) NOT NULL",
+            "PreviousCloseoutHour int NULL",
+            "PreviousTimeZone varchar(64) NULL",
+            "TradingDayChangesOn date NULL",
         ]);
     }
 

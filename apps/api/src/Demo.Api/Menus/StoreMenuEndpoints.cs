@@ -5,7 +5,6 @@ using Demo.Api.OpenApi;
 using Demo.Api.Support;
 using Demo.Data;
 using Demo.Platform.Access;
-using Demo.Platform.Errors;
 using Demo.Platform.Menus;
 using Demo.Platform.Monetary;
 using Demo.Platform.Tenancy;
@@ -95,7 +94,7 @@ internal static class StoreMenuEndpoints
         var member = await members.GetAsync(cancellationToken);
         if (await StoreNameAsync(db, member, storeId, cancellationToken) is not { } storeName)
         {
-            return StoreNotFound();
+            return MemberStores.NotFound();
         }
 
         var currency = await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.Currency).SingleAsync(cancellationToken);
@@ -142,7 +141,7 @@ internal static class StoreMenuEndpoints
         await using var edit = await MenuEdit.BeginAsync(db, tenant, cancellationToken);
         if (await StoreNameAsync(db, await members.GetAsync(cancellationToken), storeId, cancellationToken) is null)
         {
-            return StoreNotFound();
+            return MemberStores.NotFound();
         }
 
         if (await db.MenuItems.AsNoTracking().SingleOrDefaultAsync(item => item.Id == menuItemId, cancellationToken) is not { } item)
@@ -197,7 +196,7 @@ internal static class StoreMenuEndpoints
         await using var edit = await MenuEdit.BeginAsync(db, tenant, cancellationToken);
         if (await StoreNameAsync(db, await members.GetAsync(cancellationToken), storeId, cancellationToken) is null)
         {
-            return StoreNotFound();
+            return MemberStores.NotFound();
         }
 
         var found = await db.ModifierOptions.AsNoTracking()
@@ -289,22 +288,14 @@ internal static class StoreMenuEndpoints
 
     private static async Task<ProblemHttpResult?> NotFoundAsync(
         DemoDbContext db, MemberAccess? member, Guid storeId, SoldOutThing thing, CancellationToken cancellationToken) =>
-        await StoreNameAsync(db, member, storeId, cancellationToken) is null ? StoreNotFound()
+        await StoreNameAsync(db, member, storeId, cancellationToken) is null ? MemberStores.NotFound()
         : thing.MenuItemId is { } menuItemId && !await db.MenuItems.AnyAsync(item => item.Id == menuItemId, cancellationToken) ? MenuEdit.NotFound("item")
         : thing.ModifierOptionId is { } optionId && !await db.ModifierOptions.AnyAsync(option => option.Id == optionId, cancellationToken) ? MenuEdit.NotFound("modifier option")
         : null;
 
     /// <summary>The store's name, or null when it isn't one the member works in.</summary>
-    private static Task<string?> StoreNameAsync(DemoDbContext db, MemberAccess? member, Guid storeId, CancellationToken cancellationToken)
-    {
-        var scope = member?.Stores ?? StoreScope.None;
-        return db.Stores
-            .Where(store => store.Id == storeId && (scope.AllStores || scope.StoreIds.Contains(store.Id)))
-            .Select(store => store.Name)
-            .SingleOrDefaultAsync(cancellationToken);
-    }
-
-    private static ProblemHttpResult StoreNotFound() => ApiProblems.For(ErrorCatalogue.NotFound, "None of your stores has this id.");
+    private static Task<string?> StoreNameAsync(DemoDbContext db, MemberAccess? member, Guid storeId, CancellationToken cancellationToken) =>
+        db.StoresOf(member).Where(store => store.Id == storeId).Select(store => store.Name).SingleOrDefaultAsync(cancellationToken);
 
     private static Dictionary<string, string[]> Problems(MenuEdit edit, string priceField, Money? price, bool? isHidden)
     {

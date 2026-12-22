@@ -85,6 +85,7 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
             .Where(store => !storeSlugs.Contains(store.Slug))
             .Select(store => new Store { Slug = store.Slug, Name = store.Name, TimeZone = store.TimeZone, TaxMarket = seed.Market }));
         await db.SaveChangesAsync(cancellationToken);
+        await AddHoursAsync(db, seed, cancellationToken);
         await AddDevicesAsync(db, cancellationToken);
         await db.ProvisionRolesAsync(cancellationToken);
         await db.ProvisionMenuAsync(cancellationToken);
@@ -107,6 +108,24 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
                     _options.UsOwnerPassword, cancellationToken);
             }
         }
+    }
+
+    /// <summary>The weekly hours of each store that has none.</summary>
+    private static async Task AddHoursAsync(DemoDbContext db, SeedTenant seed, CancellationToken cancellationToken)
+    {
+        var bare = await db.Stores
+            .Where(store => !db.StoreOpeningPeriods.Any(period => period.StoreId == store.Id))
+            .Select(store => new { store.Id, store.Slug })
+            .ToListAsync(cancellationToken);
+        foreach (var store in bare)
+        {
+            db.StoreOpeningPeriods.AddRange(
+                from hours in seed.Stores.FirstOrDefault(row => row.Slug == store.Slug)?.Hours ?? []
+                from day in hours.Days
+                select new StoreOpeningPeriod { StoreId = store.Id, Day = day, OpensAt = hours.OpensAt, ClosesAt = hours.ClosesAt });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>An active POS terminal and kiosk in each store that has no devices yet, for seeded orders to come from (D1.12d).</summary>

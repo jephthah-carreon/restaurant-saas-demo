@@ -43,7 +43,7 @@ internal static class PlatformStoreEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
         stores.MapPut("/{storeId:guid}", UpdateAsync)
             .WithSummary("Change a store's time zone or tax market")
-            .WithDescription("Needs If-Match with the store's ETag. Not for shared demo restaurants.")
+            .WithDescription("Needs If-Match with the store's ETag. Sales count under the new time zone from the next trading day. Not for shared demo restaurants.")
             .RequiresIfMatch()
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesValidationProblem()
@@ -150,6 +150,7 @@ internal static class PlatformStoreEndpoints
         UpdateStoreRequest request,
         DemoDbContext db,
         TenantLoginScopes scopes,
+        TimeProvider time,
         HttpContext context,
         CancellationToken cancellationToken)
     {
@@ -177,7 +178,7 @@ internal static class PlatformStoreEndpoints
             action: null,
             row =>
             {
-                row.TimeZone = request.TimeZone;
+                row.SetTradingDay(request.TimeZone, row.CloseoutHour, time.GetUtcNow().UtcDateTime);
                 row.TaxMarket = request.TaxMarket;
             },
             (row, _) => Task.FromResult(

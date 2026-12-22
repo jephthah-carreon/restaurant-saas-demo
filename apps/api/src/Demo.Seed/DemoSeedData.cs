@@ -3,8 +3,11 @@ using Demo.Platform.Tenancy;
 
 namespace Demo.Seed;
 
-/// <summary>A seeded store.</summary>
-public sealed record SeedStore(string Slug, string Name, string TimeZone);
+/// <summary>A seeded store with its weekly hours.</summary>
+public sealed record SeedStore(string Slug, string Name, string TimeZone, IReadOnlyList<SeedHours> Hours);
+
+/// <summary>Opening hours that several days share.</summary>
+public sealed record SeedHours(TimeOnly OpensAt, TimeOnly ClosesAt, params DayOfWeek[] Days);
 
 /// <summary>A tenant role a seeded member holds: a system role by its key, or the tenant's own role by name.</summary>
 public sealed record SeedRole(string? SystemKey, string Name)
@@ -47,12 +50,31 @@ public static class DemoSeedData
     public const string PlatformAdminEmail = "admin@test-accounts.example.test";
     public const string PlatformAdminName = "Platform admin";
 
+    // Late on Friday and Saturday, past midnight.
+    private static readonly SeedHours[] _grillHours =
+    [
+        new(new(11, 0), new(22, 0), DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday),
+        new(new(11, 0), new(1, 0), DayOfWeek.Friday, DayOfWeek.Saturday),
+        new(new(10, 0), new(21, 0), DayOfWeek.Sunday),
+    ];
+
+    // Lunch and dinner, closed on Monday.
+    private static readonly SeedHours[] _noodleBarHours =
+    [
+        new(new(11, 30), new(14, 30), DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday),
+        new(new(17, 0), new(22, 0), DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday),
+        new(new(11, 30), new(22, 0), DayOfWeek.Saturday, DayOfWeek.Sunday),
+    ];
+
     public static SeedTenant HarborGrill { get; } = new(
         "harbor-grill",
         "Harbor Grill",
         Market.US,
         "USD",
-        [new("chicago", "Harbor Grill Chicago", "America/Chicago"), new("austin", "Harbor Grill Austin", "America/Chicago")],
+        [
+            new("chicago", "Harbor Grill Chicago", "America/Chicago", _grillHours),
+            new("austin", "Harbor Grill Austin", "America/Chicago", _grillHours),
+        ],
         [
             new("owner", "Mia Chen", SeedRole.System(SystemRoles.Owner)),
             new("manager", "Diego Ramirez", SeedRole.System(SystemRoles.Manager), StoreSlug: "chicago"),
@@ -67,7 +89,7 @@ public static class DemoSeedData
         "Sunrise Noodle Bar",
         Market.AU,
         "AUD",
-        [new("sydney", "Sunrise Noodle Bar Sydney", "Australia/Sydney")],
+        [new("sydney", "Sunrise Noodle Bar Sydney", "Australia/Sydney", _noodleBarHours)],
         [new("owner", "Olivia Nguyen", SeedRole.System(SystemRoles.Owner))],
         DemoMenus.Sunrise);
 
