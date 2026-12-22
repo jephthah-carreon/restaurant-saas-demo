@@ -2,6 +2,7 @@ import { fieldErrors, problemMessage, unreachableMessage } from '@demo/api-clien
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Field } from '@demo/ui/field';
+import { majorUnits, parseMinorUnits } from '@demo/ui/money';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -12,6 +13,8 @@ import { sessionKey, signedOut } from '../../shared/session';
 import { paymentsQuery, type StorePaymentSettings } from './payments-query';
 
 const tipsMessage = 'Enter one to 3 different tips, each a whole percent from 1 to 50.';
+
+const deliveryFeeMessage = 'Enter a delivery fee from 0 to 100.00.';
 
 const schema = z
   .object({
@@ -40,10 +43,8 @@ const schema = z
       .refine((basisPoints) => basisPoints <= 1000, 'Enter a card surcharge from 0 to 10%.'),
     deliveryFee: z
       .string()
-      .trim()
-      .regex(/^\d{1,3}(\.\d{1,2})?$/, 'Enter a delivery fee from 0 to 100.00.')
-      .transform((text) => Math.round(Number(text) * 100))
-      .refine((minor) => minor <= 10000, 'Enter a delivery fee from 0 to 100.00.'),
+      .transform(parseMinorUnits)
+      .pipe(z.number(deliveryFeeMessage).max(10000, deliveryFeeMessage)),
   })
   .refine((values) => values.webCard || values.webWallets, {
     path: ['webCard'],
@@ -74,7 +75,7 @@ function valuesOf(store: StorePaymentSettings): Values {
     tipsEnabled: store.tipsEnabled,
     tipPercentages: store.tipPercentages.join(', '),
     surchargePercent: String(store.surchargeBasisPoints / 100),
-    deliveryFee: (store.deliveryFeeMinor / 100).toFixed(2),
+    deliveryFee: majorUnits(store.deliveryFeeMinor),
   };
 }
 

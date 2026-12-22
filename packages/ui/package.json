@@ -12,6 +12,7 @@
     "./field": "./src/field/field.tsx",
     "./dialog": "./src/dialog/dialog.tsx",
     "./banner": "./src/banner/banner.tsx",
+    "./money": "./src/money/money.ts",
     "./audit-log": "./src/audit-log/audit-log.tsx"
   },
   "scripts": {

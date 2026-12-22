@@ -1,4 +1,5 @@
 import { Banner } from '@demo/ui/banner';
+import { majorUnits } from '@demo/ui/money';
 import { useQuery } from '@tanstack/react-query';
 import { tenantPaymentsQuery, type TenantPayments } from './payments-query';
 import type { Tenant } from './tenants-query';
@@ -40,7 +41,7 @@ export function TenantPayments({ tenant }: { tenant: Tenant }) {
 
 function PaymentDetails({ payments }: { payments: TenantPayments }) {
   const { account } = payments;
-  const money = (minor: number) => `${(minor / 100).toFixed(2)} ${payments.currency}`;
+  const money = (minor: number) => `${majorUnits(minor)} ${payments.currency}`;
   return (
     <>
       <Banner.Info>{payments.notice}</Banner.Info>
