@@ -44,16 +44,16 @@ function PaymentDetails({ payments }: { payments: TenantPayments }) {
   return (
     <>
       <Banner.Info>{payments.notice}</Banner.Info>
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1">
+      <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
         <dt className="text-muted-foreground">Account</dt>
-        <dd>
+        <dd className="break-words">
           {account.provider} {account.providerAccountId} ({account.mode}, {account.currency},{' '}
           {account.market.toUpperCase()})
         </dd>
         <dt className="text-muted-foreground">Restaurant currency</dt>
         <dd>{payments.currency}</dd>
         <dt className="text-muted-foreground">API version</dt>
-        <dd>{account.apiVersion}</dd>
+        <dd className="break-words">{account.apiVersion}</dd>
         <dt className="text-muted-foreground">Secret key kept under</dt>
         <dd className="break-all">{account.secretKeyRef}</dd>
         <dt className="text-muted-foreground">Webhook secret kept under</dt>
