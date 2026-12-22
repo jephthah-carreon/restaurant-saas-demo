@@ -4131,6 +4131,152 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The audit log across the platform
+         * @description Newest first, 50 a page by default, with the filters of the restaurant's view and a tenant: a restaurant's id, or "platform" for platform-only events. IP address and user agent are shown to platform admins only, not demo admins.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only entries by this actor: a membership for staff, a platform user for platform staff. */
+                    actorId?: string;
+                    /** @description Only entries by this kind of actor, such as staffMember or platformStaff. */
+                    actorType?: string;
+                    /** @description An action, such as store.updated, or a prefix ending in a dot (support. for every support event). */
+                    action?: string;
+                    /** @description Only entries about this kind of row, such as Store. */
+                    entityType?: string;
+                    /** @description Only entries about this row; give the entity type with it. */
+                    entityKey?: string;
+                    /** @description Only entries made in this support session. */
+                    supportSessionId?: string;
+                    /** @description Entries at or after this time. */
+                    from?: unknown;
+                    /** @description Entries before this time. */
+                    to?: unknown;
+                    /** @description The nextCursor of the page before, for the page after it. */
+                    cursor?: string;
+                    /** @description Entries a page, 1 to 100; 50 when left out. */
+                    limit?: number;
+                    /** @description A restaurant's id, or "platform" for platform-only events; every tenant when left out. */
+                    tenant?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuditLogPageResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/audit/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify every audit chain now
+         * @description Runs the nightly check at once and returns each broken chain with the first entry that fails. Not for demo admins.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuditVerifyResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/support-sessions": {
         parameters: {
             query?: never;
@@ -4481,6 +4627,11 @@ export interface components {
             token: string;
             password: string;
         };
+        /**
+         * @description Who acted, as the audit log records it (D1.2l, D8.2 (3)).
+         * @enum {unknown}
+         */
+        ActorType: "staffMember" | "platformStaff" | "customer" | "device" | "system" | "anonymous";
         /** @description A new passkey, as navigator.credentials.create returned it. */
         AddPasskeyRequest: {
             /** @description The PublicKeyCredential, serialised with toJSON(). */
@@ -4503,6 +4654,87 @@ export interface components {
         AllowSupportChangesRequest: {
             /** @description Up to 500 characters. The tenant sees it. */
             reason: string;
+        };
+        /** @description A broken audit chain. */
+        AuditChainBreakResponse: {
+            /**
+             * Format: uuid
+             * @description The restaurant whose chain broke; `null` for the platform's chain.
+             */
+            tenantId: null | string;
+            /**
+             * Format: int64
+             * @description The first entry that fails the check.
+             */
+            seq: number;
+            /** @description What is wrong with it. */
+            problem: string;
+        };
+        /** @description One audit entry. Personal data was recorded as changed, without its values. */
+        AuditEntryResponse: {
+            /**
+             * Format: uuid
+             * @description The entry.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The restaurant it belongs to; `null` for a platform-only event.
+             */
+            tenantId: null | string;
+            /** @description The restaurant's name, in the platform view. */
+            tenantName: null | string;
+            /**
+             * Format: date-time
+             * @description When it happened.
+             */
+            at: unknown;
+            /** @description Who acted. */
+            actorType: components["schemas"]["ActorType"];
+            /**
+             * Format: uuid
+             * @description Their membership or platform account, where there is one.
+             */
+            actorId: null | string;
+            /** @description Their name at the time. */
+            actorName: string;
+            /**
+             * Format: uuid
+             * @description The support session it was made in, if any.
+             */
+            supportSessionId: null | string;
+            /** @description What happened, such as `store.updated`. */
+            action: string;
+            /** @description The kind of row. */
+            entityType: null | string;
+            /** @description Which row. */
+            entityKey: null | string;
+            changes: null | components["schemas"]["JsonElement"];
+            /** @description Why, where the action needs one. */
+            reason: null | string;
+            /** @description Where the request came from; only in a platform admin's view. */
+            ipAddress: null | string;
+            /** @description The browser or app; only in a platform admin's view. */
+            userAgent: null | string;
+            /** @description The request's trace, to find it in the logs. */
+            traceId: null | string;
+        };
+        /** @description One page of audit entries, newest first. */
+        AuditLogPageResponse: {
+            /** @description The entries. */
+            entries: components["schemas"]["AuditEntryResponse"][];
+            /** @description Pass as `cursor` for the next page; `null` on the last page. */
+            nextCursor: null | string;
+        };
+        /** @description The result of checking every audit chain. */
+        AuditVerifyResponse: {
+            /**
+             * Format: date-time
+             * @description When the check ran.
+             */
+            checkedAt: unknown;
+            /** @description Each broken chain; empty when every entry checks out. */
+            breaks: components["schemas"]["AuditChainBreakResponse"][];
         };
         /** @description A new authenticator secret, inactive until a code from it is confirmed. */
         AuthenticatorSetupResponse: {
