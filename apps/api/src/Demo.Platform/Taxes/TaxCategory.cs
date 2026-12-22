@@ -14,9 +14,15 @@ public enum TaxCategoryKind
 
     /// <summary>Not taxed anywhere.</summary>
     NonTaxable,
+
+    /// <summary>What a store charges to deliver. Not for menu items.</summary>
+    DeliveryFee,
+
+    /// <summary>A surcharge for a day or a public holiday. Not for menu items.</summary>
+    Surcharge,
 }
 
-/// <summary>One of a tenant's tax categories, which its menu items carry.</summary>
+/// <summary>One of a tenant's tax categories, which its menu items carry. Charges have a kind but no row here.</summary>
 public sealed class TaxCategory : IHasStandardColumns, ITenantOwned
 {
     public const int MaxNameLength = 60;

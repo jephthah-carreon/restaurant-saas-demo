@@ -1,10 +1,11 @@
 using Demo.Platform.Access;
+using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
 
 namespace Demo.Seed;
 
-/// <summary>A seeded store with its weekly hours.</summary>
-public sealed record SeedStore(string Slug, string Name, string TimeZone, IReadOnlyList<SeedHours> Hours);
+/// <summary>A seeded store with its weekly hours and the taxes of the place it is in.</summary>
+public sealed record SeedStore(string Slug, string Name, string TimeZone, IReadOnlyList<SeedHours> Hours, TaxPreset Taxes, string? TaxId = null);
 
 /// <summary>Opening hours that several days share.</summary>
 public sealed record SeedHours(TimeOnly OpensAt, TimeOnly ClosesAt, params DayOfWeek[] Days);
@@ -50,6 +51,9 @@ public static class DemoSeedData
     public const string PlatformAdminEmail = "admin@test-accounts.example.test";
     public const string PlatformAdminName = "Platform admin";
 
+    /// <summary>All zeros, so it can't be a real business's number.</summary>
+    private const string SydneyAbn = "00 000 000 000";
+
     // Late on Friday and Saturday, past midnight.
     private static readonly SeedHours[] _grillHours =
     [
@@ -72,8 +76,8 @@ public static class DemoSeedData
         Market.US,
         "USD",
         [
-            new("chicago", "Harbor Grill Chicago", "America/Chicago", _grillHours),
-            new("austin", "Harbor Grill Austin", "America/Chicago", _grillHours),
+            new("chicago", "Harbor Grill Chicago", "America/Chicago", _grillHours, TaxPresets.Chicago),
+            new("austin", "Harbor Grill Austin", "America/Chicago", _grillHours, TaxPresets.Austin),
         ],
         [
             new("owner", "Mia Chen", SeedRole.System(SystemRoles.Owner)),
@@ -89,7 +93,7 @@ public static class DemoSeedData
         "Sunrise Noodle Bar",
         Market.AU,
         "AUD",
-        [new("sydney", "Sunrise Noodle Bar Sydney", "Australia/Sydney", _noodleBarHours)],
+        [new("sydney", "Sunrise Noodle Bar Sydney", "Australia/Sydney", _noodleBarHours, TaxPresets.Sydney, SydneyAbn)],
         [new("owner", "Olivia Nguyen", SeedRole.System(SystemRoles.Owner))],
         DemoMenus.Sunrise);
 
