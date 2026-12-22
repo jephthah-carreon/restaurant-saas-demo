@@ -25,6 +25,8 @@ export function auditLogQuery(filters: AuditFilterValues) {
 
 export function AuditLogPage() {
   const [filters, setFilters] = useState<AuditFilterValues>({});
+  // Bumped when the filters change from outside the form, so it shows them; Filter itself keeps the form and its focus.
+  const [formKey, setFormKey] = useState(0);
   const log = useInfiniteQuery(auditLogQuery(filters));
   const status = useRef<HTMLParagraphElement>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -44,6 +46,11 @@ export function AuditLogPage() {
     setFilters(next);
   }
 
+  function replace(next: AuditFilterValues) {
+    apply(next);
+    setFormKey((key) => key + 1);
+  }
+
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <div>
@@ -54,7 +61,7 @@ export function AuditLogPage() {
         </p>
       </div>
       <AuditFilters
-        key={JSON.stringify(filters)}
+        key={formKey}
         applied={filters}
         onApply={(values) =>
           apply({
@@ -66,7 +73,7 @@ export function AuditLogPage() {
       {filters.supportSessionId ? (
         <Banner.Info>
           Showing one support session.{' '}
-          <Button variant="ghost" onClick={() => apply({})}>
+          <Button variant="ghost" onClick={() => replace({})}>
             Show everything
           </Button>
         </Banner.Info>
@@ -83,7 +90,7 @@ export function AuditLogPage() {
         <>
           <AuditEntries
             entries={entries}
-            onShowSession={(supportSessionId) => apply({ supportSessionId })}
+            onShowSession={(supportSessionId) => replace({ supportSessionId })}
           />
           <p ref={status} tabIndex={-1} role="status" className="outline-none">
             {announcement}

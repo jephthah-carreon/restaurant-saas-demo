@@ -15,7 +15,11 @@ beforeEach(() => {
   process.env.TZ = 'America/Chicago';
 });
 afterEach(() => {
-  process.env.TZ = zone;
+  if (zone === undefined) {
+    delete process.env.TZ;
+  } else {
+    process.env.TZ = zone;
+  }
 });
 
 const entry = (id: string, sessionId?: string, extra: Partial<AuditEntry> = {}): AuditEntry => ({
@@ -135,7 +139,7 @@ test('a key without a type, or a last day before the first, is refused and focus
   await user.type(screen.getByLabelText('Entity key'), 'chicago');
   await user.click(screen.getByRole('button', { name: 'Filter' }));
   expect(screen.getByText('Give the entity type with the key.')).toBeVisible();
-  expect(screen.getByLabelText('Entity key')).toHaveFocus();
+  await vi.waitFor(() => expect(screen.getByLabelText('Entity key')).toHaveFocus());
 
   await user.clear(screen.getByLabelText('Entity key'));
   await user.type(screen.getByLabelText('From'), '2026-12-05');
@@ -144,7 +148,7 @@ test('a key without a type, or a last day before the first, is refused and focus
 
   expect(apply).not.toHaveBeenCalled();
   expect(screen.getByText('The last day can’t be before the first.')).toBeVisible();
-  expect(screen.getByLabelText('To')).toHaveFocus();
+  await vi.waitFor(() => expect(screen.getByLabelText('To')).toHaveFocus());
 });
 
 test('an empty day is no boundary, and a boundary goes back to its day', () => {

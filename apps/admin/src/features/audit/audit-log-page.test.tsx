@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { fullSession, open, serve } from '../../test/serve';
 
 const wait = { timeout: 10_000 };
@@ -39,11 +39,11 @@ test('staff see every tenant with client details and filter by tenant', async ()
 
   expect(await screen.findByText('store.renamed', {}, wait)).toBeVisible();
   expect(screen.getByText(/Harbor Grill, from 203.0.113.9/)).toBeVisible();
-  await user.type(screen.getByLabelText('Tenant'), 'platform');
+  await user.type(screen.getByLabelText('Tenant'), 'Platform');
   await user.click(screen.getByRole('button', { name: 'Filter' }));
 
-  await screen.findByText('store.renamed', {}, wait);
-  expect(urls.at(-1)!.searchParams.get('tenant')).toBe('platform');
+  await vi.waitFor(() => expect(urls.at(-1)!.searchParams.get('tenant')).toBe('platform'));
+  expect(screen.getByRole('button', { name: 'Filter' })).toHaveFocus();
   expect(screen.getByRole('link', { name: 'Audit log' })).toBeVisible();
 });
 
@@ -119,7 +119,7 @@ test('a tenant that is neither an id nor platform is refused before it is sent',
   await user.click(screen.getByRole('button', { name: 'Filter' }));
 
   expect(screen.getByText('Give a tenant id, or platform for platform-only events.')).toBeVisible();
-  expect(screen.getByLabelText('Tenant')).toHaveFocus();
+  await vi.waitFor(() => expect(screen.getByLabelText('Tenant')).toHaveFocus());
   expect(urls).toHaveLength(1);
 });
 

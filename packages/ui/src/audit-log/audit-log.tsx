@@ -129,7 +129,7 @@ export function AuditFilters({
     if (first) {
       const field = event.currentTarget.elements.namedItem(first);
       if (field instanceof HTMLElement) {
-        field.focus();
+        refocus(field);
       }
 
       return;
@@ -231,6 +231,12 @@ export function AuditEntries({
       )}
     </ul>
   );
+}
+
+/** Focuses a field after its error renders, leaving it first so a screen reader reads the error with it. */
+export function refocus(field: HTMLElement) {
+  field.blur();
+  setTimeout(() => field.focus(), 0);
 }
 
 function SessionGroup({

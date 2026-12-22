@@ -1,6 +1,6 @@
 import type { PlatformSchemas } from '@demo/api-client/platform';
 import { problemMessage, unreachableMessage } from '@demo/api-client/problems';
-import { AuditEntries, AuditFilters, type AuditFilterValues } from '@demo/ui/audit-log';
+import { AuditEntries, AuditFilters, refocus, type AuditFilterValues } from '@demo/ui/audit-log';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Field } from '@demo/ui/field';
@@ -39,7 +39,9 @@ export function platformAuditQuery(filters: Filters) {
     // Coming back to the tab would reload every page already loaded, one after another.
     refetchOnWindowFocus: false,
     retry: (failures, error) =>
-      !(error instanceof AuditLoadError && error.status < 500) && failures < 1,
+      !(error instanceof SessionEndedError) &&
+      !(error instanceof AuditLoadError && error.status < 500) &&
+      failures < 1,
   });
 }
 
@@ -61,6 +63,8 @@ export function tenantProblem(tenant: string): string | undefined {
 
 export function PlatformAuditPage() {
   const [filters, setFilters] = useState<Filters>({});
+  // Bumped when the filters change from outside the form, so it shows them; Filter itself keeps the form and its focus.
+  const [formKey, setFormKey] = useState(0);
   const [tenantError, setTenantError] = useState<string | undefined>();
   const log = useInfiniteQuery(platformAuditQuery(filters));
   const session = useQuery(platformSessionQuery());
@@ -79,7 +83,13 @@ export function PlatformAuditPage() {
 
   function apply(next: Filters) {
     setAnnouncement('');
+    setTenantError(undefined);
     setFilters(next);
+  }
+
+  function replace(next: Filters) {
+    apply(next);
+    setFormKey((key) => key + 1);
   }
 
   return (
@@ -92,16 +102,19 @@ export function PlatformAuditPage() {
       </div>
       {session.data?.isDemo === false ? <VerifyChains /> : null}
       <AuditFilters
-        key={JSON.stringify(filters)}
+        key={formKey}
         applied={filters}
         onApply={(values, form) => {
           const field = form.get('tenant');
-          const tenant = typeof field === 'string' ? field.trim() : '';
+          const typed = typeof field === 'string' ? field.trim() : '';
+          const tenant = typed.toLowerCase() === 'platform' ? 'platform' : typed;
           const problem = tenantProblem(tenant);
           setTenantError(problem);
           if (problem) {
             const input = document.querySelector<HTMLInputElement>('input[name="tenant"]');
-            input?.focus();
+            if (input) {
+              refocus(input);
+            }
             return;
           }
 
@@ -117,7 +130,7 @@ export function PlatformAuditPage() {
       {filters.supportSessionId ? (
         <Banner.Info>
           Showing one support session.{' '}
-          <Button variant="ghost" onClick={() => apply({})}>
+          <Button variant="ghost" onClick={() => replace({})}>
             Show everything
           </Button>
         </Banner.Info>
@@ -134,7 +147,7 @@ export function PlatformAuditPage() {
         <>
           <AuditEntries
             entries={entries}
-            onShowSession={(supportSessionId) => apply({ supportSessionId })}
+            onShowSession={(supportSessionId) => replace({ supportSessionId })}
           />
           <p ref={status} tabIndex={-1} role="status" className="outline-none">
             {announcement}
