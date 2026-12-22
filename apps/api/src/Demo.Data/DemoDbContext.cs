@@ -89,6 +89,8 @@ public sealed class DemoDbContext(
 
     public DbSet<ModifierOption> ModifierOptions => Set<ModifierOption>();
 
+    public DbSet<MenuImage> MenuImages => Set<MenuImage>();
+
     public DbSet<StoreOpeningPeriod> StoreOpeningPeriods => Set<StoreOpeningPeriod>();
 
     public DbSet<StoreMenuItem> StoreMenuItems => Set<StoreMenuItem>();

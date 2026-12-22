@@ -26,4 +26,8 @@ public sealed class RateLimitOptions
     /// <summary>Temporary demo admin identities per hour from one client address.</summary>
     [Range(1, int.MaxValue)]
     public int DemoAdminPerIpPerHour { get; set; } = 3;
+
+    /// <summary>Files uploaded per minute from one client address. Each is held in memory while it is read.</summary>
+    [Range(1, int.MaxValue)]
+    public int UploadsPerIpPerMinute { get; set; } = 20;
 }

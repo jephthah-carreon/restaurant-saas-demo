@@ -59,6 +59,7 @@ public sealed record CategoryResponse(Guid Id, string Name, IReadOnlyList<Guid> 
 /// <param name="DietaryTags">What it suits or warns about.</param>
 /// <param name="CategoryIds">The categories it is in, in menu order.</param>
 /// <param name="ModifierGroups">The choices it offers, in order.</param>
+/// <param name="Image">Its photo; null for none.</param>
 /// <param name="Etag">The version to send in If-Match when changing or archiving it.</param>
 public sealed record MenuItemResponse(
     Guid Id,
@@ -69,9 +70,11 @@ public sealed record MenuItemResponse(
     IReadOnlyList<DietaryTag> DietaryTags,
     IReadOnlyList<Guid> CategoryIds,
     IReadOnlyList<ItemModifierGroupResponse> ModifierGroups,
+    MenuImageResponse? Image,
     string Etag)
 {
-    internal static MenuItemResponse From(MenuItem item, string currency, IEnumerable<Guid> categoryIds, IEnumerable<MenuItemModifierGroup> groups) => new(
+    internal static MenuItemResponse From(
+        MenuItem item, string currency, IEnumerable<Guid> categoryIds, IEnumerable<MenuItemModifierGroup> groups, MenuImageResponse? image) => new(
         item.Id,
         item.Name,
         item.Description,
@@ -80,6 +83,7 @@ public sealed record MenuItemResponse(
         item.DietaryTags,
         [.. categoryIds],
         [.. groups.OrderBy(link => link.SortOrder).Select(link => new ItemModifierGroupResponse(link.ModifierGroupId, link.MinSelections, link.MaxSelections))],
+        image,
         ETags.For(item.RowVersion));
 }
 

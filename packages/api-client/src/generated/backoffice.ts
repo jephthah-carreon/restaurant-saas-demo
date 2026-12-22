@@ -1219,6 +1219,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/menu/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a photo
+         * @description The body is a JPEG, PNG or WebP file of up to 5 MB and 25 megapixels. It is kept as WebP in two sizes, without its metadata. Save an item with its id to show it; a photo no item shows is deleted after 7 days. Refused in a shared demo restaurant.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/octet-stream": components["schemas"]["Stream"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MenuImageResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backoffice/menu/categories": {
         parameters: {
             query?: never;
@@ -4625,6 +4713,21 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        /** @description One size of an image, as WebP. The file never changes, so it can be cached for good. */
+        ImageFileResponse: {
+            /** @description Where to get it. */
+            url: string;
+            /**
+             * Format: int32
+             * @description Its width in pixels.
+             */
+            width: number;
+            /**
+             * Format: int32
+             * @description Its height in pixels.
+             */
+            height: number;
+        };
         InviteLookupResponse: {
             email: string;
             displayName: string;
@@ -4707,6 +4810,18 @@ export interface components {
             /** @description Every persona of this restaurant, this one included. */
             personas: components["schemas"]["MePersona"][];
         };
+        /** @description A photo for the menu, in two sizes. */
+        MenuImageResponse: {
+            /**
+             * Format: uuid
+             * @description The image's id, to send when saving an item with it.
+             */
+            id: string;
+            /** @description At most 400 pixels wide and high. */
+            small: components["schemas"]["ImageFileResponse"];
+            /** @description At most 1,600 pixels wide and high. */
+            large: components["schemas"]["ImageFileResponse"];
+        };
         /** @description An item as it should be. Fields are nullable so an unknown item answers 404 first. */
         MenuItemRequest: {
             /** @description What customers see; up to 100 characters. Required. */
@@ -4725,6 +4840,11 @@ export interface components {
             categoryIds?: null | string[];
             /** @description The modifier groups it offers, in order; empty for none. Required. */
             modifierGroups?: null | components["schemas"]["ItemModifierGroupRequest"][];
+            /**
+             * Format: uuid
+             * @description The uploaded photo it shows; null for none.
+             */
+            imageId?: null | string;
         };
         /** @description Something the restaurant sells. */
         MenuItemResponse: {
@@ -4750,6 +4870,7 @@ export interface components {
             categoryIds: string[];
             /** @description The choices it offers, in order. */
             modifierGroups: components["schemas"]["ItemModifierGroupResponse"][];
+            image: null | components["schemas"]["MenuImageResponse"];
             /** @description The version to send in If-Match when changing or archiving it. */
             etag: string;
         };
@@ -5435,6 +5556,8 @@ export interface components {
             /** @description When it closes, as HH:mm. It is the next day when it isn't after the opening time, so equal times are 24 hours. */
             closesAt: string;
         };
+        /** Format: binary */
+        Stream: string;
         /** @description The code from the admin app's link. */
         SupportSignInRequest: {
             /** @description The `code` from the link's fragment. */

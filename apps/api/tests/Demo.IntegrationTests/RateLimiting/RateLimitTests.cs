@@ -184,12 +184,26 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
         await ShouldBeRateLimitedAsync(refused, maxRetryAfterSeconds: 60);
     }
 
+    [Fact]
+    public async Task Uploads_past_their_limit_are_refused_before_the_file_is_read()
+    {
+        var api = Api(("RateLimits:UploadsPerIpPerMinute", "1"));
+        using var client = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), ClientIp);
+
+        using var first = await client.PostAsync("/api/backoffice/menu/images", null, Ct);
+        using var second = await client.PostAsync("/api/backoffice/menu/images", null, Ct);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        await ShouldBeRateLimitedAsync(second, maxRetryAfterSeconds: 60);
+    }
+
     [Theory]
     [InlineData("PerIpPerMinute")]
     [InlineData("SignInPerIpPerMinute")]
     [InlineData("DemoSignInPerIpPerMinute")]
     [InlineData("DemoSignInPerIpPerHour")]
     [InlineData("DemoAdminPerIpPerHour")]
+    [InlineData("UploadsPerIpPerMinute")]
     public void A_limit_below_one_stops_the_api_from_starting(string setting)
     {
         var api = Api(($"RateLimits:{setting}", "0"));

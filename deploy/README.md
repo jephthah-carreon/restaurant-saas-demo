@@ -25,7 +25,7 @@ Every port is published on `127.0.0.1` only, so nothing is reachable from the ne
 
 **Seeded accounts:** Harbor Grill (`harbor-grill`, US: Chicago and Austin stores) and Sunrise Noodle Bar (`sunrise`, AU: Sydney store) get demo personas with no password (`{persona}@{slug}.example.test`, signed in through the demo handoff) and, when `SEED_US_OWNER_PASSWORD` and `SEED_PLATFORM_ADMIN_PASSWORD` are set in `.env`, two real-path test accounts: `us-owner@test-accounts.example.test` (Harbor Grill Owner) and `admin@test-accounts.example.test` (platform staff, which sets up MFA at its first sign-in). Names are placeholders (D1.7b). The seed only adds what is missing, so unlike the `DEMO_*_PASSWORD` values, changing a `SEED_*` password or `APP_BASE_DOMAIN` later doesn't change rows it already added.
 
-**Rate limits:** the API limits requests per client address (D21.2): 300 a minute overall, 10 a minute at each sign-in step, demo persona sign-in 10 a minute and 30 an hour, demo admin sign-in 3 an hour. Past a limit it answers 429 `request.rate_limited` with `Retry-After`. Those are the code defaults; this Compose file sets 10 times as many (`RateLimits__*` on `api`) so repeated end-to-end runs from one machine don't trip them. The counters are in memory and reset when the API restarts.
+**Rate limits:** the API limits requests per client address (D21.2): 300 a minute overall, 10 a minute at each sign-in step, demo persona sign-in 10 a minute and 30 an hour, demo admin sign-in 3 an hour, photo uploads 20 a minute. Past a limit it answers 429 `request.rate_limited` with `Retry-After`. Those are the code defaults; this Compose file sets 10 times as many (`RateLimits__*` on `api`) so repeated end-to-end runs from one machine don't trip them. The counters are in memory and reset when the API restarts.
 
 **Cookie keys:** the API's Data Protection keys, which encrypt the session, second-step and antiforgery cookies, are kept in the `api-keys` volume (`DataProtection__KeysPath`), so rebuilding or recreating the `api` container keeps everyone signed in. Removing the volume signs everyone out. Production (M6) also needs the keys protected at rest.
 
@@ -41,6 +41,7 @@ Caddy serves every app host on `127.0.0.1:443` with a certificate from its own l
 | --------------------------------------------------- | -------------------------------------------------- |
 | `https://demo.localhost`                            | Landing                                            |
 | `https://admin.demo.localhost`                      | Admin                                              |
+| `https://media.demo.localhost`                      | Uploaded images, from the `media` volume           |
 | `https://{tenant}.demo.localhost`                   | Storefront; `/manage` and below is the back office |
 | `/api`, `/hubs` and below, on every host            | The API (`api:8080`)                               |
 | `/health/live`, `/health/ready`, on the base domain | The API's health checks                            |

@@ -18,9 +18,9 @@ The product talks to outside services: email now, then payments, image processin
   - Inputs and outputs are `sealed record`s.
   - HTTP calls without a vendor SDK are typed clients registered with `AddHttpClient<T>()`.
 - **Where things live:**
-  - Platform interfaces (`IEmailSender`, `ISigningKeyProvider`, and later `IPaymentGateway`, `IBlobStore`, `IHumanVerifier`, `IImageProcessor`, `ITextFilter`) live in `Demo.Platform`.
+  - Platform interfaces (`IEmailSender`, `ISigningKeyProvider`, `IBlobStore`, `IImageProcessor`, and later `IPaymentGateway`, `IHumanVerifier`, `ITextFilter`) live in `Demo.Platform`.
   - Restaurant-specific ones will live in `Demo.Features`, starting with `ITaxCalculator` in M3.
-  - Vendor implementations live in `Demo.Integrations`, one folder per vendor. Implementations that call no outside service stay with their interface, such as `ConfiguredSigningKeys` reading keys from configuration. It is the only project that references vendor SDKs, and only the API and worker hosts reference it. Architecture tests enforce both rules.
+  - Vendor implementations live in `Demo.Integrations`, one folder per vendor. Implementations that call no outside service stay with their interface, such as `ConfiguredSigningKeys` reading keys from configuration; the in-app email sender and the local-folder blob store are exceptions, beside the vendor ones they stand in for. `Demo.Integrations` is the only project that references vendor SDKs, and only the API and worker hosts reference it. Architecture tests enforce both rules.
   - The host picks the implementation from configuration (`Email:Provider`, and later `Payments:Provider` and `HumanCheck:Provider`).
 - **As built in M1, email:**
   - Features queue mail in an outbox.

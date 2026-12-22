@@ -66,6 +66,12 @@ If-Match: {{etag}}
   "taxCategoryId": "{{taxCategoryId}}", "dietaryTags": [], "categoryIds": [], "modifierGroups": []
 }
 
+### Upload a photo: 201 with its id and two sizes; 409 tenant.seeded in a shared demo restaurant. Save an item with "imageId" to show it
+POST {{baseUrl}}/api/backoffice/menu/images
+Content-Type: application/octet-stream
+
+< ./photo.jpg
+
 ### Archive an item: 204
 DELETE {{baseUrl}}/api/backoffice/menu/items/{{menuItemId}}
 If-Match: {{etag}}

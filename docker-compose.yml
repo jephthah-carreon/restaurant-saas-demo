@@ -96,6 +96,7 @@ services:
       RateLimits__DemoSignInPerIpPerMinute: 100
       RateLimits__DemoSignInPerIpPerHour: 300
       RateLimits__DemoAdminPerIpPerHour: 30
+      RateLimits__UploadsPerIpPerMinute: 200
       DataProtection__KeysPath: /keys
       ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_tenant_api;Password=${DEMO_TENANT_API_PASSWORD:?Set DEMO_TENANT_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       ConnectionStrings__DemoPlatform: Server=sql,1433;Database=Demo;User Id=demo_platform_api;Password=${DEMO_PLATFORM_API_PASSWORD:?Set DEMO_PLATFORM_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
@@ -106,6 +107,7 @@ services:
       - '8080'
     volumes:
       - api-keys:/keys
+      - media:/blobs
     networks:
       - default
       - edge
@@ -132,6 +134,8 @@ services:
       Email__Smtp__Host: mailpit
       Email__Smtp__Port: 1025
       OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
+    volumes:
+      - media:/blobs
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -150,6 +154,7 @@ services:
       - '127.0.0.1:443:443'
     volumes:
       - ./deploy/caddy:/etc/caddy:ro
+      - media:/srv/media:ro
       - caddy-data:/data
       - caddy-config:/config
     networks:
@@ -171,6 +176,7 @@ networks:
 
 volumes:
   api-keys:
+  media:
   sql-data:
   caddy-data:
   caddy-config:

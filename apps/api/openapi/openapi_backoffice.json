@@ -1177,6 +1177,87 @@
         }
       }
     },
+    "/api/backoffice/menu/images": {
+      "post": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Upload a photo",
+        "description": "The body is a JPEG, PNG or WebP file of up to 5 MB and 25 megapixels. It is kept as WebP in two sizes, without its metadata. Save an item with its id to show it; a photo no item shows is deleted after 7 days. Refused in a shared demo restaurant.",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuImageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/backoffice/menu/categories": {
       "post": {
         "tags": [
@@ -4790,6 +4871,32 @@
         },
         "additionalProperties": false
       },
+      "ImageFileResponse": {
+        "required": [
+          "url",
+          "width",
+          "height"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Where to get it."
+          },
+          "width": {
+            "type": "integer",
+            "description": "Its width in pixels.",
+            "format": "int32"
+          },
+          "height": {
+            "type": "integer",
+            "description": "Its height in pixels.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One size of an image, as WebP. The file never changes, so it can be cached for good."
+      },
       "InviteLookupResponse": {
         "required": [
           "email",
@@ -4994,6 +5101,31 @@
         "additionalProperties": false,
         "description": "The demo persona this session belongs to."
       },
+      "MenuImageResponse": {
+        "required": [
+          "id",
+          "small",
+          "large"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The image's id, to send when saving an item with it.",
+            "format": "uuid"
+          },
+          "small": {
+            "description": "At most 400 pixels wide and high.",
+            "$ref": "#/components/schemas/ImageFileResponse"
+          },
+          "large": {
+            "description": "At most 1,600 pixels wide and high.",
+            "$ref": "#/components/schemas/ImageFileResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A photo for the menu, in two sizes."
+      },
       "MenuItemRequest": {
         "type": "object",
         "properties": {
@@ -5060,6 +5192,14 @@
               "$ref": "#/components/schemas/ItemModifierGroupRequest"
             },
             "description": "The modifier groups it offers, in order; empty for none. Required."
+          },
+          "imageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The uploaded photo it shows; null for none.",
+            "format": "uuid"
           }
         },
         "additionalProperties": false,
@@ -5075,6 +5215,7 @@
           "dietaryTags",
           "categoryIds",
           "modifierGroups",
+          "image",
           "etag"
         ],
         "type": "object",
@@ -5125,6 +5266,17 @@
               "$ref": "#/components/schemas/ItemModifierGroupResponse"
             },
             "description": "The choices it offers, in order."
+          },
+          "image": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Its photo; null for none.",
+                "$ref": "#/components/schemas/MenuImageResponse"
+              }
+            ]
           },
           "etag": {
             "type": "string",
@@ -6839,6 +6991,10 @@
         },
         "additionalProperties": false,
         "description": "One stretch of the week when a store is open."
+      },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
       },
       "SupportSignInRequest": {
         "required": [
