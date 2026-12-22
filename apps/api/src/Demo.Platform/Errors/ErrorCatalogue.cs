@@ -140,6 +140,9 @@ public static class ErrorCatalogue
     /// <summary>The tenant's plan has no room for one more.</summary>
     public static ErrorDefinition PlanLimitReached { get; } = new("plan.limit_reached", "Plan limit reached", 409);
 
+    /// <summary>Platform staff switched this feature off for the tenant, so it can't change.</summary>
+    public static ErrorDefinition FeatureOff { get; } = new("feature.off", "Feature switched off", 409);
+
     /// <summary>The change would leave the restaurant without an Owner who has joined (D1.3d).</summary>
     public static ErrorDefinition MemberLastOwner { get; } = new("member.last_owner", "Last Owner", 409);
 
@@ -161,7 +164,7 @@ public static class ErrorCatalogue
         SettingsSharedTenant,
         InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, InviteSharedTenant, GrantRefused,
         PasswordResetInvalid,
-        DemoActionBlocked, TenantSeeded, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, SupportReadOnly, SupportHandoffInvalid, PlanLimitReached,
+        DemoActionBlocked, TenantSeeded, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, SupportReadOnly, SupportHandoffInvalid, PlanLimitReached, FeatureOff,
         MemberLastOwner, MemberOwnershipRefused,
     ];
 

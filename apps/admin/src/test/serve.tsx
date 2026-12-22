@@ -33,6 +33,7 @@ export const standardPlan = {
   plan: plans[1],
   stores: 2,
   staff: 4,
+  devices: 3,
   features: [
     { key: 'devices', enabled: true },
     { key: 'promo-codes', enabled: true },
@@ -43,13 +44,14 @@ export const standardPlan = {
 
 /**
  * Answers the app's API calls from `routes` ("METHOD /path" → reply); the token endpoint always answers 204, and there
- * are no open support sessions unless a test sets some.
+ * are no open support sessions or devices unless a test sets some.
  */
 export function serve(routes: Record<string, Reply | Reply[]>) {
   const sent: Sent[] = [];
   const queues = new Map(
     Object.entries<Reply | Reply[]>({
       'GET /api/platform/support-sessions': Response.json({ sessions: [] }),
+      'GET /api/platform/tenants/t1/devices': Response.json({ devices: [] }),
       ...routes,
     }).map(([key, reply]) => [key, Array.isArray(reply) ? [...reply] : [reply]]),
   );

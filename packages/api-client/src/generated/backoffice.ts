@@ -467,6 +467,397 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * This restaurant's POS terminals and kiosks
+         * @description The devices of the stores you work in, by store and name, with how many count against the plan and whether you can change them.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceListResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a POS terminal or kiosk
+         * @description Adds an unpaired device to one of your stores; pair it to get its code. Refused when the plan has no room for another device. Read-only in a shared demo restaurant.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddDeviceRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename a device or change its settings
+         * @description Needs If-Match with the device's ETag. allowCash applies to POS terminals and idleResetSeconds to kiosks; both are kept for either.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    deviceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateDeviceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/devices/{deviceId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable a device
+         * @description The device stops working and its pairing code with it; it no longer counts against the plan. Pair it again to bring it back. Disabling a disabled device changes nothing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    deviceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/devices/{deviceId}/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a pairing code for a device
+         * @description Issues a new 8-character code, shown only in this response, that works for 15 minutes; any earlier code stops working and the device waits to pair. Pairing a disabled device brings it back, when the plan has room.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    deviceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PairingCodeResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -1912,6 +2303,18 @@ export interface components {
          * @enum {unknown}
          */
         ActorType: "staffMember" | "platformStaff" | "customer" | "device" | "system" | "anonymous";
+        /** @description A new POS terminal or kiosk. */
+        AddDeviceRequest: {
+            /**
+             * Format: uuid
+             * @description One of the stores you work in.
+             */
+            storeId: string;
+            /** @description POS or kiosk; it can't change later. */
+            type: components["schemas"]["DeviceType"];
+            /** @description What staff call it, such as Front counter; up to 100 characters. Required; null gets the name's own message. */
+            name: null | string;
+        };
         /** @description A new passkey, as navigator.credentials.create returned it. */
         AddPasskeyRequest: {
             /** @description The PublicKeyCredential, serialised with toJSON(). */
@@ -1991,6 +2394,82 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        /** @description How many devices count against the plan. */
+        DeviceAllowanceResponse: {
+            /**
+             * Format: int32
+             * @description Devices that aren't disabled.
+             */
+            inUse: number;
+            /**
+             * Format: int32
+             * @description How many the plan allows.
+             */
+            max: number;
+        };
+        /** @description The restaurant's devices, with the plan's allowance and whether you can change them. */
+        DeviceListResponse: {
+            /** @description The devices of the stores you work in, by store and name. */
+            devices: components["schemas"]["DeviceResponse"][];
+            /** @description How many devices count against the plan, across every store. */
+            allowance: components["schemas"]["DeviceAllowanceResponse"];
+            /** @description Whether you can add or change devices. */
+            canChange: boolean;
+            /** @description Why you can't, to show beside the list; null when you can. */
+            readOnlyReason: null | string;
+        };
+        /** @description A POS terminal or kiosk. */
+        DeviceResponse: {
+            /**
+             * Format: uuid
+             * @description The device's id.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The store it belongs to.
+             */
+            storeId: string;
+            /** @description That store's name. */
+            storeName: string;
+            /** @description POS or kiosk. */
+            type: components["schemas"]["DeviceType"];
+            /** @description What staff call it, such as Front counter. */
+            name: string;
+            /** @description Unpaired (waiting for a pairing code to be used), active or disabled. */
+            status: components["schemas"]["DeviceStatus"];
+            /**
+             * Format: date-time
+             * @description When its current pairing code stops working; null when it has none.
+             */
+            pairingCodeExpiresAt: unknown;
+            /** @description The card reader linked to it, if any. */
+            readerId: null | string;
+            /**
+             * Format: date-time
+             * @description When it last called the API; null when it never has.
+             */
+            lastSeenAt: unknown;
+            /** @description POS: whether it takes cash. */
+            allowCash: boolean;
+            /**
+             * Format: int32
+             * @description Kiosk: seconds without a touch before it starts over.
+             */
+            idleResetSeconds: number;
+            /** @description The version to send in If-Match when changing it. */
+            etag: string;
+        };
+        /**
+         * @description Where a device is in its life: waiting to pair, in use, or switched off.
+         * @enum {unknown}
+         */
+        DeviceStatus: "unpaired" | "active" | "disabled";
+        /**
+         * @description The kind of in-store device (D1.12b): the POS and kiosk apps aren't built in v1, but their records are.
+         * @enum {unknown}
+         */
+        DeviceType: "pos" | "kiosk";
         /**
          * @description The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:
          *
@@ -2038,11 +2517,12 @@ export interface components {
          *     - `support.read_only` (403): Support session is read-only
          *     - `support.handoff_invalid` (400): Support link no longer works
          *     - `plan.limit_reached` (409): Plan limit reached
+         *     - `feature.off` (409): Feature switched off
          *     - `member.last_owner` (409): Last Owner
          *     - `member.ownership_refused` (409): Can't change ownership
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "member.last_owner" | "member.ownership_refused";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -2239,6 +2719,18 @@ export interface components {
             /** @description What the session did, from the audit log, newest first: up to 50. */
             changes: components["schemas"]["NoticeChange"][];
         };
+        /** @description A device's new pairing code: shown once, never stored. */
+        PairingCodeResponse: {
+            /** @description The 8-character code to type on the device. */
+            code: string;
+            /**
+             * Format: date-time
+             * @description When the code stops working.
+             */
+            expiresAt: unknown;
+            /** @description The device, now waiting to pair. */
+            device: components["schemas"]["DeviceResponse"];
+        };
         /** @description A passkey just added. */
         PasskeyAddedResponse: {
             /** @description The passkey. */
@@ -2361,6 +2853,20 @@ export interface components {
         SupportSignInRequest: {
             /** @description The `code` from the link's fragment. */
             code: string;
+        };
+        /** @description A device's name and settings. Each field is required; they are nullable so an unknown device answers 404 first. */
+        UpdateDeviceRequest: {
+            /** @description What staff call it; up to 100 characters. Required. */
+            name?: null | string;
+            /** @description POS: whether it takes cash. Required. */
+            allowCash?: null | boolean;
+            /**
+             * Format: int32
+             * @description Kiosk: seconds without a touch before it starts over, 15 to 600. Required.
+             */
+            idleResetSeconds?: null | number;
+            /** @description The card reader linked to it, such as a Stripe Terminal reader id; empty for none. */
+            readerId?: null | string;
         };
     };
     responses: never;

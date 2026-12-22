@@ -1,0 +1,33 @@
+# POS terminals and kiosks in the back office. Sign in first with auth.http on the tenant host as a member with
+# devices.manage. A store-scoped member sees and changes only their stores' devices; the plan counts every store.
+# The demo's shared restaurants answer 409 tenant.seeded to every change.
+@baseUrl = https://demo-tenant.demo.localhost
+
+### List: 200 { devices[], allowance { inUse, max }, canChange, readOnlyReason }; 403 without devices.manage
+GET {{baseUrl}}/api/backoffice/devices
+
+### Add: 201 + ETag; 400 request.invalid (name, or a store you don't work in); 409 plan.limit_reached when full
+POST {{baseUrl}}/api/backoffice/devices
+Content-Type: application/json
+
+{ "storeId": "{{storeId}}", "type": "kiosk", "name": "Lobby kiosk" }
+
+### Rename and set up: 200 + ETag; 428 without If-Match; 412 stale; 400 for idle outside 15–600 or a bad reader id
+PUT {{baseUrl}}/api/backoffice/devices/{{deviceId}}
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "name": "Front counter", "allowCash": true, "idleResetSeconds": 90, "readerId": "tmr_ABC123" }
+
+### Disable (idempotent): 200; frees its place on the plan
+POST {{baseUrl}}/api/backoffice/devices/{{deviceId}}/disable
+
+### Pair: 200 { code, expiresAt, device }; the code shows once and lasts 15 minutes; 409 plan.limit_reached when a
+### disabled device would go over the plan
+POST {{baseUrl}}/api/backoffice/devices/{{deviceId}}/pair
+
+### Admin app: a tenant's devices, and disable one (403 demo.action_blocked for the demo admin; 409 for shared tenants)
+GET https://admin.demo.localhost/api/platform/tenants/{{tenantId}}/devices
+
+###
+POST https://admin.demo.localhost/api/platform/tenants/{{tenantId}}/devices/{{deviceId}}/disable

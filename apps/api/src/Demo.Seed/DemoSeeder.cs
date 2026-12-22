@@ -3,6 +3,7 @@ using Demo.Data.Access;
 using Demo.Data.Connections;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
+using Demo.Platform.Devices;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -82,6 +83,7 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
             .Where(store => !storeSlugs.Contains(store.Slug))
             .Select(store => new Store { Slug = store.Slug, Name = store.Name, TimeZone = store.TimeZone, TaxMarket = seed.Market }));
         await db.SaveChangesAsync(cancellationToken);
+        await AddDevicesAsync(db, cancellationToken);
         await db.ProvisionRolesAsync(cancellationToken);
 
         foreach (var persona in seed.Personas)
@@ -101,6 +103,23 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
                     _options.UsOwnerPassword, cancellationToken);
             }
         }
+    }
+
+    /// <summary>An active POS terminal and kiosk in each store that has no devices yet, for seeded orders to come from (D1.12d).</summary>
+    private static async Task AddDevicesAsync(DemoDbContext db, CancellationToken cancellationToken)
+    {
+        var bare = await db.Stores
+            .Where(store => !db.Devices.Any(device => device.StoreId == store.Id))
+            .Select(store => store.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var storeId in bare)
+        {
+            db.Devices.AddRange(
+                new Device { StoreId = storeId, Type = DeviceType.Pos, Name = "Front counter", Status = DeviceStatus.Active },
+                new Device { StoreId = storeId, Type = DeviceType.Kiosk, Name = "Lobby kiosk", Status = DeviceStatus.Active });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private async Task AddMemberAsync(
