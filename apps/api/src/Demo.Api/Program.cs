@@ -87,6 +87,7 @@ AuditLogEndpoints.Map(routeGroups.Backoffice);
 DeviceEndpoints.Map(routeGroups.Backoffice);
 PaymentSettingsEndpoints.Map(routeGroups.Backoffice);
 MenuEndpoints.Map(routeGroups.Backoffice);
+StoreMenuEndpoints.Map(routeGroups.Backoffice);
 PlatformAuthEndpoints.Map(routeGroups.Platform);
 PlatformTenantEndpoints.Map(routeGroups.Platform);
 PlatformStoreEndpoints.Map(routeGroups.Platform);

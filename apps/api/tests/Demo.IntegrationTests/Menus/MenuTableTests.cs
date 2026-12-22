@@ -165,6 +165,28 @@ public sealed class MenuTableTests(SqlServerFixture sql) : IAsyncLifetime
         await ShouldBreakAConstraintAsync(db => db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = itemId, ModifierGroupId = groupId, MinSelections = 2, MaxSelections = 1 }));
     }
 
+    [Fact]
+    public async Task Impossible_store_prices_and_sold_out_rows_are_refused()
+    {
+        await TenantRows.AddStoreAsync(sql, _tenantA, "main");
+        var storeId = await InTenantAsync(_tenantA, db => db.Stores.Select(store => store.Id).SingleAsync(Ct));
+        var itemId = await AddItemAsync(_tenantA, "Burger");
+        var foreignItem = await AddItemAsync(_tenantB, "Ramen");
+        var optionId = await InTenantAsync(_tenantA, async db =>
+        {
+            var group = db.ModifierGroups.Add(new ModifierGroup { Name = "Sides" }).Entity;
+            var option = db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = group.Id, Name = "Fries" }).Entity;
+            await db.SaveChangesAsync(Ct);
+            return option.Id;
+        });
+
+        await ShouldBreakAConstraintAsync(db => db.StoreMenuItems.Add(new StoreMenuItem { StoreId = storeId, MenuItemId = itemId, Price = -1m }));
+        await ShouldBreakAConstraintAsync(db => db.StoreMenuItems.Add(new StoreMenuItem { StoreId = storeId, MenuItemId = foreignItem }));
+        await ShouldBreakAConstraintAsync(db => db.StoreModifierOptions.Add(new StoreModifierOption { StoreId = storeId, ModifierOptionId = optionId, PriceDelta = -1m }));
+        await ShouldBreakAConstraintAsync(db => db.StoreSoldOuts.Add(new StoreSoldOut { StoreId = storeId }));
+        await ShouldBreakAConstraintAsync(db => db.StoreSoldOuts.Add(new StoreSoldOut { StoreId = storeId, MenuItemId = itemId, ModifierOptionId = optionId }));
+    }
+
     private Task<Guid> PreparedFoodAsync(Guid tenantId) => InTenantAsync(tenantId, db => db.TaxCategories
         .Where(category => category.Kind == TaxCategoryKind.PreparedFood).Select(category => category.Id).SingleAsync(Ct));
 

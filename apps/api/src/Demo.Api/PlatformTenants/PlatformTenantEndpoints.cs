@@ -222,11 +222,10 @@ internal static class PlatformTenantEndpoints
         if (request.Currency != tenant.Currency)
         {
             await db.LockUntilCommitAsync(TenantMenus.LockName(id), cancellationToken);
-            if (await db.MenuItems.IgnoreTenantFilter().AnyAsync(item => item.TenantId == id && item.BasePrice > 0, cancellationToken)
-                || await db.ModifierOptions.IgnoreTenantFilter().AnyAsync(option => option.TenantId == id && option.PriceDelta > 0, cancellationToken))
+            if (await HasPricesAsync(db, id, cancellationToken))
             {
                 return ApiProblems.For(
-                    ErrorCatalogue.TenantCurrencyInUse, $"The menu has prices in {tenant.Currency}. Archive the priced items and options first.");
+                    ErrorCatalogue.TenantCurrencyInUse, $"The menu, or a store's own menu, has prices in {tenant.Currency}. Clear the stores' prices and archive the priced items and options first.");
             }
         }
 
@@ -251,6 +250,16 @@ internal static class PlatformTenantEndpoints
         }
 
         return Respond(context, await DetailAsync(db, tenant, cancellationToken));
+    }
+
+    /// <summary>Whether anything on the menu has a price, shared or a store's own. Something free is free in any currency.</summary>
+    private static async Task<bool> HasPricesAsync(DemoDbContext db, Guid tenantId, CancellationToken cancellationToken)
+    {
+        var items = db.MenuItems.IgnoreTenantFilter().Where(item => item.TenantId == tenantId);
+        var options = db.ModifierOptions.IgnoreTenantFilter().Where(option => option.TenantId == tenantId);
+        return await items.AnyAsync(item => item.BasePrice > 0 || db.StoreMenuItems.Any(row => row.MenuItemId == item.Id && row.Price > 0), cancellationToken)
+            || await options.AnyAsync(
+                option => option.PriceDelta > 0 || db.StoreModifierOptions.Any(row => row.ModifierOptionId == option.Id && row.PriceDelta > 0), cancellationToken);
     }
 
     private static async Task<Results<Ok<TenantResponse>, ProblemHttpResult>> SuspendAsync(

@@ -2231,6 +2231,630 @@
         }
       }
     },
+    "/api/backoffice/stores/{storeId}/menu": {
+      "get": {
+        "tags": [
+          "Store menu"
+        ],
+        "summary": "The menu at one store",
+        "description": "Every item and modifier option with its shared price, what the store changes about it, and whether it is sold out there.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreMenuResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/stores/{storeId}/menu/items/{menuItemId}": {
+      "put": {
+        "tags": [
+          "Store menu"
+        ],
+        "summary": "Set a store's price, hiding and place for an item",
+        "description": "Needs If-Match with the item's ETag from the store's menu; one nobody has saved has its own ETag there. An empty price or place goes back to the shared menu's.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "menuItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreMenuItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreMenuItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/stores/{storeId}/menu/options/{modifierOptionId}": {
+      "put": {
+        "tags": [
+          "Store menu"
+        ],
+        "summary": "Set a store's price and hiding for a modifier option",
+        "description": "Needs If-Match with the option's ETag from the store's menu; one nobody has saved has its own ETag there. An empty price goes back to the shared menu's.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "modifierOptionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreModifierOptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreModifierOptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/stores/{storeId}/menu/items/{menuItemId}/sold-out": {
+      "put": {
+        "tags": [
+          "Store menu"
+        ],
+        "summary": "Mark an item sold out at a store",
+        "description": "Until a time, or until someone marks it back in stock. Marking it again changes the time. It leaves the store's price for it alone.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "menuItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoldOutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoldOutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Store menu"
+        ],
+        "summary": "Mark an item back in stock at a store",
+        "description": "Does nothing when it is in stock already.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "menuItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/backoffice/stores/{storeId}/menu/options/{modifierOptionId}/sold-out": {
+      "put": {
+        "tags": [
+          "Store menu"
+        ],
+        "summary": "Mark a modifier option sold out at a store",
+        "description": "Until a time, or until someone marks it back in stock. Marking it again changes the time. It leaves the store's price for it alone.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "modifierOptionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoldOutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoldOutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Store menu"
+        ],
+        "summary": "Mark a modifier option back in stock at a store",
+        "description": "Does nothing when it is in stock already.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "modifierOptionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -5486,6 +6110,289 @@
         "additionalProperties": false,
         "description": "The session a sign-in started."
       },
+      "SoldOutRequest": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "description": "When it is back in stock by itself, in the future; null until someone says so.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "That something is sold out."
+      },
+      "SoldOutResponse": {
+        "required": [
+          "until",
+          "setBy"
+        ],
+        "type": "object",
+        "properties": {
+          "until": {
+            "description": "When it is back in stock by itself; null when someone has to say so.",
+            "format": "date-time"
+          },
+          "setBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the member who marked it; null for platform support."
+          }
+        },
+        "additionalProperties": false,
+        "description": "That a store has run out of something."
+      },
+      "StoreMenuItemRequest": {
+        "type": "object",
+        "properties": {
+          "price": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The store's own price, from 0 to 10,000; null uses the base price.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "isHidden": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the store hides the item. Required."
+          },
+          "sortOrder": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The item's place in each of its categories at this store, from 0 to 1000, lowest first; null uses the shared place.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a store changes about an item. Send all of it; an empty price or place goes back to the shared menu's."
+      },
+      "StoreMenuItemResponse": {
+        "required": [
+          "menuItemId",
+          "name",
+          "basePrice",
+          "price",
+          "isHidden",
+          "sortOrder",
+          "soldOut",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "menuItemId": {
+            "type": "string",
+            "description": "The item.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "basePrice": {
+            "description": "The price at stores without their own.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "price": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The store's own price; null uses the base price.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "isHidden": {
+            "type": "boolean",
+            "description": "The store doesn't offer it."
+          },
+          "sortOrder": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Its place in each of its categories at this store; null uses the shared place.",
+            "format": "int32"
+          },
+          "soldOut": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Set while the store has run out of it; null when it is in stock.",
+                "$ref": "#/components/schemas/SoldOutResponse"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "description": "The version to send in If-Match when changing the price, hiding or place."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A menu item at one store."
+      },
+      "StoreMenuResponse": {
+        "required": [
+          "storeId",
+          "storeName",
+          "currency",
+          "canChange",
+          "readOnlyReason",
+          "items",
+          "options"
+        ],
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "The store.",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of every price."
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "Whether you can change the store's prices, hiding and sold-out marks."
+          },
+          "readOnlyReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why you can't, to show beside it; null when you can."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreMenuItemResponse"
+            },
+            "description": "Every item, by name."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreModifierOptionResponse"
+            },
+            "description": "Every modifier option, by its group's name and then in order."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The shared menu as one store sells it, and whether you can change that."
+      },
+      "StoreModifierOptionRequest": {
+        "type": "object",
+        "properties": {
+          "priceDelta": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the option adds at this store, from 0 to 10,000; null uses the base.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "isHidden": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the store hides the option. Required."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a store changes about a modifier option. Send all of it; an empty price goes back to the shared menu's."
+      },
+      "StoreModifierOptionResponse": {
+        "required": [
+          "modifierOptionId",
+          "modifierGroupId",
+          "modifierGroupName",
+          "name",
+          "basePriceDelta",
+          "priceDelta",
+          "isHidden",
+          "soldOut",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "modifierOptionId": {
+            "type": "string",
+            "description": "The option.",
+            "format": "uuid"
+          },
+          "modifierGroupId": {
+            "type": "string",
+            "description": "The group it is in.",
+            "format": "uuid"
+          },
+          "modifierGroupName": {
+            "type": "string",
+            "description": "The group's name."
+          },
+          "name": {
+            "type": "string",
+            "description": "The option's name."
+          },
+          "basePriceDelta": {
+            "description": "What it adds at stores without their own price for it.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "priceDelta": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What it adds at this store; null uses the base.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "isHidden": {
+            "type": "boolean",
+            "description": "The store doesn't offer it."
+          },
+          "soldOut": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Set while the store has run out of it; null when it is in stock.",
+                "$ref": "#/components/schemas/SoldOutResponse"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "description": "The version to send in If-Match when changing the price or hiding."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A modifier option at one store."
+      },
       "StorePaymentSettingsResponse": {
         "required": [
           "storeId",
@@ -5752,6 +6659,9 @@
     },
     {
       "name": "Menu"
+    },
+    {
+      "name": "Store menu"
     },
     {
       "name": "Auth"

@@ -89,6 +89,12 @@ public sealed class DemoDbContext(
 
     public DbSet<ModifierOption> ModifierOptions => Set<ModifierOption>();
 
+    public DbSet<StoreMenuItem> StoreMenuItems => Set<StoreMenuItem>();
+
+    public DbSet<StoreModifierOption> StoreModifierOptions => Set<StoreModifierOption>();
+
+    public DbSet<StoreSoldOut> StoreSoldOuts => Set<StoreSoldOut>();
+
     /// <summary>The scope's tenant, or <see langword="null"/> when none is set.</summary>
     internal Guid? ScopeTenantId => tenant.TenantId;
 

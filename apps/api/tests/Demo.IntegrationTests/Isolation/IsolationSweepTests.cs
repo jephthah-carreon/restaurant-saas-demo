@@ -144,6 +144,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["categoryId"] = menu.Category.ToString(),
             ["menuItemId"] = menu.Item.ToString(),
             ["modifierGroupId"] = menu.Group.ToString(),
+            ["modifierOptionId"] = menu.Option.ToString(),
         };
     }
 
@@ -225,6 +226,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["categoryId"] = menu.Category.ToString(),
             ["menuItemId"] = menu.Item.ToString(),
             ["modifierGroupId"] = menu.Group.ToString(),
+            ["modifierOptionId"] = menu.Option.ToString(),
         };
         idsOfB.Keys.ShouldBe(_idsOfA.Keys, ignoreOrder: true, "Give tenant B an ID for every route ID tenant A has.");
         var failures = new List<string>();
