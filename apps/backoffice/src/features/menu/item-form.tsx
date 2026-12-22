@@ -1,49 +1,24 @@
-import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
 import { Field } from '@demo/ui/field';
-import { majorUnits } from '@demo/ui/money';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { z } from 'zod';
 import { backoffice } from '../../shared/api';
 import { Choices, stillOnMenu } from './choices';
-import { tagNames, type DietaryTag, type Menu, type MenuItem } from './menu-query';
-import { priceSchema } from './price';
-import { StaleBanner, useSave } from './use-save';
+import { ItemGroups } from './item-groups';
+import {
+  itemField,
+  itemSchema,
+  itemValues,
+  tags,
+  type ItemOutput,
+  type ItemValues,
+} from './item-schema';
+import { tagNames, type Menu, type MenuItem } from './menu-query';
+import { FormProblem, StaleBanner, useSave } from './use-save';
 
-const tags = Object.keys(tagNames) as DietaryTag[];
 const tagOptions = tags.map((id) => ({ id, name: tagNames[id] }));
-
-const schema = z.object({
-  name: z.string().trim().min(1, 'Enter a name.').max(100, 'Use up to 100 characters.'),
-  description: z.string().trim().max(500, 'Use up to 500 characters.'),
-  price: priceSchema,
-  taxCategoryId: z.string(),
-  dietaryTags: z.array(z.enum(tags)),
-  categoryIds: z.array(z.string()),
-});
-
-type Values = z.input<typeof schema>;
-
-const serverFields = {
-  name: 'name',
-  description: 'description',
-  basePrice: 'price',
-  taxCategoryId: 'taxCategoryId',
-} as const satisfies Record<string, keyof Values>;
-
-function valuesOf(item: MenuItem | null, menu: Menu): Values {
-  return {
-    name: item?.name ?? '',
-    description: item?.description ?? '',
-    price: item ? majorUnits(item.basePrice.amount) : '',
-    taxCategoryId: item?.taxCategoryId ?? menu.taxCategories[0]?.id ?? '',
-    dietaryTags: item?.dietaryTags ?? [],
-    categoryIds: item?.categoryIds ?? [],
-  };
-}
 
 /** Adds an item, or changes `item`. A shared demo restaurant's name and description are there to read. */
 export function ItemForm({
@@ -56,11 +31,11 @@ export function ItemForm({
   onSaved: (saved: MenuItem) => Promise<void>;
 }) {
   const [current, setCurrent] = useState(item);
-  const form = useForm<Values, unknown, z.output<typeof schema>>({
-    resolver: zodResolver(schema),
-    defaultValues: valuesOf(item, menu),
+  const form = useForm<ItemValues, unknown, ItemOutput>({
+    resolver: zodResolver(itemSchema),
+    defaultValues: itemValues(item, menu),
   });
-  const { save, stale, reload } = useSave(form, serverFields, "Couldn't save the item. Try again.");
+  const { save, stale, reload } = useSave(form, itemField, "Couldn't save the item. Try again.");
   const { errors, isSubmitting } = form.formState;
 
   const submit = form.handleSubmit(async ({ price, description, categoryIds, ...values }) => {
@@ -69,7 +44,6 @@ export function ItemForm({
       description: description || null,
       categoryIds: stillOnMenu(categoryIds, menu),
       basePrice: { amount: price, currency: menu.currency },
-      modifierGroups: current?.modifierGroups ?? [],
     };
     await save<MenuItem>(
       () =>
@@ -84,10 +58,22 @@ export function ItemForm({
   });
 
   function show(fresh: Menu) {
-    const found = fresh.items.find(({ id }) => id === current?.id);
+    if (!current) {
+      const groups = new Set(fresh.modifierGroups.map(({ id }) => id));
+      form.setValue(
+        'modifierGroups',
+        form
+          .getValues('modifierGroups')
+          .filter(({ modifierGroupId }) => groups.has(modifierGroupId)),
+      );
+      form.setFocus('name');
+      return true;
+    }
+
+    const found = fresh.items.find(({ id }) => id === current.id);
     if (found) {
       setCurrent(found);
-      form.reset(valuesOf(found, fresh), { keepFieldsRef: true });
+      form.reset(itemValues(found, fresh), { keepFieldsRef: true });
       form.setFocus('name');
     }
 
@@ -100,12 +86,13 @@ export function ItemForm({
       {stale ? (
         <StaleBanner
           thing="item"
+          isNew={!current}
           onReload={() =>
             void reload(show, 'This item is no longer on the menu. Close this to see what is.')
           }
         />
       ) : null}
-      {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
+      <FormProblem message={errors.root?.message} />
       <Field.Root error={errors.name?.message}>
         <Field.Label>Name</Field.Label>
         <Field.Control
@@ -168,6 +155,9 @@ export function ItemForm({
           />
         )}
       />
+      {menu.modifierGroups.length > 0 || current?.modifierGroups.length ? (
+        <ItemGroups form={form} menu={menu} />
+      ) : null}
       <div className="flex justify-end gap-3">
         <Dialog.Close render={<Button variant="ghost" />}>Cancel</Dialog.Close>
         <Button type="submit" disabled={isSubmitting || stale}>

@@ -1,6 +1,6 @@
 import type { ErrorCode } from './errors';
 
-/** A validation problem's messages by field, the first message of each, with field names starting lower case as forms name them. */
+/** A validation problem's messages by field, the first message of each, with every part of a field name starting lower case as forms name them. */
 export function fieldErrors(body: unknown): Record<string, string> {
   if (typeof body !== 'object' || body === null || !('errors' in body)) {
     return {};
@@ -14,7 +14,7 @@ export function fieldErrors(body: unknown): Record<string, string> {
   const result: Record<string, string> = {};
   for (const [field, messages] of Object.entries(errors)) {
     if (Array.isArray(messages) && typeof messages[0] === 'string') {
-      result[field.charAt(0).toLowerCase() + field.slice(1)] = messages[0];
+      result[field.replace(/(?:^|\.)[A-Z]/g, (start) => start.toLowerCase())] = messages[0];
     }
   }
 

@@ -1,4 +1,3 @@
-import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
 import { Field } from '@demo/ui/field';
@@ -8,13 +7,13 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { backoffice } from '../../shared/api';
 import type { Menu, MenuCategory } from './menu-query';
-import { StaleBanner, useSave } from './use-save';
+import { FormProblem, StaleBanner, useSave } from './use-save';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter a name.').max(60, 'Use up to 60 characters.'),
 });
 
-const serverFields = { name: 'name' } as const;
+const formField = (field: string) => (field === 'name' ? field : undefined);
 
 /** Adds a category at the end of the menu. */
 export function AddCategory({ onAdded }: { onAdded: (added: MenuCategory) => Promise<void> }) {
@@ -22,7 +21,7 @@ export function AddCategory({ onAdded }: { onAdded: (added: MenuCategory) => Pro
     resolver: zodResolver(schema),
     defaultValues: { name: '' },
   });
-  const { save } = useSave(form, serverFields, "Couldn't add the category. Try again.");
+  const { save } = useSave(form, formField, "Couldn't add the category. Try again.");
   const { errors, isSubmitting } = form.formState;
 
   const submit = form.handleSubmit(async (body) => {
@@ -45,7 +44,7 @@ export function AddCategory({ onAdded }: { onAdded: (added: MenuCategory) => Pro
       <h2 id="add-category" className="text-xl font-semibold">
         Add a category
       </h2>
-      {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
+      <FormProblem message={errors.root?.message} />
       <Field.Root error={errors.name?.message}>
         <Field.Label>Category name</Field.Label>
         <Field.Control autoComplete="off" {...form.register('name')} />
@@ -75,7 +74,7 @@ export function RenameCategory({
   });
   const { save, stale, reload } = useSave(
     form,
-    serverFields,
+    formField,
     "Couldn't rename the category. Try again.",
   );
   const { errors, isSubmitting } = form.formState;
@@ -113,7 +112,7 @@ export function RenameCategory({
           }
         />
       ) : null}
-      {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
+      <FormProblem message={errors.root?.message} />
       <Field.Root error={errors.name?.message}>
         <Field.Label>Category name</Field.Label>
         <Field.Control autoComplete="off" {...form.register('name')} />

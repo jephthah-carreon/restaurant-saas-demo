@@ -31,3 +31,12 @@ test('isProblem matches a problem by its code', () => {
   );
   assert.equal(isProblem(undefined, 'auth.step_up_required'), false);
 });
+
+test('nested field names start lower case at every level', () => {
+  assert.deepEqual(
+    fieldErrors({
+      errors: { 'Options[1].PriceDelta': ['Enter a price.'], Name: ['Enter a name.'] },
+    }),
+    { 'options[1].priceDelta': 'Enter a price.', name: 'Enter a name.' },
+  );
+});

@@ -1,0 +1,82 @@
+import { Banner } from '@demo/ui/banner';
+import { Dialog } from '@demo/ui/dialog';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRef, useState, type ReactNode } from 'react';
+import { useWrite } from '../../shared/use-write';
+import { menuQuery } from './menu-query';
+import { savingKey } from './use-save';
+
+/**
+ * What the menu's pages share: one form dialog at a time, writes that hold the buttons until the menu shows them, and
+ * where the outcome is said. `feedback` goes above the list, `dialog` wraps the form `opened` asks for.
+ */
+export function useMenuChanges<TOpened>() {
+  const queryClient = useQueryClient();
+  const status = useRef<HTMLParagraphElement>(null);
+  const focusOnClose = useRef<HTMLElement | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [opened, setOpened] = useState<TOpened | null>(null);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: menuQuery().queryKey });
+  const { run, busy, message, setMessage } = useWrite({ onRefused: () => void refresh() });
+
+  function open(next: TOpened) {
+    const opener = document.activeElement;
+    focusOnClose.current = opener instanceof HTMLElement ? opener : null;
+    setOpened(next);
+  }
+
+  /** Says what happened and moves there, for when the button that was pressed is gone. */
+  function announce(text: string) {
+    setMessage(undefined);
+    setAnnouncement(text);
+    status.current?.focus();
+  }
+
+  /** Shows what a form saved, and only then closes its dialog. */
+  async function done(text: string) {
+    await refresh();
+    focusOnClose.current = status.current;
+    setOpened(null);
+    announce(text);
+  }
+
+  /** Sends a change and holds the page's buttons until the menu shows it, so the next one starts from fresh versions. */
+  function change<T extends { response: Response }>(send: () => Promise<T>, fallback: string) {
+    return run(async () => {
+      const result = await send();
+      if (result.response.ok) {
+        await refresh();
+      }
+
+      return result;
+    }, fallback);
+  }
+
+  const feedback = (
+    <>
+      <p ref={status} tabIndex={-1} role="status" className="outline-none">
+        {announcement}
+      </p>
+      {message ? (
+        <div className="sticky top-2 z-10">
+          <Banner.Danger>{message}</Banner.Danger>
+        </div>
+      ) : null}
+    </>
+  );
+
+  const dialog = (form: ReactNode) => (
+    <Dialog.Root
+      open={opened !== null}
+      onOpenChange={(next) => {
+        if (!next && queryClient.isMutating({ mutationKey: savingKey }) === 0) {
+          setOpened(null);
+        }
+      }}
+    >
+      <Dialog.Popup finalFocus={() => focusOnClose.current}>{form}</Dialog.Popup>
+    </Dialog.Root>
+  );
+
+  return { opened, open, announce, say: setAnnouncement, done, change, busy, feedback, dialog };
+}
