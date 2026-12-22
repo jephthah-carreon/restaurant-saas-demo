@@ -1,11 +1,16 @@
 import { fieldErrors, problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueryClient,
+  type FetchQueryOptions,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { useState } from 'react';
 import type { FieldPath, FieldValues, UseFormReturn } from 'react-hook-form';
 import { sessionKey, signedOut } from '../../shared/session';
-import { menuQuery, type Menu } from './menu-query';
+import { menuQuery } from './menu-query';
 
 /** Marks a menu form being saved, so its dialog can wait for the answer. */
 export const savingKey = ['save-menu'] as const;
@@ -88,12 +93,16 @@ export function useSave<TValues extends FieldValues, TOutput>(
     }
   }
 
-  /** Reads the menu again for `show`, which puts the fresh row in the form, or answers false when the row is gone. */
-  async function reload(show: (menu: Menu) => boolean, gone: string) {
+  /** Reads `source` again for `show`, which puts the fresh row in the form, or answers false when the row is gone. */
+  async function reload<T, TKey extends QueryKey>(
+    source: FetchQueryOptions<T, Error, T, TKey>,
+    show: (fresh: T) => boolean,
+    gone: string,
+  ) {
     form.clearErrors('root');
     try {
-      const menu = await queryClient.fetchQuery({ ...menuQuery(), staleTime: 0 });
-      if (show(menu)) {
+      const fresh = await queryClient.fetchQuery({ ...source, staleTime: 0 });
+      if (show(fresh)) {
         setStale(false);
       } else {
         form.setError('root', { message: gone });

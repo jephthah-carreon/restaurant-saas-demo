@@ -16,7 +16,7 @@ import {
 import { z } from 'zod';
 import { backoffice } from '../../shared/api';
 import { countSchema, countText, optionalCountSchema } from './count';
-import type { Menu, ModifierGroup } from './menu-query';
+import { menuQuery, type Menu, type ModifierGroup } from './menu-query';
 import { MoveButtons } from './move-buttons';
 import { priceSchema } from './price';
 import { FormProblem, StaleBanner, useSave } from './use-save';
@@ -155,7 +155,11 @@ export function ModifierGroupForm({
         <StaleBanner
           thing="group"
           onReload={() =>
-            void reload(show, 'This group is no longer on the menu. Close this to see what is.')
+            void reload(
+              menuQuery(),
+              show,
+              'This group is no longer on the menu. Close this to see what is.',
+            )
           }
         />
       ) : null}

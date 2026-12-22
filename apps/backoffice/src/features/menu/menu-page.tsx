@@ -141,9 +141,14 @@ export function MenuPage() {
     <div className="flex max-w-3xl flex-col gap-6">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-2xl font-semibold">Menu</h1>
-        <Link to="/menu/modifiers" className="underline">
-          Modifier groups
-        </Link>
+        <div className="flex flex-wrap gap-4">
+          <Link to="/menu/store" className="underline">
+            Store prices and stock
+          </Link>
+          <Link to="/menu/modifiers" className="underline">
+            Modifier groups
+          </Link>
+        </div>
       </div>
       {menu.readOnlyReason ? <Banner.Info>{menu.readOnlyReason}</Banner.Info> : null}
       {canChange && textLocked ? (

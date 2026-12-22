@@ -18,7 +18,8 @@ public sealed record SeedRole(string? SystemKey, string Name)
 /// <param name="Key">The persona's fixed key in its tenant, such as <c>owner</c>.</param>
 /// <param name="DisplayName">The name the persona has as a member of the tenant.</param>
 /// <param name="Role">The tenant role it holds.</param>
-public sealed record SeedPersona(string Key, string DisplayName, SeedRole Role);
+/// <param name="StoreSlug">The one store it works in; <see langword="null"/> for every store.</param>
+public sealed record SeedPersona(string Key, string DisplayName, SeedRole Role, string? StoreSlug = null);
 
 /// <summary>A seeded tenant with its stores, personas, menu and whether the US Owner test account is one of its members.</summary>
 public sealed record SeedTenant(
@@ -54,7 +55,7 @@ public static class DemoSeedData
         [new("chicago", "Harbor Grill Chicago", "America/Chicago"), new("austin", "Harbor Grill Austin", "America/Chicago")],
         [
             new("owner", "Mia Chen", SeedRole.System(SystemRoles.Owner)),
-            new("manager", "Diego Ramirez", SeedRole.System(SystemRoles.Manager)),
+            new("manager", "Diego Ramirez", SeedRole.System(SystemRoles.Manager), StoreSlug: "chicago"),
             new("reports", "Priya Patel", SeedRole.System(SystemRoles.Reports)),
             new("auditor", "Sam Okafor", SeedRole.Custom(CustomRoleTemplates.Auditor)),
         ],

@@ -61,7 +61,43 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
             ("harbor-grill", "auditor@harbor-grill.example.test", "Auditor", "Sam Okafor", "auditor"),
             ("sunrise", "owner@sunrise.example.test", "Owner", "Olivia Nguyen", "owner")], ignoreOrder: true);
         members.Where(member => !member.IsDemoPersona).ShouldAllBe(member => member.DemoPersonaKey == null);
-        members.Where(member => member.IsDemoPersona).ShouldAllBe(member => !member.HasPassword && member.EmailConfirmed && member.AllStores);
+        members.Where(member => member.IsDemoPersona).ShouldAllBe(member => !member.HasPassword && member.EmailConfirmed);
+    }
+
+    [Fact]
+    public async Task The_us_manager_works_only_in_chicago_and_everyone_else_in_every_store()
+    {
+        await SeedAsync();
+        await SeedAsync();
+
+        (await MembersAsync()).Where(member => !member.AllStores).Select(member => member.Email).ShouldBe(["manager@harbor-grill.example.test"]);
+        await using var connection = await sql.OpenAsync(DbLogin.Migrator);
+        await using var command = new Microsoft.Data.SqlClient.SqlCommand("""
+            SELECT STRING_AGG(CONCAT(m.DisplayName, ': ', s.Slug), ', ')
+            FROM app.MembershipStore AS ms
+            JOIN app.Membership AS m ON m.TenantId = ms.TenantId AND m.Id = ms.MembershipId
+            JOIN app.Store AS s ON s.TenantId = ms.TenantId AND s.Id = ms.StoreId
+            """, connection);
+        (await command.ExecuteScalarAsync(Ct)).ShouldBe("Diego Ramirez: chicago");
+    }
+
+    [Fact]
+    public async Task A_manager_whose_store_is_archived_is_left_out_and_the_rest_is_still_seeded()
+    {
+        await SeedAsync();
+        await using var connection = await sql.OpenAsync(DbLogin.Migrator);
+        await using var command = new Microsoft.Data.SqlClient.SqlCommand("""
+            DELETE app.MembershipStore;
+            DELETE app.Membership WHERE DisplayName IN ('Diego Ramirez', 'Olivia Nguyen');
+            UPDATE app.Store SET ArchivedAtUtc = SYSUTCDATETIME() WHERE Slug = 'chicago';
+            """, connection);
+        await command.ExecuteNonQueryAsync(Ct);
+
+        await SeedAsync();
+
+        var names = (await MembersAsync()).Select(member => member.DisplayName).ToList();
+        names.ShouldNotContain("Diego Ramirez");
+        names.ShouldContain("Olivia Nguyen");
     }
 
     [Fact]
