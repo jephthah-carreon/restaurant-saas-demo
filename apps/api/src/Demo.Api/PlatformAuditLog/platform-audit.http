@@ -1,0 +1,17 @@
+# The audit log across the platform. Sign in first with platform-auth.http (same private environment file). Demo admins
+# see the shared demo restaurants and their own platform entries, without IP address or user agent, and can't verify.
+@baseUrl = https://admin.demo.localhost
+
+### Newest first: 200 { entries[], nextCursor }; 400 request.invalid for a bad filter or cursor; 401 signed out
+GET {{baseUrl}}/api/platform/audit?limit=20
+
+### Platform-only events, or one restaurant's (tenant={{tenantId}})
+GET {{baseUrl}}/api/platform/audit?tenant=platform&action=support.
+
+### The next page
+GET {{baseUrl}}/api/platform/audit?limit=20&cursor={{nextCursor}}
+
+### Verify every chain now: 200 { checkedAt, breaks[] }; 403 demo.action_blocked for a demo admin
+POST {{baseUrl}}/api/platform/audit/verify
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}

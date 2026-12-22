@@ -117,6 +117,142 @@
         }
       }
     },
+    "/api/backoffice/audit": {
+      "get": {
+        "tags": [
+          "Audit log"
+        ],
+        "summary": "The restaurant's audit log",
+        "description": "Newest first, 50 a page by default. Filter by actor, action (or a prefix ending in a dot), entity, support session and time. Personal data shows as changed, without its values.",
+        "parameters": [
+          {
+            "name": "ActorId",
+            "in": "query",
+            "description": "Only entries by this actor: a membership for staff, a platform user for platform staff.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ActorType",
+            "in": "query",
+            "description": "Only entries by this kind of actor, such as `staffMember` or `platformStaff`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Action",
+            "in": "query",
+            "description": "An action, such as `store.updated`, or a prefix ending in a dot, such as `support.`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "EntityType",
+            "in": "query",
+            "description": "Only entries about this kind of row, such as `Store`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "EntityKey",
+            "in": "query",
+            "description": "Only entries about this row; goes with string? AuditLogQuery.EntityType.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SupportSessionId",
+            "in": "query",
+            "description": "Only entries made in this support session.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "From",
+            "in": "query",
+            "description": "Entries at or after this time.",
+            "schema": {
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "description": "Entries before this time.",
+            "schema": {
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "Cursor",
+            "in": "query",
+            "description": "The `nextCursor` of the page before, for the page after it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Limit",
+            "in": "query",
+            "description": "Entries a page, 1 to 100; 50 when left out.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditLogPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/backoffice/settings/security": {
       "get": {
         "tags": [
@@ -1451,6 +1587,17 @@
         },
         "additionalProperties": false
       },
+      "ActorType": {
+        "enum": [
+          "staffMember",
+          "platformStaff",
+          "customer",
+          "device",
+          "system",
+          "anonymous"
+        ],
+        "description": "Who acted, as the audit log records it (D1.2l, D8.2 (3))."
+      },
       "AddPasskeyRequest": {
         "required": [
           "credential"
@@ -1472,6 +1619,161 @@
         },
         "additionalProperties": false,
         "description": "A new passkey, as navigator.credentials.create returned it."
+      },
+      "AuditEntryResponse": {
+        "required": [
+          "id",
+          "tenantId",
+          "tenantName",
+          "at",
+          "actorType",
+          "actorId",
+          "actorName",
+          "supportSessionId",
+          "action",
+          "entityType",
+          "entityKey",
+          "changes",
+          "reason",
+          "ipAddress",
+          "userAgent",
+          "traceId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The entry.",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The restaurant it belongs to; `null` for a platform-only event.",
+            "format": "uuid"
+          },
+          "tenantName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The restaurant's name, in the platform view."
+          },
+          "at": {
+            "description": "When it happened.",
+            "format": "date-time"
+          },
+          "actorType": {
+            "description": "Who acted.",
+            "$ref": "#/components/schemas/ActorType"
+          },
+          "actorId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their membership or platform account, where there is one.",
+            "format": "uuid"
+          },
+          "actorName": {
+            "type": "string",
+            "description": "Their name at the time."
+          },
+          "supportSessionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The support session it was made in, if any.",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "description": "What happened, such as `store.updated`."
+          },
+          "entityType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The kind of row."
+          },
+          "entityKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Which row."
+          },
+          "changes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The fields' before and after values, or the event's details.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why, where the action needs one."
+          },
+          "ipAddress": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the request came from; only in a platform admin's view."
+          },
+          "userAgent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The browser or app; only in a platform admin's view."
+          },
+          "traceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The request's trace, to find it in the logs."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One audit entry. Personal data was recorded as changed, without its values."
+      },
+      "AuditLogPageResponse": {
+        "required": [
+          "entries",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntryResponse"
+            },
+            "description": "The entries."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Pass as `cursor` for the next page; `null` on the last page."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of audit entries, newest first."
       },
       "AuthenticatorSetupResponse": {
         "required": [
@@ -2436,6 +2738,9 @@
     },
     {
       "name": "You"
+    },
+    {
+      "name": "Audit log"
     },
     {
       "name": "Settings"

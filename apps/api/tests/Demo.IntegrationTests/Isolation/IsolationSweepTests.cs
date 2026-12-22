@@ -41,6 +41,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         ["GET /api/backoffice/me"] = "reads the signed-in member",
         ["GET /api/backoffice/settings/security/"] = "reads the host's tenant",
         ["GET /api/backoffice/notices/"] = "reads the host's tenant",
+        ["GET /api/backoffice/audit"] = "reads the host's tenant",
         ["PUT /api/backoffice/settings/security/"] = "writes the host's tenant",
         ["POST /api/auth/sign-in"] = "email and password",
         ["POST /api/auth/sign-in/second-factor"] = "a code for the pending sign-in in this browser",

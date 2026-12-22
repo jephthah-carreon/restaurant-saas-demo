@@ -1,0 +1,12 @@
+# The restaurant's audit log in the back office. Sign in first with auth.http on the tenant host (Owner or Auditor:
+# audit.read). A support session and a member without audit.read get 403 permission.denied.
+@baseUrl = https://demo-tenant.demo.localhost
+
+### Newest first: 200 { entries[], nextCursor }; 400 request.invalid for a bad filter or cursor; 401 signed out
+GET {{baseUrl}}/api/backoffice/audit?limit=20
+
+### Filtered: one store's changes in a time range, by staff
+GET {{baseUrl}}/api/backoffice/audit?entityType=Store&entityKey={{storeId}}&actorType=staffMember&from=2026-12-01T00:00:00Z&to=2026-12-31T00:00:00Z
+
+### Everything a support session did
+GET {{baseUrl}}/api/backoffice/audit?supportSessionId={{supportSessionId}}
