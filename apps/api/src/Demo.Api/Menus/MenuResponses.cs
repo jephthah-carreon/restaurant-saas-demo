@@ -83,6 +83,23 @@ public sealed record MenuItemResponse(
         ETags.For(item.RowVersion));
 }
 
+/// <summary>A ready-made dish to add to the menu as it is.</summary>
+/// <param name="Key">The dish's key, to send when adding it.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Description">What it is.</param>
+/// <param name="SuggestedPrice">A price to start from.</param>
+/// <param name="TaxCategoryId">How it is taxed.</param>
+/// <param name="DietaryTags">What it suits or warns about.</param>
+/// <param name="OnMenu">Whether the menu already has an item with its name.</param>
+public sealed record PresetDishResponse(
+    string Key,
+    string Name,
+    string Description,
+    Money SuggestedPrice,
+    Guid TaxCategoryId,
+    IReadOnlyList<DietaryTag> DietaryTags,
+    bool OnMenu);
+
 /// <summary>A modifier group on an item.</summary>
 /// <param name="ModifierGroupId">The group.</param>
 /// <param name="MinSelections">The fewest options to choose on this item; null uses the group's.</param>

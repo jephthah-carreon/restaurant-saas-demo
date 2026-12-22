@@ -1162,6 +1162,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/menu/preset-dishes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dishes to add to the menu
+         * @description About 40 ready-made dishes with a suggested price, and whether each is on the menu.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PresetDishResponse"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backoffice/menu/categories": {
         parameters: {
             query?: never;
@@ -1547,6 +1604,87 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["MenuItemRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MenuItemResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/menu/items/from-preset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a preset dish
+         * @description Adds one of the preset dishes as it is, at the end of each category you name; the only way to add an item in a shared demo restaurant. Answers 409 when the menu already has the dish, or has 50 items.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PresetItemRequest"];
                 };
             };
             responses: {
@@ -4266,6 +4404,34 @@ export interface components {
             canChange: boolean;
             /** @description Why you can't, when you can't. */
             readOnlyReason: null | string;
+        };
+        /** @description A ready-made dish to add to the menu as it is. */
+        PresetDishResponse: {
+            /** @description The dish's key, to send when adding it. */
+            key: string;
+            /** @description Its name. */
+            name: string;
+            /** @description What it is. */
+            description: string;
+            /** @description A price to start from. */
+            suggestedPrice: components["schemas"]["Money"];
+            /**
+             * Format: uuid
+             * @description How it is taxed.
+             */
+            taxCategoryId: string;
+            /** @description What it suits or warns about. */
+            dietaryTags: components["schemas"]["DietaryTag"][];
+            /** @description Whether the menu already has an item with its name. */
+            onMenu: boolean;
+        };
+        /** @description A preset dish to add. It brings its own name, description, tax category and dietary tags. */
+        PresetItemRequest: {
+            /** @description The dish's key. Required. */
+            presetKey?: null | string;
+            basePrice?: null | components["schemas"]["Money"];
+            /** @description The categories it goes in; empty for none. Required. */
+            categoryIds?: null | string[];
         };
         ProblemDetails: {
             type?: null | string;

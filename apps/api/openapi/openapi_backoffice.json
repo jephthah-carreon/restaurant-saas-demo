@@ -1133,6 +1133,50 @@
         }
       }
     },
+    "/api/backoffice/menu/preset-dishes": {
+      "get": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Dishes to add to the menu",
+        "description": "About 40 ready-made dishes with a suggested price, and whether each is on the menu.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PresetDishResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/backoffice/menu/categories": {
       "post": {
         "tags": [
@@ -1530,6 +1574,85 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/MenuItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/menu/items/from-preset": {
+      "post": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Add a preset dish",
+        "description": "Adds one of the preset dishes as it is, at the end of each category you name; the only way to add an item in a shared demo restaurant. Answers 409 when the menu already has the dish, or has 50 items.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetItemRequest"
               }
             }
           },
@@ -5042,6 +5165,90 @@
         },
         "additionalProperties": false,
         "description": "The restaurant's payment account and the payment settings of the stores you work in."
+      },
+      "PresetDishResponse": {
+        "required": [
+          "key",
+          "name",
+          "description",
+          "suggestedPrice",
+          "taxCategoryId",
+          "dietaryTags",
+          "onMenu"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The dish's key, to send when adding it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "description": {
+            "type": "string",
+            "description": "What it is."
+          },
+          "suggestedPrice": {
+            "description": "A price to start from.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "taxCategoryId": {
+            "type": "string",
+            "description": "How it is taxed.",
+            "format": "uuid"
+          },
+          "dietaryTags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DietaryTag"
+            },
+            "description": "What it suits or warns about."
+          },
+          "onMenu": {
+            "type": "boolean",
+            "description": "Whether the menu already has an item with its name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A ready-made dish to add to the menu as it is."
+      },
+      "PresetItemRequest": {
+        "type": "object",
+        "properties": {
+          "presetKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The dish's key. Required."
+          },
+          "basePrice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The price, in the restaurant's currency, from 0 to 10,000. Required.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "categoryIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The categories it goes in; empty for none. Required."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A preset dish to add. It brings its own name, description, tax category and dietary tags."
       },
       "ProblemDetails": {
         "type": "object",

@@ -1,4 +1,5 @@
 using Demo.Data;
+using Demo.Data.Menus;
 using Demo.Platform.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -28,6 +29,15 @@ internal static class TenantRows
         db.TenantPlacements.Add(new TenantPlacement { TenantId = tenant.Id, DatabaseKey = "main", Region = Region });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return tenant.Id;
+    }
+
+    /// <summary>The menu and tax categories every tenant gets when it is created.</summary>
+    public static async Task ProvisionMenuAsync(SqlServerFixture sql, Guid tenantId)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
+        await scope.ServiceProvider.GetRequiredService<DemoDbContext>().ProvisionMenuAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>Makes the tenant one of the demo's own shared tenants, as the platform API login.</summary>

@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Demo.Data;
-using Demo.Data.Menus;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.PlatformAuth;
 using Demo.IntegrationTests.Sql;
@@ -24,6 +23,8 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
     private const string MenuPath = "/api/backoffice/menu";
     private const string Categories = $"{MenuPath}/categories";
     private const string Items = $"{MenuPath}/items";
+    private const string Presets = $"{MenuPath}/preset-dishes";
+    private const string FromPreset = $"{Items}/from-preset";
     private const string Groups = $"{MenuPath}/modifier-groups";
 
     private readonly string _host = $"m-{Guid.NewGuid():N}.demo.localhost";
@@ -41,11 +42,7 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         _tenant = await TenantRows.AddPlacedTenantAsync(sql, "menu-edit");
         await TenantRows.AddHostAsync(sql, _tenant, _host);
         await TenantRows.AddStoreAsync(sql, _tenant, "main");
-        await InTenantAsync(async db =>
-        {
-            await db.ProvisionMenuAsync(Ct);
-            return true;
-        });
+        await TenantRows.ProvisionMenuAsync(sql, _tenant);
         await SignInRows.AddOwnerAsync(sql, _tenant, await SignInRows.AddAccountAsync(sql, _ownerEmail, _password));
         _owner = await SignedInAsync(_ownerEmail);
         _food = await InTenantAsync(db => db.TaxCategories
@@ -447,6 +444,49 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         await ShouldBeProblemAsync(added, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded);
     }
 
+    [Fact]
+    public async Task A_shared_demo_restaurant_adds_items_from_the_preset_dishes()
+    {
+        var mains = await CreatedAsync(Categories, new { name = "Mains" });
+        await TenantRows.MarkSeededAsync(sql, _tenant);
+        var dish = PresetDishes.All[0];
+
+        var before = await PresetsAsync();
+        var item = await CreatedAsync(FromPreset, new { presetKey = dish.Key, basePrice = Usd(1234), categoryIds = new[] { Id(mains) } });
+        var after = await PresetsAsync();
+        using var again = await PostAsync(FromPreset, new { presetKey = dish.Key, basePrice = Usd(1234), categoryIds = Array.Empty<Guid>() });
+        using var renamed = await PostAsync(FromPreset, new { presetKey = PresetDishes.All[1].Key, basePrice = Usd(1234), categoryIds = Array.Empty<Guid>(), name = "Rude" });
+
+        before.Count.ShouldBe(PresetDishes.All.Count);
+        before.ShouldAllBe(row => !row.GetProperty("onMenu").GetBoolean());
+        before[0].GetProperty("suggestedPrice").GetProperty("currency").GetString().ShouldBe("USD");
+        item.GetProperty("name").GetString().ShouldBe(dish.Name);
+        item.GetProperty("description").GetString().ShouldBe(dish.Description);
+        item.GetProperty("basePrice").GetProperty("amount").GetInt64().ShouldBe(1234);
+        CategoryItems(await MenuAsync(), Id(mains)).ShouldBe([Id(item)]);
+        after.Where(row => row.GetProperty("onMenu").GetBoolean()).Select(row => row.GetProperty("key").GetString()).ShouldBe([dish.Key]);
+        await ShouldBeProblemAsync(again, HttpStatusCode.Conflict, ErrorCatalogue.Conflict);
+        renamed.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task A_preset_dish_is_added_under_the_same_rules_as_any_item()
+    {
+        var key = PresetDishes.All[0].Key;
+        using var unknown = await PostAsync(FromPreset, new { presetKey = "gold-leaf", basePrice = Usd(100), categoryIds = Array.Empty<Guid>() });
+        using var free = await PostAsync(FromPreset, new { presetKey = key, categoryIds = Array.Empty<Guid>() });
+        using var lost = await PostAsync(FromPreset, new { presetKey = key, basePrice = Usd(100), categoryIds = new[] { Guid.NewGuid() } });
+        using var oneStore = await MemberAsync(allStores: false, Permissions.Menus.Read, Permissions.Menus.Write);
+        using var refused = await oneStore.PostAsJsonAsync(FromPreset, new { presetKey = key, basePrice = Usd(100), categoryIds = Array.Empty<Guid>() }, Ct);
+
+        await ShouldRefuseAsync(unknown, "PresetKey");
+        await ShouldRefuseAsync(free, "BasePrice");
+        await ShouldRefuseAsync(lost, "CategoryIds");
+        await ShouldBeProblemAsync(refused, HttpStatusCode.Forbidden, ErrorCatalogue.AllStoresRequired);
+    }
+
+    private static object Usd(long amount) => new { amount, currency = "USD" };
+
     private static ItemBody Item(string name, long price, Guid[] categoryIds, object[]? modifierGroups = null) =>
         new(name, null, new { amount = price, currency = "USD" }, Guid.Empty, [], categoryIds, modifierGroups ?? []);
 
@@ -492,6 +532,13 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         using var response = await (browser ?? _owner).GetAsync(MenuPath, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         return await BodyAsync(response);
+    }
+
+    private async Task<List<JsonElement>> PresetsAsync()
+    {
+        using var response = await _owner.GetAsync(Presets, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        return [.. (await BodyAsync(response)).EnumerateArray()];
     }
 
     private async Task<JsonElement> CreatedAsync(string path, object body)

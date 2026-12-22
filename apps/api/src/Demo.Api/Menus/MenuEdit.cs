@@ -29,6 +29,7 @@ internal sealed class MenuEdit : IAsyncDisposable
 {
     private const string TextReason = "This is a shared demo restaurant, so the text on its menu can't be changed.";
     private const string RowsReason = "This is a shared demo restaurant, so this can't be added or archived.";
+    private const string ItemReason = "This is a shared demo restaurant, so items are added from the preset dishes.";
 
     private readonly DemoDbContext _db;
     private readonly IDbContextTransaction _transaction;
@@ -69,6 +70,8 @@ internal sealed class MenuEdit : IAsyncDisposable
     public static ProblemHttpResult TextRefused() => ApiProblems.For(ErrorCatalogue.TenantSeeded, TextReason);
 
     public static ProblemHttpResult RowsRefused() => ApiProblems.For(ErrorCatalogue.TenantSeeded, RowsReason);
+
+    public static ProblemHttpResult PresetsOnly() => ApiProblems.For(ErrorCatalogue.TenantSeeded, ItemReason);
 
     public static ProblemHttpResult Full(int max, string things) =>
         ApiProblems.For(ErrorCatalogue.MenuLimitReached, $"The menu has room for {max} {things}. Archive one to add another.");
