@@ -17,7 +17,7 @@ flowchart LR
     subgraph logins[Four SQL logins]
         l1[Tenant API<br/>app and identity read and write<br/>ops without DELETE<br/>audit INSERT and SELECT only<br/>no schema changes]:::login
         l2[Platform API - in rls_cross_tenant<br/>reads across tenants;<br/>writes platform tables;<br/>audit INSERT and SELECT only;<br/>ends a tenant's sessions by procedure]:::login
-        l3[Jobs - in rls_cross_tenant<br/>email delivery, session cleanup,<br/>retention]:::login
+        l3[Jobs - in rls_cross_tenant<br/>email delivery, session cleanup,<br/>retention; ends support sessions<br/>at their limit, adds notices]:::login
         l4[Migrations - in rls_cross_tenant<br/>schema changes and data steps,<br/>migration bundle only]:::login
     end
     ctx[On connection open:<br/>sp_set_session_context TenantId,<br/>read_only = 1]:::ours
