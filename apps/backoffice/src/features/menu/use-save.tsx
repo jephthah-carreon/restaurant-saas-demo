@@ -18,11 +18,11 @@ interface Result<T> {
 
 /**
  * Sends a menu form and puts a refusal where it belongs: on its field, above the form, or as a change by someone else.
- * `fields` maps the API's field names to the form's.
+ * `formField` answers the form's field for one the API names.
  */
 export function useSave<TValues extends FieldValues, TOutput>(
   form: UseFormReturn<TValues, unknown, TOutput>,
-  fields: Record<string, FieldPath<TValues>>,
+  formField: (field: string) => FieldPath<TValues> | undefined,
   fallback: string,
 ) {
   const queryClient = useQueryClient();
@@ -66,15 +66,18 @@ export function useSave<TValues extends FieldValues, TOutput>(
     }
 
     const byField = fieldErrors(error);
-    if (Object.keys(byField).some((field) => field.startsWith('modifierGroups'))) {
+    if (Object.keys(byField).some((field) => field.endsWith('.modifierGroupId'))) {
       // The form only sends the groups it read, so one has changed or gone since.
       setStale(true);
       return;
     }
 
-    const failed = Object.entries(fields).filter(([field]) => byField[field]);
-    for (const [index, [field, name]] of failed.entries()) {
-      form.setError(name, { message: byField[field] }, { shouldFocus: index === 0 });
+    const failed = Object.entries(byField).flatMap(([field, message]) => {
+      const name = formField(field);
+      return name ? [{ name, message }] : [];
+    });
+    for (const [index, { name, message }] of failed.entries()) {
+      form.setError(name, { message }, { shouldFocus: index === 0 });
     }
 
     if (failed.length === 0) {
@@ -103,15 +106,34 @@ export function useSave<TValues extends FieldValues, TOutput>(
   return { save, stale, reload };
 }
 
+/** A refusal that belongs to no field. It stays in view, since the button that caused it can be a long way down. */
+export function FormProblem({ message }: { message: string | undefined }) {
+  return message ? (
+    <div className="sticky top-0 z-10">
+      <Banner.Danger>{message}</Banner.Danger>
+    </div>
+  ) : null;
+}
+
 /** Focuses the element once, when it mounts: a stable ref, so later renders leave focus where the user put it. */
 const focusOnMount = (node: HTMLElement | null) => node?.focus();
 
-export function StaleBanner({ thing, onReload }: { thing: string; onReload: () => void }) {
+/** Says someone else changed `thing`, or, for one that isn't saved yet, the menu it goes on. */
+export function StaleBanner({
+  thing,
+  isNew = false,
+  onReload,
+}: {
+  thing: string;
+  isNew?: boolean;
+  onReload: () => void;
+}) {
   return (
     <Banner.Warning>
       <span>
-        Someone changed this {thing} since you opened it. Reload to see their change, then make
-        yours again.
+        {isNew
+          ? `Someone changed the menu since you opened this. Reload to see their change; what you entered stays.`
+          : `Someone changed this ${thing} since you opened it. Reload to see their change, then make yours again.`}
       </span>{' '}
       <Button variant="secondary" ref={focusOnMount} onClick={onReload}>
         Reload

@@ -5,6 +5,7 @@ import { backoffice, read } from '../../shared/api';
 export type Menu = BackofficeSchemas['MenuResponse'];
 export type MenuCategory = BackofficeSchemas['CategoryResponse'];
 export type MenuItem = BackofficeSchemas['MenuItemResponse'];
+export type ModifierGroup = BackofficeSchemas['ModifierGroupResponse'];
 export type DietaryTag = BackofficeSchemas['DietaryTag'];
 
 export function menuQuery() {

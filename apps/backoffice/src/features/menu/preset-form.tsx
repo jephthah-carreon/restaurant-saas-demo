@@ -13,7 +13,7 @@ import { backoffice } from '../../shared/api';
 import { Choices, stillOnMenu } from './choices';
 import { presetDishesQuery, tagNames, type Menu, type MenuItem } from './menu-query';
 import { priceSchema } from './price';
-import { useSave } from './use-save';
+import { FormProblem, useSave } from './use-save';
 
 type PresetDish = BackofficeSchemas['PresetDishResponse'];
 
@@ -25,10 +25,8 @@ const schema = z.object({
 
 type Values = z.input<typeof schema>;
 
-const serverFields = {
-  presetKey: 'presetKey',
-  basePrice: 'price',
-} as const satisfies Record<string, keyof Values>;
+const formField = (field: string) =>
+  field === 'basePrice' ? 'price' : field === 'presetKey' ? field : undefined;
 
 interface PresetFormProps {
   menu: Menu;
@@ -82,7 +80,7 @@ function DishForm({
       categoryIds: [],
     },
   });
-  const { save } = useSave(form, serverFields, "Couldn't add the dish. Try again.");
+  const { save } = useSave(form, formField, "Couldn't add the dish. Try again.");
   const { errors, isSubmitting } = form.formState;
   const chosenKey = useWatch({ control: form.control, name: 'presetKey' });
   const chosen = dishes.find(({ key }) => key === chosenKey);
@@ -117,7 +115,7 @@ function DishForm({
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-      {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
+      <FormProblem message={errors.root?.message} />
       <Field.Root error={errors.presetKey?.message}>
         <Field.Label>Dish</Field.Label>
         <Field.Select

@@ -1,20 +1,19 @@
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
-import { Dialog } from '@demo/ui/dialog';
 import { formatMoney } from '@demo/ui/money';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { useRef, useState, type ReactNode } from 'react';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { backoffice } from '../../shared/api';
 import { ConfirmButton } from '../../shared/confirm-button';
-import { useWrite } from '../../shared/use-write';
 import { AddCategory, RenameCategory } from './category-forms';
 import { ItemForm } from './item-form';
 import { menuQuery, tagNames, type MenuCategory, type MenuItem } from './menu-query';
 import { moved, MoveButtons } from './move-buttons';
 import { PresetForm } from './preset-form';
-import { savingKey } from './use-save';
+import { useMenuChanges } from './use-menu-changes';
 
-type Open =
+type Opened =
   | { kind: 'item'; item: MenuItem | null }
   | { kind: 'preset' }
   | { kind: 'rename'; category: MenuCategory };
@@ -22,50 +21,13 @@ type Open =
 /** The menu every store shares: its categories in order, each with its items. */
 export function MenuPage() {
   const { data: menu } = useSuspenseQuery(menuQuery());
-  const queryClient = useQueryClient();
-  const status = useRef<HTMLParagraphElement>(null);
-  const [announcement, setAnnouncement] = useState('');
-  const [open, setOpen] = useState<Open | null>(null);
-  const focusOnClose = useRef<HTMLElement | null>(null);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: menuQuery().queryKey });
-  const { run, busy, message, setMessage } = useWrite({ onRefused: () => void refresh() });
+  const { opened, open, announce, say, done, change, busy, feedback, dialog } =
+    useMenuChanges<Opened>();
 
   const { canChange, textLocked, limits } = menu;
   const itemsById = new Map(menu.items.map((item) => [item.id, item]));
   const categoryIds = menu.categories.map(({ id }) => id);
   const loose = menu.items.filter((item) => item.categoryIds.length === 0);
-
-  function show(next: Open) {
-    const opener = document.activeElement;
-    focusOnClose.current = opener instanceof HTMLElement ? opener : null;
-    setOpen(next);
-  }
-
-  function announce(text: string) {
-    setMessage(undefined);
-    setAnnouncement(text);
-    status.current?.focus();
-  }
-
-  /** Shows what a form saved, and only then closes its dialog. */
-  async function done(text: string) {
-    await refresh();
-    focusOnClose.current = status.current;
-    setOpen(null);
-    announce(text);
-  }
-
-  /** Sends a change and holds the page's buttons until the menu shows it, so the next one starts from fresh versions. */
-  function change<T extends { response: Response }>(send: () => Promise<T>, fallback: string) {
-    return run(async () => {
-      const result = await send();
-      if (result.response.ok) {
-        await refresh();
-      }
-
-      return result;
-    }, fallback);
-  }
 
   async function moveCategory(category: MenuCategory, index: number, step: 1 | -1) {
     const body = { categoryIds: moved(categoryIds, index, step) };
@@ -74,7 +36,7 @@ export function MenuPage() {
       "Couldn't move the category. Try again.",
     );
     if (result) {
-      setAnnouncement(`${category.name} is now ${index + step + 1} of ${categoryIds.length}.`);
+      say(`${category.name} is now ${index + step + 1} of ${categoryIds.length}.`);
     }
   }
 
@@ -88,7 +50,7 @@ export function MenuPage() {
       "Couldn't move the item. Try again.",
     );
     if (result) {
-      setAnnouncement(`${item.name} is now ${index + step + 1} of ${itemIds.length} in ${name}.`);
+      say(`${item.name} is now ${index + step + 1} of ${itemIds.length} in ${name}.`);
     }
   }
 
@@ -130,7 +92,7 @@ export function MenuPage() {
               variant="secondary"
               aria-label={`Rename ${category.name}`}
               disabled={busy}
-              onClick={() => show({ kind: 'rename', category })}
+              onClick={() => open({ kind: 'rename', category })}
             >
               Rename
             </Button>
@@ -157,7 +119,7 @@ export function MenuPage() {
           variant="secondary"
           aria-label={`Edit ${item.name}`}
           disabled={busy}
-          onClick={() => show({ kind: 'item', item })}
+          onClick={() => open({ kind: 'item', item })}
         >
           Edit
         </Button>
@@ -177,7 +139,12 @@ export function MenuPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Menu</h1>
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Menu</h1>
+        <Link to="/menu/modifiers" className="underline">
+          Modifier groups
+        </Link>
+      </div>
       {menu.readOnlyReason ? <Banner.Info>{menu.readOnlyReason}</Banner.Info> : null}
       {canChange && textLocked ? (
         <Banner.Info>
@@ -185,27 +152,20 @@ export function MenuPage() {
           preset dishes; names and descriptions stay as they are.
         </Banner.Info>
       ) : null}
-      <p ref={status} tabIndex={-1} role="status" className="outline-none">
-        {announcement}
-      </p>
-      {message ? (
-        <div className="sticky top-2 z-10">
-          <Banner.Danger>{message}</Banner.Danger>
-        </div>
-      ) : null}
+      {feedback}
       {!canChange ? null : menu.items.length >= limits.items ? (
         <p>The menu has room for {limits.items} items. Archive one to add another.</p>
       ) : (
         <div className="flex flex-wrap gap-3">
           {textLocked ? null : (
-            <Button disabled={busy} onClick={() => show({ kind: 'item', item: null })}>
+            <Button disabled={busy} onClick={() => open({ kind: 'item', item: null })}>
               Add an item
             </Button>
           )}
           <Button
             variant={textLocked ? 'primary' : 'secondary'}
             disabled={busy}
-            onClick={() => show({ kind: 'preset' })}
+            onClick={() => open({ kind: 'preset' })}
           >
             Add a preset dish
           </Button>
@@ -255,31 +215,22 @@ export function MenuPage() {
       ) : (
         <AddCategory onAdded={({ name }) => done(`${name} added.`)} />
       )}
-      <Dialog.Root
-        open={open !== null}
-        onOpenChange={(next) => {
-          if (!next && queryClient.isMutating({ mutationKey: savingKey }) === 0) {
-            setOpen(null);
-          }
-        }}
-      >
-        <Dialog.Popup finalFocus={() => focusOnClose.current}>
-          {open?.kind === 'item' ? (
-            <ItemForm
-              item={open.item}
-              menu={menu}
-              onSaved={({ name }) => done(`${name} ${open.item ? 'saved' : 'added'}.`)}
-            />
-          ) : open?.kind === 'preset' ? (
-            <PresetForm menu={menu} onSaved={({ name }) => done(`${name} added.`)} />
-          ) : open?.kind === 'rename' ? (
-            <RenameCategory
-              category={open.category}
-              onSaved={({ name }) => done(`${name} saved.`)}
-            />
-          ) : null}
-        </Dialog.Popup>
-      </Dialog.Root>
+      {dialog(
+        opened?.kind === 'item' ? (
+          <ItemForm
+            item={opened.item}
+            menu={menu}
+            onSaved={({ name }) => done(`${name} ${opened.item ? 'saved' : 'added'}.`)}
+          />
+        ) : opened?.kind === 'preset' ? (
+          <PresetForm menu={menu} onSaved={({ name }) => done(`${name} added.`)} />
+        ) : opened?.kind === 'rename' ? (
+          <RenameCategory
+            category={opened.category}
+            onSaved={({ name }) => done(`${name} saved.`)}
+          />
+        ) : null,
+      )}
     </div>
   );
 }
