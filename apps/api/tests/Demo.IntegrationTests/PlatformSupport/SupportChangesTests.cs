@@ -171,6 +171,33 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_notice_says_changes_were_allowed_from_the_audit_entry_however_many_came_after_it()
+    {
+        using var owner = await OwnerAsync();
+        using var browser = await SupportBrowserAsync();
+        (await AllowAsync()).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        for (var i = 0; i < 51; i++)
+        {
+            using var refused = await browser.PostAsJsonAsync("/api/backoffice/staff/invites", new { email = $"n{i}@example.test" }, Token);
+            refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        }
+
+        (await _admin.PostAsync($"{Sessions}/{_session}/end", null, Token)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        // As if the end read the session just before changes were allowed.
+        await using (var services = sql.CreateServices(_time, login: DbLogin.PlatformApi))
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DemoDbContext>().TenantNotices.IgnoreTenantFilter()
+                .Where(notice => notice.SupportSessionId == _session)
+                .ExecuteUpdateAsync(notice => notice.SetProperty(row => row.ChangesAllowed, false), Token);
+        }
+
+        var notice = (await owner.GetFromJsonAsync<JsonElement>(Notices, Token)).GetProperty("notices").EnumerateArray().ShouldHaveSingleItem();
+
+        notice.GetProperty("changesAllowed").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task The_owner_dismisses_a_notice_once_and_only_their_restaurants()
     {
         var other = await TenantRows.AddPlacedTenantAsync(sql, "support-changes-other");

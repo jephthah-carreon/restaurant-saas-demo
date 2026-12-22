@@ -255,7 +255,7 @@ internal static class SupportSessionEndpoints
             return AlreadyOpen();
         }
 
-        return TypedResults.Created("/api/platform/support-sessions", Respond(started, tenant.Name, me.DisplayName, me.Id));
+        return TypedResults.Created((string?)null, Respond(started, tenant.Name, me.DisplayName, me.Id));
     }
 
     private static async Task<Results<NoContent, UnauthorizedHttpResult, ProblemHttpResult>> EndAsync(

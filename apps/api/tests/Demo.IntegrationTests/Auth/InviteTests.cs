@@ -284,6 +284,31 @@ public sealed class InviteTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Invites_sent_at_once_after_one_expired_create_one_and_answer_the_rest_as_pending()
+    {
+        var email = NewAddress("race");
+        using var owner = await SignedInAsync(_owner);
+        (await InviteAsync(owner, email, _cookRole)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        _time.Advance(TimeSpan.FromDays(8));
+        var browsers = new List<HttpClient>();
+        for (var i = 0; i < 4; i++)
+        {
+            browsers.Add(await SignedInAsync(_owner));
+        }
+
+        var responses = await Task.WhenAll(browsers.Select(browser => InviteAsync(browser, email, _cookRole)));
+
+        responses.Count(response => response.StatusCode == HttpStatusCode.Created).ShouldBe(1);
+        responses.Where(response => response.StatusCode != HttpStatusCode.Created).Select(response => response.StatusCode)
+            .ShouldAllBe(status => status == HttpStatusCode.Conflict);
+        (await InviteRows.MemberCountAsync(sql, _tenant, "New starter")).ShouldBe(1);
+        foreach (var browser in browsers)
+        {
+            browser.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task An_unknown_role_or_store_is_rejected_and_stores_beyond_the_inviters_are_refused()
     {
         var storeManager = SignInRows.NewEmail("store-manager");

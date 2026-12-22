@@ -64,6 +64,17 @@ internal static class NoticeEndpoints
                     entry.SupportSessionId!.Value, entry.Seq, new DateTimeOffset(entry.OccurredAtUtc, TimeSpan.Zero), entry.Action, entry.EntityType, entry.EntityKey, entry.Reason))
                 .ToListAsync(cancellationToken);
         var bySession = changes.ToLookup(change => change.SessionId);
+        // A session's "changes allowed" audit entry is the record; the session row may have been read before it was
+        // written.
+        var sessionIds = notices.Where(notice => !notice.ChangesAllowed).Select(notice => notice.SupportSessionId).ToList();
+        var allowed = sessionIds.Count == 0
+            ? []
+            : (await db.AuditLog.AsNoTracking()
+                .Where(entry => entry.TenantId == tenantId && entry.Action == SupportSessions.ChangesAllowedAction
+                    && sessionIds.Contains(entry.SupportSessionId!.Value))
+                .Select(entry => entry.SupportSessionId!.Value)
+                .Distinct()
+                .ToListAsync(cancellationToken)).ToHashSet();
         return TypedResults.Ok(new NoticeListResponse([.. notices.Select(notice => new NoticeResponse(
             notice.Id,
             notice.Kind,
@@ -72,8 +83,7 @@ internal static class NoticeEndpoints
             new DateTimeOffset(notice.StartedAtUtc, TimeSpan.Zero),
             new DateTimeOffset(notice.EndedAtUtc, TimeSpan.Zero),
             SupportSessions.Name(notice.EndedBy),
-            // The session row may have been read just before changes were allowed; its audit entry is the record.
-            notice.ChangesAllowed || bySession[notice.SupportSessionId].Any(change => change.Action == SupportSessions.ChangesAllowedAction),
+            notice.ChangesAllowed || allowed.Contains(notice.SupportSessionId),
             notice.ReadAtUtc is not null,
             [.. bySession[notice.SupportSessionId].OrderByDescending(change => change.Seq).Select(change => new NoticeChange(
                 change.At, change.Action, change.EntityType, change.EntityKey, change.Reason))]))]));

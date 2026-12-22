@@ -66,7 +66,15 @@ internal sealed class InviteWriter(
             return new InviteResult(InviteOutcome.PlanFull, Full: full);
         }
 
-        await RevokeAsync(unaccepted, now, cancellationToken);
+        try
+        {
+            await RevokeAsync(unaccepted, now, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another invite to the same person ended the expired one first, and its new invite is the open one.
+            return new InviteResult(InviteOutcome.Pending);
+        }
 
         var membershipId = draft.MembershipId;
         db.Memberships.Add(new Membership

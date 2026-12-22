@@ -63,6 +63,7 @@ public sealed class SupportSessionsTests(SqlServerFixture sql) : IAsyncLifetime
         using var response = await StartAsync(_me.Browser, _tenant, $"  {Reason} ");
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        response.Headers.Location.ShouldBeNull();
         var started = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
         started.GetProperty("isYours").GetBoolean().ShouldBeTrue();
         started.GetProperty("reason").GetString().ShouldBe(Reason);
