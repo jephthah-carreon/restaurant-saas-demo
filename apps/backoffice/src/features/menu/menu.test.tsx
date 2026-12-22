@@ -1,0 +1,591 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, test, vi } from 'vitest';
+import { open, owner, problem, serve, signedOutReply } from '../../test/serve';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const wait = { timeout: 10_000 };
+const me = {
+  'GET /api/backoffice/me': Response.json({
+    ...owner,
+    permissions: ['menus.read', 'menus.write'],
+  }),
+};
+const path = '/api/backoffice/menu';
+const usd = (amount: number) => ({ amount, currency: 'USD' });
+const item = (id: string, name: string, categoryIds: string[], extra = {}) => ({
+  id,
+  name,
+  description: null as string | null,
+  basePrice: usd(1450),
+  taxCategoryId: 't-food',
+  dietaryTags: [],
+  categoryIds,
+  modifierGroups: [{ modifierGroupId: 'g1', minSelections: null, maxSelections: 2 }],
+  etag: `"${id}-1"`,
+  ...extra,
+});
+const burger = item('i1', 'Burger', ['c1'], {
+  description: 'Two patties.',
+  dietaryTags: ['spicy'],
+});
+const soup = item('i2', 'Soup', ['c1', 'c2'], { basePrice: usd(700) });
+const pie = item('i3', 'Pie', []);
+const category = (id: string, name: string, itemIds: string[]) => ({
+  id,
+  name,
+  itemIds,
+  etag: `"${id}-1"`,
+});
+const mains = category('c1', 'Mains', ['i1', 'i2']);
+const starters = category('c2', 'Starters', ['i2']);
+const menu = (extra: Record<string, unknown> = {}) =>
+  Response.json({
+    currency: 'USD',
+    canChange: true,
+    readOnlyReason: null,
+    textLocked: false,
+    taxCategories: [
+      { id: 't-food', kind: 'preparedFood', name: 'Prepared food' },
+      { id: 't-drink', kind: 'softDrink', name: 'Soft drinks' },
+    ],
+    categories: [mains, starters],
+    items: [burger, pie, soup],
+    modifierGroups: [],
+    limits: { categories: 10, items: 50, modifierGroups: 30, optionsPerGroup: 30 },
+    ...extra,
+  });
+const dish = (key: string, name: string, price: number, onMenu = false) => ({
+  key,
+  name,
+  description: `${name} as it comes.`,
+  suggestedPrice: usd(price),
+  taxCategoryId: 't-food',
+  dietaryTags: ['vegan'],
+  onMenu,
+});
+const section = (name: string) => screen.findByRole('region', { name }, wait);
+const rowNames = (region: HTMLElement) =>
+  within(region)
+    .getAllByRole('heading', { level: 3 })
+    .map((heading) => heading.textContent);
+
+test('the menu shows each category in order with its items, and the items in none', async () => {
+  serve({ ...me, [`GET ${path}`]: menu() });
+  open('/manage/menu');
+
+  const first = await section('Mains');
+  expect(rowNames(first)).toEqual(['Burger', 'Soup']);
+  expect(within(first).getByText('$14.50')).toBeVisible();
+  expect(within(first).getByText('Two patties.')).toBeVisible();
+  expect(within(first).getByText('Spicy')).toBeVisible();
+  expect(rowNames(await section('Starters'))).toEqual(['Soup']);
+  expect(rowNames(await section('Not in a category'))).toEqual(['Pie']);
+  expect(screen.getByRole('link', { name: 'Menu' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('an empty menu says so and takes its first category', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: [
+      menu({ categories: [], items: [] }),
+      menu({ categories: [category('c1', 'Mains', [])], items: [] }),
+    ],
+    [`POST ${path}/categories`]: Response.json(category('c1', 'Mains', []), { status: 201 }),
+  });
+  open('/manage/menu');
+
+  expect(await screen.findByText(/The menu is empty/, {}, wait)).toBeVisible();
+  await user.type(screen.getByLabelText('Category name'), ' Mains ');
+  await user.click(screen.getByRole('button', { name: 'Add category' }));
+
+  expect(await screen.findByText('Mains added.')).toHaveFocus();
+  expect(within(await section('Mains')).getByText('No items yet.')).toBeVisible();
+  expect(screen.getByLabelText('Category name')).toHaveValue('');
+  expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({ name: 'Mains' });
+});
+
+test('a price edit sends the whole item with its version and keeps its modifier groups', async () => {
+  const user = userEvent.setup();
+  const ifMatch: (string | null)[] = [];
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: [menu(), menu({ items: [{ ...burger, basePrice: usd(1525) }, pie, soup] })],
+    [`PUT ${path}/items/i1`]: (request: Request) => {
+      ifMatch.push(request.headers.get('If-Match'));
+      return Response.json({ ...burger, basePrice: usd(1525) });
+    },
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit Burger' });
+  const price = within(dialog).getByLabelText('Price (USD)');
+  expect(price).toHaveValue('14.50');
+  await user.clear(price);
+  await user.type(price, '15.25');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+
+  expect(await screen.findByText('Burger saved.')).toHaveFocus();
+  expect(within(await section('Mains')).getByText('$15.25')).toBeVisible();
+  expect(ifMatch).toEqual(['"i1-1"']);
+  expect(sent.find(({ method }) => method === 'PUT')?.body).toEqual({
+    name: 'Burger',
+    description: 'Two patties.',
+    basePrice: usd(1525),
+    taxCategoryId: 't-food',
+    dietaryTags: ['spicy'],
+    categoryIds: ['c1'],
+    modifierGroups: burger.modifierGroups,
+  });
+});
+
+test('adding an item sends the chosen categories, tags and tax', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: menu(),
+    [`POST ${path}/items`]: Response.json(item('i4', 'Cola', ['c2']), { status: 201 }),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Add an item' }, wait));
+  const dialog = await screen.findByRole('dialog', { name: 'Add an item' });
+  await user.click(within(dialog).getByRole('button', { name: 'Add item' }));
+  expect(await within(dialog).findByText('Enter a name.')).toBeVisible();
+  expect(within(dialog).getByText('Enter a price from 0 to 10000, such as 12.50.')).toBeVisible();
+
+  await user.type(within(dialog).getByLabelText('Name'), 'Cola');
+  await user.type(within(dialog).getByLabelText('Price (USD)'), '2.75');
+  await user.selectOptions(within(dialog).getByLabelText('Tax category'), 'Soft drinks');
+  await user.click(within(dialog).getByLabelText('Starters'));
+  await user.click(within(dialog).getByLabelText('Vegan'));
+  await user.click(within(dialog).getByRole('button', { name: 'Add item' }));
+
+  expect(await screen.findByText('Cola added.')).toHaveFocus();
+  expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({
+    name: 'Cola',
+    description: null,
+    basePrice: usd(275),
+    taxCategoryId: 't-drink',
+    dietaryTags: ['vegan'],
+    categoryIds: ['c2'],
+    modifierGroups: [],
+  });
+});
+
+test('an item someone else changed offers a reload, then saves with the new version', async () => {
+  const user = userEvent.setup();
+  const ifMatch: (string | null)[] = [];
+  const fresh = { ...burger, name: 'Big burger', etag: '"i1-2"' };
+  serve({
+    ...me,
+    [`GET ${path}`]: [menu(), menu({ items: [fresh, pie, soup] })],
+    [`PUT ${path}/items/i1`]: [
+      (request: Request) => {
+        ifMatch.push(request.headers.get('If-Match'));
+        return problem(412, 'request.precondition_failed');
+      },
+      (request: Request) => {
+        ifMatch.push(request.headers.get('If-Match'));
+        return Response.json(fresh);
+      },
+    ],
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+  expect(await within(dialog).findByText(/Someone changed this item/)).toBeVisible();
+  expect(within(dialog).getByRole('button', { name: 'Reload' })).toHaveFocus();
+
+  await user.click(within(dialog).getByRole('button', { name: 'Reload' }));
+  await waitFor(() => expect(within(dialog).getByLabelText('Name')).toHaveValue('Big burger'));
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+
+  expect(await screen.findByText('Big burger saved.')).toHaveFocus();
+  expect(ifMatch).toEqual(['"i1-1"', '"i1-2"']);
+});
+
+test('reloading an item that was archived says so', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: [menu(), menu({ items: [pie, soup] })],
+    [`PUT ${path}/items/i1`]: problem(412, 'request.precondition_failed'),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+  await user.click(await within(dialog).findByRole('button', { name: 'Reload' }));
+
+  expect(await within(dialog).findByText(/no longer on the menu/)).toBeVisible();
+  expect(within(dialog).getByRole('button', { name: 'Save item' })).toBeDisabled();
+});
+
+test('a refusal shows on its field', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: menu(),
+    [`PUT ${path}/items/i1`]: problem(400, 'request.invalid', {
+      errors: { BasePrice: ['Enter the price in USD.'] },
+    }),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+
+  expect(await within(dialog).findByText('Enter the price in USD.')).toBeVisible();
+  expect(within(dialog).getByLabelText('Price (USD)')).toHaveFocus();
+});
+
+test('moving an item keeps focus on its button and sends the whole order', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: [
+      menu(),
+      menu({ categories: [category('c1', 'Mains', ['i2', 'i1']), starters] }),
+    ],
+    [`PUT ${path}/categories/c1/item-order`]: new Response(null, { status: 204 }),
+  });
+  open('/manage/menu');
+
+  const down = await screen.findByRole('button', { name: 'Move Burger down in Mains' }, wait);
+  await user.click(down);
+
+  await waitFor(async () => expect(rowNames(await section('Mains'))).toEqual(['Soup', 'Burger']));
+  expect(screen.getByText('Burger is now 2 of 2 in Mains.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Move Burger down in Mains' })).toHaveFocus();
+  expect(sent.find(({ method }) => method === 'PUT')?.body).toEqual({ itemIds: ['i2', 'i1'] });
+});
+
+test('moving a category sends the whole order', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: [menu(), menu({ categories: [starters, mains] })],
+    [`PUT ${path}/category-order`]: new Response(null, { status: 204 }),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Move Starters up' }, wait));
+
+  expect(await screen.findByText('Starters is now 1 of 2.')).toBeVisible();
+  expect(sent.find(({ method }) => method === 'PUT')?.body).toEqual({ categoryIds: ['c2', 'c1'] });
+});
+
+test('renaming and archiving a category send its version', async () => {
+  const user = userEvent.setup();
+  const ifMatch: (string | null)[] = [];
+  const renamed = { ...starters, name: 'Small plates', etag: '"c2-2"' };
+  serve({
+    ...me,
+    [`GET ${path}`]: [
+      menu(),
+      menu({ categories: [mains, renamed] }),
+      menu({ categories: [mains] }),
+    ],
+    [`PUT ${path}/categories/c2`]: (request: Request) => {
+      ifMatch.push(request.headers.get('If-Match'));
+      return Response.json(renamed);
+    },
+    [`DELETE ${path}/categories/c2`]: (request: Request) => {
+      ifMatch.push(request.headers.get('If-Match'));
+      return new Response(null, { status: 204 });
+    },
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Rename Starters' }, wait));
+  const dialog = await screen.findByRole('dialog', { name: 'Rename Starters' });
+  await user.clear(within(dialog).getByLabelText('Category name'));
+  await user.type(within(dialog).getByLabelText('Category name'), 'Small plates');
+  await user.click(within(dialog).getByRole('button', { name: 'Save name' }));
+  expect(await screen.findByText('Small plates saved.')).toHaveFocus();
+
+  await user.click(await screen.findByRole('button', { name: 'Archive Small plates' }));
+  await user.click(await screen.findByRole('button', { name: 'Archive category' }));
+  expect(await screen.findByText('Small plates archived.')).toHaveFocus();
+  expect(screen.queryByRole('region', { name: 'Small plates' })).toBeNull();
+  expect(ifMatch).toEqual(['"c2-1"', '"c2-2"']);
+});
+
+test('an archive refused because the item changed says why and reloads the menu', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: menu(),
+    [`DELETE ${path}/items/i3`]: problem(412, 'request.precondition_failed', {
+      detail: 'The item changed since you opened it. Reload the menu and try again.',
+    }),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Archive Pie' }, wait));
+  await user.click(await screen.findByRole('button', { name: 'Archive item' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('The item changed');
+  await waitFor(() =>
+    expect(sent.filter((call) => call.method === 'GET' && call.path === path)).toHaveLength(2),
+  );
+});
+
+test('a shared demo restaurant keeps its text and adds preset dishes', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: menu({ textLocked: true }),
+    [`GET ${path}/preset-dishes`]: Response.json([
+      dish('soup', 'Tomato soup', 800, true),
+      dish('tacos', 'Fish tacos', 1550),
+      dish('pie', 'Apple pie', 800),
+    ]),
+    [`POST ${path}/items/from-preset`]: Response.json(item('i5', 'Apple pie', ['c1']), {
+      status: 201,
+    }),
+  });
+  open('/manage/menu');
+
+  expect(
+    await screen.findByText(/names and descriptions stay as they are/, {}, wait),
+  ).toBeVisible();
+  expect(screen.queryByLabelText('Category name')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add an item' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Rename / })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Archive Mains' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Archive Pie' })).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: 'Edit Burger' }));
+  const edit = await screen.findByRole('dialog', { name: 'Edit Burger' });
+  expect(within(edit).getByLabelText('Name')).toHaveAttribute('readonly');
+  expect(within(edit).getByLabelText('Description')).toHaveAttribute('readonly');
+  await user.click(within(edit).getByRole('button', { name: 'Cancel' }));
+
+  await user.click(screen.getByRole('button', { name: 'Add a preset dish' }));
+  const add = await screen.findByRole('dialog', { name: 'Add a preset dish' });
+  const choice = await within(add).findByLabelText('Dish');
+  expect(within(choice).queryByRole('option', { name: 'Tomato soup' })).toBeNull();
+  expect(within(add).getByLabelText('Price (USD)')).toHaveValue('15.50');
+  await user.selectOptions(choice, 'Apple pie');
+  expect(within(add).getByText('Apple pie as it comes.')).toBeVisible();
+  expect(within(add).getByLabelText('Price (USD)')).toHaveValue('8.00');
+  await user.click(within(add).getByLabelText('Mains'));
+  await user.click(within(add).getByRole('button', { name: 'Add dish' }));
+
+  expect(await screen.findByText('Apple pie added.')).toHaveFocus();
+  expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({
+    presetKey: 'pie',
+    basePrice: usd(800),
+    categoryIds: ['c1'],
+  });
+});
+
+test('preset dishes that fail to load can be tried again', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: menu(),
+    [`GET ${path}/preset-dishes`]: [
+      problem(403, 'permission.denied'),
+      Response.json([dish('tacos', 'Fish tacos', 1550)]),
+    ],
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Add a preset dish' }, wait));
+  await user.click(await screen.findByRole('button', { name: 'Try again' }, wait));
+
+  expect(await screen.findByLabelText('Dish')).toHaveDisplayValue('Fish tacos');
+});
+
+test('a full menu explains itself instead of offering to add', async () => {
+  serve({
+    ...me,
+    [`GET ${path}`]: menu({
+      limits: { categories: 2, items: 3, modifierGroups: 30, optionsPerGroup: 30 },
+    }),
+  });
+  open('/manage/menu');
+
+  expect(await screen.findByText(/room for 3 items/, {}, wait)).toBeVisible();
+  expect(screen.getByText(/room for 2 categories/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
+});
+
+test('a read-only menu shows why and offers no changes', async () => {
+  serve({
+    ...me,
+    [`GET ${path}`]: menu({
+      canChange: false,
+      readOnlyReason: "Your role can't change the menu.",
+      textLocked: true,
+    }),
+  });
+  open('/manage/menu');
+
+  const first = await section('Mains');
+  expect(screen.getByText("Your role can't change the menu.")).toBeVisible();
+  expect(screen.queryByText(/names and descriptions stay as they are/)).toBeNull();
+  expect(within(first).queryByRole('button')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^(Add|Edit|Archive|Rename|Move)/ })).toBeNull();
+});
+
+test('a session that ended while saving goes to sign-in', async () => {
+  const user = userEvent.setup();
+  serve({ ...me, [`GET ${path}`]: menu(), [`PUT ${path}/items/i1`]: signedOutReply() });
+  const { history } = open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+  await user.click(await screen.findByRole('button', { name: 'Save item' }));
+
+  await waitFor(() => expect(history.location.pathname).toBe('/manage/sign-in'));
+});
+
+test('without menus.read the nav leaves Menu out and the page names the permission', async () => {
+  serve({ 'GET /api/backoffice/me': Response.json({ ...owner, permissions: ['audit.read'] }) });
+  open('/manage/menu');
+
+  expect(await screen.findByText('menus.read', {}, wait)).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Menu' })).toBeNull();
+});
+
+test('nothing else can be changed until a move shows', async () => {
+  const user = userEvent.setup();
+  let showMove = () => {};
+  const shown = new Promise<void>((resolve) => (showMove = resolve));
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: [
+      menu(),
+      async () => {
+        await shown;
+        return menu({ categories: [category('c1', 'Mains', ['i2', 'i1']), starters] });
+      },
+    ],
+    [`PUT ${path}/categories/c1/item-order`]: new Response(null, { status: 204 }),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Move Burger down in Mains' }, wait));
+  await waitFor(() =>
+    expect(sent.filter((call) => call.method === 'GET' && call.path === path)).toHaveLength(2),
+  );
+  await user.click(screen.getByRole('button', { name: 'Move Burger down in Mains' }));
+  expect(screen.getByRole('button', { name: 'Rename Mains' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Add an item' })).toBeDisabled();
+
+  showMove();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Rename Mains' })).toBeEnabled());
+  expect(sent.filter(({ method }) => method === 'PUT')).toHaveLength(1);
+});
+
+test('a dialog stays open while it saves', async () => {
+  const user = userEvent.setup();
+  let finish = () => {};
+  const finished = new Promise<void>((resolve) => (finish = resolve));
+  serve({
+    ...me,
+    [`GET ${path}`]: menu(),
+    [`PUT ${path}/items/i1`]: async () => {
+      await finished;
+      return problem(409, 'request.conflict', { detail: 'Another item has this name.' });
+    },
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+  await user.click(await screen.findByRole('button', { name: 'Save item' }));
+  await user.keyboard('{Escape}');
+  finish();
+
+  expect(await screen.findByText('Another item has this name.')).toBeVisible();
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByRole('button', { name: 'Edit Burger' })).toHaveFocus();
+});
+
+test('an item saves without a category that is gone', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: [
+      menu(),
+      menu({ categories: [starters], items: [{ ...burger, categoryIds: [] }, pie, soup] }),
+    ],
+    [`PUT ${path}/items/i1`]: [
+      problem(400, 'request.invalid', { errors: { CategoryIds: ['A category is gone.'] } }),
+      Response.json(burger),
+    ],
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+  expect(await within(dialog).findByText('A category is gone.')).toBeVisible();
+  await waitFor(() => expect(within(dialog).queryByLabelText('Mains')).toBeNull());
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+
+  expect(await screen.findByText('Burger saved.')).toHaveFocus();
+  expect(sent.filter(({ method }) => method === 'PUT').map(({ body }) => body)).toMatchObject([
+    { categoryIds: ['c1'] },
+    { categoryIds: [] },
+  ]);
+});
+
+test('an item whose modifier group is gone offers a reload', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: menu(),
+    [`PUT ${path}/items/i1`]: problem(400, 'request.invalid', {
+      errors: { 'ModifierGroups[0].ModifierGroupId': ['Choose one of the groups.'] },
+    }),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+  await user.click(await screen.findByRole('button', { name: 'Save item' }));
+
+  expect(await screen.findByRole('button', { name: 'Reload' })).toHaveFocus();
+});
+
+test('a preset dish someone else just added gives way to the next one', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: menu({ textLocked: true }),
+    [`GET ${path}/preset-dishes`]: [
+      Response.json([dish('tacos', 'Fish tacos', 1550), dish('pie', 'Apple pie', 800)]),
+      Response.json([dish('tacos', 'Fish tacos', 1550, true), dish('pie', 'Apple pie', 800)]),
+    ],
+    [`POST ${path}/items/from-preset`]: [
+      problem(409, 'request.conflict', { detail: 'Fish tacos is on the menu already.' }),
+      Response.json(item('i5', 'Apple pie', []), { status: 201 }),
+    ],
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Add a preset dish' }, wait));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(await within(dialog).findByRole('button', { name: 'Add dish' }));
+  expect(await within(dialog).findByText('Fish tacos is on the menu already.')).toBeVisible();
+  await waitFor(() => expect(within(dialog).getByLabelText('Price (USD)')).toHaveValue('8.00'));
+  expect(within(dialog).getByLabelText('Dish')).toHaveDisplayValue('Apple pie');
+  await user.click(within(dialog).getByRole('button', { name: 'Add dish' }));
+
+  expect(await screen.findByText('Apple pie added.')).toHaveFocus();
+  expect(sent.filter(({ method }) => method === 'POST').at(-1)?.body).toMatchObject({
+    presetKey: 'pie',
+    basePrice: usd(800),
+  });
+});
