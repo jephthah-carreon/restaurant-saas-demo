@@ -5584,7 +5584,7 @@ export interface components {
          * @description How something sold is taxed; each tax applies to some of these (D10.5).
          * @enum {unknown}
          */
-        TaxCategoryKind: "preparedFood" | "softDrink" | "nonTaxable";
+        TaxCategoryKind: "preparedFood" | "softDrink" | "nonTaxable" | "deliveryFee" | "surcharge";
         /** @description How something on the menu is taxed. */
         TaxCategoryResponse: {
             /**

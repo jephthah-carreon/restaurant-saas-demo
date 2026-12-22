@@ -86,6 +86,7 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
             .Select(store => new Store { Slug = store.Slug, Name = store.Name, TimeZone = store.TimeZone, TaxMarket = seed.Market }));
         await db.SaveChangesAsync(cancellationToken);
         await AddHoursAsync(db, seed, cancellationToken);
+        await AddTaxesAsync(db, seed, cancellationToken);
         await AddDevicesAsync(db, cancellationToken);
         await db.ProvisionRolesAsync(cancellationToken);
         await db.ProvisionMenuAsync(cancellationToken);
@@ -123,6 +124,27 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
                 from hours in seed.Stores.FirstOrDefault(row => row.Slug == store.Slug)?.Hours ?? []
                 from day in hours.Days
                 select new StoreOpeningPeriod { StoreId = store.Id, Day = day, OpensAt = hours.OpensAt, ClosesAt = hours.ClosesAt });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The taxes of each store that has never had any: a rerun mustn't undo a visitor's edits.</summary>
+    private static async Task AddTaxesAsync(DemoDbContext db, SeedTenant seed, CancellationToken cancellationToken)
+    {
+        var bare = await db.Stores
+            .Where(store => !db.TaxProfiles.Any(profile => profile.StoreId == store.Id))
+            .Select(store => new { store.Id, store.Slug })
+            .ToListAsync(cancellationToken);
+        foreach (var store in bare)
+        {
+            if (seed.Stores.FirstOrDefault(row => row.Slug == store.Slug) is { } row)
+            {
+                var profile = row.Taxes.ProfileFor(store.Id);
+                profile.TaxId = row.TaxId;
+                db.TaxProfiles.Add(profile);
+                db.TaxComponents.AddRange(row.Taxes.ComponentsFor(store.Id));
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);

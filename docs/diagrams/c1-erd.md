@@ -291,6 +291,39 @@ erDiagram
         datetime2 UpdatedAtUtc
         uniqueidentifier UpdatedBy "null"
     }
+    TaxComponent {
+        uniqueidentifier Id PK
+        nvarchar AppliesTo
+        date CheckedOn "null"
+        varchar Code
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        date EffectiveFrom
+        date EffectiveUntil "null"
+        nvarchar Name
+        decimal Rate
+        rowversion RowVersion
+        int SortOrder
+        nvarchar SourceUrl "null"
+        uniqueidentifier StoreId FK
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    TaxProfile {
+        uniqueidentifier Id PK
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        nvarchar ReceiptTitle
+        rowversion RowVersion
+        uniqueidentifier StoreId FK
+        nvarchar TaxId "null"
+        nvarchar TaxIdLabel "null"
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+        int Version
+    }
     TenantSettings {
         uniqueidentifier Id PK
         datetime2 CreatedAtUtc
@@ -588,8 +621,10 @@ erDiagram
     Store ||--o{ StoreOpeningPeriod : "TenantId, StoreId"
     Store ||--o| StorePaymentSettings : "TenantId, StoreId"
     Store ||--o{ StoreSoldOut : "TenantId, StoreId"
+    Store ||--o| TaxProfile : "TenantId, StoreId"
     TaxCategory ||--o{ MenuItem : "TenantId, TaxCategoryId"
     TaxCategory |o--o{ ModifierOption : "TenantId, TaxCategoryId"
+    TaxProfile ||--o{ TaxComponent : "TenantId, StoreId"
     Tenant ||--o{ Category : "TenantId"
     Tenant ||--o{ CategoryItem : "TenantId"
     Tenant ||--o{ Device : "TenantId"
@@ -614,6 +649,8 @@ erDiagram
     Tenant ||--o{ StoreSoldOut : "TenantId"
     Tenant ||--o{ SupportSession : "TenantId"
     Tenant ||--o{ TaxCategory : "TenantId"
+    Tenant ||--o{ TaxComponent : "TenantId"
+    Tenant ||--o{ TaxProfile : "TenantId"
     Tenant ||--o{ TenantHost : "TenantId"
     Tenant ||--o{ TenantNotice : "TenantId"
     Tenant ||--o| TenantPlacement : "TenantId"
@@ -625,7 +662,7 @@ erDiagram
     User ||--o{ UserLogin : "UserId"
     User ||--o{ UserPasskey : "UserId"
     User ||--o{ UserToken : "UserId"
-    class Category,CategoryItem,Device,Invite,Membership,MembershipStore,Menu,MenuImage,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StoreOpeningPeriod,StorePaymentSettings,StoreSoldOut,TaxCategory,TenantSettings app
+    class Category,CategoryItem,Device,Invite,Membership,MembershipStore,Menu,MenuImage,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StoreOpeningPeriod,StorePaymentSettings,StoreSoldOut,TaxCategory,TaxComponent,TaxProfile,TenantSettings app
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops

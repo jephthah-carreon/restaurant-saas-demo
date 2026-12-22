@@ -75,6 +75,10 @@ public sealed class DemoDbContext(
 
     public DbSet<TaxCategory> TaxCategories => Set<TaxCategory>();
 
+    public DbSet<TaxProfile> TaxProfiles => Set<TaxProfile>();
+
+    public DbSet<TaxComponent> TaxComponents => Set<TaxComponent>();
+
     public DbSet<Menu> Menus => Set<Menu>();
 
     public DbSet<Category> Categories => Set<Category>();

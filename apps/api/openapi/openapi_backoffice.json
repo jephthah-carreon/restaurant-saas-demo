@@ -7069,7 +7069,9 @@
         "enum": [
           "preparedFood",
           "softDrink",
-          "nonTaxable"
+          "nonTaxable",
+          "deliveryFee",
+          "surcharge"
         ],
         "description": "How something sold is taxed; each tax applies to some of these (D10.5)."
       },
