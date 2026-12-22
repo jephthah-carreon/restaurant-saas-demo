@@ -333,7 +333,7 @@ public sealed class DeviceTests(SqlServerFixture sql) : IAsyncLifetime
     {
         using var owner = await SignedInAsync(_host, _owner);
         var device = await BodyAsync(await AddAsync(owner, _chicago, "pos", "Till"));
-        await SetDisabledFeaturesAsync(Features.Devices);
+        await SetDisabledFeaturesAsync(TenantFeatures.Devices);
 
         var list = await ListAsync(owner);
         using var add = await AddAsync(owner, _chicago, "pos", "Two");

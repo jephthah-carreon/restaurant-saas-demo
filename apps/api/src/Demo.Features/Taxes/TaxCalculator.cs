@@ -1,13 +1,16 @@
 using Demo.Platform.Monetary;
+using Demo.Platform.Taxes;
 
-namespace Demo.Platform.Taxes;
+namespace Demo.Features.Taxes;
 
 /// <summary>
 /// Tax from a store's own rates (D10.5): each tax is rounded once for the order, then shared between the lines that bear it.
 /// </summary>
 public sealed class TaxCalculator : ITaxCalculator
 {
-    public TaxResult Calculate(TaxRequest request)
+    public Task<TaxResult> CalculateAsync(TaxRequest request, CancellationToken cancellationToken) => Task.FromResult(Calculate(request));
+
+    public static TaxResult Calculate(TaxRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.Lines.Any(line => line.Amount.Minor < 0 || line.Amount.Currency != request.Currency))
@@ -26,11 +29,8 @@ public sealed class TaxCalculator : ITaxCalculator
 
     private static TaxCharge Charge(TaxComponent tax, TaxRequest request)
     {
-        // Added up before dividing: shares that don't end, such as elevenths, could add up to just under half a cent.
-        var exact = request.Lines.GroupBy(line => line.Kind)
-            .Sum(lines => ExactTax(tax, lines.Sum(line => line.Amount.Amount), lines.Key, request));
-        var rounded = Money.Round(exact, request.Currency);
         IReadOnlyList<decimal> shares = [.. request.Lines.Select(line => ExactTax(tax, line.Amount.Amount, line.Kind, request))];
+        var rounded = Money.Round(shares.Sum(), request.Currency);
         var taxable = Sum(request.Lines.Where(line => tax.AppliesTo.Contains(line.Kind)).Select(line => line.Amount), request.Currency);
 
         return new(tax.Code, tax.Name, tax.Rate, taxable, rounded, shares.Count == 0 ? [] : rounded.Allocate(shares));

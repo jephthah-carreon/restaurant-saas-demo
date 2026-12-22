@@ -1,11 +1,12 @@
 using Demo.Platform.Monetary;
+using Demo.Platform.Taxes;
 
-namespace Demo.Platform.Taxes;
+namespace Demo.Features.Taxes;
 
-/// <summary>Works out the tax on an order. An outside tax service can take the built-in rates' place here.</summary>
+/// <summary>Works out the tax on an order (D22.2). An outside tax service can take the built-in rates' place here.</summary>
 public interface ITaxCalculator
 {
-    TaxResult Calculate(TaxRequest request);
+    Task<TaxResult> CalculateAsync(TaxRequest request, CancellationToken cancellationToken);
 }
 
 /// <summary>An amount to tax: a line after its discounts, or a charge such as delivery.</summary>

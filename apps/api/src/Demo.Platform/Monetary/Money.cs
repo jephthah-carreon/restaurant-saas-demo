@@ -68,8 +68,12 @@ public sealed record Money
     public static Money Zero(string currency) => FromMinor(0, currency);
 
     /// <summary>A calculated amount rounded to the cent, halves away from zero as the tax rules expect (R3).</summary>
-    public static Money Round(decimal amount, string currency) =>
-        new(Math.Round(amount, 2, MidpointRounding.AwayFromZero), currency);
+    public static Money Round(decimal amount, string currency)
+    {
+        // A sum of divisions, such as thirds, can end just under the half cent it stands for.
+        var withoutNoise = Math.Round(amount, 18, MidpointRounding.AwayFromZero);
+        return new(Math.Round(withoutNoise, 2, MidpointRounding.AwayFromZero), currency);
+    }
 
     /// <summary>
     /// Shares the amount in proportion to the weights, so the shares always add up to it. Cents left over after rounding

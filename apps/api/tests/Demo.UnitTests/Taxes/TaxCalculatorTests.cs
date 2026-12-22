@@ -1,4 +1,5 @@
 using CsCheck;
+using Demo.Features.Taxes;
 using Demo.Platform.Monetary;
 using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
@@ -10,8 +11,6 @@ namespace Demo.UnitTests.Taxes;
 public sealed class TaxCalculatorTests
 {
     private static readonly DateOnly _today = new(2026, 12, 23);
-
-    private static readonly TaxCalculator _calculator = new();
 
     [Fact]
     public void Chicago_adds_each_of_its_taxes()
@@ -49,19 +48,31 @@ public sealed class TaxCalculatorTests
     {
         TaxComponent[] rates = [Rate("A", 0.10m), Rate("B", 0.05m)];
 
-        var result = _calculator.Calculate(new(true, "AUD", rates, [new(Aud(11.50m), PreparedFood)]));
+        var result = TaxCalculator.Calculate(new(true, "AUD", rates, [new(Aud(11.50m), PreparedFood)]));
 
         result.Taxes.Select(tax => tax.Tax.Amount).ShouldBe([1.00m, 0.50m]);
         result.Net.Amount.ShouldBe(10.00m);
     }
 
     [Fact]
-    public void Half_a_cent_inside_the_prices_of_several_lines_still_rounds_up()
+    public void Only_the_taxes_of_a_line_share_its_price()
+    {
+        TaxComponent[] rates = [Rate("FOOD", 0.10m), Rate("DRINK", 0.05m, SoftDrink)];
+
+        var result = TaxCalculator.Calculate(new(true, "AUD", rates, [new(Aud(11.00m), PreparedFood)]));
+
+        result.Taxes.Select(tax => tax.Tax.Amount).ShouldBe([1.00m, 0m]);
+    }
+
+    [Theory]
+    [InlineData(PreparedFood, PreparedFood)]
+    [InlineData(DeliveryFee, Surcharge)]
+    public void Half_a_cent_inside_the_prices_of_several_lines_still_rounds_up(TaxCategoryKind second, TaxCategoryKind third)
     {
         // 4% inside A$0.13 is exactly half a cent, but its share of each line never ends.
-        TaxableLine[] lines = [new(Aud(0.04m), PreparedFood), new(Aud(0.04m), PreparedFood), new(Aud(0.05m), PreparedFood)];
+        TaxableLine[] lines = [new(Aud(0.04m), PreparedFood), new(Aud(0.04m), second), new(Aud(0.05m), third)];
 
-        _calculator.Calculate(new(true, "AUD", [Rate("A", 0.04m)], lines)).Tax.Amount.ShouldBe(0.01m);
+        TaxCalculator.Calculate(new(true, "AUD", [Rate("A", 0.04m, PreparedFood, DeliveryFee, Surcharge)], lines)).Tax.Amount.ShouldBe(0.01m);
     }
 
     [Fact]
@@ -108,14 +119,14 @@ public sealed class TaxCalculatorTests
     public void An_order_without_lines_or_taxes_owes_nothing()
     {
         Calculate(TaxPresets.Chicago).Total.Amount.ShouldBe(0m);
-        _calculator.Calculate(new(false, "USD", [], [new(new Money(5.00m, "USD"), PreparedFood)])).Total.Amount.ShouldBe(5.00m);
+        TaxCalculator.Calculate(new(false, "USD", [], [new(new Money(5.00m, "USD"), PreparedFood)])).Total.Amount.ShouldBe(5.00m);
     }
 
     [Fact]
     public void A_line_below_zero_or_in_another_currency_is_refused()
     {
         Should.Throw<ArgumentException>(() => Calculate(TaxPresets.Austin, (-1.00m, PreparedFood)));
-        Should.Throw<ArgumentException>(() => _calculator.Calculate(new(false, "USD", [], [new(Aud(1.00m), PreparedFood)])));
+        Should.Throw<ArgumentException>(() => TaxCalculator.Calculate(new(false, "USD", [], [new(Aud(1.00m), PreparedFood)])));
     }
 
     [Fact]
@@ -144,7 +155,7 @@ public sealed class TaxCalculatorTests
     private static TaxResult Calculate(TaxPreset preset, params (decimal Price, TaxCategoryKind Kind)[] lines) => Calculate(preset, _today, lines);
 
     private static TaxResult Calculate(TaxPreset preset, DateOnly date, params (decimal Price, TaxCategoryKind Kind)[] lines) =>
-        _calculator.Calculate(new(
+        TaxCalculator.Calculate(new(
             preset.Market.PricesIncludeTax(),
             preset.Currency,
             TaxComponent.InForce(preset.ComponentsFor(Guid.NewGuid()), date),
@@ -152,12 +163,12 @@ public sealed class TaxCalculatorTests
 
     private static Money Aud(decimal amount) => new(amount, "AUD");
 
-    private static TaxComponent Rate(string code, decimal rate) => new()
+    private static TaxComponent Rate(string code, decimal rate, params TaxCategoryKind[] kinds) => new()
     {
         Code = code,
         Name = code,
         Rate = rate,
-        AppliesTo = [PreparedFood],
+        AppliesTo = kinds is [] ? [PreparedFood] : kinds,
         EffectiveFrom = new(2026, 1, 1),
     };
 }

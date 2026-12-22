@@ -25,7 +25,7 @@ public sealed class Tenant : IHasStandardColumns
     /// <summary>The <see cref="Plan"/> whose limits the tenant has.</summary>
     public string PlanKey { get; set; } = PlanKeys.Standard;
 
-    /// <summary>The <see cref="Features"/> switched off for the tenant.</summary>
+    /// <summary>The <see cref="TenantFeatures"/> switched off for the tenant.</summary>
     public List<string> DisabledFeatures { get; set; } = [];
 
     /// <summary>When the tenant was deleted; its row stays for the record and its slug stays taken.</summary>
