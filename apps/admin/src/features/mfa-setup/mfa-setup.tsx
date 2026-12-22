@@ -1,3 +1,4 @@
+import { safeNextPath } from '@demo/api-client/demo';
 import { problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
@@ -18,7 +19,8 @@ interface Secret {
 
 const schema = z.object({ code: z.string().trim().min(1, 'Enter the code.') });
 
-export function MfaSetup() {
+/** `next`: where the admin was going before sign-in sent them here. */
+export function MfaSetup({ next }: { next?: string | undefined }) {
   const [secret, setSecret] = useState<Secret>();
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>();
   const [startError, setStartError] = useState<string>();
@@ -74,7 +76,7 @@ export function MfaSetup() {
 
   async function finish() {
     queryClient.removeQueries({ queryKey: platformSessionKey });
-    await navigate({ to: '/' });
+    await navigate({ href: safeNextPath(next, '/') });
   }
 
   if (recoveryCodes) {

@@ -170,12 +170,12 @@ function PlanForm({
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       {stale ? (
-        <Banner.Warning>
+        <Banner.QuietWarning>
           <span>{staleText}</span>{' '}
           <Button variant="secondary" disabled={busy} onClick={() => void reload()}>
             Reload plan
           </Button>
-        </Banner.Warning>
+        </Banner.QuietWarning>
       ) : null}
       {message ? <Banner.Danger>{message}</Banner.Danger> : null}
       <p role="status" ref={status} tabIndex={-1} className="outline-none">

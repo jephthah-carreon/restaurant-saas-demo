@@ -21,3 +21,13 @@ test('an info or warning banner is a polite status, a danger banner an alert', (
     'warning',
   );
 });
+
+test('a quiet warning looks like a warning but is not a live region', () => {
+  render(<Banner.QuietWarning>Someone changed this.</Banner.QuietWarning>);
+
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(screen.getByText('Someone changed this.').closest('[data-tone]')).toHaveAttribute(
+    'data-tone',
+    'warning',
+  );
+});

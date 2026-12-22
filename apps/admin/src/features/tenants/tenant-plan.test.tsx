@@ -96,7 +96,13 @@ test('a change made elsewhere must be reloaded before saving again', async () =>
 
   await user.selectOptions(await screen.findByLabelText('Plan', {}, wait), 'business');
   await user.click(screen.getByRole('button', { name: 'Save plan' }));
-  await user.click(await screen.findByRole('button', { name: 'Reload plan' }, wait));
+  const reload = await screen.findByRole('button', { name: 'Reload plan' }, wait);
+  expect(
+    screen
+      .getAllByRole('status')
+      .filter((region) => region.textContent?.includes('Someone changed this tenant')),
+  ).toHaveLength(1);
+  await user.click(reload);
 
   await waitFor(() => expect(screen.getByLabelText('Plan')).toHaveValue('starter'), wait);
   expect(screen.getByLabelText('Delivery')).not.toBeChecked();

@@ -198,7 +198,7 @@ function EditTenant({ tenant, ownVersion, onReloaded }: EditTenantProps) {
         className="flex flex-col gap-4"
       >
         {stale ? (
-          <Banner.Warning>
+          <Banner.QuietWarning>
             <span>{staleText}</span>{' '}
             <Button
               variant="secondary"
@@ -208,7 +208,7 @@ function EditTenant({ tenant, ownVersion, onReloaded }: EditTenantProps) {
             >
               Reload
             </Button>
-          </Banner.Warning>
+          </Banner.QuietWarning>
         ) : null}
         {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
         <p role="status">

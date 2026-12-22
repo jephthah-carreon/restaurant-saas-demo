@@ -3,7 +3,13 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { MfaSetup } from '../features/mfa-setup/mfa-setup';
 import { platformSessionQuery } from '../shared/session';
 
+interface MfaSetupSearch {
+  next?: string;
+}
+
 export const Route = createFileRoute('/mfa-setup')({
+  validateSearch: (search: Record<string, unknown>): MfaSetupSearch =>
+    typeof search.next === 'string' ? { next: search.next } : {},
   beforeLoad: async ({ context }) => {
     const session = await context.queryClient.ensureQueryData(platformSessionQuery());
     if (!session) {
@@ -16,7 +22,12 @@ export const Route = createFileRoute('/mfa-setup')({
   },
   component: () => (
     <AuthPage title="Set up an authenticator app">
-      <MfaSetup />
+      <MfaSetupPage />
     </AuthPage>
   ),
 });
+
+function MfaSetupPage() {
+  const { next } = Route.useSearch();
+  return <MfaSetup next={next} />;
+}

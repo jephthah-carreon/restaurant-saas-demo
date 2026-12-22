@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { problem, serve } from '../test/serve';
 import { platform } from './api';
@@ -173,4 +173,56 @@ test('a session that ended meanwhile closes the prompt and is forgotten', async 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(screen.getByRole('status')).toHaveTextContent('403');
   expect(queryClient.getQueryData(platformSessionKey)).toBeNull();
+});
+
+const trigger = { remove: () => {} };
+
+function WriteFromAClosedDialog() {
+  const stepUp = useStepUp();
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    trigger.remove = () => setShown(false);
+  }, []);
+  return (
+    <main>
+      <h1>Tenant</h1>
+      {shown ? (
+        <button
+          type="button"
+          onClick={() => void stepUp(() => platform.POST('/api/platform/auth/sign-out'))}
+        >
+          Suspend
+        </button>
+      ) : null}
+    </main>
+  );
+}
+
+test('cancelling a prompt whose write came from a closed dialog puts focus on the page heading', async () => {
+  const user = userEvent.setup();
+  serve({ 'POST /api/platform/auth/sign-out': stepUpRequired() });
+  renderInProviders(<WriteFromAClosedDialog />);
+
+  await user.click(screen.getByRole('button', { name: 'Suspend' }));
+  const cancel = await screen.findByRole('button', { name: 'Cancel' });
+  act(() => trigger.remove());
+  await user.click(cancel);
+
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Tenant' })).toHaveFocus());
+});
+
+test('cancelling a prompt whose button is still there puts focus back on that button', async () => {
+  const user = userEvent.setup();
+  serve({ 'POST /api/platform/auth/sign-out': stepUpRequired() });
+  renderInProviders(
+    <main>
+      <h1>Tenant</h1>
+      <Harness />
+    </main>,
+  );
+
+  await user.click(screen.getByRole('button', { name: 'Write' }));
+  await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Write' })).toHaveFocus());
 });

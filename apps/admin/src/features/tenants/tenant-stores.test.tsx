@@ -259,3 +259,23 @@ test('stores that fail to load say so', async () => {
 
   expect(await screen.findByText(/store list didn’t load/, {}, { timeout: 12000 })).toBeVisible();
 }, 15000);
+
+test('a store change refused because the session ended goes to sign-in', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...session,
+    [`GET ${stores}`]: Response.json({ stores: [uptown] }),
+    [`POST ${stores}/s1/deactivate`]: new Response(null, { status: 401 }),
+  });
+  const { router } = open('/tenants/t1');
+
+  await user.click(await screen.findByRole('button', { name: 'Deactivate Uptown' }, wait));
+  await user.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Deactivate store' }),
+  );
+
+  expect(
+    await screen.findByRole('heading', { name: 'Sign in to the admin app' }, wait),
+  ).toBeVisible();
+  expect(router.state.location.pathname).toBe('/sign-in');
+});

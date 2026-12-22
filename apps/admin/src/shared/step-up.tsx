@@ -60,10 +60,15 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
 
   const queryClient = useQueryClient();
   const prompt = useRef<Promise<boolean> | null>(null);
+  // Focus goes back to the control that made the write; when that's gone (it was in a dialog that has closed), to the
+  // page heading.
+  const trigger = useRef<HTMLElement | null>(null);
 
   const askForCode = useCallback<AskForCode>(() => {
     prompt.current ??= new Promise<boolean>((resolve) => {
       form.reset();
+      const active = document.activeElement;
+      trigger.current = active instanceof HTMLElement && active !== document.body ? active : null;
       setSettle(() => resolve);
     }).finally(() => {
       prompt.current = null;
@@ -72,6 +77,16 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   }, [form]);
 
   useEffect(() => () => settle?.(false), [settle]);
+
+  function focusAfterClose() {
+    if (trigger.current?.isConnected) {
+      return trigger.current;
+    }
+
+    const heading = document.querySelector<HTMLElement>('main h1');
+    heading?.setAttribute('tabindex', '-1');
+    return heading;
+  }
 
   function close(confirmed: boolean) {
     settle?.(confirmed);
@@ -105,7 +120,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
           }
         }}
       >
-        <Dialog.Popup>
+        <Dialog.Popup finalFocus={focusAfterClose}>
           <Dialog.Title>Confirm it's you</Dialog.Title>
           <Dialog.Description>
             This change needs a fresh check. Enter a code from your authenticator app.
