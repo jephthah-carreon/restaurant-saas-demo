@@ -132,7 +132,11 @@ internal static class SupportSessionEndpoints
             }
             catch (DbUpdateConcurrencyException)
             {
-                return NoOpenSession();
+                // Allowed at the same moment by another request, or ended: only the first still open counts.
+                db.ChangeTracker.Clear();
+                var allowed = await support.Open().AnyAsync(
+                    row => row.Id == id && row.PlatformUserId == me.Id && row.ChangesAllowedAtUtc != null, cancellationToken);
+                return allowed ? TypedResults.NoContent() : NoOpenSession();
             }
         }
 

@@ -57,6 +57,13 @@ namespace Demo.Data.Migrations
                 table: "TenantNotice",
                 columns: new[] { "TenantId", "CreatedAtUtc" });
 
+            migrationBuilder.CreateIndex(
+                name: "IX_AuditLog_SupportSession",
+                schema: "audit",
+                table: "AuditLog",
+                columns: new[] { "TenantId", "SupportSessionId", "Seq" },
+                filter: "[SupportSessionId] IS NOT NULL");
+
             TenantRls.AddTable(migrationBuilder, Schemas.Platform, "TenantNotice");
 
             // The worker ends sessions that reached a limit, and leaves their notices.
@@ -70,6 +77,11 @@ namespace Demo.Data.Migrations
             migrationBuilder.Sql("REVOKE UPDATE ON [platform].[TenantNotice] ([ReadAtUtc]) TO [app_tenant_api];");
             migrationBuilder.Sql("REVOKE INSERT ON [platform].[TenantNotice] TO [app_jobs];");
             TenantRls.RemoveTable(migrationBuilder, Schemas.Platform, "TenantNotice");
+
+            migrationBuilder.DropIndex(
+                name: "IX_AuditLog_SupportSession",
+                schema: "audit",
+                table: "AuditLog");
 
             migrationBuilder.DropTable(
                 name: "TenantNotice",

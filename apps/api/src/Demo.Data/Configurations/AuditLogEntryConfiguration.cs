@@ -27,5 +27,9 @@ internal sealed class AuditLogEntryConfiguration : IEntityTypeConfiguration<Audi
         builder.HasIndex(entry => new { entry.TenantId, entry.Seq }).IsUnique().HasFilter(null);
         builder.HasIndex(entry => new { entry.TenantId, entry.OccurredAtUtc });
         builder.HasIndex(entry => new { entry.TenantId, entry.EntityType, entry.EntityKey });
+        // A support session's entries, for the restaurant's notice of it and the audit view grouped by session.
+        builder.HasIndex(entry => new { entry.TenantId, entry.SupportSessionId, entry.Seq })
+            .HasFilter("[SupportSessionId] IS NOT NULL")
+            .HasDatabaseName("IX_AuditLog_SupportSession");
     }
 }

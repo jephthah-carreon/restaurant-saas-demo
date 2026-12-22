@@ -202,6 +202,9 @@ public sealed class SupportSessionsTests(SqlServerFixture sql) : IAsyncLifetime
         entries[1].ActorId.ShouldBeNull();
         Details(entries[1]).GetProperty("endedBy").GetString().ShouldBe("idle");
         Details(entries[1]).GetProperty("endedAt").GetDateTime().ShouldBe(idleAt, TimeSpan.FromSeconds(1));
+        var notice = (await NoticesAsync()).ShouldHaveSingleItem();
+        notice.EndedBy.ShouldBe(SupportSessionEnd.Idle);
+        notice.SupportSessionId.ShouldBe(Guid.Parse(entries[1].EntityKey!));
     }
 
     [Fact]

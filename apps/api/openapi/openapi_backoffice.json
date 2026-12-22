@@ -1987,7 +1987,8 @@
           "at",
           "action",
           "entityType",
-          "entityKey"
+          "entityKey",
+          "reason"
         ],
         "type": "object",
         "properties": {
@@ -2012,6 +2013,13 @@
               "string"
             ],
             "description": "Which one."
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why, where the entry has one, such as the reason for allowing changes."
           }
         },
         "additionalProperties": false,

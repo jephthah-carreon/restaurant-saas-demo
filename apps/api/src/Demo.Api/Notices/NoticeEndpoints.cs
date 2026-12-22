@@ -5,6 +5,7 @@ using Demo.Data;
 using Demo.Data.Support;
 using Demo.Platform.Access;
 using Demo.Platform.Errors;
+using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -39,20 +40,29 @@ internal static class NoticeEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    private static async Task<Ok<NoticeListResponse>> ListAsync(DemoDbContext db, CancellationToken cancellationToken)
+    private static async Task<Ok<NoticeListResponse>> ListAsync(DemoDbContext db, ITenantContext tenant, CancellationToken cancellationToken)
     {
+        var tenantId = tenant.TenantId;
         var notices = await db.TenantNotices.AsNoTracking()
+            .Where(notice => notice.TenantId == tenantId)
             .OrderByDescending(notice => notice.CreatedAtUtc)
             .ThenByDescending(notice => notice.Id)
             .Take(Limit)
             .ToListAsync(cancellationToken);
-        var sessionIds = notices.Select(notice => notice.SupportSessionId).ToList();
-        var changes = await db.AuditLog.AsNoTracking()
-            .Where(entry => entry.SupportSessionId != null && sessionIds.Contains(entry.SupportSessionId.Value)
-                && entry.Action != SupportSessions.StartedAction && entry.Action != SupportSessions.EndedAction)
-            .OrderByDescending(entry => entry.OccurredAtUtc)
-            .Select(entry => new { SessionId = entry.SupportSessionId!.Value, entry.OccurredAtUtc, entry.Action, entry.EntityType, entry.EntityKey })
-            .ToListAsync(cancellationToken);
+        var noticeIds = notices.Select(notice => notice.Id).ToList();
+        // One query: for each notice, its session's latest entries (a CROSS APPLY over the session index).
+        var changes = noticeIds.Count == 0
+            ? []
+            : await db.TenantNotices.AsNoTracking()
+                .Where(notice => notice.TenantId == tenantId && noticeIds.Contains(notice.Id))
+                .SelectMany(notice => db.AuditLog
+                    .Where(entry => entry.TenantId == tenantId && entry.SupportSessionId == notice.SupportSessionId
+                        && entry.Action != SupportSessions.StartedAction && entry.Action != SupportSessions.EndedAction)
+                    .OrderByDescending(entry => entry.Seq)
+                    .Take(Limit))
+                .Select(entry => new ChangeRow(
+                    entry.SupportSessionId!.Value, entry.Seq, new DateTimeOffset(entry.OccurredAtUtc, TimeSpan.Zero), entry.Action, entry.EntityType, entry.EntityKey, entry.Reason))
+                .ToListAsync(cancellationToken);
         var bySession = changes.ToLookup(change => change.SessionId);
         return TypedResults.Ok(new NoticeListResponse([.. notices.Select(notice => new NoticeResponse(
             notice.Id,
@@ -64,9 +74,12 @@ internal static class NoticeEndpoints
             SupportSessions.Name(notice.EndedBy),
             notice.ChangesAllowed,
             notice.ReadAtUtc is not null,
-            [.. bySession[notice.SupportSessionId].Take(Limit).Select(change => new NoticeChange(
-                new DateTimeOffset(change.OccurredAtUtc, TimeSpan.Zero), change.Action, change.EntityType, change.EntityKey))]))]));
+            [.. bySession[notice.SupportSessionId].OrderByDescending(change => change.Seq).Select(change => new NoticeChange(
+                change.At, change.Action, change.EntityType, change.EntityKey, change.Reason))]))]));
     }
+
+    private sealed record ChangeRow(
+        Guid SessionId, long Seq, DateTimeOffset At, string Action, string? EntityType, string? EntityKey, string? Reason);
 
     private static async Task<Results<NoContent, ProblemHttpResult>> ReadAsync(
         Guid id, TenantNoticeReads reads, CancellationToken cancellationToken) =>
@@ -107,4 +120,5 @@ public sealed record NoticeResponse(
 /// <param name="Action">What, such as <c>device.renamed</c> or <c>support.write_refused</c>.</param>
 /// <param name="EntityType">What it was done to.</param>
 /// <param name="EntityKey">Which one.</param>
-public sealed record NoticeChange(DateTimeOffset At, string Action, string? EntityType, string? EntityKey);
+/// <param name="Reason">Why, where the entry has one, such as the reason for allowing changes.</param>
+public sealed record NoticeChange(DateTimeOffset At, string Action, string? EntityType, string? EntityKey, string? Reason);

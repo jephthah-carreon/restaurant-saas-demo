@@ -153,6 +153,12 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
 
             if (required.FirstOrDefault(permission => member?.Has(permission) != true) is { } missing)
             {
+                if (support is not null && !IsSafe(context.Request.Method))
+                {
+                    visits.RecordWriteRefused(support.SessionId, context.Request.Method, (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? context.Request.Path);
+                    await db.SaveChangesAsync(context.RequestAborted);
+                }
+
                 await Denied(missing).ExecuteAsync(context);
                 return;
             }

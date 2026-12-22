@@ -2051,6 +2051,8 @@ export interface components {
             entityType: null | string;
             /** @description Which one. */
             entityKey: null | string;
+            /** @description Why, where the entry has one, such as the reason for allowing changes. */
+            reason: null | string;
         };
         /** @description The restaurant's notices. */
         NoticeListResponse: {

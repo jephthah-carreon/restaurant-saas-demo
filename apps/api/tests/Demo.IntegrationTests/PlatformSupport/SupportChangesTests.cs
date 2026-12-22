@@ -136,6 +136,9 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
 
         await ProblemResponse.ShouldBeAsync(invite, HttpStatusCode.Forbidden, ErrorCatalogue.PermissionDenied.Code);
         await ProblemResponse.ShouldBeAsync(signIn, HttpStatusCode.Forbidden, ErrorCatalogue.SupportReadOnly.Code);
+        var refused = await EntriesAsync(SupportVisits.WriteRefusedAction);
+        refused.Select(entry => JsonDocument.Parse(entry.Changes!).RootElement.GetProperty("route").GetString())
+            .ShouldBe(["/api/backoffice/staff/invites", "/api/auth/sign-in"], ignoreOrder: true);
     }
 
     [Fact]
@@ -158,7 +161,9 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
         notice.GetProperty("changesAllowed").GetBoolean().ShouldBeTrue();
         notice.GetProperty("read").GetBoolean().ShouldBeFalse();
         var actions = notice.GetProperty("changes").EnumerateArray().Select(change => change.GetProperty("action").GetString()).ToList();
-        actions.ShouldContain(SupportSessions.ChangesAllowedAction);
+        notice.GetProperty("changes").EnumerateArray()
+            .Single(change => change.GetProperty("action").GetString() == SupportSessions.ChangesAllowedAction)
+            .GetProperty("reason").GetString().ShouldBe(Why);
         actions.ShouldNotContain(SupportSessions.StartedAction);
         actions.ShouldNotContain(SupportSessions.EndedAction);
         actions.Count(action => !action!.StartsWith("support.", StringComparison.Ordinal)).ShouldBe(1);
@@ -199,6 +204,16 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
 
         await ProblemResponse.ShouldBeAsync(asSupport, HttpStatusCode.Forbidden, ErrorCatalogue.PermissionDenied.Code);
         await ProblemResponse.ShouldBeAsync(asMember, HttpStatusCode.Forbidden, ErrorCatalogue.PermissionDenied.Code);
+    }
+
+    [Fact]
+    public async Task Two_requests_to_allow_changes_at_once_are_recorded_once()
+    {
+        var both = await Task.WhenAll(AllowAsync(), AllowAsync());
+
+        both.ShouldAllBe(response => response.StatusCode == HttpStatusCode.NoContent);
+        (await EntriesAsync(SupportSessions.ChangesAllowedAction)).ShouldHaveSingleItem();
+        (await VerifyChainsAsync()).ShouldBeEmpty();
     }
 
     private Task<HttpResponseMessage> AllowAsync() =>

@@ -356,6 +356,10 @@ namespace Demo.Data.Migrations
 
                     b.HasIndex("TenantId", "EntityType", "EntityKey");
 
+                    b.HasIndex("TenantId", "SupportSessionId", "Seq")
+                        .HasDatabaseName("IX_AuditLog_SupportSession")
+                        .HasFilter("[SupportSessionId] IS NOT NULL");
+
                     b.ToTable("AuditLog", "audit");
                 });
 
@@ -858,6 +862,7 @@ namespace Demo.Data.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime?>("ChangesAllowedAtUtc")
+                        .IsConcurrencyToken()
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("EndedAtUtc")

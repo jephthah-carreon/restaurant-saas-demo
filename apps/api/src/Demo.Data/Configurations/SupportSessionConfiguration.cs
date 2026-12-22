@@ -17,6 +17,8 @@ internal sealed class SupportSessionConfiguration : IEntityTypeConfiguration<Sup
         builder.Property(session => session.HandoffCodeHash).HasMaxLength(32).IsFixedLength();
         // Two people ending a session at once: the second save finds it already ended.
         builder.Property(session => session.EndedAtUtc).IsConcurrencyToken();
+        // Two "allow changes" at once: only the first is recorded.
+        builder.Property(session => session.ChangesAllowedAtUtc).IsConcurrencyToken();
 
         builder.HasIndex(session => session.PlatformUserId)
             .IsUnique()
