@@ -27,14 +27,13 @@ export function ItemImage({
   // Kept while something else is chosen, so the person can go back to it.
   const [putAside, setPutAside] = useState(image);
   const photo = [image, putAside].find((candidate) => candidate?.id);
-  const [uploaded, setUploaded] = useState(false);
+  const [uploadedId, setUploadedId] = useState<string | null>(null);
 
   function choose(key: string) {
     if (image?.id) {
       setPutAside(image);
     }
 
-    setUploaded(false);
     const preset = menu.presetImages.find((candidate) => candidate.key === key);
     onChange(
       key === uploadedPhoto
@@ -48,11 +47,10 @@ export function ItemImage({
   async function send(event: ChangeEvent<HTMLInputElement>) {
     const input = event.target;
     const file = input.files?.[0];
-    if (!file) {
+    if (!file || upload.busy) {
       return;
     }
 
-    setUploaded(false);
     if (file.size > maxBytes) {
       upload.setMessage('Choose a photo of up to 5 MB.');
     } else {
@@ -67,9 +65,11 @@ export function ItemImage({
         "Couldn't upload the photo. Try again.",
       );
       if (result?.data) {
-        onChange(shownImage(result.data));
+        const photo = shownImage(result.data);
+        onChange(photo);
+        setPutAside(photo);
+        setUploadedId(result.data.id);
         form.clearErrors('image');
-        setUploaded(true);
       }
     }
 
@@ -87,6 +87,7 @@ export function ItemImage({
             ref={ref}
             name={name}
             onBlur={onBlur}
+            disabled={upload.busy}
             value={image?.id ? uploadedPhoto : (image?.presetKey ?? '')}
             onChange={(event) => choose(event.target.value)}
           >
@@ -107,7 +108,13 @@ export function ItemImage({
               type="file"
               accept="image/jpeg,image/png,image/webp"
               className="py-2"
-              disabled={upload.busy}
+              // Not disabled, which would drop the focus.
+              aria-disabled={upload.busy}
+              onClick={(event) => {
+                if (upload.busy) {
+                  event.preventDefault();
+                }
+              }}
               onChange={(event) => void send(event)}
             />
             <Field.Hint>JPEG, PNG or WebP, up to 5 MB.</Field.Hint>
@@ -117,7 +124,7 @@ export function ItemImage({
         <p role="status" className="text-sm empty:hidden">
           {upload.busy
             ? 'Uploading…'
-            : uploaded
+            : uploadedId !== null && image?.id === uploadedId
               ? 'Photo uploaded. Save the item to use it.'
               : null}
         </p>

@@ -85,6 +85,7 @@ export function ItemForm({
     const found = fresh.items.find(({ id }) => id === current.id);
     if (found) {
       setCurrent(found);
+      upload.setMessage(undefined);
       form.reset(itemValues(found, fresh), { keepFieldsRef: true });
       form.setFocus('name');
     }

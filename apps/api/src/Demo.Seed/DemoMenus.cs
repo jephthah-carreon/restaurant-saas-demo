@@ -64,7 +64,7 @@ public static class DemoMenus
             [
                 fish,
                 new("Grilled salmon", "With seasonal vegetables and herb butter.", "fish", 23.00m, [side]),
-                new("Caesar salad", "Romaine, parmesan and croutons.", "salad", 12.00m, [protein]),
+                new("Caesar salad", "Romaine, parmesan and croutons.", "caesar-salad", 12.00m, [protein]),
             ]),
             new("Desserts",
             [
@@ -96,7 +96,7 @@ public static class DemoMenus
             [
                 tonkotsu,
                 new("Miso mushroom ramen", "Miso broth, roasted mushrooms, corn and nori.", "noodles", 18.50m, [noodles, toppings], [DietaryTag.Vegetarian]),
-                new("Spicy beef noodle soup", "Slow-cooked beef in a chilli broth.", "ramen", 21.00m, [noodles, heat, toppings], [DietaryTag.Spicy]),
+                new("Spicy beef noodle soup", "Slow-cooked beef in a chilli broth.", "beef-noodles", 21.00m, [noodles, heat, toppings], [DietaryTag.Spicy]),
                 new("Cold sesame noodles", "Sesame and peanut dressing with cucumber.", "noodles", 16.50m, [heat], [DietaryTag.Vegan, DietaryTag.ContainsNuts]),
             ]),
             new("Dumplings and sides",
@@ -110,7 +110,7 @@ public static class DemoMenus
             new("Drinks",
             [
                 new("Green tea", "Pot for one.", "tea", 4.50m, Tags: [DietaryTag.Vegan]),
-                new("Canned lemonade", "330 ml can.", "fruit-soda-can", 4.50m, Tags: [DietaryTag.Vegan], TaxCategory: TaxCategoryKind.SoftDrink),
+                new("Canned lemonade", "330 ml can.", "lemon-soda-can", 4.50m, Tags: [DietaryTag.Vegan], TaxCategory: TaxCategoryKind.SoftDrink),
             ]),
         ]);
     }

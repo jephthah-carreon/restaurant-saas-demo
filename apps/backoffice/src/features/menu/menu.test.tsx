@@ -538,6 +538,93 @@ test('a photo that is too large or refused says why and keeps the old one', asyn
   expect(within(dialog).getByRole('button', { name: 'Save item' })).toBeEnabled();
 });
 
+test('an image chosen from the list waits for a running upload', async () => {
+  const user = userEvent.setup();
+  let finish: (reply: Response) => void = () => undefined;
+  serve({
+    ...me,
+    [`GET ${path}`]: menu(),
+    [`POST ${path}/images`]: () => new Promise<Response>((resolve) => (finish = resolve)),
+  });
+  const dialog = await editBurger(user);
+  const upload = within(dialog).getByLabelText('Upload a photo');
+
+  await user.upload(upload, new File(['photo'], 'burger.jpg', { type: 'image/jpeg' }));
+
+  expect(await within(dialog).findByText('Uploading…')).toBeVisible();
+  expect(within(dialog).getByLabelText('Image')).toBeDisabled();
+  expect(upload).toHaveFocus();
+  finish(Response.json({ ...burger.image, id: 'p2' }, { status: 201 }));
+  expect(await within(dialog).findByText('Photo uploaded. Save the item to use it.')).toBeVisible();
+  expect(within(dialog).getByLabelText('Image')).toBeEnabled();
+  expect(upload).toHaveFocus();
+});
+
+test('reloading a changed item shows its image and keeps the uploaded photo to choose', async () => {
+  const user = userEvent.setup();
+  const fresh = {
+    ...burger,
+    image: {
+      id: null,
+      presetKey: 'pie',
+      small: { url: 'https://media.test/pie.svg', width: 1200, height: 900 },
+      large: { url: 'https://media.test/pie.svg', width: 1200, height: 900 },
+    },
+    etag: '"i1-2"',
+  };
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: [menu(), menu({ items: [fresh, pie, soup] })],
+    [`POST ${path}/images`]: Response.json(
+      {
+        ...burger.image,
+        id: 'p2',
+        small: { url: 'https://media.test/p2-400.webp', width: 400, height: 300 },
+      },
+      { status: 201 },
+    ),
+    [`PUT ${path}/items/i1`]: [problem(412, 'request.precondition_failed'), Response.json(fresh)],
+  });
+  const dialog = await editBurger(user);
+  await user.upload(
+    within(dialog).getByLabelText('Upload a photo'),
+    new File(['photo'], 'burger.jpg', { type: 'image/jpeg' }),
+  );
+  await within(dialog).findByText('Photo uploaded. Save the item to use it.');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+  await user.click(await within(dialog).findByRole('button', { name: 'Reload' }));
+
+  await waitFor(() => expect(shown(dialog)).toBe('https://media.test/pie.svg'));
+  expect(within(dialog).queryByText('Photo uploaded. Save the item to use it.')).toBeNull();
+
+  await user.selectOptions(within(dialog).getByLabelText('Image'), 'Uploaded photo');
+  expect(shown(dialog)).toBe('https://media.test/p2-400.webp');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+  expect(await screen.findByText('Burger saved.')).toHaveFocus();
+  expect(sent.findLast(({ method }) => method === 'PUT')?.body).toMatchObject({ imageId: 'p2' });
+});
+
+test("reloading a changed item clears a failed upload's message", async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: [menu(), menu({ items: [{ ...burger, etag: '"i1-2"' }, pie, soup] })],
+    [`PUT ${path}/items/i1`]: problem(412, 'request.precondition_failed'),
+  });
+  const dialog = await editBurger(user);
+  await user.upload(
+    within(dialog).getByLabelText('Upload a photo'),
+    new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.jpg', { type: 'image/jpeg' }),
+  );
+  expect(await within(dialog).findByText('Choose a photo of up to 5 MB.')).toBeVisible();
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+  await user.click(await within(dialog).findByRole('button', { name: 'Reload' }));
+
+  await waitFor(() =>
+    expect(within(dialog).queryByText('Choose a photo of up to 5 MB.')).toBeNull(),
+  );
+});
+
 test('a refused image shows on the image field', async () => {
   const user = userEvent.setup();
   serve({

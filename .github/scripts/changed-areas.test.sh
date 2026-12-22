@@ -42,6 +42,8 @@ expect "workflow" "dotnet=true web=true e2e=true pnpm-filter=!{.}" .github/workf
 expect "caddyfile" "dotnet=false web=false e2e=true pnpm-filter=...[BASE]" deploy/caddy/Caddyfile
 expect "caddy snippet" "dotnet=false web=false e2e=true pnpm-filter=...[BASE]" deploy/caddy/apps-static.caddy
 expect "static override" "dotnet=false web=true e2e=true pnpm-filter=...[BASE]" deploy/docker-compose.static.yml
+expect "preset image (PresetImagesTests, served in E2E)" "dotnet=true web=false e2e=true pnpm-filter=...[BASE]" deploy/media/presets/v1/burger.svg
+expect "image credits (PresetImagesTests)" "dotnet=true web=true e2e=false pnpm-filter=...[BASE]" CREDITS.md
 expect "app source" "dotnet=false web=true e2e=true pnpm-filter=...[BASE]" apps/storefront/src/routes/index.tsx
 expect "deploy readme" "dotnet=false web=true e2e=false pnpm-filter=...[BASE]" deploy/README.md
 expect "db script (provision.sql runs in the .NET tests)" "dotnet=true web=false e2e=true pnpm-filter=...[BASE]" db/provision.sql

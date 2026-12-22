@@ -26,10 +26,16 @@ test('the demo owner picks a preset image for an item and puts the old one back'
     await image.selectOption(next(before));
     await dialog.getByRole('button', { name: 'Save item' }).click();
     await expect(page.getByText(`${item} saved.`)).toBeFocused();
-    await expect(picture).toHaveAttribute(
-      'src',
-      new RegExp(`^https://media\\.[^/]+/presets/v1/${next(before)}\\.svg$`),
-    );
+    const chosen = next(before);
+    if (chosen === '') {
+      await expect(picture).toHaveCount(0);
+    } else {
+      await expect(picture).toHaveAttribute(
+        'src',
+        new RegExp(`^https://media\\.[^/]+/presets/v1/${chosen}\\.svg$`),
+      );
+    }
+
     return before;
   }
 
