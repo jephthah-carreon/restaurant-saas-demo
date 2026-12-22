@@ -83,7 +83,7 @@ internal static partial class DeviceEndpoints
             .ToListAsync(cancellationToken);
         var restaurant = await db.Tenants
             .Where(row => row.Id == tenant.TenantId)
-            .Join(db.Plans, row => row.PlanKey, plan => plan.Key, (row, plan) => new { row.IsSeeded, Off = row.DisabledFeatures.Contains(Features.Devices), plan.MaxDevices })
+            .Join(db.Plans, row => row.PlanKey, plan => plan.Key, (row, plan) => new { row.IsSeeded, Off = row.DisabledFeatures.Contains(TenantFeatures.Devices), plan.MaxDevices })
             .SingleAsync(cancellationToken);
         var inUse = await PlanLimits.Devices(db).CountAsync(cancellationToken);
         var shared = restaurant.IsSeeded && !SupportMayChange(context);
@@ -345,7 +345,7 @@ internal static partial class DeviceEndpoints
     {
         var restaurant = await db.Tenants
             .Where(row => row.Id == tenant.TenantId)
-            .Select(row => new { row.IsSeeded, Off = row.DisabledFeatures.Contains(Features.Devices) })
+            .Select(row => new { row.IsSeeded, Off = row.DisabledFeatures.Contains(TenantFeatures.Devices) })
             .SingleAsync(cancellationToken);
         return restaurant.IsSeeded && !SupportMayChange(context) ? ApiProblems.For(ErrorCatalogue.TenantSeeded, SharedTenantReason)
             : restaurant.Off ? ApiProblems.For(ErrorCatalogue.FeatureOff, SwitchedOffReason)

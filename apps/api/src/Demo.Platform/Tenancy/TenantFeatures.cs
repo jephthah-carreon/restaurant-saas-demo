@@ -1,7 +1,7 @@
 namespace Demo.Platform.Tenancy;
 
 /// <summary>The features platform staff can switch off for one tenant. A feature is on until it is switched off.</summary>
-public static class Features
+public static class TenantFeatures
 {
     public const string Devices = "devices";
     public const string PromoCodes = "promo-codes";

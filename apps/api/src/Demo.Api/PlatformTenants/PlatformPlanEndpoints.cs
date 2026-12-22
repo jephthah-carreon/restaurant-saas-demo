@@ -103,9 +103,9 @@ internal static class PlatformPlanEndpoints
             errors[nameof(request.Plan)] = ["Choose one of the plans."];
         }
 
-        if (request.Features.Except(Features.All, StringComparer.Ordinal).Any())
+        if (request.Features.Except(TenantFeatures.All, StringComparer.Ordinal).Any())
         {
-            errors[nameof(request.Features)] = [$"Choose from {string.Join(", ", Features.All)}."];
+            errors[nameof(request.Features)] = [$"Choose from {string.Join(", ", TenantFeatures.All)}."];
         }
 
         if (errors.Count > 0)
@@ -120,9 +120,9 @@ internal static class PlatformPlanEndpoints
             tenant.PlanKey = request.Plan;
         }
 
-        var before = Features.Except(tenant.DisabledFeatures);
-        var disabled = Features.Except(request.Features);
-        var after = Features.Except(disabled);
+        var before = TenantFeatures.Except(tenant.DisabledFeatures);
+        var disabled = TenantFeatures.Except(request.Features);
+        var after = TenantFeatures.Except(disabled);
         if (!before.SequenceEqual(after, StringComparer.Ordinal))
         {
             changes["features"] = new { From = before, To = after };
@@ -165,7 +165,7 @@ internal static class PlatformPlanEndpoints
             stores,
             staff,
             devices,
-            [.. Features.All.Select(feature => new FeatureResponse(feature, !tenant.DisabledFeatures.Contains(feature)))],
+            [.. TenantFeatures.All.Select(feature => new FeatureResponse(feature, !tenant.DisabledFeatures.Contains(feature)))],
             etag));
     }
 

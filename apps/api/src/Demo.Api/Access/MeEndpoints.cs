@@ -55,7 +55,7 @@ internal static class MeEndpoints
             new MeRole(member.RoleId, member.RoleName),
             [.. member.Permissions.Order(StringComparer.Ordinal)],
             new MeStores(member.Stores.AllStores, [.. member.Stores.StoreIds.Order()], stores),
-            Features.Except(restaurant.DisabledFeatures),
+            TenantFeatures.Except(restaurant.DisabledFeatures),
             member.Version,
             user.HasClaim(claim => claim.Type == TenantClaimTypes.DemoSession)
                 ? await DemoAsync(db, member.MembershipId, cancellationToken)
