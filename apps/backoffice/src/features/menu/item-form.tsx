@@ -15,7 +15,7 @@ import {
   type ItemOutput,
   type ItemValues,
 } from './item-schema';
-import { tagNames, type Menu, type MenuItem } from './menu-query';
+import { menuQuery, tagNames, type Menu, type MenuItem } from './menu-query';
 import { FormProblem, StaleBanner, useSave } from './use-save';
 
 const tagOptions = tags.map((id) => ({ id, name: tagNames[id] }));
@@ -88,7 +88,11 @@ export function ItemForm({
           thing="item"
           isNew={!current}
           onReload={() =>
-            void reload(show, 'This item is no longer on the menu. Close this to see what is.')
+            void reload(
+              menuQuery(),
+              show,
+              'This item is no longer on the menu. Close this to see what is.',
+            )
           }
         />
       ) : null}

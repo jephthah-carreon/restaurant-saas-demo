@@ -17,7 +17,9 @@ test('a demo persona lands signed in, switches persona and signs out', async ({ 
   await page.getByRole('link', { name: 'Switch to Manager' }).click();
   await page.waitForURL(`${origin}/manage/`);
   await expect(page.getByText('You are signed in as Manager at Harbor Grill.')).toBeVisible();
-  await expect(store.locator('option:checked')).toHaveText('Harbor Grill Chicago');
+  // The Manager works in one store, so there is nothing to switch.
+  await expect(page.getByText('Harbor Grill Chicago', { exact: true })).toBeVisible();
+  await expect(store).toHaveCount(0);
   expect(errors).toEqual([]);
 
   await page.getByRole('button', { name: 'Sign out' }).click();

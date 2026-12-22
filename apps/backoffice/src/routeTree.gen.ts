@@ -22,6 +22,7 @@ import { Route as AppMenuRouteImport } from './routes/_app/menu'
 import { Route as AppNoticesRouteImport } from './routes/_app/notices'
 import { Route as AppMenuIndexRouteImport } from './routes/_app/menu.index'
 import { Route as AppMenuModifiersRouteImport } from './routes/_app/menu.modifiers'
+import { Route as AppMenuStoreRouteImport } from './routes/_app/menu.store'
 import { Route as AppSettingsPaymentsRouteImport } from './routes/_app/settings/payments'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app/settings/security'
 
@@ -89,6 +90,11 @@ const AppMenuModifiersRoute = AppMenuModifiersRouteImport.update({
   path: '/modifiers',
   getParentRoute: () => AppMenuRoute,
 } as any)
+const AppMenuStoreRoute = AppMenuStoreRouteImport.update({
+  id: '/store',
+  path: '/store',
+  getParentRoute: () => AppMenuRoute,
+} as any)
 const AppSettingsPaymentsRoute = AppSettingsPaymentsRouteImport.update({
   id: '/settings/payments',
   path: '/settings/payments',
@@ -112,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/menu': typeof AppMenuRouteWithChildren
   '/notices': typeof AppNoticesRoute
   '/menu/modifiers': typeof AppMenuModifiersRoute
+  '/menu/store': typeof AppMenuStoreRoute
   '/settings/payments': typeof AppSettingsPaymentsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/menu/': typeof AppMenuIndexRoute
@@ -127,6 +134,7 @@ export interface FileRoutesByTo {
   '/notices': typeof AppNoticesRoute
   '/': typeof AppIndexRoute
   '/menu/modifiers': typeof AppMenuModifiersRoute
+  '/menu/store': typeof AppMenuStoreRoute
   '/settings/payments': typeof AppSettingsPaymentsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/menu': typeof AppMenuIndexRoute
@@ -145,6 +153,7 @@ export interface FileRoutesById {
   '/_app/notices': typeof AppNoticesRoute
   '/_app/': typeof AppIndexRoute
   '/_app/menu/modifiers': typeof AppMenuModifiersRoute
+  '/_app/menu/store': typeof AppMenuStoreRoute
   '/_app/settings/payments': typeof AppSettingsPaymentsRoute
   '/_app/settings/security': typeof AppSettingsSecurityRoute
   '/_app/menu/': typeof AppMenuIndexRoute
@@ -163,6 +172,7 @@ export interface FileRouteTypes {
     | '/menu'
     | '/notices'
     | '/menu/modifiers'
+    | '/menu/store'
     | '/settings/payments'
     | '/settings/security'
     | '/menu/'
@@ -178,6 +188,7 @@ export interface FileRouteTypes {
     | '/notices'
     | '/'
     | '/menu/modifiers'
+    | '/menu/store'
     | '/settings/payments'
     | '/settings/security'
     | '/menu'
@@ -195,6 +206,7 @@ export interface FileRouteTypes {
     | '/_app/notices'
     | '/_app/'
     | '/_app/menu/modifiers'
+    | '/_app/menu/store'
     | '/_app/settings/payments'
     | '/_app/settings/security'
     | '/_app/menu/'
@@ -300,6 +312,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMenuModifiersRouteImport
       parentRoute: typeof AppMenuRoute
     }
+    '/_app/menu/store': {
+      id: '/_app/menu/store'
+      path: '/store'
+      fullPath: '/menu/store'
+      preLoaderRoute: typeof AppMenuStoreRouteImport
+      parentRoute: typeof AppMenuRoute
+    }
     '/_app/settings/payments': {
       id: '/_app/settings/payments'
       path: '/settings/payments'
@@ -319,11 +338,13 @@ declare module '@tanstack/react-router' {
 
 interface AppMenuRouteChildren {
   AppMenuModifiersRoute: typeof AppMenuModifiersRoute
+  AppMenuStoreRoute: typeof AppMenuStoreRoute
   AppMenuIndexRoute: typeof AppMenuIndexRoute
 }
 
 const AppMenuRouteChildren: AppMenuRouteChildren = {
   AppMenuModifiersRoute: AppMenuModifiersRoute,
+  AppMenuStoreRoute: AppMenuStoreRoute,
   AppMenuIndexRoute: AppMenuIndexRoute,
 }
 

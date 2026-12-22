@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { backoffice } from '../../shared/api';
-import type { Menu, MenuCategory } from './menu-query';
+import { menuQuery, type Menu, type MenuCategory } from './menu-query';
 import { FormProblem, StaleBanner, useSave } from './use-save';
 
 const schema = z.object({
@@ -108,7 +108,11 @@ export function RenameCategory({
         <StaleBanner
           thing="category"
           onReload={() =>
-            void reload(show, 'This category is no longer on the menu. Close this to see what is.')
+            void reload(
+              menuQuery(),
+              show,
+              'This category is no longer on the menu. Close this to see what is.',
+            )
           }
         />
       ) : null}

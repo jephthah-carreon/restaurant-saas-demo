@@ -92,7 +92,7 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
 
         foreach (var persona in seed.Personas)
         {
-            await AddMemberAsync(db, users, seed.PersonaEmail(persona), persona.DisplayName, persona.Role, password: null, cancellationToken, persona.Key);
+            await AddMemberAsync(db, users, seed.PersonaEmail(persona), persona.DisplayName, persona.Role, password: null, cancellationToken, persona.Key, persona.StoreSlug);
         }
 
         if (seed.HasUsOwnerTestAccount)
@@ -199,7 +199,7 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
 
     private async Task AddMemberAsync(
         DemoDbContext db, UserManager<User> users, string email, string displayName, SeedRole role, string? password,
-        CancellationToken cancellationToken, string? personaKey = null)
+        CancellationToken cancellationToken, string? personaKey = null, string? storeSlug = null)
     {
         var persona = password is null;
         var user = await users.FindByEmailAsync(email);
@@ -230,7 +230,24 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
             return;
         }
 
-        db.Memberships.Add(new Membership { UserId = user.Id, RoleId = roleId, DisplayName = displayName, AllStores = true, DemoPersonaKey = personaKey });
+        Guid? storeId = null;
+        if (storeSlug is not null)
+        {
+            storeId = await db.Stores.Where(store => store.Slug == storeSlug).Select(store => (Guid?)store.Id).SingleOrDefaultAsync(cancellationToken);
+            if (storeId is null)
+            {
+                LogStoreMissing(email, storeSlug);
+                return;
+            }
+        }
+
+        var membership = new Membership { UserId = user.Id, RoleId = roleId, DisplayName = displayName, AllStores = storeSlug is null, DemoPersonaKey = personaKey };
+        db.Memberships.Add(membership);
+        if (storeId is { } only)
+        {
+            db.MembershipStores.Add(new MembershipStore { MembershipId = membership.Id, StoreId = only });
+        }
+
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -297,6 +314,9 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped {Email}: an account with that email exists and is the other kind (demo persona or test account).")]
     private partial void LogAccountKindDiffers(string email);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped the membership of {Email}: the tenant has no open store {Store}.")]
+    private partial void LogStoreMissing(string email, string store);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped the membership of {Email}: the tenant has no role {Role}.")]
     private partial void LogRoleMissing(string email, string role);
