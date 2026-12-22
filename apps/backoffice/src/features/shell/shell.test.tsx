@@ -135,6 +135,7 @@ test('a read answered 401 mid-visit sends the person to sign-in', async () => {
   );
 
   await waitFor(() => expect(history.location.pathname).toBe('/manage/sign-in'));
+  expect(await screen.findByLabelText('Email')).toBeVisible();
   expect(queryClient.getQueryData(sessionKey)).toEqual({ state: 'signed-out' });
 });
 

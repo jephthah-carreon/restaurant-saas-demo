@@ -11,7 +11,8 @@
     "./data-table": "./src/data-table/data-table.tsx",
     "./field": "./src/field/field.tsx",
     "./dialog": "./src/dialog/dialog.tsx",
-    "./banner": "./src/banner/banner.tsx"
+    "./banner": "./src/banner/banner.tsx",
+    "./audit-log": "./src/audit-log/audit-log.tsx"
   },
   "scripts": {
     "test": "vitest run",

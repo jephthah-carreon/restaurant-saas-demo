@@ -274,6 +274,7 @@ test('a session that ended during MFA setup goes to sign-in', async () => {
   await user.click(await screen.findByRole('button', { name: 'Set up an authenticator app' }));
 
   await waitFor(() => expect(history.location.pathname).toBe('/manage/sign-in'));
+  expect(await screen.findByLabelText('Email')).toBeVisible();
 });
 
 test('leaving with unsaved recovery codes goes on once confirmed', async () => {
