@@ -1,0 +1,243 @@
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Button } from '../button/button';
+import { Field } from '../field/field';
+
+/** One audit entry as both apps receive it. */
+export interface AuditEntry {
+  id: string;
+  tenantName?: string | null;
+  /** An ISO date-time; the generated clients type date-times as unknown. */
+  at: unknown;
+  actorType: string;
+  actorName: string;
+  supportSessionId?: string | null;
+  action: string;
+  entityType?: string | null;
+  entityKey?: string | null;
+  changes?: unknown;
+  reason?: string | null;
+  ipAddress?: string | null;
+}
+
+/** A run of entries: one entry on its own, or consecutive entries of one support session. */
+export type AuditGroup =
+  | { kind: 'entry'; entry: AuditEntry }
+  | { kind: 'session'; sessionId: string; entries: AuditEntry[] };
+
+/** Groups consecutive entries of the same support session, keeping the list's order. */
+export function groupBySupportSession(entries: readonly AuditEntry[]): AuditGroup[] {
+  const groups: AuditGroup[] = [];
+  for (const entry of entries) {
+    const last = groups.at(-1);
+    if (
+      entry.supportSessionId &&
+      last?.kind === 'session' &&
+      last.sessionId === entry.supportSessionId
+    ) {
+      last.entries.push(entry);
+    } else if (entry.supportSessionId) {
+      groups.push({ kind: 'session', sessionId: entry.supportSessionId, entries: [entry] });
+    } else {
+      groups.push({ kind: 'entry', entry });
+    }
+  }
+
+  return groups;
+}
+
+/** The filters both views share, as the API names them; empty fields are left out. */
+export interface AuditFilterValues {
+  action?: string;
+  actorType?: string;
+  entityType?: string;
+  entityKey?: string;
+  supportSessionId?: string;
+  from?: string;
+  to?: string;
+}
+
+const actorTypes = [
+  ['', 'Anyone'],
+  ['staffMember', 'Staff'],
+  ['platformStaff', 'Platform staff'],
+  ['customer', 'Customers'],
+  ['device', 'Devices'],
+  ['system', 'System'],
+  ['anonymous', 'Not signed in'],
+] as const;
+
+/** A date input's day as the start of that day in the reader's time zone, or the start of the next day for an end. */
+export function dayBoundary(day: string, end: boolean): string | undefined {
+  if (!day) {
+    return undefined;
+  }
+
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year!, month! - 1, date! + (end ? 1 : 0)).toISOString();
+}
+
+/**
+ * The filter form. `children` adds a view's own fields, such as the platform's tenant filter; `onApply` gets the
+ * form's data too, to read them.
+ */
+export function AuditFilters({
+  onApply,
+  children,
+}: {
+  onApply: (values: AuditFilterValues, form: FormData) => void;
+  children?: ReactNode;
+}) {
+  const [error, setError] = useState<string | undefined>();
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const text = (name: string) => {
+      const value = form.get(name);
+      return (typeof value === 'string' ? value.trim() : '') || undefined;
+    };
+    const from = dayBoundary(text('from') ?? '', false);
+    const to = dayBoundary(text('to') ?? '', true);
+    if (from && to && from >= to) {
+      setError('The last day can’t be before the first.');
+      return;
+    }
+
+    setError(undefined);
+    const values: AuditFilterValues = {};
+    for (const [key, value] of Object.entries({
+      action: text('action'),
+      actorType: text('actorType'),
+      entityType: text('entityType'),
+      entityKey: text('entityType') ? text('entityKey') : undefined,
+      from,
+      to,
+    })) {
+      if (value !== undefined) {
+        values[key as keyof AuditFilterValues] = value;
+      }
+    }
+
+    onApply(values, form);
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      aria-label="Filter the audit log"
+      className="flex flex-wrap items-end gap-3"
+    >
+      <Field.Root>
+        <Field.Label>Action</Field.Label>
+        <Field.Control name="action" placeholder="store.updated or support." />
+      </Field.Root>
+      <Field.Root>
+        <Field.Label>Who</Field.Label>
+        <Field.Select name="actorType" defaultValue="">
+          {actorTypes.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Field.Select>
+      </Field.Root>
+      <Field.Root>
+        <Field.Label>Entity type</Field.Label>
+        <Field.Control name="entityType" placeholder="Store" />
+      </Field.Root>
+      <Field.Root>
+        <Field.Label>Entity key</Field.Label>
+        <Field.Control name="entityKey" />
+      </Field.Root>
+      <Field.Root>
+        <Field.Label>From</Field.Label>
+        <Field.Control name="from" type="date" />
+      </Field.Root>
+      <Field.Root error={error}>
+        <Field.Label>To</Field.Label>
+        <Field.Control name="to" type="date" />
+        <Field.Error />
+      </Field.Root>
+      {children}
+      <Button type="submit">Filter</Button>
+    </form>
+  );
+}
+
+const time = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
+
+/** The entries, newest first, with each support session's run grouped under a heading. */
+export function AuditEntries({
+  entries,
+  onShowSession,
+}: {
+  entries: readonly AuditEntry[];
+  onShowSession: (sessionId: string) => void;
+}) {
+  if (entries.length === 0) {
+    return <p>No entries match.</p>;
+  }
+
+  return (
+    <ul className="flex flex-col gap-3">
+      {groupBySupportSession(entries).map((group) =>
+        group.kind === 'entry' ? (
+          <li key={group.entry.id} className="border-border rounded-md border p-3">
+            <EntryLine entry={group.entry} />
+          </li>
+        ) : (
+          <li
+            key={`${group.sessionId}-${group.entries[0]!.id}`}
+            className="rounded-md border border-amber-300 p-3"
+          >
+            <section
+              aria-label={`Support session ${group.sessionId}`}
+              className="flex flex-col gap-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-medium">Support session by {group.entries[0]!.actorName}</h2>
+                <Button variant="ghost" onClick={() => onShowSession(group.sessionId)}>
+                  Show only this session
+                </Button>
+              </div>
+              <ul className="flex flex-col gap-2">
+                {group.entries.map((entry) => (
+                  <li key={entry.id} className="border-border border-t pt-2">
+                    <EntryLine entry={entry} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
+
+function EntryLine({ entry }: { entry: AuditEntry }) {
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <p>
+        <span className="font-medium">{entry.action}</span>
+        {entry.entityType
+          ? ` on ${entry.entityType}${entry.entityKey ? ` ${entry.entityKey}` : ''}`
+          : ''}
+      </p>
+      <p className="text-muted-foreground">
+        {time.format(new Date(String(entry.at)))}, {entry.actorName}
+        {entry.tenantName ? `, ${entry.tenantName}` : ''}
+        {entry.ipAddress ? `, from ${entry.ipAddress}` : ''}
+      </p>
+      {entry.reason ? <p>Reason: {entry.reason}</p> : null}
+      {entry.changes !== null && entry.changes !== undefined ? (
+        <details>
+          <summary className="cursor-pointer">Changes</summary>
+          <pre className="bg-muted mt-1 overflow-x-auto rounded p-2 text-xs">
+            {JSON.stringify(entry.changes, null, 2)}
+          </pre>
+        </details>
+      ) : null}
+    </div>
+  );
+}

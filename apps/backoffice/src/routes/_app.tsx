@@ -1,4 +1,5 @@
 import { Button } from '@demo/ui/button';
+import { Can } from '@demo/ui/permissions';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
@@ -67,6 +68,9 @@ function Shell({ me }: { me: Me }) {
             <NavItem to="/">Home</NavItem>
             <NavItem to="/account">Your account</NavItem>
             <NavItem to="/settings/security">Security</NavItem>
+            <Can permission="audit.read">
+              <NavItem to="/audit">Audit log</NavItem>
+            </Can>
           </ul>
           <div className="mt-auto flex flex-col gap-2 border-t border-zinc-700 px-2 pt-4 text-sm">
             <p className="font-medium">{me.displayName}</p>

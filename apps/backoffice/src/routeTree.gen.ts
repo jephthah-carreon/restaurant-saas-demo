@@ -16,6 +16,7 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
+import { Route as AppAuditRouteImport } from './routes/_app/audit'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app/settings/security'
 
 const AppRoute = AppRouteImport.update({
@@ -52,6 +53,11 @@ const AppAccountRoute = AppAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAuditRoute = AppAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsSecurityRoute = AppSettingsSecurityRouteImport.update({
   id: '/settings/security',
   path: '/settings/security',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/support': typeof SupportRoute
   '/$': typeof AppSplatRoute
   '/account': typeof AppAccountRoute
+  '/audit': typeof AppAuditRoute
   '/settings/security': typeof AppSettingsSecurityRoute
 }
 export interface FileRoutesByTo {
@@ -73,6 +80,7 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRoute
   '/$': typeof AppSplatRoute
   '/account': typeof AppAccountRoute
+  '/audit': typeof AppAuditRoute
   '/': typeof AppIndexRoute
   '/settings/security': typeof AppSettingsSecurityRoute
 }
@@ -84,6 +92,7 @@ export interface FileRoutesById {
   '/support': typeof SupportRoute
   '/_app/$': typeof AppSplatRoute
   '/_app/account': typeof AppAccountRoute
+  '/_app/audit': typeof AppAuditRoute
   '/_app/': typeof AppIndexRoute
   '/_app/settings/security': typeof AppSettingsSecurityRoute
 }
@@ -96,6 +105,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/$'
     | '/account'
+    | '/audit'
     | '/settings/security'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -104,6 +114,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/$'
     | '/account'
+    | '/audit'
     | '/'
     | '/settings/security'
   id:
@@ -114,6 +125,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/_app/$'
     | '/_app/account'
+    | '/_app/audit'
     | '/_app/'
     | '/_app/settings/security'
   fileRoutesById: FileRoutesById
@@ -176,6 +188,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/audit': {
+      id: '/_app/audit'
+      path: '/audit'
+      fullPath: '/audit'
+      preLoaderRoute: typeof AppAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/security': {
       id: '/_app/settings/security'
       path: '/settings/security'
@@ -189,6 +208,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppAccountRoute: typeof AppAccountRoute
+  AppAuditRoute: typeof AppAuditRoute
   AppIndexRoute: typeof AppIndexRoute
   AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
 }
@@ -196,6 +216,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppAccountRoute: AppAccountRoute,
+  AppAuditRoute: AppAuditRoute,
   AppIndexRoute: AppIndexRoute,
   AppSettingsSecurityRoute: AppSettingsSecurityRoute,
 }
