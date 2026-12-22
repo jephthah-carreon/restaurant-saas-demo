@@ -865,7 +865,6 @@ namespace Demo.Data.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime?>("ChangesAllowedAtUtc")
-                        .IsConcurrencyToken()
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("EndedAtUtc")

@@ -118,6 +118,19 @@ internal static class SupportSessionEndpoints
             });
         }
 
+        var tenantId = await support.Open()
+            .Where(row => row.Id == id && row.PlatformUserId == me.Id)
+            .Select(row => (Guid?)row.TenantId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (tenantId is null)
+        {
+            return NoOpenSession();
+        }
+
+        // Two "allow changes" at once take turns on the tenant's support lock, so the second finds it done and records
+        // nothing. Ending the session takes no part in this: an end that wins makes this save fail on EndedAtUtc.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await support.LockTenantAsync(tenantId.Value, cancellationToken);
         var session = await support.Open().SingleOrDefaultAsync(row => row.Id == id && row.PlatformUserId == me.Id, cancellationToken);
         if (session is null)
         {
@@ -132,14 +145,11 @@ internal static class SupportSessionEndpoints
             }
             catch (DbUpdateConcurrencyException)
             {
-                // Allowed at the same moment by another request, or ended: only the first still open counts.
-                db.ChangeTracker.Clear();
-                var allowed = await support.Open().AnyAsync(
-                    row => row.Id == id && row.PlatformUserId == me.Id && row.ChangesAllowedAtUtc != null, cancellationToken);
-                return allowed ? TypedResults.NoContent() : NoOpenSession();
+                return NoOpenSession();
             }
         }
 
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }
 

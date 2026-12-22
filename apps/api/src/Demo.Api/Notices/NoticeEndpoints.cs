@@ -72,7 +72,8 @@ internal static class NoticeEndpoints
             new DateTimeOffset(notice.StartedAtUtc, TimeSpan.Zero),
             new DateTimeOffset(notice.EndedAtUtc, TimeSpan.Zero),
             SupportSessions.Name(notice.EndedBy),
-            notice.ChangesAllowed,
+            // The session row may have been read just before changes were allowed; its audit entry is the record.
+            notice.ChangesAllowed || bySession[notice.SupportSessionId].Any(change => change.Action == SupportSessions.ChangesAllowedAction),
             notice.ReadAtUtc is not null,
             [.. bySession[notice.SupportSessionId].OrderByDescending(change => change.Seq).Select(change => new NoticeChange(
                 change.At, change.Action, change.EntityType, change.EntityKey, change.Reason))]))]));
