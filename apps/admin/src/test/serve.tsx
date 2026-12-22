@@ -42,9 +42,26 @@ export const standardPlan = {
   etag: '"AAAAAAAAB9E="',
 };
 
+export const tenantPayments = {
+  account: {
+    market: 'us',
+    provider: 'Stripe',
+    providerAccountId: 'acct_demo_us',
+    mode: 'test',
+    currency: 'USD',
+    apiVersion: '2026-11-18.endive',
+    secretKeyRef: 'Payments:Stripe:US:SecretKey',
+    webhookSecretRef: 'Payments:Stripe:US:WebhookSecret',
+  },
+  currency: 'USD',
+  notice:
+    "Demo: payments go to the platform's test account. In production each restaurant would connect its own Stripe account.",
+  stores: [],
+};
+
 /**
  * Answers the app's API calls from `routes` ("METHOD /path" → reply); the token endpoint always answers 204, and there
- * are no open support sessions or devices unless a test sets some.
+ * are no open support sessions or devices, and the payment settings are the US defaults, unless a test sets some.
  */
 export function serve(routes: Record<string, Reply | Reply[]>) {
   const sent: Sent[] = [];
@@ -52,6 +69,7 @@ export function serve(routes: Record<string, Reply | Reply[]>) {
     Object.entries<Reply | Reply[]>({
       'GET /api/platform/support-sessions': Response.json({ sessions: [] }),
       'GET /api/platform/tenants/t1/devices': Response.json({ devices: [] }),
+      'GET /api/platform/tenants/t1/payments': Response.json(tenantPayments),
       ...routes,
     }).map(([key, reply]) => [key, Array.isArray(reply) ? [...reply] : [reply]]),
   );

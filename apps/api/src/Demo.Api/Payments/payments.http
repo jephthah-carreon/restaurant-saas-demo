@@ -1,0 +1,33 @@
+# Back-office payment settings. Sign in first with auth.http on the tenant host as the Owner (payments.settings.write).
+# A Manager reads them (settings.read) but gets 403 on a change; the shared demo restaurants answer 409 tenant.seeded.
+@host = https://demo-tenant.demo.localhost
+@storeId = 00000000-0000-0000-0000-000000000000
+@etag = "AAAAAAAAAAA="
+
+### The payment account and each store's settings
+GET {{host}}/api/backoffice/payments
+
+### Save a store's settings (the ETag from the list; a never-saved store's is "AAAAAAAAAAA=")
+PUT {{host}}/api/backoffice/payments/stores/{{storeId}}
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "webCard": true, "webWallets": true, "posCash": true, "posCard": true, "kioskCard": true,
+  "tipsEnabled": true, "tipPercentages": [10, 15, 20], "surchargeBasisPoints": 150, "deliveryFeeMinor": 499 }
+
+### Invalid: no storefront method, bad tips, surcharge too high (400)
+PUT {{host}}/api/backoffice/payments/stores/{{storeId}}
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "webCard": false, "webWallets": false, "posCash": true, "posCard": true, "kioskCard": true,
+  "tipsEnabled": true, "tipPercentages": [10, 10, 60, 5], "surchargeBasisPoints": 1001, "deliveryFeeMinor": -1 }
+
+### No If-Match (428)
+PUT {{host}}/api/backoffice/payments/stores/{{storeId}}
+Content-Type: application/json
+
+{}
+
+### A tenant's payment account and store settings, for platform staff (admin host, signed in)
+GET https://admin.demo.localhost/api/platform/tenants/00000000-0000-0000-0000-000000000000/payments

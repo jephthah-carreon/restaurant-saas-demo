@@ -68,7 +68,7 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
         {
             DbAdapter = DbAdapter.SqlServer,
-            TablesToIgnore = ["__EFMigrationsHistory", new Respawn.Graph.Table("platform", "Plan")],
+            TablesToIgnore = ["__EFMigrationsHistory", new Respawn.Graph.Table("platform", "Plan"), new Respawn.Graph.Table("platform", "PaymentAccount")],
         });
 
         Api = new ApiFactory(ConnectionStringFor(DbLogin.TenantApi), ConnectionStringFor(DbLogin.PlatformApi));

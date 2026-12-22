@@ -6,6 +6,7 @@ using Demo.Platform.Email;
 using Demo.Platform.Identity;
 using Demo.Platform.Jobs;
 using Demo.Platform.Messaging;
+using Demo.Platform.Payments;
 using Demo.Platform.Support;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -65,6 +66,10 @@ public sealed class DemoDbContext(
     public DbSet<JobRun> JobRuns => Set<JobRun>();
 
     public DbSet<Device> Devices => Set<Device>();
+
+    public DbSet<PaymentAccount> PaymentAccounts => Set<PaymentAccount>();
+
+    public DbSet<StorePaymentSettings> StorePaymentSettings => Set<StorePaymentSettings>();
 
     /// <summary>The scope's tenant, or <see langword="null"/> when none is set.</summary>
     internal Guid? ScopeTenantId => tenant.TenantId;

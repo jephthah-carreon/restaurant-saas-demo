@@ -2989,6 +2989,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/tenants/{tenantId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A tenant's payment settings
+         * @description The platform payment account for the tenant's market, with the names its keys are kept under (never the keys), and each store's payment settings.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformPaymentSettingsResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/plans": {
         parameters: {
             query?: never;
@@ -5236,6 +5304,11 @@ export interface components {
         PasswordResetRequest: {
             email: string;
         };
+        /**
+         * @description Whether a payment account takes test payments or real ones.
+         * @enum {unknown}
+         */
+        PaymentMode: "test" | "live";
         /** @description The plans, smallest first. */
         PlanListResponse: {
             plans: components["schemas"]["PlanResponse"][];
@@ -5288,6 +5361,36 @@ export interface components {
             rateLimits: components["schemas"]["RateLimitsResponse"];
             /** @description Whether backups run. */
             backups: components["schemas"]["BackupStatus"];
+        };
+        /** @description A platform payment account as platform staff see it: where its keys are kept, never the keys. */
+        PlatformPaymentAccountResponse: {
+            /** @description The market the account serves. */
+            market: components["schemas"]["Market"];
+            /** @description The payment provider. */
+            provider: string;
+            /** @description The account's id at the provider. */
+            providerAccountId: string;
+            /** @description Test or live payments. */
+            mode: components["schemas"]["PaymentMode"];
+            /** @description The account's default ISO 4217 code. */
+            currency: string;
+            /** @description The provider API version the platform is pinned to. */
+            apiVersion: string;
+            /** @description The configuration key the secret API key is kept under. */
+            secretKeyRef: string;
+            /** @description The configuration key the webhook signing secret is kept under. */
+            webhookSecretRef: string;
+        };
+        /** @description A tenant's payment account and its stores' payment settings. */
+        PlatformPaymentSettingsResponse: {
+            /** @description The platform account for the tenant's market. */
+            account: components["schemas"]["PlatformPaymentAccountResponse"];
+            /** @description The tenant's currency, which amounts such as the delivery fee are in. */
+            currency: string;
+            /** @description What the demo does with payments. */
+            notice: string;
+            /** @description Each store's settings, by name. */
+            stores: components["schemas"]["StorePaymentSettingsResponse"][];
         };
         /** @description The signed-in platform session. */
         PlatformSessionResponse: {
@@ -5477,6 +5580,44 @@ export interface components {
         /** @description A tenant's stores, by name. */
         StoreListResponse: {
             stores: components["schemas"]["StoreResponse"][];
+        };
+        /** @description How one store takes payment. */
+        StorePaymentSettingsResponse: {
+            /**
+             * Format: uuid
+             * @description The store.
+             */
+            storeId: string;
+            /** @description The store's name. */
+            storeName: string;
+            /** @description The storefront takes cards. */
+            webCard: boolean;
+            /** @description The storefront takes wallets such as Apple Pay and Google Pay. */
+            webWallets: boolean;
+            /** @description POS terminals take cash. */
+            posCash: boolean;
+            /** @description POS terminals take cards on a reader. */
+            posCard: boolean;
+            /** @description Kiosks take cards on a reader. */
+            kioskCard: boolean;
+            /** @description Customers are offered a tip. */
+            tipsEnabled: boolean;
+            /** @description The tip choices, as whole percents. */
+            tipPercentages: number[];
+            /**
+             * Format: int32
+             * @description The card surcharge in hundredths of a percent.
+             */
+            surchargeBasisPoints: number;
+            /**
+             * Format: int64
+             * @description The delivery fee in minor units of the restaurant's currency.
+             */
+            deliveryFeeMinor: number;
+            /** @description Whether anyone has saved settings for the store; until then these are the defaults. */
+            saved: boolean;
+            /** @description The value to send in If-Match to change them. */
+            etag: string;
         };
         /** @description One store as platform staff see it. */
         StoreResponse: {

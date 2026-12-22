@@ -45,6 +45,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         ["GET /api/backoffice/notices/"] = "reads the host's tenant",
         ["GET /api/backoffice/audit"] = "reads the host's tenant",
         ["GET /api/backoffice/devices/"] = "lists the host's tenant's devices in the member's stores",
+        ["GET /api/backoffice/payments/"] = "lists the host's tenant's payment settings in the member's stores",
         ["PUT /api/backoffice/settings/security/"] = "writes the host's tenant",
         ["POST /api/auth/sign-in"] = "email and password",
         ["POST /api/auth/sign-in/second-factor"] = "a code for the pending sign-in in this browser",
@@ -126,6 +127,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["/api/auth/mfa/passkeys/{id}|id"] = await AddPasskeyAsync(_ownerAId),
             ["/api/backoffice/notices/{id:guid}/read|id"] = await AddNoticeAsync(_tenantA),
             ["deviceId"] = await AddDeviceAsync(_tenantA, "main-a"),
+            ["storeId"] = (await StoreIdAsync(_tenantA, "main-a")).ToString(),
         };
     }
 
@@ -194,6 +196,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["/api/auth/mfa/passkeys/{id}|id"] = await AddPasskeyAsync(_ownerBId),
             ["/api/backoffice/notices/{id:guid}/read|id"] = await AddNoticeAsync(_tenantB),
             ["deviceId"] = await AddDeviceAsync(_tenantB, "main-b"),
+            ["storeId"] = (await StoreIdAsync(_tenantB, "main-b")).ToString(),
         };
         idsOfB.Keys.ShouldBe(_idsOfA.Keys, ignoreOrder: true, "Give tenant B an ID for every route ID tenant A has.");
         var failures = new List<string>();
