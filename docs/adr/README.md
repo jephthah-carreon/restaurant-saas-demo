@@ -31,6 +31,6 @@ Each file records one architecture decision: the problem, what was chosen, the o
 | 0015                                                 | Payments through two platform Stripe accounts                                | Not written yet (M4)                           |
 | [0016](0016-hosting.md)                              | Hosting: local first, then one VPS behind Cloudflare with SQL Server Express | Proposed                                       |
 | [0017](0017-vendors-behind-capability-interfaces.md) | Outside vendors behind capability interfaces                                 | Accepted                                       |
-| 0018                                                 | Support access through visible, audited sessions                             | Not written yet (M2)                           |
+| [0018](0018-support-access.md)                       | Support access through visible, audited sessions                             | Accepted                                       |
 | 0019                                                 | Menu model: master menu with store overrides                                 | Not written yet (M3, M7)                       |
 | [0020](0020-jobs-in-a-worker.md)                     | Background jobs as plain classes, run by a worker container                  | Accepted                                       |
