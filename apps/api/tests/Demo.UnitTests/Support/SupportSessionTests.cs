@@ -56,6 +56,43 @@ public sealed class SupportSessionTests
     }
 
     [Fact]
+    public void Changes_are_allowed_once_and_stay_allowed()
+    {
+        var session = New();
+
+        session.AllowChanges(_start.AddMinutes(5)).ShouldBeTrue();
+        session.AllowChanges(_start.AddMinutes(9)).ShouldBeFalse();
+
+        session.ChangesAllowedAtUtc.ShouldBe(_start.AddMinutes(5));
+    }
+
+    [Fact]
+    public void A_notice_needs_an_ended_session() =>
+        Should.Throw<InvalidOperationException>(() => TenantNotice.ForEnded(New(), _start));
+
+    [Fact]
+    public void The_notice_of_an_ended_session_says_who_why_when_how_and_whether_it_could_change_things()
+    {
+        var session = New();
+        session.AllowChanges(_start.AddMinutes(5));
+        session.End(SupportSessionEnd.Manual, _start.AddMinutes(10));
+
+        var notice = TenantNotice.ForEnded(session, _start.AddMinutes(11));
+
+        notice.ShouldSatisfyAllConditions(
+            () => notice.Kind.ShouldBe(TenantNotice.SupportSessionEnded),
+            () => notice.TenantId.ShouldBe(session.TenantId),
+            () => notice.SupportSessionId.ShouldBe(session.Id),
+            () => notice.AdminName.ShouldBe(session.AdminName),
+            () => notice.Reason.ShouldBe(session.Reason),
+            () => notice.StartedAtUtc.ShouldBe(_start),
+            () => notice.EndedAtUtc.ShouldBe(_start.AddMinutes(10)),
+            () => notice.EndedBy.ShouldBe(SupportSessionEnd.Manual),
+            () => notice.ChangesAllowed.ShouldBeTrue(),
+            () => notice.ReadAtUtc.ShouldBeNull());
+    }
+
+    [Fact]
     public void A_new_handoff_code_replaces_the_last_and_works_for_60_seconds()
     {
         var session = New();

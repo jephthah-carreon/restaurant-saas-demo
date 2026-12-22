@@ -99,8 +99,9 @@ internal sealed class EndpointAccessEnforced
 /// For signed-in staff it also sets the scope's stores to the member's (none without a membership), so the store scope
 /// filter and the save check see them (D6.4). On the admin host, with no tenant, a declared permission is refused,
 /// since only restaurant members hold permissions. A support session (D1.2k) is refused a change with
-/// <c>support.read_only</c>, recorded in the tenant's audit log, and an endpoint for signed-in staff, such as their own
-/// MFA, unless the endpoint allows it.
+/// <c>support.read_only</c>, recorded in the tenant's audit log, until its admin allows changes (D1.2i); then it may make
+/// the changes its permission set covers. It is always refused an endpoint for signed-in staff, such as their own MFA, and
+/// a change through an endpoint open to anyone, unless the endpoint allows it.
 /// </summary>
 internal sealed class EndpointAccessMiddleware(RequestDelegate next)
 {
@@ -125,7 +126,8 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
         var support = SupportAuthentication.Caller(context.User) is { } caller && endpoint.Metadata.GetMetadata<SupportSessionAllowed>() is null
             ? caller
             : null;
-        if (support is not null && !IsSafe(context.Request.Method))
+        if (support is not null && !IsSafe(context.Request.Method)
+            && !(SupportAuthentication.Visit(context)?.ChangesAllowed == true && declared.Any(access => access.Kind == EndpointAccessKind.Permission)))
         {
             visits.RecordWriteRefused(support.SessionId, context.Request.Method, (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? context.Request.Path);
             await db.SaveChangesAsync(context.RequestAborted);

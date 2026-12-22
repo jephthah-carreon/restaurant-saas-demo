@@ -276,6 +276,7 @@ erDiagram
     SupportSession {
         uniqueidentifier Id PK
         nvarchar AdminName
+        datetime2 ChangesAllowedAtUtc "null"
         datetime2 EndedAtUtc "null"
         varchar EndedBy "null"
         datetime2 ExpiresAtUtc
@@ -317,6 +318,20 @@ erDiagram
         uniqueidentifier UpdatedBy "null"
         datetime2 VerifiedAtUtc "null"
     }
+    TenantNotice {
+        uniqueidentifier Id PK
+        nvarchar AdminName
+        bit ChangesAllowed
+        datetime2 CreatedAtUtc
+        datetime2 EndedAtUtc
+        varchar EndedBy
+        varchar Kind
+        datetime2 ReadAtUtc "null"
+        nvarchar Reason
+        datetime2 StartedAtUtc
+        uniqueidentifier SupportSessionId
+        uniqueidentifier TenantId FK
+    }
     TenantPlacement {
         uniqueidentifier TenantId PK,FK
         datetime2 CreatedAtUtc
@@ -349,6 +364,7 @@ erDiagram
     Tenant ||--o{ Store : "TenantId"
     Tenant ||--o{ SupportSession : "TenantId"
     Tenant ||--o{ TenantHost : "TenantId"
+    Tenant ||--o{ TenantNotice : "TenantId"
     Tenant ||--o| TenantPlacement : "TenantId"
     Tenant ||--o| TenantSettings : "TenantId"
     Tenant ||--o{ UserSession : "TenantId"
@@ -362,7 +378,7 @@ erDiagram
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops
-    class Plan,PlatformUser,PlatformUserPasskey,PlatformUserToken,SupportSession,Tenant,TenantHost,TenantPlacement platform
+    class Plan,PlatformUser,PlatformUserPasskey,PlatformUserToken,SupportSession,Tenant,TenantHost,TenantNotice,TenantPlacement platform
 ```
 
 <!-- erd:end -->
@@ -373,3 +389,4 @@ erDiagram
 - **Built differently from the first board draft:** an invite points at the membership it fills in (`Invite.MembershipId`), so its role and stores live on that membership rather than on the invite and an `InviteStore` table. That membership has no account until the invite is accepted, which is why `Membership.UserId` is nullable. A demo persona is a membership with a `DemoPersonaKey` as well as an account flagged `IsDemoPersona`. Passkeys are Identity's own `UserPasskey` table (schema version 3).
 - Platform staff have their own accounts in `platform.PlatformUser`, apart from restaurant staff. `AuditLog` has no foreign keys.
 - `platform.SupportSession` (M2) records platform staff entering a tenant. It has a `TenantId` and is under row-level security, so a tenant sees only its own, but platform staff write it. The tenant login may change only its one-time handoff code and `LastSeenAtUtc` (M2-B2).
+- `platform.TenantNotice` (M2-B3) tells the restaurant a support session ended: who, why, when, how, and whether it could make changes. It is written with the session's end (platform and jobs logins) and is under row-level security; the tenant login reads its own and may change only `ReadAtUtc`. It has no key to the session, so it outlives a deleted demo admin's sessions; the changes come from the audit log by `SupportSessionId`.

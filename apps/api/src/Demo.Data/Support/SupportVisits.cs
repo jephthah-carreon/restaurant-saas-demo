@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Demo.Data.Support;
 
 /// <summary>A support session as the tenant's host sees it.</summary>
-public sealed record SupportVisit(Guid Id, Guid PlatformUserId, string AdminName, DateTime LastSeenAtUtc, DateTime ExpiresAtUtc);
+public sealed record SupportVisit(Guid Id, Guid PlatformUserId, string AdminName, DateTime LastSeenAtUtc, DateTime ExpiresAtUtc, bool ChangesAllowed);
 
 /// <summary>
 /// Support sessions on the tenant's own host (D1.2k), on the tenant login: row-level security shows only this tenant's
@@ -32,7 +32,8 @@ public sealed class SupportVisits(DemoDbContext db, ITenantContext tenant, Audit
         var now = Now;
         var visit = await Live(now)
             .Where(session => session.HandoffCodeHash == hash && session.HandoffExpiresAtUtc > now)
-            .Select(session => new SupportVisit(session.Id, session.PlatformUserId, session.AdminName, now, session.ExpiresAtUtc))
+            .Select(session => new SupportVisit(
+                session.Id, session.PlatformUserId, session.AdminName, now, session.ExpiresAtUtc, session.ChangesAllowedAtUtc != null))
             .SingleOrDefaultAsync(cancellationToken);
         if (visit is null)
         {
@@ -57,7 +58,8 @@ public sealed class SupportVisits(DemoDbContext db, ITenantContext tenant, Audit
         var now = Now;
         return Live(now)
             .Where(session => session.Id == sessionId)
-            .Select(session => new SupportVisit(session.Id, session.PlatformUserId, session.AdminName, session.LastSeenAtUtc, session.ExpiresAtUtc))
+            .Select(session => new SupportVisit(
+                session.Id, session.PlatformUserId, session.AdminName, session.LastSeenAtUtc, session.ExpiresAtUtc, session.ChangesAllowedAtUtc != null))
             .SingleOrDefaultAsync(cancellationToken);
     }
 

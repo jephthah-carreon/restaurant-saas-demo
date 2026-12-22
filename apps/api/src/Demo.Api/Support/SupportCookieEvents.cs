@@ -31,6 +31,7 @@ internal sealed class SupportCookieEvents(ITenantContext tenant, SupportVisits v
             return;
         }
 
+        SupportAuthentication.KeepVisit(context.HttpContext, visit);
         if (timeProvider.GetUtcNow().UtcDateTime - visit.LastSeenAtUtc >= _seenUpdate)
         {
             await visits.MarkSeenAsync(visit.Id, cancellationToken);

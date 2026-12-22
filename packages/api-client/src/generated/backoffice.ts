@@ -257,6 +257,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * This restaurant's notices
+         * @description The latest 50, newest first: each support session that ended, with who, why, when and how, and up to 50 of the changes it made, newest first. Needs audit.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NoticeListResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/notices/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss a notice
+         * @description Marks it read; marking it again changes nothing. Needs audit.read.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -1914,6 +2037,57 @@ export interface components {
             passkeys: components["schemas"]["PasskeyResponse"][];
             /** @description Whether this restaurant requires MFA for all staff. */
             requiredByTenant: boolean;
+        };
+        /** @description One audit log entry a support session caused. */
+        NoticeChange: {
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            at: unknown;
+            /** @description What, such as `device.renamed` or `support.write_refused`. */
+            action: string;
+            /** @description What it was done to. */
+            entityType: null | string;
+            /** @description Which one. */
+            entityKey: null | string;
+        };
+        /** @description The restaurant's notices. */
+        NoticeListResponse: {
+            /** @description Newest first. */
+            notices: components["schemas"]["NoticeResponse"][];
+        };
+        /** @description A support session that ended. */
+        NoticeResponse: {
+            /**
+             * Format: uuid
+             * @description The notice.
+             */
+            id: string;
+            /** @description What it is about: `support_session_ended`. */
+            kind: string;
+            /** @description The platform staff member who ran the session. */
+            adminName: string;
+            /** @description Why they started it. */
+            reason: string;
+            /**
+             * Format: date-time
+             * @description When it started.
+             */
+            startedAt: unknown;
+            /**
+             * Format: date-time
+             * @description When it ended.
+             */
+            endedAt: unknown;
+            /** @description How: `manual`, `time_limit`, `idle` or `revoked`. */
+            endedBy: string;
+            /** @description Whether the session was allowed to make changes. */
+            changesAllowed: boolean;
+            /** @description Whether someone has dismissed it. */
+            read: boolean;
+            /** @description What the session did, from the audit log, newest first: up to 50. */
+            changes: components["schemas"]["NoticeChange"][];
         };
         /** @description A passkey just added. */
         PasskeyAddedResponse: {

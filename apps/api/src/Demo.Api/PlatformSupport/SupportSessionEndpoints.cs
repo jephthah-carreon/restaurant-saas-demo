@@ -41,6 +41,14 @@ internal static class SupportSessionEndpoints
             .WithSummary("End a support session")
             .WithDescription("Your own or a colleague's; it stops working at once. Ending a session that has ended changes nothing.")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        sessions.MapPost("/{id:guid}/allow-changes", AllowChangesAsync)
+            .RequireRecentMfa()
+            .WithSummary("Allow your support session to make changes")
+            .WithDescription("Needs a reason, which the tenant sees in its audit log, and MFA in the last 5 minutes. For the rest of the session "
+                + "it may make the changes the Platform Support set covers; the rest stays refused. Asking again changes nothing. 404 unless "
+                + "the session is yours and open.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
         sessions.MapPost("/{id:guid}/handoff", HandoffAsync)
             .NeverCached()
             .WithSummary("Open your support session in the tenant's back office")
@@ -85,6 +93,50 @@ internal static class SupportSessionEndpoints
         }
 
         return TypedResults.Ok(new SupportHandoffResponse($"https://{host}/manage/support#code={code}"));
+    }
+
+    private static async Task<Results<NoContent, ValidationProblem, UnauthorizedHttpResult, ProblemHttpResult>> AllowChangesAsync(
+        Guid id,
+        AllowSupportChangesRequest request,
+        DemoDbContext db,
+        SupportSessions support,
+        SignInManager<PlatformUser> signIn,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        if (await signIn.ValidateSecurityStampAsync(context.User) is not { } me)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var reason = request.Reason?.Trim() ?? "";
+        if (reason.Length is 0 or > SupportSession.MaxReasonLength)
+        {
+            return ApiProblems.Validation(new Dictionary<string, string[]>
+            {
+                [nameof(request.Reason)] = [$"Enter a reason of up to {SupportSession.MaxReasonLength} characters."],
+            });
+        }
+
+        var session = await support.Open().SingleOrDefaultAsync(row => row.Id == id && row.PlatformUserId == me.Id, cancellationToken);
+        if (session is null)
+        {
+            return NoOpenSession();
+        }
+
+        if (support.AllowChanges(session, reason))
+        {
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return NoOpenSession();
+            }
+        }
+
+        return TypedResults.NoContent();
     }
 
     private static ProblemHttpResult NoOpenSession() =>
@@ -244,7 +296,8 @@ internal static class SupportSessionEndpoints
         session.PlatformUserId == me,
         session.Reason,
         new DateTimeOffset(session.StartedAtUtc, TimeSpan.Zero),
-        new DateTimeOffset(session.ExpiresAtUtc, TimeSpan.Zero));
+        new DateTimeOffset(session.ExpiresAtUtc, TimeSpan.Zero),
+        session.ChangesAllowedAtUtc is not null);
 }
 
 /// <summary>A support session to start.</summary>
@@ -254,6 +307,13 @@ public sealed record StartSupportSessionRequest
     public required Guid TenantId { get; init; }
 
     /// <summary>Why, such as a ticket number: up to 500 characters. The tenant sees it.</summary>
+    public required string Reason { get; init; }
+}
+
+/// <summary>Why a support session needs to make changes.</summary>
+public sealed record AllowSupportChangesRequest
+{
+    /// <summary>Up to 500 characters. The tenant sees it.</summary>
     public required string Reason { get; init; }
 }
 
@@ -274,6 +334,7 @@ public sealed record SupportSessionListResponse(IReadOnlyList<SupportSessionResp
 /// <param name="Reason">Why, in their words.</param>
 /// <param name="StartedAt">When it started.</param>
 /// <param name="ExpiresAt">When it ends however active it stays; it also ends after 15 minutes without use.</param>
+/// <param name="ChangesAllowed">Whether its admin has allowed it to make changes.</param>
 public sealed record SupportSessionResponse(
     Guid Id,
     Guid TenantId,
@@ -282,4 +343,5 @@ public sealed record SupportSessionResponse(
     bool IsYours,
     string Reason,
     DateTimeOffset StartedAt,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    bool ChangesAllowed);

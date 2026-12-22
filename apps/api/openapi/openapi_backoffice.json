@@ -227,6 +227,102 @@
         }
       }
     },
+    "/api/backoffice/notices": {
+      "get": {
+        "tags": [
+          "Notices"
+        ],
+        "summary": "This restaurant's notices",
+        "description": "The latest 50, newest first: each support session that ended, with who, why, when and how, and up to 50 of the changes it made, newest first. Needs audit.read.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/notices/{id}/read": {
+      "post": {
+        "tags": [
+          "Notices"
+        ],
+        "summary": "Dismiss a notice",
+        "description": "Marks it read; marking it again changes nothing. Needs audit.read.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -1886,6 +1982,121 @@
         "additionalProperties": false,
         "description": "Your MFA methods."
       },
+      "NoticeChange": {
+        "required": [
+          "at",
+          "action",
+          "entityType",
+          "entityKey"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "description": "When.",
+            "format": "date-time"
+          },
+          "action": {
+            "type": "string",
+            "description": "What, such as `device.renamed` or `support.write_refused`."
+          },
+          "entityType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it was done to."
+          },
+          "entityKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Which one."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One audit log entry a support session caused."
+      },
+      "NoticeListResponse": {
+        "required": [
+          "notices"
+        ],
+        "type": "object",
+        "properties": {
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticeResponse"
+            },
+            "description": "Newest first."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The restaurant's notices."
+      },
+      "NoticeResponse": {
+        "required": [
+          "id",
+          "kind",
+          "adminName",
+          "reason",
+          "startedAt",
+          "endedAt",
+          "endedBy",
+          "changesAllowed",
+          "read",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The notice.",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "What it is about: `support_session_ended`."
+          },
+          "adminName": {
+            "type": "string",
+            "description": "The platform staff member who ran the session."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why they started it."
+          },
+          "startedAt": {
+            "description": "When it started.",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "description": "When it ended.",
+            "format": "date-time"
+          },
+          "endedBy": {
+            "type": "string",
+            "description": "How: `manual`, `time_limit`, `idle` or `revoked`."
+          },
+          "changesAllowed": {
+            "type": "boolean",
+            "description": "Whether the session was allowed to make changes."
+          },
+          "read": {
+            "type": "boolean",
+            "description": "Whether someone has dismissed it."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticeChange"
+            },
+            "description": "What the session did, from the audit log, newest first: up to 50."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A support session that ended."
+      },
       "PasskeyAddedResponse": {
         "required": [
           "passkey",
@@ -2220,6 +2431,9 @@
     },
     {
       "name": "Settings"
+    },
+    {
+      "name": "Notices"
     },
     {
       "name": "Auth"

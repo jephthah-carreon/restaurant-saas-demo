@@ -326,6 +326,18 @@ public sealed class SupportSessionsTests(SqlServerFixture sql) : IAsyncLifetime
         var ended = (await EntriesAsync()).Where(entry => entry.Action == "support.session_ended").ShouldHaveSingleItem();
         Details(ended).GetProperty("endedBy").GetString().ShouldBe(how);
         ended.ActorId.ShouldBe(actor);
+        var notice = (await NoticesAsync()).ShouldHaveSingleItem();
+        SupportSessions.Name(notice.EndedBy).ShouldBe(how);
+        notice.SupportSessionId.ShouldBe(Guid.Parse(ended.EntityKey!));
+    }
+
+    private async Task<List<TenantNotice>> NoticesAsync()
+    {
+        await using var services = sql.CreateServices(_time, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<DemoDbContext>().TenantNotices.AsNoTracking()
+            .Where(notice => notice.TenantId == _tenant)
+            .ToListAsync(Token);
     }
 
     private async Task<List<AuditLogEntry>> EntriesAsync()

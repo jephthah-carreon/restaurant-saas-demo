@@ -51,6 +51,8 @@ public sealed class DemoDbContext(
 
     public DbSet<SupportSession> SupportSessions => Set<SupportSession>();
 
+    public DbSet<TenantNotice> TenantNotices => Set<TenantNotice>();
+
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
