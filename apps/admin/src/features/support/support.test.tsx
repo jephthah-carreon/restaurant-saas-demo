@@ -27,6 +27,7 @@ const mine = {
   reason: 'Ticket 1042',
   startedAt: '2026-12-18T17:00:00Z',
   expiresAt: '2026-12-18T18:00:00Z',
+  changesAllowed: false,
 };
 const blakes = { ...mine, id: 'x2', adminName: 'Blake Ops', isYours: false };
 const session = { 'GET /api/platform/auth/session': Response.json(fullSession) };
@@ -209,4 +210,142 @@ test.each([
     await screen.findByRole('heading', { level: 1, name: 'Olive Kitchen' }, wait),
   ).toBeVisible();
   expect(screen.queryByRole('heading', { name: 'Support access' })).not.toBeInTheDocument();
+});
+
+test('the back office banner’s Allow changes opens the dialog for your session and allows them with a reason', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...session,
+    [`GET ${sessions}`]: [open1(mine, blakes), open1({ ...mine, changesAllowed: true }, blakes)],
+    [`POST ${sessions}/x1/allow-changes`]: new Response(null, { status: 204 }),
+  });
+  const { router } = open('/support?session=x1&ask=allow');
+
+  const dialog = await screen.findByRole(
+    'dialog',
+    { name: 'Allow changes in Olive Kitchen?' },
+    wait,
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Allow changes' }));
+  expect(await within(dialog).findByText('Enter a reason.')).toBeVisible();
+  await user.type(within(dialog).getByLabelText('Reason for changes'), 'Rename a device');
+  await user.click(within(dialog).getByRole('button', { name: 'Allow changes' }));
+
+  expect(await screen.findByText(/Changes allowed in Olive Kitchen/)).toHaveFocus();
+  expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({ reason: 'Rename a device' });
+  await waitFor(() => expect(router.state.location.search).toEqual({}));
+  expect(await screen.findByText(/Changes allowed\.$/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Allow changes/ })).toBeNull();
+});
+
+test('the banner’s End session asks first and ends only on confirmation', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...session,
+    [`GET ${sessions}`]: [open1(mine), open1()],
+    [`POST ${sessions}/x1/end`]: new Response(null, { status: 204 }),
+  });
+  open('/support?session=x1&ask=end');
+
+  const dialog = await screen.findByRole(
+    'dialog',
+    { name: 'End your support session in Olive Kitchen?' },
+    wait,
+  );
+  expect(sent.filter(({ method }) => method === 'POST')).toHaveLength(0);
+  await user.click(within(dialog).getByRole('button', { name: 'End session' }));
+
+  expect(await screen.findByText(/Ended the support session of Avery Staff/)).toBeVisible();
+  expect(sent.filter(({ method }) => method === 'POST').map(({ path }) => path)).toEqual([
+    `${sessions}/x1/end`,
+  ]);
+});
+
+test('cancelling the banner’s End session ends nothing', async () => {
+  const user = userEvent.setup();
+  const sent = serve({ ...session, [`GET ${sessions}`]: open1(mine) });
+  const { router } = open('/support?session=x1&ask=end');
+
+  const dialog = await screen.findByRole('dialog', {}, wait);
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(router.state.location.search).toEqual({});
+  expect(sent.filter(({ method }) => method === 'POST')).toHaveLength(0);
+});
+
+test('a banner link for a session that is gone, someone else’s, or already allowed opens no dialog', async () => {
+  serve({ ...session, [`GET ${sessions}`]: open1({ ...mine, changesAllowed: true }, blakes) });
+  open('/support?session=x2&ask=end');
+
+  expect(await screen.findByText(/isn.t open any more, or isn.t yours/, {}, wait)).toBeVisible();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('a banner Allow changes link for a session already allowed says so', async () => {
+  serve({ ...session, [`GET ${sessions}`]: open1({ ...mine, changesAllowed: true }) });
+  open('/support?session=x1&ask=allow');
+
+  expect(
+    await screen.findByText('Changes are already allowed in Olive Kitchen.', {}, wait),
+  ).toBeVisible();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('your read-only session on the tenant page offers Allow changes; others’ sessions don’t', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...page,
+    [`GET ${sessions}`]: open1(mine, blakes),
+    [`POST ${sessions}/x1/allow-changes`]: [
+      problem(403, 'auth.step_up_required'),
+      new Response(null, { status: 204 }),
+    ],
+    'POST /api/platform/auth/step-up': new Response(null, { status: 204 }),
+  });
+  open('/tenants/t1');
+
+  const allow = await screen.findByRole('button', { name: 'Allow changes: Olive Kitchen' }, wait);
+  expect(screen.getAllByRole('button', { name: /^Allow changes:/ })).toHaveLength(1);
+  await user.click(allow);
+  const dialog = screen.getByRole('dialog', { name: 'Allow changes in Olive Kitchen?' });
+  await user.type(within(dialog).getByLabelText('Reason for changes'), 'Fix');
+  await user.click(within(dialog).getByRole('button', { name: 'Allow changes' }));
+
+  const stepUp = await screen.findByRole('dialog', { name: "Confirm it's you" }, wait);
+  await user.type(within(stepUp).getByLabelText('Code'), '123456');
+  await user.click(within(stepUp).getByRole('button', { name: 'Confirm' }));
+
+  expect(await screen.findByText(/Changes allowed in Olive Kitchen/, {}, wait)).toBeVisible();
+  expect(
+    sent.filter(({ path }) => path === `${sessions}/x1/allow-changes`).map(({ body }) => body),
+  ).toEqual([{ reason: 'Fix' }, { reason: 'Fix' }]);
+});
+
+test('cancelling Allow changes clears the reason, and a banner-opened dialog returns focus to the page', async () => {
+  const user = userEvent.setup();
+  serve({ ...session, [`GET ${sessions}`]: open1(mine) });
+  open('/support?session=x1&ask=allow');
+
+  let dialog = await screen.findByRole('dialog', {}, wait);
+  await user.type(within(dialog).getByLabelText('Reason for changes'), 'Old reason');
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByRole('heading', { level: 1, name: 'Support sessions' })).toHaveFocus();
+
+  await user.click(screen.getByRole('button', { name: 'Allow changes: Olive Kitchen' }));
+  dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByLabelText('Reason for changes')).toHaveValue('');
+});
+
+test('cancelling Allow changes opened from the list returns focus to its button', async () => {
+  const user = userEvent.setup();
+  serve({ ...session, [`GET ${sessions}`]: open1(mine) });
+  open('/support');
+
+  const allow = await screen.findByRole('button', { name: 'Allow changes: Olive Kitchen' }, wait);
+  await user.click(allow);
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+  await waitFor(() => expect(allow).toHaveFocus());
 });

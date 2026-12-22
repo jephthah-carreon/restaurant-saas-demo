@@ -4,6 +4,7 @@ using Demo.Api.Auth;
 using Demo.Api.Concurrency;
 using Demo.Api.Errors;
 using Demo.Api.OpenApi;
+using Demo.Api.Support;
 using Demo.Data;
 using Demo.Data.Tenancy;
 using Demo.Platform.Access;
@@ -71,7 +72,7 @@ internal static partial class DeviceEndpoints
     }
 
     private static async Task<Ok<DeviceListResponse>> ListAsync(
-        DemoDbContext db, ITenantContext tenant, TimeProvider time, CancellationToken cancellationToken)
+        DemoDbContext db, ITenantContext tenant, TimeProvider time, HttpContext context, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow().UtcDateTime;
         var rows = await db.Devices.AsNoTracking()
@@ -85,11 +86,12 @@ internal static partial class DeviceEndpoints
             .Join(db.Plans, row => row.PlanKey, plan => plan.Key, (row, plan) => new { row.IsSeeded, Off = row.DisabledFeatures.Contains(Features.Devices), plan.MaxDevices })
             .SingleAsync(cancellationToken);
         var inUse = await PlanLimits.Devices(db).CountAsync(cancellationToken);
+        var shared = restaurant.IsSeeded && !SupportMayChange(context);
         return TypedResults.Ok(new DeviceListResponse(
             [.. rows.Select(row => DeviceResponse.From(row.Device, row.StoreName, now))],
             new DeviceAllowanceResponse(inUse, restaurant.MaxDevices),
-            !restaurant.IsSeeded && !restaurant.Off,
-            restaurant.IsSeeded ? SharedTenantReason : restaurant.Off ? SwitchedOffReason : null));
+            !shared && !restaurant.Off,
+            shared ? SharedTenantReason : restaurant.Off ? SwitchedOffReason : null));
     }
 
     private static async Task<Results<Created<DeviceResponse>, ValidationProblem, ProblemHttpResult>> AddAsync(
@@ -102,7 +104,7 @@ internal static partial class DeviceEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        if (await RefusedAsync(db, tenant, cancellationToken) is { } refused)
+        if (await RefusedAsync(db, tenant, context, cancellationToken) is { } refused)
         {
             return refused;
         }
@@ -153,7 +155,7 @@ internal static partial class DeviceEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        if (await RefusedAsync(db, tenant, cancellationToken) is { } refused)
+        if (await RefusedAsync(db, tenant, context, cancellationToken) is { } refused)
         {
             return refused;
         }
@@ -215,7 +217,7 @@ internal static partial class DeviceEndpoints
     private static async Task<Results<Ok<DeviceResponse>, ProblemHttpResult>> DisableAsync(
         Guid deviceId, DemoDbContext db, ITenantContext tenant, IAuditWriter audit, TimeProvider time, HttpContext context, CancellationToken cancellationToken)
     {
-        if (await RefusedAsync(db, tenant, cancellationToken) is { } refused)
+        if (await RefusedAsync(db, tenant, context, cancellationToken) is { } refused)
         {
             return refused;
         }
@@ -246,9 +248,10 @@ internal static partial class DeviceEndpoints
         PlanLimits limits,
         IAuditWriter audit,
         TimeProvider time,
+        HttpContext context,
         CancellationToken cancellationToken)
     {
-        if (await RefusedAsync(db, tenant, cancellationToken) is { } refused)
+        if (await RefusedAsync(db, tenant, context, cancellationToken) is { } refused)
         {
             return refused;
         }
@@ -331,16 +334,19 @@ internal static partial class DeviceEndpoints
             : null;
 
     /// <summary>Why the restaurant's devices can't change, as the problem to answer with; null when they can.</summary>
-    private static async Task<ProblemHttpResult?> RefusedAsync(DemoDbContext db, ITenantContext tenant, CancellationToken cancellationToken)
+    private static async Task<ProblemHttpResult?> RefusedAsync(DemoDbContext db, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
     {
         var restaurant = await db.Tenants
             .Where(row => row.Id == tenant.TenantId)
             .Select(row => new { row.IsSeeded, Off = row.DisabledFeatures.Contains(Features.Devices) })
             .SingleAsync(cancellationToken);
-        return restaurant.IsSeeded ? ApiProblems.For(ErrorCatalogue.TenantSeeded, SharedTenantReason)
+        return restaurant.IsSeeded && !SupportMayChange(context) ? ApiProblems.For(ErrorCatalogue.TenantSeeded, SharedTenantReason)
             : restaurant.Off ? ApiProblems.For(ErrorCatalogue.FeatureOff, SwitchedOffReason)
             : null;
     }
+
+    /// <summary>A support session allowed to make changes may change a shared demo restaurant's devices: the tour's change (D1.2m), undone by the nightly reset.</summary>
+    private static bool SupportMayChange(HttpContext context) => SupportAuthentication.Visit(context)?.ChangesAllowed == true;
 
     private static Dictionary<string, string[]> NameProblems(string name)
     {

@@ -89,6 +89,7 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
         var support = me.GetProperty("support");
         support.GetProperty("sessionId").GetGuid().ShouldBe(_session);
         support.GetProperty("readOnly").GetBoolean().ShouldBeTrue();
+        support.GetProperty("adminUrl").GetString().ShouldBe($"https://admin.demo.localhost/support?session={_session:D}");
     }
 
     [Fact]

@@ -28,6 +28,7 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
     private const string Me = "/api/backoffice/me";
     private const string Notices = "/api/backoffice/notices";
     private const string Security = "/api/backoffice/settings/security/";
+    private const string Devices = "/api/backoffice/devices";
     private const string Why = "The owner asked us to turn on MFA";
 
     private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
@@ -218,6 +219,30 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
 
     private Task<HttpResponseMessage> AllowAsync() =>
         _admin.PostAsJsonAsync($"{Sessions}/{_session}/allow-changes", new { reason = Why }, Token);
+
+    [Fact]
+    public async Task In_a_shared_demo_restaurant_only_a_session_allowed_changes_may_change_devices()
+    {
+        await TenantRows.AddStoreAsync(sql, _tenant, "shared-store");
+        using var browser = await SupportBrowserAsync();
+        using var owner = await OwnerAsync();
+        var storeId = (await browser.GetFromJsonAsync<JsonElement>(Me, Token)).GetProperty("stores").GetProperty("open")[0].GetProperty("id").GetGuid();
+        await TenantRows.MarkSeededAsync(sql, _tenant);
+
+        var before = await browser.GetFromJsonAsync<JsonElement>(Devices, Token);
+        using var readOnly = await browser.PostAsJsonAsync(Devices, new { storeId, type = "pos", name = "Till" }, Token);
+        (await AllowAsync()).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var after = await browser.GetFromJsonAsync<JsonElement>(Devices, Token);
+        using var added = await browser.PostAsJsonAsync(Devices, new { storeId, type = "pos", name = "Till" }, Token);
+        using var staff = await owner.PostAsJsonAsync(Devices, new { storeId, type = "pos", name = "Two" }, Token);
+
+        before.GetProperty("canChange").GetBoolean().ShouldBeFalse();
+        await ProblemResponse.ShouldBeAsync(readOnly, HttpStatusCode.Forbidden, ErrorCatalogue.SupportReadOnly.Code);
+        after.GetProperty("canChange").GetBoolean().ShouldBeTrue();
+        after.GetProperty("readOnlyReason").ValueKind.ShouldBe(JsonValueKind.Null);
+        added.StatusCode.ShouldBe(HttpStatusCode.Created);
+        await ProblemResponse.ShouldBeAsync(staff, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
+    }
 
     private async Task<Guid> StartAsync(Guid tenant)
     {

@@ -13,6 +13,7 @@ const supportMe = {
     adminName: 'Avery Staff',
     endsAt: '2026-12-22T18:00:00Z',
     readOnly: true,
+    adminUrl: 'https://admin.demo.localhost/support?session=0b0f7c1e-0000-4000-8000-0000000000aa',
   },
 };
 

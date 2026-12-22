@@ -1,11 +1,13 @@
 using System.Security.Claims;
 using Demo.Api.Auth;
+using Demo.Api.Configuration;
 using Demo.Api.Support;
 using Demo.Data;
 using Demo.Data.Support;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Demo.Api.Access;
 
@@ -31,7 +33,7 @@ internal static class MeEndpoints
 
     private static async Task<Results<Ok<MeResponse>, ProblemHttpResult>> GetAsync(
         IMemberAccessProvider members, DemoDbContext db, SupportVisits visits, ITenantContext tenant, ClaimsPrincipal user,
-        CancellationToken cancellationToken)
+        IOptions<AppOptions> app, CancellationToken cancellationToken)
     {
         if (await members.GetAsync(cancellationToken) is not { } member)
         {
@@ -58,12 +60,13 @@ internal static class MeEndpoints
             user.HasClaim(claim => claim.Type == TenantClaimTypes.DemoSession)
                 ? await DemoAsync(db, member.MembershipId, cancellationToken)
                 : null,
-            SupportAuthentication.Caller(user) is { } support ? await SupportAsync(visits, support, cancellationToken) : null));
+            SupportAuthentication.Caller(user) is { } support ? await SupportAsync(visits, support, app.Value.BaseDomain, cancellationToken) : null));
     }
 
-    private static async Task<MeSupport?> SupportAsync(SupportVisits visits, SupportCaller support, CancellationToken cancellationToken) =>
+    private static async Task<MeSupport?> SupportAsync(SupportVisits visits, SupportCaller support, string baseDomain, CancellationToken cancellationToken) =>
         await visits.FindLiveAsync(support.SessionId, cancellationToken) is { } visit
-            ? new MeSupport(visit.Id, visit.AdminName, new DateTimeOffset(visit.ExpiresAtUtc, TimeSpan.Zero), ReadOnly: !visit.ChangesAllowed)
+            ? new MeSupport(visit.Id, visit.AdminName, new DateTimeOffset(visit.ExpiresAtUtc, TimeSpan.Zero), ReadOnly: !visit.ChangesAllowed,
+                $"https://{RequestHost.PlatformLabel}.{baseDomain}/support?session={visit.Id:D}")
             : null;
 
     private static async Task<MeDemo?> DemoAsync(DemoDbContext db, Guid membershipId, CancellationToken cancellationToken)
@@ -108,7 +111,8 @@ public sealed record MeResponse(
 /// <param name="AdminName">The platform staff member.</param>
 /// <param name="EndsAt">When it ends however active it stays; it also ends after 15 minutes without use.</param>
 /// <param name="ReadOnly">Whether it can only look.</param>
-public sealed record MeSupport(Guid SessionId, string AdminName, DateTimeOffset EndsAt, bool ReadOnly);
+/// <param name="AdminUrl">The admin app's page for this session, where its admin allows changes or ends it.</param>
+public sealed record MeSupport(Guid SessionId, string AdminName, DateTimeOffset EndsAt, bool ReadOnly, string AdminUrl);
 
 /// <summary>Your role.</summary>
 /// <param name="Id">The role's id.</param>

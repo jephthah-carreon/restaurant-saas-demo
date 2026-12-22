@@ -1,11 +1,21 @@
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
-function Popup({ children }: { children: ReactNode }) {
+/** `finalFocus` takes focus on close when the dialog was opened without a trigger. */
+function Popup({
+  children,
+  finalFocus,
+}: {
+  children: ReactNode;
+  finalFocus?: RefObject<HTMLElement | null>;
+}) {
   return (
     <BaseDialog.Portal>
       <BaseDialog.Backdrop className="fixed inset-0 bg-zinc-950/40" />
-      <BaseDialog.Popup className="bg-background fixed top-1/2 left-1/2 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-xl p-6 shadow-xl">
+      <BaseDialog.Popup
+        {...(finalFocus ? { finalFocus } : {})}
+        className="bg-background fixed top-1/2 left-1/2 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-xl p-6 shadow-xl"
+      >
         {children}
       </BaseDialog.Popup>
     </BaseDialog.Portal>

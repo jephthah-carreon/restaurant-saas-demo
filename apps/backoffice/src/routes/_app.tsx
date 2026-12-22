@@ -12,6 +12,8 @@ import {
 import { useEffect, useState } from 'react';
 import { Breadcrumbs } from '../features/shell/breadcrumbs';
 import { PersonaBanner } from '../features/shell/persona-banner';
+import { SupportBanner } from '../features/support/support-banner';
+import { NoticesNavItem } from '../features/notices/notices-nav-item';
 import { StoreSwitcher } from '../features/shell/store-switcher';
 import { SessionEndedError } from '../shared/api';
 import { requireSession, sessionKey, sessionQuery, signedOut, type Me } from '../shared/session';
@@ -78,6 +80,7 @@ function Shell({ me }: { me: Me }) {
             ) : null}
             <Can permission="audit.read">
               <NavItem to="/audit">Audit log</NavItem>
+              <NoticesNavItem />
             </Can>
           </ul>
           <div className="mt-auto flex flex-col gap-2 border-t border-zinc-700 px-2 pt-4 text-sm">
@@ -87,6 +90,7 @@ function Shell({ me }: { me: Me }) {
           </div>
         </nav>
         <main className="flex min-w-0 flex-[999_1_560px] flex-col gap-6 p-6 md:p-10">
+          <SupportBanner />
           <PersonaBanner />
           <Breadcrumbs />
           <Outlet />
