@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { trackConsoleErrors } from '../../support/console';
+import { trackConsoleErrors, withoutSignedOutCheck } from '../../support/console';
 import { adminUrl } from '../../support/hosts';
 import { signInAsDemoAdmin } from '../../support/personas';
 
@@ -33,5 +33,5 @@ test('a signed-out visitor is sent to sign-in and keeps where they were going', 
   await expect(
     page.getByRole('heading', { level: 1, name: 'Sign in to the admin app' }),
   ).toBeVisible();
-  expect(errors.filter((error) => !error.includes('401'))).toEqual([]);
+  expect(withoutSignedOutCheck(errors, '/api/platform/auth/session')).toEqual([]);
 });
