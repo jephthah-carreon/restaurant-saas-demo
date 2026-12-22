@@ -9,6 +9,7 @@ using Demo.Data;
 using Demo.Data.Access;
 using Demo.Data.Audit;
 using Demo.Data.Connections;
+using Demo.Data.Menus;
 using Demo.Data.Support;
 using Demo.Data.Tenancy;
 using Demo.Platform.Audit;
@@ -171,7 +172,9 @@ internal static class PlatformTenantEndpoints
 
         await tenantScopes.RunAsync(tenant.Id, async services =>
         {
-            await services.GetRequiredService<DemoDbContext>().ProvisionRolesAsync(CancellationToken.None);
+            var tenantDb = services.GetRequiredService<DemoDbContext>();
+            await tenantDb.ProvisionRolesAsync(CancellationToken.None);
+            await tenantDb.ProvisionMenuAsync(CancellationToken.None);
             return true;
         });
         await hosts.ForgetHostAsync(host, cancellationToken);

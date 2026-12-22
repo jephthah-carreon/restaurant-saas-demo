@@ -1,10 +1,12 @@
 using Demo.Data;
 using Demo.Data.Access;
 using Demo.Data.Connections;
+using Demo.Data.Menus;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Devices;
 using Demo.Platform.Identity;
+using Demo.Platform.Menus;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -85,6 +87,8 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
         await db.SaveChangesAsync(cancellationToken);
         await AddDevicesAsync(db, cancellationToken);
         await db.ProvisionRolesAsync(cancellationToken);
+        await db.ProvisionMenuAsync(cancellationToken);
+        await AddMenuAsync(db, seed.Menu, cancellationToken);
 
         foreach (var persona in seed.Personas)
         {
@@ -120,6 +124,77 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
         }
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The restaurant's menu, unless it has ever had a category or an item: a rerun mustn't undo a visitor's edits.</summary>
+    private static async Task AddMenuAsync(DemoDbContext db, SeedMenu seed, CancellationToken cancellationToken)
+    {
+        if (await db.Categories.IncludeArchived().AnyAsync(cancellationToken) || await db.MenuItems.IncludeArchived().AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var menuId = await db.Menus.Where(menu => menu.Name == Menu.MainName).Select(menu => menu.Id).SingleAsync(cancellationToken);
+        var taxCategories = await db.TaxCategories.ToDictionaryAsync(category => category.Kind, category => category.Id, cancellationToken);
+        var groups = new Dictionary<SeedModifierGroup, Guid>(ReferenceEqualityComparer.Instance);
+        var items = new Dictionary<SeedMenuItem, Guid>(ReferenceEqualityComparer.Instance);
+        foreach (var (category, categoryOrder) in seed.Categories.Select((category, order) => (category, order)))
+        {
+            var row = new Category { MenuId = menuId, Name = category.Name, SortOrder = categoryOrder };
+            db.Categories.Add(row);
+            foreach (var (item, itemOrder) in category.Items.Select((item, order) => (item, order)))
+            {
+                if (!items.TryGetValue(item, out var itemId))
+                {
+                    itemId = AddItem(db, item, taxCategories[item.TaxCategory], groups);
+                    items.Add(item, itemId);
+                }
+
+                db.CategoryItems.Add(new CategoryItem { CategoryId = row.Id, MenuItemId = itemId, SortOrder = itemOrder });
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static Guid AddItem(DemoDbContext db, SeedMenuItem seed, Guid taxCategoryId, Dictionary<SeedModifierGroup, Guid> groups)
+    {
+        var item = new MenuItem
+        {
+            Name = seed.Name,
+            Description = seed.Description,
+            BasePrice = seed.Price,
+            TaxCategoryId = taxCategoryId,
+            DietaryTags = [.. seed.Tags ?? []],
+        };
+        db.MenuItems.Add(item);
+        foreach (var (group, order) in (seed.Modifiers ?? []).Select((group, order) => (group, order)))
+        {
+            if (!groups.TryGetValue(group, out var groupId))
+            {
+                groupId = AddGroup(db, group);
+                groups.Add(group, groupId);
+            }
+
+            db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = item.Id, ModifierGroupId = groupId, SortOrder = order });
+        }
+
+        return item.Id;
+    }
+
+    private static Guid AddGroup(DemoDbContext db, SeedModifierGroup seed)
+    {
+        var group = new ModifierGroup { Name = seed.Name, MinSelections = seed.Min, MaxSelections = seed.Max };
+        db.ModifierGroups.Add(group);
+        db.ModifierOptions.AddRange(seed.Options.Select((option, order) => new ModifierOption
+        {
+            ModifierGroupId = group.Id,
+            Name = option.Name,
+            PriceDelta = option.Price,
+            IsDefault = option.IsDefault,
+            SortOrder = order,
+        }));
+        return group.Id;
     }
 
     private async Task AddMemberAsync(

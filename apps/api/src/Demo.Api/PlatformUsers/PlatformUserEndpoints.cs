@@ -5,6 +5,7 @@ using Demo.Api.PlatformAuth;
 using Demo.Data;
 using Demo.Data.Access;
 using Demo.Data.Audit;
+using Demo.Data.Menus;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Email;
@@ -208,6 +209,7 @@ internal static class PlatformUserEndpoints
         {
             var tenantDb = services.GetRequiredService<DemoDbContext>();
             await tenantDb.ProvisionRolesAsync(cancellationToken);
+            await tenantDb.ProvisionMenuAsync(cancellationToken);
             var ownerRole = await tenantDb.Roles.Where(role => role.SystemKey == SystemRoleKeys.Owner).Select(role => role.Id).SingleAsync(cancellationToken);
             var membershipId = SequentialIds.New();
             services.GetRequiredService<IAuditWriter>().Record(new AuditIntent("member.owner_invited", nameof(Membership), membershipId.ToString("D")));

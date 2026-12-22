@@ -20,7 +20,7 @@ public sealed record SeedRole(string? SystemKey, string Name)
 /// <param name="Role">The tenant role it holds.</param>
 public sealed record SeedPersona(string Key, string DisplayName, SeedRole Role);
 
-/// <summary>A seeded tenant with its stores, personas and whether the US Owner test account is one of its members.</summary>
+/// <summary>A seeded tenant with its stores, personas, menu and whether the US Owner test account is one of its members.</summary>
 public sealed record SeedTenant(
     string Slug,
     string Name,
@@ -28,6 +28,7 @@ public sealed record SeedTenant(
     string Currency,
     IReadOnlyList<SeedStore> Stores,
     IReadOnlyList<SeedPersona> Personas,
+    SeedMenu Menu,
     bool HasUsOwnerTestAccount = false)
 {
     public string PersonaEmail(SeedPersona persona) => $"{persona.Key}@{Slug}.example.test";
@@ -57,6 +58,7 @@ public static class DemoSeedData
             new("reports", "Priya Patel", SeedRole.System(SystemRoles.Reports)),
             new("auditor", "Sam Okafor", SeedRole.Custom(CustomRoleTemplates.Auditor)),
         ],
+        DemoMenus.HarborGrill,
         HasUsOwnerTestAccount: true);
 
     public static SeedTenant Sunrise { get; } = new(
@@ -65,7 +67,8 @@ public static class DemoSeedData
         Market.AU,
         "AUD",
         [new("sydney", "Sunrise Noodle Bar Sydney", "Australia/Sydney")],
-        [new("owner", "Olivia Nguyen", SeedRole.System(SystemRoles.Owner))]);
+        [new("owner", "Olivia Nguyen", SeedRole.System(SystemRoles.Owner))],
+        DemoMenus.Sunrise);
 
     public static IReadOnlyList<SeedTenant> Tenants { get; } = [HarborGrill, Sunrise];
 }

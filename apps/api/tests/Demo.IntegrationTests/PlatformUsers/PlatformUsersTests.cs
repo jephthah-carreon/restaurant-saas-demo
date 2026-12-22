@@ -457,7 +457,7 @@ public sealed class PlatformUsersTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_tenant_without_its_system_roles_gets_them_with_its_first_Owner_invite()
+    public async Task A_tenant_without_its_system_roles_and_menu_gets_them_with_its_first_Owner_invite()
     {
         var tenant = await TenantRows.AddPlacedTenantAsync(sql, "harbor-bare");
         await TenantRows.AddHostAsync(sql, tenant, "harbor-bare.demo.localhost");
@@ -465,6 +465,12 @@ public sealed class PlatformUsersTests(SqlServerFixture sql) : IAsyncLifetime
         using var invited = await InviteOwnerAsync(tenant, SignInRows.NewEmail("o"), "O");
 
         invited.StatusCode.ShouldBe(HttpStatusCode.Created);
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenant);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        (await db.Menus.CountAsync(Token)).ShouldBe(1);
+        (await db.TaxCategories.CountAsync(Token)).ShouldBe(3);
     }
 
     [Fact]
