@@ -1028,6 +1028,1086 @@
         }
       }
     },
+    "/api/backoffice/menu": {
+      "get": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "The restaurant's menu",
+        "description": "Every category, item and modifier group that isn't archived, each with the ETag to send when changing it, and what you can change.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/menu/category-order": {
+      "put": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Put the categories in order",
+        "description": "Send every category once, in the new order. Answers 409 when the categories changed meanwhile. Categories that move get new ETags, so read the menu again before changing one.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/menu/categories": {
+      "post": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Add a category",
+        "description": "Adds an empty category at the end of the menu. Refused in a shared demo restaurant, and when the menu has 10 categories.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/menu/categories/{categoryId}": {
+      "put": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Rename a category",
+        "description": "Needs If-Match with the category's ETag. Refused in a shared demo restaurant.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Archive a category",
+        "description": "Takes the category off the menu; its items stay, in their other categories or in none. Needs If-Match with the category's ETag. Refused in a shared demo restaurant.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/menu/categories/{categoryId}/item-order": {
+      "put": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Put a category's items in order",
+        "description": "Send every item in the category once, in the new order. Answers 409 when the items in it changed meanwhile.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/menu/items": {
+      "post": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Add an item",
+        "description": "Adds an item at the end of each category you name. Refused in a shared demo restaurant, and when the menu has 50 items.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/menu/items/{menuItemId}": {
+      "put": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Change an item",
+        "description": "Replaces the item, its categories and its modifier groups. It keeps its place in the categories it stays in. Needs If-Match with the item's ETag. A shared demo restaurant's items keep their name and description.",
+        "parameters": [
+          {
+            "name": "menuItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Archive an item",
+        "description": "Takes the item off the menu at every store. Needs If-Match with the item's ETag.",
+        "parameters": [
+          {
+            "name": "menuItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/menu/modifier-groups": {
+      "post": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Add a modifier group",
+        "description": "Adds a group with its options, to offer on items. Refused in a shared demo restaurant, and when the menu has 30 groups.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModifierGroupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModifierGroupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/menu/modifier-groups/{modifierGroupId}": {
+      "put": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Change a modifier group and its options",
+        "description": "Send every option in order: one with an id is changed, one without is added, and one left out is archived. Needs If-Match with the group's ETag. A shared demo restaurant's groups keep their names and options; prices, order and limits can change.",
+        "parameters": [
+          {
+            "name": "modifierGroupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModifierGroupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModifierGroupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Archive a modifier group",
+        "description": "Takes the group and its options off every item. Needs If-Match with the group's ETag. Refused in a shared demo restaurant.",
+        "parameters": [
+          {
+            "name": "modifierGroupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -2391,6 +3471,72 @@
         "additionalProperties": false,
         "description": "A new authenticator secret, inactive until a code from it is confirmed."
       },
+      "CategoryOrderRequest": {
+        "type": "object",
+        "properties": {
+          "categoryIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Every category once. Required."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The categories in their new order."
+      },
+      "CategoryRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What customers see, such as Burgers; up to 60 characters. Required."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A category's name."
+      },
+      "CategoryResponse": {
+        "required": [
+          "id",
+          "name",
+          "itemIds",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The category's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The items in it, in order."
+          },
+          "etag": {
+            "type": "string",
+            "description": "The version to send in If-Match when renaming or archiving it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A section of the menu."
+      },
       "ConfirmAuthenticatorRequest": {
         "required": [
           "code"
@@ -2575,6 +3721,16 @@
         ],
         "description": "The kind of in-store device (D1.12b): the POS and kiosk apps aren't built in v1, but their records are."
       },
+      "DietaryTag": {
+        "enum": [
+          "vegetarian",
+          "vegan",
+          "glutenFree",
+          "containsNuts",
+          "spicy"
+        ],
+        "description": "What an item suits or warns about."
+      },
       "ErrorCode": {
         "enum": [
           "request.malformed_json",
@@ -2623,10 +3779,12 @@
           "plan.limit_reached",
           "feature.off",
           "member.last_owner",
-          "member.ownership_refused"
+          "member.ownership_refused",
+          "menu.limit_reached",
+          "tenant.currency_in_use"
         ],
         "type": "string",
-        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.seeded` (409): Shared demo restaurant\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `feature.off` (409): Feature switched off\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership"
+        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.seeded` (409): Shared demo restaurant\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `feature.off` (409): Feature switched off\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership\n- `menu.limit_reached` (409): Menu limit reached\n- `tenant.currency_in_use` (409): Currency in use"
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -2769,6 +3927,85 @@
         },
         "additionalProperties": false
       },
+      "ItemModifierGroupRequest": {
+        "type": "object",
+        "properties": {
+          "modifierGroupId": {
+            "type": "string",
+            "description": "One of the menu's modifier groups.",
+            "format": "uuid"
+          },
+          "minSelections": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The fewest options to choose on this item; null uses the group's.",
+            "format": "int32"
+          },
+          "maxSelections": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The most options to choose on this item; null uses the group's.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A modifier group on an item."
+      },
+      "ItemModifierGroupResponse": {
+        "required": [
+          "modifierGroupId",
+          "minSelections",
+          "maxSelections"
+        ],
+        "type": "object",
+        "properties": {
+          "modifierGroupId": {
+            "type": "string",
+            "description": "The group.",
+            "format": "uuid"
+          },
+          "minSelections": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The fewest options to choose on this item; null uses the group's.",
+            "format": "int32"
+          },
+          "maxSelections": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The most options to choose on this item; null uses the group's.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A modifier group on an item."
+      },
+      "ItemOrderRequest": {
+        "type": "object",
+        "properties": {
+          "itemIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Every item in the category once. Required."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A category's items in their new order."
+      },
       "JsonElement": { },
       "Market": {
         "enum": [
@@ -2798,6 +4035,248 @@
         },
         "additionalProperties": false,
         "description": "The demo persona this session belongs to."
+      },
+      "MenuItemRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What customers see; up to 100 characters. Required."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is; up to 500 characters, or empty for none."
+          },
+          "basePrice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The price before modifiers, in the restaurant's currency, from 0 to 10,000. Required.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "taxCategoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One of the restaurant's tax categories. Required.",
+            "format": "uuid"
+          },
+          "dietaryTags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DietaryTag"
+            },
+            "description": "What it suits or warns about; empty for nothing. Required."
+          },
+          "categoryIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The categories it is in; empty for none. Required."
+          },
+          "modifierGroups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ItemModifierGroupRequest"
+            },
+            "description": "The modifier groups it offers, in order; empty for none. Required."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An item as it should be. Fields are nullable so an unknown item answers 404 first."
+      },
+      "MenuItemResponse": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "basePrice",
+          "taxCategoryId",
+          "dietaryTags",
+          "categoryIds",
+          "modifierGroups",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The item's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is; null for none."
+          },
+          "basePrice": {
+            "description": "The price before modifiers, at stores without their own.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "taxCategoryId": {
+            "type": "string",
+            "description": "How it is taxed.",
+            "format": "uuid"
+          },
+          "dietaryTags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DietaryTag"
+            },
+            "description": "What it suits or warns about."
+          },
+          "categoryIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The categories it is in, in menu order."
+          },
+          "modifierGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemModifierGroupResponse"
+            },
+            "description": "The choices it offers, in order."
+          },
+          "etag": {
+            "type": "string",
+            "description": "The version to send in If-Match when changing or archiving it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Something the restaurant sells."
+      },
+      "MenuLimitsResponse": {
+        "required": [
+          "categories",
+          "items",
+          "modifierGroups",
+          "optionsPerGroup"
+        ],
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "integer",
+            "description": "Categories.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "integer",
+            "description": "Items.",
+            "format": "int32"
+          },
+          "modifierGroups": {
+            "type": "integer",
+            "description": "Modifier groups.",
+            "format": "int32"
+          },
+          "optionsPerGroup": {
+            "type": "integer",
+            "description": "Options in one modifier group.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "How much a menu can hold."
+      },
+      "MenuResponse": {
+        "required": [
+          "currency",
+          "canChange",
+          "readOnlyReason",
+          "textLocked",
+          "taxCategories",
+          "categories",
+          "items",
+          "modifierGroups",
+          "limits"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "The currency of every price on it."
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "Whether you can change it."
+          },
+          "readOnlyReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why you can't, to show beside it; null when you can."
+          },
+          "textLocked": {
+            "type": "boolean",
+            "description": "A shared demo restaurant: names and descriptions stay as they are, and categories and modifier groups can't be added or archived."
+          },
+          "taxCategories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxCategoryResponse"
+            },
+            "description": "The tax categories an item or option can have."
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryResponse"
+            },
+            "description": "The categories, in menu order."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MenuItemResponse"
+            },
+            "description": "Every item, by name."
+          },
+          "modifierGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModifierGroupResponse"
+            },
+            "description": "Every modifier group, by name."
+          },
+          "limits": {
+            "description": "How much the menu can hold.",
+            "$ref": "#/components/schemas/MenuLimitsResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "The restaurant's menu, and what you can change on it."
       },
       "MePersona": {
         "required": [
@@ -3044,6 +4523,224 @@
         },
         "additionalProperties": false,
         "description": "Your MFA methods."
+      },
+      "ModifierGroupRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What customers see, such as Choose a side; up to 60 characters. Required."
+          },
+          "kitchenName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the kitchen sees; up to 60 characters, or empty to use the name."
+          },
+          "minSelections": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The fewest options to choose; above 0 makes a choice required. Required.",
+            "format": "int32"
+          },
+          "maxSelections": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The most options to choose; null for any number.",
+            "format": "int32"
+          },
+          "freeSelections": {
+            "type": "integer",
+            "description": "How many choices are free before options add their price.",
+            "format": "int32"
+          },
+          "options": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ModifierOptionRequest"
+            },
+            "description": "Every option, in order; 1 to 30. Required."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A modifier group as it should be, with every option. Fields are nullable so an unknown group answers 404 first."
+      },
+      "ModifierGroupResponse": {
+        "required": [
+          "id",
+          "name",
+          "kitchenName",
+          "minSelections",
+          "maxSelections",
+          "freeSelections",
+          "options",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The group's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "What customers see."
+          },
+          "kitchenName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the kitchen sees; null uses the name."
+          },
+          "minSelections": {
+            "type": "integer",
+            "description": "The fewest options to choose.",
+            "format": "int32"
+          },
+          "maxSelections": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The most options to choose; null for any number.",
+            "format": "int32"
+          },
+          "freeSelections": {
+            "type": "integer",
+            "description": "How many choices are free before options add their price.",
+            "format": "int32"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModifierOptionResponse"
+            },
+            "description": "The options, in order."
+          },
+          "etag": {
+            "type": "string",
+            "description": "The version to send in If-Match when changing the group or its options, or archiving it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A choice customers make on an item. Items can share one."
+      },
+      "ModifierOptionRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The option to change; null adds one.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What customers see, such as Onion rings; up to 60 characters. Required."
+          },
+          "priceDelta": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What it adds to the item's price, from 0 to 10,000. Required.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "taxCategoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its own tax category; null uses the item's.",
+            "format": "uuid"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Chosen until the customer changes it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One option of a modifier group."
+      },
+      "ModifierOptionResponse": {
+        "required": [
+          "id",
+          "name",
+          "priceDelta",
+          "taxCategoryId",
+          "isDefault"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The option's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "priceDelta": {
+            "description": "What it adds to the item's price.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "taxCategoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its own tax category; null uses the item's.",
+            "format": "uuid"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Chosen until the customer changes it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One option of a modifier group."
+      },
+      "Money": {
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "description": "The amount in minor units, such as cents.",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The ISO 4217 code of the currency."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An amount in one currency, exact to the cent. Every rounding of an amount happens here (D9.2)."
       },
       "NoticeChange": {
         "required": [
@@ -3677,6 +5374,39 @@
         "additionalProperties": false,
         "description": "The code from the admin app's link."
       },
+      "TaxCategoryKind": {
+        "enum": [
+          "preparedFood",
+          "softDrink",
+          "nonTaxable"
+        ],
+        "description": "How something sold is taxed; each tax applies to some of these (D10.5)."
+      },
+      "TaxCategoryResponse": {
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The tax category's id.",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "Which category it is.",
+            "$ref": "#/components/schemas/TaxCategoryKind"
+          },
+          "name": {
+            "type": "string",
+            "description": "What to call it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "How something on the menu is taxed."
+      },
       "UpdateDeviceRequest": {
         "type": "object",
         "properties": {
@@ -3812,6 +5542,9 @@
     },
     {
       "name": "Payments"
+    },
+    {
+      "name": "Menu"
     },
     {
       "name": "Auth"

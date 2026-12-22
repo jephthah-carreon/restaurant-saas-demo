@@ -1,0 +1,291 @@
+using Demo.Api.Access;
+using Demo.Api.Errors;
+using Demo.Api.OpenApi;
+using Demo.Data;
+using Demo.Platform.Access;
+using Demo.Platform.Menus;
+using Demo.Platform.Monetary;
+using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace Demo.Api.Menus;
+
+/// <summary>What the restaurant sells. An item is saved with the categories it is in and the modifier groups it offers.</summary>
+internal static class MenuItemEndpoints
+{
+    private const string Thing = "item";
+
+    public static void Map(RouteGroupBuilder menu)
+    {
+        var items = menu.MapGroup("/items").RequirePermission(Permissions.Menus.Write).RequireAllStores();
+        items.MapPost("/", AddAsync)
+            .WithSummary("Add an item")
+            .WithDescription("Adds an item at the end of each category you name. Refused in a shared demo restaurant, and when the menu has 50 items.")
+            .ReturnsETag(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        items.MapPut("/{menuItemId:guid}", UpdateAsync)
+            .WithSummary("Change an item")
+            .WithDescription("Replaces the item, its categories and its modifier groups. It keeps its place in the categories it stays in. Needs If-Match with the item's ETag. "
+                + "A shared demo restaurant's items keep their name and description.")
+            .RequiresIfMatch()
+            .ReturnsETag(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+        items.MapDelete("/{menuItemId:guid}", ArchiveAsync)
+            .WithSummary("Archive an item")
+            .WithDescription("Takes the item off the menu at every store. Needs If-Match with the item's ETag.")
+            .RequiresIfMatch()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+    }
+
+    private static async Task<Results<Created<MenuItemResponse>, ValidationProblem, ProblemHttpResult>> AddAsync(
+        MenuItemRequest request, DemoDbContext db, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
+    {
+        await using var edit = await MenuEdit.BeginAsync(db, tenant, cancellationToken);
+        if (edit.TextLocked)
+        {
+            return MenuEdit.RowsRefused();
+        }
+
+        if (await ProblemsAsync(db, edit, request, cancellationToken) is { Count: > 0 } errors)
+        {
+            return ApiProblems.Validation(errors);
+        }
+
+        if (await db.MenuItems.CountAsync(cancellationToken) >= MenuLimits.Items)
+        {
+            return MenuEdit.Full(MenuLimits.Items, "items");
+        }
+
+        var item = new MenuItem { Name = MenuText.Clean(request.Name)!, BasePrice = request.BasePrice!.Amount, TaxCategoryId = request.TaxCategoryId!.Value };
+        db.MenuItems.Add(item);
+        Apply(item, request);
+        await LinkAsync(db, item.Id, request, cancellationToken);
+        await edit.SaveAsync(cancellationToken);
+        var response = await ReadAsync(db, item, edit.Currency, cancellationToken);
+        context.Response.Headers.ETag = response.Etag;
+        return TypedResults.Created($"/api/backoffice/menu/items/{item.Id}", response);
+    }
+
+    private static async Task<Results<Ok<MenuItemResponse>, ValidationProblem, ProblemHttpResult>> UpdateAsync(
+        Guid menuItemId, MenuItemRequest request, DemoDbContext db, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
+    {
+        await using var edit = await MenuEdit.BeginAsync(db, tenant, cancellationToken);
+        if (await FindAsync(db, menuItemId, cancellationToken) is not { } item)
+        {
+            return MenuEdit.NotFound(Thing);
+        }
+
+        if (MenuEdit.VersionProblem(context, item.RowVersion, Thing) is { } version)
+        {
+            return version;
+        }
+
+        if (await ProblemsAsync(db, edit, request, cancellationToken) is { Count: > 0 } errors)
+        {
+            return ApiProblems.Validation(errors);
+        }
+
+        if (edit.TextLocked && (MenuText.Clean(request.Name) != item.Name || MenuText.Clean(request.Description) != item.Description))
+        {
+            return MenuEdit.TextRefused();
+        }
+
+        Apply(item, request);
+        await LinkAsync(db, item.Id, request, cancellationToken);
+        if (db.ChangeTracker.HasChanges())
+        {
+            // The item's ETag covers its links, which have no version of their own.
+            db.Entry(item).Property(row => row.UpdatedAtUtc).IsModified = true;
+        }
+
+        await edit.SaveAsync(cancellationToken);
+        var response = await ReadAsync(db, item, edit.Currency, cancellationToken);
+        context.Response.Headers.ETag = response.Etag;
+        return TypedResults.Ok(response);
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> ArchiveAsync(
+        Guid menuItemId, DemoDbContext db, ITenantContext tenant, TimeProvider time, HttpContext context, CancellationToken cancellationToken)
+    {
+        await using var edit = await MenuEdit.BeginAsync(db, tenant, cancellationToken);
+        if (await FindAsync(db, menuItemId, cancellationToken) is not { } item)
+        {
+            return MenuEdit.NotFound(Thing);
+        }
+
+        if (MenuEdit.VersionProblem(context, item.RowVersion, Thing) is { } version)
+        {
+            return version;
+        }
+
+        item.ArchivedAtUtc = time.GetUtcNow().UtcDateTime;
+        db.CategoryItems.RemoveRange(await db.CategoryItems.AsTracking().Where(link => link.MenuItemId == menuItemId).ToListAsync(cancellationToken));
+        db.MenuItemModifierGroups.RemoveRange(await db.MenuItemModifierGroups.AsTracking().Where(link => link.MenuItemId == menuItemId).ToListAsync(cancellationToken));
+        await edit.SaveAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static Task<MenuItem?> FindAsync(DemoDbContext db, Guid menuItemId, CancellationToken cancellationToken) =>
+        db.MenuItems.AsTracking().SingleOrDefaultAsync(item => item.Id == menuItemId, cancellationToken);
+
+    private static void Apply(MenuItem item, MenuItemRequest request)
+    {
+        item.Name = MenuText.Clean(request.Name)!;
+        item.Description = MenuText.Clean(request.Description);
+        item.BasePrice = request.BasePrice!.Amount;
+        item.TaxCategoryId = request.TaxCategoryId!.Value;
+        item.DietaryTags = [.. request.DietaryTags!.Distinct().Order()];
+    }
+
+    /// <summary>Makes the item's links match the request; it goes last in each category it joins.</summary>
+    private static async Task LinkAsync(DemoDbContext db, Guid itemId, MenuItemRequest request, CancellationToken cancellationToken)
+    {
+        var categoryLinks = await db.CategoryItems.AsTracking().Where(link => link.MenuItemId == itemId).ToListAsync(cancellationToken);
+        db.CategoryItems.RemoveRange(categoryLinks.Where(link => !request.CategoryIds!.Contains(link.CategoryId)));
+        var joined = request.CategoryIds!.Distinct().Except(categoryLinks.Select(link => link.CategoryId)).ToList();
+        var lastPlaces = await db.CategoryItems
+            .Where(link => joined.Contains(link.CategoryId))
+            .GroupBy(link => link.CategoryId)
+            .Select(links => new { links.Key, Last = links.Max(link => link.SortOrder) })
+            .ToDictionaryAsync(links => links.Key, links => links.Last, cancellationToken);
+        db.CategoryItems.AddRange(joined.Select(categoryId =>
+            new CategoryItem { CategoryId = categoryId, MenuItemId = itemId, SortOrder = lastPlaces.TryGetValue(categoryId, out var last) ? last + 1 : 0 }));
+
+        var groupLinks = await db.MenuItemModifierGroups.AsTracking().Where(link => link.MenuItemId == itemId).ToDictionaryAsync(link => link.ModifierGroupId, cancellationToken);
+        foreach (var (index, wanted) in request.ModifierGroups!.Index())
+        {
+            if (!groupLinks.Remove(wanted.ModifierGroupId, out var link))
+            {
+                link = new MenuItemModifierGroup { MenuItemId = itemId, ModifierGroupId = wanted.ModifierGroupId };
+                db.MenuItemModifierGroups.Add(link);
+            }
+
+            link.SortOrder = index;
+            link.MinSelections = wanted.MinSelections;
+            link.MaxSelections = wanted.MaxSelections;
+        }
+
+        db.MenuItemModifierGroups.RemoveRange(groupLinks.Values);
+    }
+
+    private static async Task<Dictionary<string, string[]>> ProblemsAsync(DemoDbContext db, MenuEdit edit, MenuItemRequest request, CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        void Refuse(string field, string? problem)
+        {
+            if (problem is not null)
+            {
+                errors.TryAdd(field, [problem]);
+            }
+        }
+
+        Refuse(nameof(request.Name), MenuText.NameProblem(request.Name, MenuItem.MaxNameLength));
+        Refuse(nameof(request.Description), MenuText.Clean(request.Description)?.Length > MenuItem.MaxDescriptionLength
+            ? $"Enter a description of up to {MenuItem.MaxDescriptionLength} characters."
+            : null);
+        Refuse(nameof(request.BasePrice), edit.PriceProblem(request.BasePrice));
+        Refuse(nameof(request.TaxCategoryId), await db.TaxCategories.AnyAsync(category => category.Id == request.TaxCategoryId, cancellationToken)
+            ? null
+            : "Choose one of the restaurant's tax categories.");
+        Refuse(nameof(request.DietaryTags), request.DietaryTags?.All(Enum.IsDefined) == true ? null : "List its dietary tags, or none.");
+
+        var categoryIds = request.CategoryIds?.Distinct().ToList();
+        Refuse(nameof(request.CategoryIds), categoryIds is not null
+            && await db.Categories.CountAsync(category => categoryIds.Contains(category.Id), cancellationToken) == categoryIds.Count
+            ? null
+            : "List the categories it is in, or none. Reload the menu if one is gone.");
+
+        if (request.ModifierGroups is not { } wanted || wanted.Any(link => link is null))
+        {
+            Refuse(nameof(request.ModifierGroups), "List the modifier groups it offers, or none.");
+            return errors;
+        }
+
+        var ids = wanted.Select(link => link.ModifierGroupId).ToList();
+        var groups = await db.ModifierGroups
+            .Where(group => ids.Contains(group.Id))
+            .Select(group => new
+            {
+                group.Id,
+                group.MinSelections,
+                group.MaxSelections,
+                Options = db.ModifierOptions.Count(option => option.ModifierGroupId == group.Id),
+                Defaults = db.ModifierOptions.Count(option => option.ModifierGroupId == group.Id && option.IsDefault),
+            })
+            .ToDictionaryAsync(group => group.Id, cancellationToken);
+        foreach (var (index, link) in wanted.Index())
+        {
+            var field = $"{nameof(request.ModifierGroups)}[{index}]";
+            if (!groups.Remove(link.ModifierGroupId, out var group))
+            {
+                Refuse($"{field}.{nameof(link.ModifierGroupId)}", "Choose each of the menu's modifier groups at most once.");
+            }
+            else if (SelectionLimits.Problem(link.MinSelections ?? group.MinSelections, link.MaxSelections ?? group.MaxSelections, group.Options, group.Defaults) is { } problem)
+            {
+                // Name the limit the item sets itself: the group's own is changed on the group.
+                var own = problem.Field == nameof(link.MinSelections) || link.MaxSelections is null ? nameof(link.MinSelections) : nameof(link.MaxSelections);
+                Refuse($"{field}.{own}", problem.Message);
+            }
+        }
+
+        return errors;
+    }
+
+    private static async Task<MenuItemResponse> ReadAsync(DemoDbContext db, MenuItem item, string currency, CancellationToken cancellationToken)
+    {
+        var categoryIds = await db.CategoryItems
+            .Where(link => link.MenuItemId == item.Id)
+            .Join(db.Categories, link => link.CategoryId, category => category.Id, (_, category) => category)
+            .OrderBy(category => category.SortOrder).ThenBy(category => category.Id)
+            .Select(category => category.Id)
+            .ToListAsync(cancellationToken);
+        var groups = await db.MenuItemModifierGroups.AsNoTracking().Where(link => link.MenuItemId == item.Id).ToListAsync(cancellationToken);
+        return MenuItemResponse.From(item, currency, categoryIds, groups);
+    }
+}
+
+/// <summary>An item as it should be. Fields are nullable so an unknown item answers 404 first.</summary>
+public sealed record MenuItemRequest
+{
+    /// <summary>What customers see; up to 100 characters. Required.</summary>
+    public string? Name { get; init; }
+
+    /// <summary>What it is; up to 500 characters, or empty for none.</summary>
+    public string? Description { get; init; }
+
+    /// <summary>The price before modifiers, in the restaurant's currency, from 0 to 10,000. Required.</summary>
+    public Money? BasePrice { get; init; }
+
+    /// <summary>One of the restaurant's tax categories. Required.</summary>
+    public Guid? TaxCategoryId { get; init; }
+
+    /// <summary>What it suits or warns about; empty for nothing. Required.</summary>
+    public IReadOnlyList<DietaryTag>? DietaryTags { get; init; }
+
+    /// <summary>The categories it is in; empty for none. Required.</summary>
+    public IReadOnlyList<Guid>? CategoryIds { get; init; }
+
+    /// <summary>The modifier groups it offers, in order; empty for none. Required.</summary>
+    public IReadOnlyList<ItemModifierGroupRequest>? ModifierGroups { get; init; }
+}
+
+/// <summary>A modifier group on an item.</summary>
+public sealed record ItemModifierGroupRequest
+{
+    /// <summary>One of the menu's modifier groups.</summary>
+    public Guid ModifierGroupId { get; init; }
+
+    /// <summary>The fewest options to choose on this item; null uses the group's.</summary>
+    public int? MinSelections { get; init; }
+
+    /// <summary>The most options to choose on this item; null uses the group's.</summary>
+    public int? MaxSelections { get; init; }
+}

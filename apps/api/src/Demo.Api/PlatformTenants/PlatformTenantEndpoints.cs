@@ -218,6 +218,18 @@ internal static class PlatformTenantEndpoints
             return Seeded();
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (request.Currency != tenant.Currency)
+        {
+            await db.LockUntilCommitAsync(TenantMenus.LockName(id), cancellationToken);
+            if (await db.MenuItems.IgnoreTenantFilter().AnyAsync(item => item.TenantId == id && item.BasePrice > 0, cancellationToken)
+                || await db.ModifierOptions.IgnoreTenantFilter().AnyAsync(option => option.TenantId == id && option.PriceDelta > 0, cancellationToken))
+            {
+                return ApiProblems.For(
+                    ErrorCatalogue.TenantCurrencyInUse, $"The menu has prices in {tenant.Currency}. Archive the priced items and options first.");
+            }
+        }
+
         var changes = new Dictionary<string, object>();
         Change(changes, "name", tenant.Name, request.Name.Trim(), value => tenant.Name = value);
         Change(changes, "market", tenant.Market.ToString(), request.Market.ToString(), _ => tenant.Market = request.Market);
@@ -230,6 +242,7 @@ internal static class PlatformTenantEndpoints
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
             catch (DbUpdateConcurrencyException)
             {

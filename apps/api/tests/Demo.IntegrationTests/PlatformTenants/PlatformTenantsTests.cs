@@ -9,6 +9,8 @@ using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
+using Demo.Platform.Menus;
+using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -176,6 +178,30 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
         changes.GetProperty("currency").GetProperty("from").GetString().ShouldBe("USD");
         changes.GetProperty("currency").GetProperty("to").GetString().ShouldBe("NZD");
         changes.TryGetProperty("timeZone", out _).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_tenants_currency_stays_while_its_menu_has_prices()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-priced"));
+        var id = tenant.GetProperty("id").GetGuid();
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(id);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var taxCategoryId = await db.TaxCategories.Select(category => category.Id).FirstAsync(TestContext.Current.CancellationToken);
+        var item = db.MenuItems.Add(new MenuItem { Name = "Chowder", BasePrice = 8.5m, TaxCategoryId = taxCategoryId }).Entity;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var etag = tenant.GetProperty("etag").GetString()!;
+        var change = new { name = "Harbor", market = "AU", currency = "AUD", timeZone = "Australia/Sydney" };
+
+        using var refused = await SendAsync(HttpMethod.Put, $"{Tenants}/{id}", etag, change);
+        item.ArchivedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var allowed = await SendAsync(HttpMethod.Put, $"{Tenants}/{id}", etag, change);
+
+        await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.Conflict, ErrorCatalogue.TenantCurrencyInUse.Code);
+        allowed.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]

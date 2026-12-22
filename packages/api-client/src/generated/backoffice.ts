@@ -1028,6 +1028,1041 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The restaurant's menu
+         * @description Every category, item and modifier group that isn't archived, each with the ETag to send when changing it, and what you can change.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MenuResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/menu/category-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put the categories in order
+         * @description Send every category once, in the new order. Answers 409 when the categories changed meanwhile. Categories that move get new ETags, so read the menu again before changing one.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CategoryOrderRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/menu/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a category
+         * @description Adds an empty category at the end of the menu. Refused in a shared demo restaurant, and when the menu has 10 categories.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CategoryRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CategoryResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/menu/categories/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename a category
+         * @description Needs If-Match with the category's ETag. Refused in a shared demo restaurant.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    categoryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CategoryRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CategoryResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Archive a category
+         * @description Takes the category off the menu; its items stay, in their other categories or in none. Needs If-Match with the category's ETag. Refused in a shared demo restaurant.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    categoryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/menu/categories/{categoryId}/item-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a category's items in order
+         * @description Send every item in the category once, in the new order. Answers 409 when the items in it changed meanwhile.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    categoryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ItemOrderRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/menu/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an item
+         * @description Adds an item at the end of each category you name. Refused in a shared demo restaurant, and when the menu has 50 items.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MenuItemRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MenuItemResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/menu/items/{menuItemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an item
+         * @description Replaces the item, its categories and its modifier groups. It keeps its place in the categories it stays in. Needs If-Match with the item's ETag. A shared demo restaurant's items keep their name and description.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    menuItemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MenuItemRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MenuItemResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Archive an item
+         * @description Takes the item off the menu at every store. Needs If-Match with the item's ETag.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    menuItemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/menu/modifier-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a modifier group
+         * @description Adds a group with its options, to offer on items. Refused in a shared demo restaurant, and when the menu has 30 groups.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ModifierGroupRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModifierGroupResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/menu/modifier-groups/{modifierGroupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a modifier group and its options
+         * @description Send every option in order: one with an id is changed, one without is added, and one left out is archived. Needs If-Match with the group's ETag. A shared demo restaurant's groups keep their names and options; prices, order and limits can change.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    modifierGroupId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ModifierGroupRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModifierGroupResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Archive a modifier group
+         * @description Takes the group and its options off every item. Needs If-Match with the group's ETag. Refused in a shared demo restaurant.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    modifierGroupId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -2555,6 +3590,30 @@ export interface components {
             /** @description The same secret as an otpauth:// link, for a QR code. */
             authenticatorUri: string;
         };
+        /** @description The categories in their new order. */
+        CategoryOrderRequest: {
+            /** @description Every category once. Required. */
+            categoryIds?: null | string[];
+        };
+        /** @description A category's name. */
+        CategoryRequest: {
+            /** @description What customers see, such as Burgers; up to 60 characters. Required. */
+            name?: null | string;
+        };
+        /** @description A section of the menu. */
+        CategoryResponse: {
+            /**
+             * Format: uuid
+             * @description The category's id.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description The items in it, in order. */
+            itemIds: string[];
+            /** @description The version to send in If-Match when renaming or archiving it. */
+            etag: string;
+        };
         /** @description A code from the authenticator app being set up. */
         ConfirmAuthenticatorRequest: {
             /** @description The 6-digit code the app shows now. */
@@ -2643,6 +3702,11 @@ export interface components {
          */
         DeviceType: "pos" | "kiosk";
         /**
+         * @description What an item suits or warns about.
+         * @enum {unknown}
+         */
+        DietaryTag: "vegetarian" | "vegan" | "glutenFree" | "containsNuts" | "spicy";
+        /**
          * @description The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:
          *
          *     - `request.malformed_json` (400): The request body is not valid JSON for this endpoint.
@@ -2692,9 +3756,11 @@ export interface components {
          *     - `feature.off` (409): Feature switched off
          *     - `member.last_owner` (409): Last Owner
          *     - `member.ownership_refused` (409): Can't change ownership
+         *     - `menu.limit_reached` (409): Menu limit reached
+         *     - `tenant.currency_in_use` (409): Currency in use
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -2734,6 +3800,47 @@ export interface components {
         InviteTokenRequest: {
             token: string;
         };
+        /** @description A modifier group on an item. */
+        ItemModifierGroupRequest: {
+            /**
+             * Format: uuid
+             * @description One of the menu's modifier groups.
+             */
+            modifierGroupId?: string;
+            /**
+             * Format: int32
+             * @description The fewest options to choose on this item; null uses the group's.
+             */
+            minSelections?: null | number;
+            /**
+             * Format: int32
+             * @description The most options to choose on this item; null uses the group's.
+             */
+            maxSelections?: null | number;
+        };
+        /** @description A modifier group on an item. */
+        ItemModifierGroupResponse: {
+            /**
+             * Format: uuid
+             * @description The group.
+             */
+            modifierGroupId: string;
+            /**
+             * Format: int32
+             * @description The fewest options to choose on this item; null uses the group's.
+             */
+            minSelections: null | number;
+            /**
+             * Format: int32
+             * @description The most options to choose on this item; null uses the group's.
+             */
+            maxSelections: null | number;
+        };
+        /** @description A category's items in their new order. */
+        ItemOrderRequest: {
+            /** @description Every item in the category once. Required. */
+            itemIds?: null | string[];
+        };
         JsonElement: unknown;
         /**
          * @description The tax market a tenant trades in.
@@ -2746,6 +3853,96 @@ export interface components {
             persona: string;
             /** @description Every persona of this restaurant, this one included. */
             personas: components["schemas"]["MePersona"][];
+        };
+        /** @description An item as it should be. Fields are nullable so an unknown item answers 404 first. */
+        MenuItemRequest: {
+            /** @description What customers see; up to 100 characters. Required. */
+            name?: null | string;
+            /** @description What it is; up to 500 characters, or empty for none. */
+            description?: null | string;
+            basePrice?: null | components["schemas"]["Money"];
+            /**
+             * Format: uuid
+             * @description One of the restaurant's tax categories. Required.
+             */
+            taxCategoryId?: null | string;
+            /** @description What it suits or warns about; empty for nothing. Required. */
+            dietaryTags?: null | components["schemas"]["DietaryTag"][];
+            /** @description The categories it is in; empty for none. Required. */
+            categoryIds?: null | string[];
+            /** @description The modifier groups it offers, in order; empty for none. Required. */
+            modifierGroups?: null | components["schemas"]["ItemModifierGroupRequest"][];
+        };
+        /** @description Something the restaurant sells. */
+        MenuItemResponse: {
+            /**
+             * Format: uuid
+             * @description The item's id.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description What it is; null for none. */
+            description: null | string;
+            /** @description The price before modifiers, at stores without their own. */
+            basePrice: components["schemas"]["Money"];
+            /**
+             * Format: uuid
+             * @description How it is taxed.
+             */
+            taxCategoryId: string;
+            /** @description What it suits or warns about. */
+            dietaryTags: components["schemas"]["DietaryTag"][];
+            /** @description The categories it is in, in menu order. */
+            categoryIds: string[];
+            /** @description The choices it offers, in order. */
+            modifierGroups: components["schemas"]["ItemModifierGroupResponse"][];
+            /** @description The version to send in If-Match when changing or archiving it. */
+            etag: string;
+        };
+        /** @description How much a menu can hold. */
+        MenuLimitsResponse: {
+            /**
+             * Format: int32
+             * @description Categories.
+             */
+            categories: number;
+            /**
+             * Format: int32
+             * @description Items.
+             */
+            items: number;
+            /**
+             * Format: int32
+             * @description Modifier groups.
+             */
+            modifierGroups: number;
+            /**
+             * Format: int32
+             * @description Options in one modifier group.
+             */
+            optionsPerGroup: number;
+        };
+        /** @description The restaurant's menu, and what you can change on it. */
+        MenuResponse: {
+            /** @description The currency of every price on it. */
+            currency: string;
+            /** @description Whether you can change it. */
+            canChange: boolean;
+            /** @description Why you can't, to show beside it; null when you can. */
+            readOnlyReason: null | string;
+            /** @description A shared demo restaurant: names and descriptions stay as they are, and categories and modifier groups can't be added or archived. */
+            textLocked: boolean;
+            /** @description The tax categories an item or option can have. */
+            taxCategories: components["schemas"]["TaxCategoryResponse"][];
+            /** @description The categories, in menu order. */
+            categories: components["schemas"]["CategoryResponse"][];
+            /** @description Every item, by name. */
+            items: components["schemas"]["MenuItemResponse"][];
+            /** @description Every modifier group, by name. */
+            modifierGroups: components["schemas"]["ModifierGroupResponse"][];
+            /** @description How much the menu can hold. */
+            limits: components["schemas"]["MenuLimitsResponse"];
         };
         /** @description A demo persona you can sign in as. */
         MePersona: {
@@ -2844,6 +4041,108 @@ export interface components {
             passkeys: components["schemas"]["PasskeyResponse"][];
             /** @description Whether this restaurant requires MFA for all staff. */
             requiredByTenant: boolean;
+        };
+        /** @description A modifier group as it should be, with every option. Fields are nullable so an unknown group answers 404 first. */
+        ModifierGroupRequest: {
+            /** @description What customers see, such as Choose a side; up to 60 characters. Required. */
+            name?: null | string;
+            /** @description What the kitchen sees; up to 60 characters, or empty to use the name. */
+            kitchenName?: null | string;
+            /**
+             * Format: int32
+             * @description The fewest options to choose; above 0 makes a choice required. Required.
+             */
+            minSelections?: null | number;
+            /**
+             * Format: int32
+             * @description The most options to choose; null for any number.
+             */
+            maxSelections?: null | number;
+            /**
+             * Format: int32
+             * @description How many choices are free before options add their price.
+             */
+            freeSelections?: number;
+            /** @description Every option, in order; 1 to 30. Required. */
+            options?: null | components["schemas"]["ModifierOptionRequest"][];
+        };
+        /** @description A choice customers make on an item. Items can share one. */
+        ModifierGroupResponse: {
+            /**
+             * Format: uuid
+             * @description The group's id.
+             */
+            id: string;
+            /** @description What customers see. */
+            name: string;
+            /** @description What the kitchen sees; null uses the name. */
+            kitchenName: null | string;
+            /**
+             * Format: int32
+             * @description The fewest options to choose.
+             */
+            minSelections: number;
+            /**
+             * Format: int32
+             * @description The most options to choose; null for any number.
+             */
+            maxSelections: null | number;
+            /**
+             * Format: int32
+             * @description How many choices are free before options add their price.
+             */
+            freeSelections: number;
+            /** @description The options, in order. */
+            options: components["schemas"]["ModifierOptionResponse"][];
+            /** @description The version to send in If-Match when changing the group or its options, or archiving it. */
+            etag: string;
+        };
+        /** @description One option of a modifier group. */
+        ModifierOptionRequest: {
+            /**
+             * Format: uuid
+             * @description The option to change; null adds one.
+             */
+            id?: null | string;
+            /** @description What customers see, such as Onion rings; up to 60 characters. Required. */
+            name?: null | string;
+            priceDelta?: null | components["schemas"]["Money"];
+            /**
+             * Format: uuid
+             * @description Its own tax category; null uses the item's.
+             */
+            taxCategoryId?: null | string;
+            /** @description Chosen until the customer changes it. */
+            isDefault?: boolean;
+        };
+        /** @description One option of a modifier group. */
+        ModifierOptionResponse: {
+            /**
+             * Format: uuid
+             * @description The option's id.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description What it adds to the item's price. */
+            priceDelta: components["schemas"]["Money"];
+            /**
+             * Format: uuid
+             * @description Its own tax category; null uses the item's.
+             */
+            taxCategoryId: null | string;
+            /** @description Chosen until the customer changes it. */
+            isDefault: boolean;
+        };
+        /** @description An amount in one currency, exact to the cent. Every rounding of an amount happens here (D9.2). */
+        Money: {
+            /**
+             * Format: int64
+             * @description The amount in minor units, such as cents.
+             */
+            amount: number;
+            /** @description The ISO 4217 code of the currency. */
+            currency: string;
         };
         /** @description One audit log entry a support session caused. */
         NoticeChange: {
@@ -3101,6 +4400,23 @@ export interface components {
         SupportSignInRequest: {
             /** @description The `code` from the link's fragment. */
             code: string;
+        };
+        /**
+         * @description How something sold is taxed; each tax applies to some of these (D10.5).
+         * @enum {unknown}
+         */
+        TaxCategoryKind: "preparedFood" | "softDrink" | "nonTaxable";
+        /** @description How something on the menu is taxed. */
+        TaxCategoryResponse: {
+            /**
+             * Format: uuid
+             * @description The tax category's id.
+             */
+            id: string;
+            /** @description Which category it is. */
+            kind: components["schemas"]["TaxCategoryKind"];
+            /** @description What to call it. */
+            name: string;
         };
         /** @description A device's name and settings. Each field is required; they are nullable so an unknown device answers 404 first. */
         UpdateDeviceRequest: {
