@@ -40,7 +40,7 @@ public static class TaxPresets
 
     private const string TaxInvoice = "Tax invoice";
 
-    private const string IllinoisBulletin = "https://tax.illinois.gov/research/publications/bulletins/fy-2026-34.html";
+    private const string ChicagoTotal = "https://sales.tax/sales-tax-updates/chicago-sales-tax-10-5-percent-nita-august-2026/";
 
     private static readonly TaxCategoryKind[] _everythingTaxable = [PreparedFood, SoftDrink, DeliveryFee, Surcharge];
 
@@ -54,11 +54,11 @@ public static class TaxPresets
     [
         new("IL_SALES", "Illinois sales tax", _chicagoSales,
         [
-            new(0.1025m, new(2016, 1, 1), IllinoisBulletin),
-            new(0.1050m, new(2026, 8, 1), IllinoisBulletin),
+            new(0.1025m, new(2016, 1, 1), ChicagoTotal),
+            new(0.1050m, new(2026, 8, 1), ChicagoTotal),
         ]),
         new("CHI_RESTAURANT", "Chicago restaurant tax", _chicagoSales,
-            [new(0.005m, new(2016, 1, 1), "https://codelibrary.amlegal.com/codes/chicago/latest/chicago_il/0-0-0-2606398")]),
+            [new(0.005m, new(2020, 1, 1), "https://codelibrary.amlegal.com/codes/chicago/latest/chicago_il/0-0-0-2606398")]),
         new("MPEA_FOOD", "MPEA food and beverage tax", _chicagoSales,
             [new(0.01m, new(2016, 1, 1), "https://tax.illinois.gov/research/taxinformation/sales/mpea.html")]),
         new("CHI_SOFT_DRINK", "Chicago soft drink tax", [SoftDrink],

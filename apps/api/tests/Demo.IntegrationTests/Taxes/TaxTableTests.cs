@@ -25,10 +25,10 @@ public sealed class TaxTableTests(SqlServerFixture sql) : IAsyncLifetime
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Theory]
-    [InlineData("harbor-grill", "chicago", 0.12, 0.15, null)]
-    [InlineData("harbor-grill", "austin", 0.0825, 0.0825, null)]
-    [InlineData("sunrise", "sydney", 0.10, 0.10, "ABN")]
-    public async Task Each_seeded_store_starts_with_its_places_rates(string tenant, string store, decimal food, decimal softDrink, string? taxIdLabel)
+    [InlineData("harbor-grill", "chicago", 0.12, 0.15, null, null)]
+    [InlineData("harbor-grill", "austin", 0.0825, 0.0825, null, null)]
+    [InlineData("sunrise", "sydney", 0.10, 0.10, "ABN", "00 000 000 000")]
+    public async Task Each_seeded_store_starts_with_its_places_rates(string tenant, string store, decimal food, decimal softDrink, string? taxIdLabel, string? taxId)
     {
         await InTenantAsync(tenant, async db =>
         {
@@ -38,7 +38,8 @@ public sealed class TaxTableTests(SqlServerFixture sql) : IAsyncLifetime
             rates.Where(rate => rate.AppliesTo.Contains(TaxCategoryKind.PreparedFood)).Sum(rate => rate.Rate).ShouldBe(food);
             rates.Where(rate => rate.AppliesTo.Contains(TaxCategoryKind.SoftDrink)).Sum(rate => rate.Rate).ShouldBe(softDrink);
             rates.ShouldAllBe(rate => rate.SourceUrl != null && rate.CheckedOn != null);
-            (await db.TaxProfiles.SingleAsync(profile => profile.StoreId == storeId, Ct)).TaxIdLabel.ShouldBe(taxIdLabel);
+            var profile = await db.TaxProfiles.SingleAsync(row => row.StoreId == storeId, Ct);
+            (profile.TaxIdLabel, profile.TaxId).ShouldBe((taxIdLabel, taxId));
         });
     }
 
@@ -59,6 +60,25 @@ public sealed class TaxTableTests(SqlServerFixture sql) : IAsyncLifetime
         {
             (await db.TaxComponents.Where(row => row.Code == "TX_SALES").Select(row => row.Rate).ToListAsync(Ct)).ShouldBe([0.08m]);
             (await db.TaxComponents.AnyAsync(row => row.Code == "MPEA_FOOD", Ct)).ShouldBeFalse();
+        });
+    }
+
+    [Fact]
+    public async Task A_store_seeded_before_it_had_taxes_gets_them_on_the_next_seed()
+    {
+        await InTenantAsync("harbor-grill", async db =>
+        {
+            db.TaxComponents.RemoveRange(await db.TaxComponents.AsTracking().ToListAsync(Ct));
+            db.TaxProfiles.RemoveRange(await db.TaxProfiles.AsTracking().ToListAsync(Ct));
+            await db.SaveChangesAsync(Ct);
+        });
+
+        await SeedRows.SeedAsync(sql);
+
+        await InTenantAsync("harbor-grill", async db =>
+        {
+            (await db.TaxProfiles.CountAsync(Ct)).ShouldBe(2);
+            (await db.TaxComponents.CountAsync(Ct)).ShouldBe(6);
         });
     }
 

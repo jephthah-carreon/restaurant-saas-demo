@@ -48,6 +48,18 @@ public sealed class TaxPresetsTests
         }
     }
 
+    [Theory]
+    [InlineData("chicago", null, "Receipt")]
+    [InlineData("austin", null, "Receipt")]
+    [InlineData("sydney", "ABN", "Tax invoice")]
+    [InlineData("new-zealand", "GST number", "Tax invoice")]
+    public void Receipts_say_what_the_place_expects(string preset, string? taxIdLabel, string title)
+    {
+        var profile = TaxPresets.All.Single(row => row.Key == preset).ProfileFor(Guid.NewGuid());
+
+        (profile.TaxIdLabel, profile.ReceiptTitle).ShouldBe((taxIdLabel, title));
+    }
+
     [Fact]
     public void Keys_are_unique() => TaxPresets.All.Select(preset => preset.Key).ShouldBeUnique();
 
