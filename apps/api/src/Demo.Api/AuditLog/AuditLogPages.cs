@@ -1,4 +1,5 @@
 using System.Buffers.Text;
+using System.ComponentModel;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -13,43 +14,43 @@ namespace Demo.Api.AuditLog;
 public sealed record AuditLogQuery
 {
     /// <summary>Only entries by this actor: a membership for staff, a platform user for platform staff.</summary>
-    [FromQuery(Name = "actorId")]
+    [FromQuery(Name = "actorId"), Description("Only entries by this actor: a membership for staff, a platform user for platform staff.")]
     public Guid? ActorId { get; init; }
 
     /// <summary>Only entries by this kind of actor, such as <c>staffMember</c> or <c>platformStaff</c>.</summary>
-    [FromQuery(Name = "actorType")]
+    [FromQuery(Name = "actorType"), Description("Only entries by this kind of actor, such as staffMember or platformStaff.")]
     public string? ActorType { get; init; }
 
-    /// <summary>An action, such as <c>store.updated</c>, or a prefix ending in a dot, such as <c>support.</c>.</summary>
-    [FromQuery(Name = "action")]
+    /// <summary>An action, such as <c>store.updated</c>, or a prefix ending in a dot (<c>support.</c> for every support event).</summary>
+    [FromQuery(Name = "action"), Description("An action, such as store.updated, or a prefix ending in a dot (support. for every support event).")]
     public string? Action { get; init; }
 
     /// <summary>Only entries about this kind of row, such as <c>Store</c>.</summary>
-    [FromQuery(Name = "entityType")]
+    [FromQuery(Name = "entityType"), Description("Only entries about this kind of row, such as Store.")]
     public string? EntityType { get; init; }
 
     /// <summary>Only entries about this row; give the entity type with it.</summary>
-    [FromQuery(Name = "entityKey")]
+    [FromQuery(Name = "entityKey"), Description("Only entries about this row; give the entity type with it.")]
     public string? EntityKey { get; init; }
 
     /// <summary>Only entries made in this support session.</summary>
-    [FromQuery(Name = "supportSessionId")]
+    [FromQuery(Name = "supportSessionId"), Description("Only entries made in this support session.")]
     public Guid? SupportSessionId { get; init; }
 
     /// <summary>Entries at or after this time.</summary>
-    [FromQuery(Name = "from")]
+    [FromQuery(Name = "from"), Description("Entries at or after this time.")]
     public DateTimeOffset? From { get; init; }
 
     /// <summary>Entries before this time.</summary>
-    [FromQuery(Name = "to")]
+    [FromQuery(Name = "to"), Description("Entries before this time.")]
     public DateTimeOffset? To { get; init; }
 
     /// <summary>The <c>nextCursor</c> of the page before, for the page after it.</summary>
-    [FromQuery(Name = "cursor")]
+    [FromQuery(Name = "cursor"), Description("The nextCursor of the page before, for the page after it.")]
     public string? Cursor { get; init; }
 
     /// <summary>Entries a page, 1 to 100; 50 when left out.</summary>
-    [FromQuery(Name = "limit")]
+    [FromQuery(Name = "limit"), Description("Entries a page, 1 to 100; 50 when left out.")]
     public int? Limit { get; init; }
 }
 

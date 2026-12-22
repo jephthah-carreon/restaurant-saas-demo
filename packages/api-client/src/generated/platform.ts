@@ -4145,15 +4145,25 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description Only entries by this actor: a membership for staff, a platform user for platform staff. */
                     actorId?: string;
+                    /** @description Only entries by this kind of actor, such as staffMember or platformStaff. */
                     actorType?: string;
+                    /** @description An action, such as store.updated, or a prefix ending in a dot (support. for every support event). */
                     action?: string;
+                    /** @description Only entries about this kind of row, such as Store. */
                     entityType?: string;
+                    /** @description Only entries about this row; give the entity type with it. */
                     entityKey?: string;
+                    /** @description Only entries made in this support session. */
                     supportSessionId?: string;
+                    /** @description Entries at or after this time. */
                     from?: unknown;
+                    /** @description Entries before this time. */
                     to?: unknown;
+                    /** @description The nextCursor of the page before, for the page after it. */
                     cursor?: string;
+                    /** @description Entries a page, 1 to 100; 50 when left out. */
                     limit?: number;
                     /** @description A restaurant's id, or "platform" for platform-only events; every tenant when left out. */
                     tenant?: string;

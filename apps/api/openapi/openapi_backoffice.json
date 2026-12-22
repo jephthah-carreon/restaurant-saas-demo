@@ -128,6 +128,7 @@
           {
             "name": "actorId",
             "in": "query",
+            "description": "Only entries by this actor: a membership for staff, a platform user for platform staff.",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -136,6 +137,7 @@
           {
             "name": "actorType",
             "in": "query",
+            "description": "Only entries by this kind of actor, such as staffMember or platformStaff.",
             "schema": {
               "type": "string"
             }
@@ -143,6 +145,7 @@
           {
             "name": "action",
             "in": "query",
+            "description": "An action, such as store.updated, or a prefix ending in a dot (support. for every support event).",
             "schema": {
               "type": "string"
             }
@@ -150,6 +153,7 @@
           {
             "name": "entityType",
             "in": "query",
+            "description": "Only entries about this kind of row, such as Store.",
             "schema": {
               "type": "string"
             }
@@ -157,6 +161,7 @@
           {
             "name": "entityKey",
             "in": "query",
+            "description": "Only entries about this row; give the entity type with it.",
             "schema": {
               "type": "string"
             }
@@ -164,6 +169,7 @@
           {
             "name": "supportSessionId",
             "in": "query",
+            "description": "Only entries made in this support session.",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -172,6 +178,7 @@
           {
             "name": "from",
             "in": "query",
+            "description": "Entries at or after this time.",
             "schema": {
               "format": "date-time"
             }
@@ -179,6 +186,7 @@
           {
             "name": "to",
             "in": "query",
+            "description": "Entries before this time.",
             "schema": {
               "format": "date-time"
             }
@@ -186,6 +194,7 @@
           {
             "name": "cursor",
             "in": "query",
+            "description": "The nextCursor of the page before, for the page after it.",
             "schema": {
               "type": "string"
             }
@@ -193,6 +202,7 @@
           {
             "name": "limit",
             "in": "query",
+            "description": "Entries a page, 1 to 100; 50 when left out.",
             "schema": {
               "type": "integer",
               "format": "int32"
