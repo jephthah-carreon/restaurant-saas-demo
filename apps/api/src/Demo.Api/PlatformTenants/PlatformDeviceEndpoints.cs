@@ -53,12 +53,12 @@ internal static class PlatformDeviceEndpoints
                 db.Stores.IgnoreTenantFilter().IncludeArchived(),
                 device => new { device.TenantId, device.StoreId },
                 store => new { store.TenantId, StoreId = store.Id },
-                (device, store) => new { Device = device, StoreName = store.Name })
+                (device, store) => new { Device = device, StoreName = store.Name, StoreArchived = store.ArchivedAtUtc != null })
             .OrderBy(row => row.StoreName)
             .ThenBy(row => row.Device.Name)
             .ThenBy(row => row.Device.Id)
             .ToListAsync(cancellationToken);
-        return TypedResults.Ok(new PlatformDeviceListResponse([.. rows.Select(row => DeviceResponse.From(row.Device, row.StoreName, now))]));
+        return TypedResults.Ok(new PlatformDeviceListResponse([.. rows.Select(row => DeviceResponse.From(row.Device, row.StoreName, now, row.StoreArchived))]));
     }
 
     private static async Task<Results<Ok<DeviceResponse>, ProblemHttpResult>> DisableAsync(
@@ -88,7 +88,7 @@ internal static class PlatformDeviceEndpoints
             var tenantDb = services.GetRequiredService<DemoDbContext>();
             var row = await tenantDb.Devices.AsTracking()
                 .Where(device => device.Id == deviceId)
-                .Join(tenantDb.Stores.IncludeArchived(), device => device.StoreId, store => store.Id, (device, store) => new { Device = device, StoreName = store.Name })
+                .Join(tenantDb.Stores.IncludeArchived(), device => device.StoreId, store => store.Id, (device, store) => new { Device = device, StoreName = store.Name, StoreArchived = store.ArchivedAtUtc != null })
                 .SingleOrDefaultAsync(cancellationToken);
             if (row is null)
             {
@@ -109,7 +109,7 @@ internal static class PlatformDeviceEndpoints
                 }
             }
 
-            return (null, DeviceResponse.From(row.Device, row.StoreName, time.GetUtcNow().UtcDateTime));
+            return (null, DeviceResponse.From(row.Device, row.StoreName, time.GetUtcNow().UtcDateTime, row.StoreArchived));
         });
         if (result.Problem is not null)
         {

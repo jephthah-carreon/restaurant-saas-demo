@@ -16,6 +16,7 @@ namespace Demo.Api.Devices;
 /// <param name="AllowCash">POS: whether it takes cash.</param>
 /// <param name="IdleResetSeconds">Kiosk: seconds without a touch before it starts over.</param>
 /// <param name="Etag">The version to send in If-Match when changing it.</param>
+/// <param name="StoreArchived">Its store is archived: it can only be disabled, to free its plan place.</param>
 public sealed record DeviceResponse(
     Guid Id,
     Guid StoreId,
@@ -28,9 +29,10 @@ public sealed record DeviceResponse(
     DateTimeOffset? LastSeenAt,
     bool AllowCash,
     int IdleResetSeconds,
-    string Etag)
+    string Etag,
+    bool StoreArchived)
 {
-    internal static DeviceResponse From(Device device, string storeName, DateTime now) => new(
+    internal static DeviceResponse From(Device device, string storeName, DateTime now, bool storeArchived) => new(
         device.Id,
         device.StoreId,
         storeName,
@@ -42,7 +44,8 @@ public sealed record DeviceResponse(
         device.LastSeenAtUtc is { } seen ? new DateTimeOffset(seen, TimeSpan.Zero) : null,
         device.AllowCash,
         device.IdleResetSeconds,
-        ETags.For(device.RowVersion));
+        ETags.For(device.RowVersion),
+        storeArchived);
 }
 
 /// <summary>How many devices count against the plan.</summary>
