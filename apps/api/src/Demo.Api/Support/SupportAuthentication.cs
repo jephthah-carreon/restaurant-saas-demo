@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Demo.Data.Support;
 using Demo.Platform.Tenancy;
 
 namespace Demo.Api.Support;
@@ -8,6 +9,14 @@ internal static class SupportAuthentication
 {
     public const string Scheme = "Support";
     public const string CookieName = "__Host-support";
+
+    private static readonly object _visitKey = new();
+
+    /// <summary>Keeps the session the cookie check loaded, so the rest of the request reads it without asking again.</summary>
+    public static void KeepVisit(HttpContext context, SupportVisit visit) => context.Items[_visitKey] = visit;
+
+    /// <summary>The support session checked for this request; <see langword="null"/> outside a support session.</summary>
+    public static SupportVisit? Visit(HttpContext context) => context.Items.TryGetValue(_visitKey, out var visit) ? visit as SupportVisit : null;
 
     public static bool IsSupport(ClaimsPrincipal user) => user.HasClaim(claim => claim.Type == TenantClaimTypes.SupportSession);
 

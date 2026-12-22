@@ -22,6 +22,7 @@ public sealed class SupportSessions(DemoDbContext db, AuditContextHolder audit, 
 {
     public const string StartedAction = "support.session_started";
     public const string EndedAction = "support.session_ended";
+    public const string ChangesAllowedAction = "support.changes_allowed";
 
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
@@ -111,7 +112,27 @@ public sealed class SupportSessions(DemoDbContext db, AuditContextHolder audit, 
 
     public static byte[] HashHandoff(string code) => SHA256.HashData(Encoding.UTF8.GetBytes(code));
 
-    /// <summary>Ends a session. When it had already reached a limit, the entry says so, and that the system ended it.</summary>
+    /// <summary>
+    /// Lets <paramref name="session"/> make changes for the rest of its life, recorded once with <paramref name="reason"/>;
+    /// <see langword="false"/> when they were already allowed, which changes nothing.
+    /// </summary>
+    public bool AllowChanges(SupportSession session, string reason)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var actor = AuditEntries.Require(audit, "Allowing a support session's changes");
+        if (!session.AllowChanges(Now))
+        {
+            return false;
+        }
+
+        Record(session, actor, ChangesAllowedAction, new { AllowedAt = session.ChangesAllowedAtUtc }, reason);
+        return true;
+    }
+
+    /// <summary>
+    /// Ends a session and leaves the restaurant a notice of it. When it had already reached a limit, the entry says so, and
+    /// that the system ended it.
+    /// </summary>
     public void End(SupportSession session, SupportSessionEnd how)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -120,7 +141,14 @@ public sealed class SupportSessions(DemoDbContext db, AuditContextHolder audit, 
         var actor = endedBy is SupportSessionEnd.TimeLimit or SupportSessionEnd.Idle
             ? AuditContext.System("support-session-limits", audit.Current?.TraceId)
             : AuditEntries.Require(audit, "Ending a support session");
-        Record(session, actor, EndedAction, new { EndedBy = Name(endedBy), StartedAt = session.StartedAtUtc, EndedAt = session.EndedAtUtc });
+        Record(session, actor, EndedAction, new
+        {
+            EndedBy = Name(endedBy),
+            StartedAt = session.StartedAtUtc,
+            EndedAt = session.EndedAtUtc,
+            ChangesAllowed = session.ChangesAllowedAtUtc is not null,
+        });
+        db.TenantNotices.Add(TenantNotice.ForEnded(session, Now));
     }
 
     /// <summary>Ends every session of <paramref name="sessions"/>, a part of <see cref="NotEnded"/>.</summary>
@@ -147,7 +175,7 @@ public sealed class SupportSessions(DemoDbContext db, AuditContextHolder audit, 
         db.AuditLog.Add(entry);
     }
 
-    private static string Name(SupportSessionEnd how) => how switch
+    public static string Name(SupportSessionEnd how) => how switch
     {
         SupportSessionEnd.Manual => "manual",
         SupportSessionEnd.TimeLimit => "time_limit",

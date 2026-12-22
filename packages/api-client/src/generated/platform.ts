@@ -4326,6 +4326,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/support-sessions/{id}/allow-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Allow your support session to make changes
+         * @description Needs a reason, which the tenant sees in its audit log, and MFA in the last 5 minutes. For the rest of the session it may make the changes the Platform Support set covers; the rest stays refused. Asking again changes nothing. 404 unless the session is yours and open.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AllowSupportChangesRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/support-sessions/{id}/handoff": {
         parameters: {
             query?: never;
@@ -4419,6 +4498,11 @@ export interface components {
             timeZone: string;
             /** @description The tax market: US, or AU for Australia and New Zealand. */
             taxMarket: components["schemas"]["Market"];
+        };
+        /** @description Why a support session needs to make changes. */
+        AllowSupportChangesRequest: {
+            /** @description Up to 500 characters. The tenant sees it. */
+            reason: string;
         };
         /** @description A new authenticator secret, inactive until a code from it is confirmed. */
         AuthenticatorSetupResponse: {
@@ -5021,6 +5105,8 @@ export interface components {
              * @description When it ends however active it stays; it also ends after 15 minutes without use.
              */
             expiresAt: unknown;
+            /** @description Whether its admin has allowed it to make changes. */
+            changesAllowed: boolean;
         };
         /** @description The code from the admin app's link. */
         SupportSignInRequest: {

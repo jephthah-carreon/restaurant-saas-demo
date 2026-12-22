@@ -11,6 +11,7 @@ using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
 using Demo.Platform.Identity;
+using Demo.Platform.Support;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.SqlClient;
@@ -39,6 +40,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     {
         ["GET /api/backoffice/me"] = "reads the signed-in member",
         ["GET /api/backoffice/settings/security/"] = "reads the host's tenant",
+        ["GET /api/backoffice/notices/"] = "reads the host's tenant",
         ["PUT /api/backoffice/settings/security/"] = "writes the host's tenant",
         ["POST /api/auth/sign-in"] = "email and password",
         ["POST /api/auth/sign-in/second-factor"] = "a code for the pending sign-in in this browser",
@@ -117,6 +119,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["storeSlug"] = "main-a",
             ["sessionId"] = sessionOnA.ToString(),
             ["/api/auth/mfa/passkeys/{id}|id"] = await AddPasskeyAsync(_ownerAId),
+            ["/api/backoffice/notices/{id:guid}/read|id"] = await AddNoticeAsync(_tenantA),
         };
     }
 
@@ -183,6 +186,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["storeSlug"] = "main-b",
             ["sessionId"] = (await SignInRows.SignedInAsync(otherSession, _ownerB, _password)).ToString(),
             ["/api/auth/mfa/passkeys/{id}|id"] = await AddPasskeyAsync(_ownerBId),
+            ["/api/backoffice/notices/{id:guid}/read|id"] = await AddNoticeAsync(_tenantB),
         };
         idsOfB.Keys.ShouldBe(_idsOfA.Keys, ignoreOrder: true, "Give tenant B an ID for every route ID tenant A has.");
         var failures = new List<string>();
@@ -325,6 +329,28 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         }
 
         return path;
+    }
+
+    private async Task<string> AddNoticeAsync(Guid tenantId)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var notice = db.TenantNotices.Add(new TenantNotice
+        {
+            TenantId = tenantId,
+            Kind = TenantNotice.SupportSessionEnded,
+            SupportSessionId = Guid.NewGuid(),
+            AdminName = "Avery",
+            Reason = "Sweep",
+            StartedAtUtc = DateTime.UtcNow.AddMinutes(-10),
+            EndedAtUtc = DateTime.UtcNow,
+            EndedBy = SupportSessionEnd.Manual,
+            ChangesAllowed = false,
+            CreatedAtUtc = DateTime.UtcNow,
+        }).Entity;
+        await db.SaveChangesAsync(Ct);
+        return notice.Id.ToString();
     }
 
     private async Task<string> AddPasskeyAsync(Guid userId)

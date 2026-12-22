@@ -63,7 +63,7 @@ internal static class MeEndpoints
 
     private static async Task<MeSupport?> SupportAsync(SupportVisits visits, SupportCaller support, CancellationToken cancellationToken) =>
         await visits.FindLiveAsync(support.SessionId, cancellationToken) is { } visit
-            ? new MeSupport(visit.Id, visit.AdminName, new DateTimeOffset(visit.ExpiresAtUtc, TimeSpan.Zero), ReadOnly: true)
+            ? new MeSupport(visit.Id, visit.AdminName, new DateTimeOffset(visit.ExpiresAtUtc, TimeSpan.Zero), ReadOnly: !visit.ChangesAllowed)
             : null;
 
     private static async Task<MeDemo?> DemoAsync(DemoDbContext db, Guid membershipId, CancellationToken cancellationToken)

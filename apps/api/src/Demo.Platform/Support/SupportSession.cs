@@ -61,6 +61,9 @@ public sealed class SupportSession
 
     public DateTime? HandoffExpiresAtUtc { get; private set; }
 
+    /// <summary>When its admin allowed changes (D1.2i); <see langword="null"/> while the session is read-only.</summary>
+    public DateTime? ChangesAllowedAtUtc { get; private set; }
+
     public static SupportSession Start(Guid platformUserId, Guid tenantId, string adminName, string reason, DateTime now) => new()
     {
         PlatformUserId = platformUserId,
@@ -80,6 +83,18 @@ public sealed class SupportSession
             ? (SupportSessionEnd.Idle, idleAt)
             : (SupportSessionEnd.TimeLimit, ExpiresAtUtc);
         return now >= at ? (limit, at) : null;
+    }
+
+    /// <summary>Lets the session make changes for the rest of its life; <see langword="false"/> when they were already allowed.</summary>
+    public bool AllowChanges(DateTime now)
+    {
+        if (ChangesAllowedAtUtc is not null)
+        {
+            return false;
+        }
+
+        ChangesAllowedAtUtc = now;
+        return true;
     }
 
     /// <summary>Replaces any earlier handoff code with this one, for <see cref="HandoffLifetime"/>.</summary>

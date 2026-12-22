@@ -44,6 +44,7 @@ public static class DataServiceCollectionExtensions
         services.TryAddScoped<BulkAudit>();
         services.TryAddScoped<SupportSessions>();
         services.TryAddScoped<SupportVisits>();
+        services.TryAddScoped<TenantNoticeReads>();
         services.TryAddSingleton<ISigningKeyProvider, ConfiguredSigningKeys>();
         services.TryAddScoped<AuditChainInterceptor>();
         services.TryAddScoped<AuditChainVerifier>();
