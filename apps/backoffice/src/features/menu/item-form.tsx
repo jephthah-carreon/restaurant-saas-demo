@@ -16,7 +16,8 @@ import {
   type ItemValues,
 } from './item-schema';
 import { menuQuery, tagNames, type Menu, type MenuItem } from './menu-query';
-import { FormProblem, StaleBanner, useSave } from './use-save';
+import { FormProblem, StaleBanner } from '../../shared/use-save';
+import { useMenuSave } from './use-save';
 
 const tagOptions = tags.map((id) => ({ id, name: tagNames[id] }));
 
@@ -35,7 +36,11 @@ export function ItemForm({
     resolver: zodResolver(itemSchema),
     defaultValues: itemValues(item, menu),
   });
-  const { save, stale, reload } = useSave(form, itemField, "Couldn't save the item. Try again.");
+  const { save, stale, reload } = useMenuSave(
+    form,
+    itemField,
+    "Couldn't save the item. Try again.",
+  );
   const { errors, isSubmitting } = form.formState;
 
   const submit = form.handleSubmit(async ({ price, description, categoryIds, ...values }) => {

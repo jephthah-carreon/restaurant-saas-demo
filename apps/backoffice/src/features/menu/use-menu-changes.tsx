@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode } from 'react';
 import { useWrite } from '../../shared/use-write';
 import { menuQuery } from './menu-query';
-import { savingKey } from './use-save';
+import { savingKey } from '../../shared/use-save';
 
 /**
  * What the menu's pages share: one form dialog at a time, writes that hold the buttons until the menu shows them, and

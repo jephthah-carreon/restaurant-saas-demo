@@ -19,7 +19,8 @@ import { countSchema, countText, optionalCountSchema } from './count';
 import { menuQuery, type Menu, type ModifierGroup } from './menu-query';
 import { MoveButtons } from './move-buttons';
 import { priceSchema } from './price';
-import { FormProblem, StaleBanner, useSave } from './use-save';
+import { FormProblem, StaleBanner } from '../../shared/use-save';
+import { useMenuSave } from './use-save';
 
 const nameSchema = z.string().trim().max(60, 'Use up to 60 characters.');
 
@@ -107,7 +108,11 @@ export function ModifierGroupForm({
     resolver: zodResolver(schema),
     defaultValues: valuesOf(group),
   });
-  const { save, stale, reload } = useSave(form, formField, "Couldn't save the group. Try again.");
+  const { save, stale, reload } = useMenuSave(
+    form,
+    formField,
+    "Couldn't save the group. Try again.",
+  );
   const { errors, isSubmitting } = form.formState;
 
   const submit = form.handleSubmit(async ({ kitchenName, options, ...values }) => {

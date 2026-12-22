@@ -9,7 +9,8 @@ import { z } from 'zod';
 import { backoffice } from '../../shared/api';
 import { optionalPriceSchema } from './price';
 import { findEntry, storeMenuQuery, type StoreMenu, type StoreMenuEntry } from './store-menu-query';
-import { FormProblem, StaleBanner, useSave } from './use-save';
+import { FormProblem, StaleBanner } from '../../shared/use-save';
+import { useMenuSave } from './use-save';
 
 const schema = z.object({ price: optionalPriceSchema, isHidden: z.boolean() });
 
@@ -39,7 +40,7 @@ export function StorePriceForm({
     resolver: zodResolver(schema),
     defaultValues: valuesOf(entry),
   });
-  const { save, stale, reload } = useSave(
+  const { save, stale, reload } = useMenuSave(
     form,
     formField,
     `Couldn't save ${entry.name}. Try again.`,

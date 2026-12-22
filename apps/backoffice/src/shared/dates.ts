@@ -15,3 +15,17 @@ export function shortDateTime(value: unknown) {
 export function shortDate(value: unknown) {
   return date.format(instant(value));
 }
+
+const calendarDay = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
+
+/** An API date without a time, such as "2026-12-24", which is the same day for every reader. */
+export function shortDay(value: string) {
+  return calendarDay.format(new Date(value));
+}
+
+const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'short', timeZone: 'UTC' });
+
+/** A whole hour on a store's clock, 0 to 23, as the reader writes times. */
+export function clockHour(hour: number) {
+  return clock.format(Date.UTC(2000, 0, 1, hour));
+}

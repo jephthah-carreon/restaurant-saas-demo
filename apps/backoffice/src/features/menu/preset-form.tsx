@@ -13,7 +13,8 @@ import { backoffice } from '../../shared/api';
 import { Choices, stillOnMenu } from './choices';
 import { presetDishesQuery, tagNames, type Menu, type MenuItem } from './menu-query';
 import { priceSchema } from './price';
-import { FormProblem, useSave } from './use-save';
+import { FormProblem } from '../../shared/use-save';
+import { useMenuSave } from './use-save';
 
 type PresetDish = BackofficeSchemas['PresetDishResponse'];
 
@@ -80,7 +81,7 @@ function DishForm({
       categoryIds: [],
     },
   });
-  const { save } = useSave(form, formField, "Couldn't add the dish. Try again.");
+  const { save } = useMenuSave(form, formField, "Couldn't add the dish. Try again.");
   const { errors, isSubmitting } = form.formState;
   const chosenKey = useWatch({ control: form.control, name: 'presetKey' });
   const chosen = dishes.find(({ key }) => key === chosenKey);
