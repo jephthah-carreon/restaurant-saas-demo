@@ -6,21 +6,24 @@ The levels follow the [C4 model](https://c4model.com/): level 1 is the system an
 
 ## In the repo
 
-| Diagram                                                           | Shows                                                                    |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [A1 System context](a1-system-context.md)                         | People, the system and the outside services (C4 level 1)                 |
-| [A2 Containers](a2-containers.md)                                 | Caddy, the four apps, the API, the worker and the databases (C4 level 2) |
-| [A3 Deployment](a3-deployment.md)                                 | Local Compose, CI, and production from M6                                |
-| [B1 Project map](b1-project-map.md)                               | The .NET projects and their allowed references (C4 level 3)              |
-| [B2 Request pipeline](b2-request-pipeline.md)                     | Middleware, the access check and filters, the handler and the save       |
-| [B3 Slice anatomy](b3-slice-anatomy.md)                           | One endpoint's parts, and how jobs and the outbox reach the same data    |
-| [B4 Outside services](b4-outside-services.md)                     | The interfaces in front of outside services, per environment             |
-| [C1 Data model (ERD)](c1-erd.md)                                  | Every table, generated from the EF Core model and checked by a test      |
-| [C2 Data access path](c2-data-access-path.md)                     | Connection factory, the four logins, the session context and RLS         |
-| [D1 SPA structure](d1-spa-structure.md)                           | Routes, Query, providers, shared packages and the API client             |
-| [D2 Request contract](d2-request-contract.md)                     | What an edit sends and how each refusal is answered                      |
-| [E1 Sign-in](e1-sign-in.md)                                       | Password with an optional second step, passkeys, and the demo handoff    |
-| [E2 Invites and password reset](e2-invites-and-password-reset.md) | Inviting staff, accepting, and resetting a password                      |
+| Diagram                                                           | Shows                                                                                             |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [A1 System context](a1-system-context.md)                         | People, the system and the outside services (C4 level 1)                                          |
+| [A2 Containers](a2-containers.md)                                 | Caddy, the four apps, the API, the worker and the databases (C4 level 2)                          |
+| [A3 Deployment](a3-deployment.md)                                 | Local Compose, CI, and production from M6                                                         |
+| [B1 Project map](b1-project-map.md)                               | The .NET projects and their allowed references (C4 level 3)                                       |
+| [B2 Request pipeline](b2-request-pipeline.md)                     | Middleware, the access check and filters, the handler and the save                                |
+| [B3 Slice anatomy](b3-slice-anatomy.md)                           | One endpoint's parts, and how jobs and the outbox reach the same data                             |
+| [B4 Outside services](b4-outside-services.md)                     | The interfaces in front of outside services, per environment                                      |
+| [C1 Data model (ERD)](c1-erd.md)                                  | Every table, generated from the EF Core model and checked by a test                               |
+| [C2 Data access path](c2-data-access-path.md)                     | Connection factory, the four logins, the session context and RLS                                  |
+| [C3 Migrations](c3-migrations.md)                                 | The EF bundle, the Compose migrate service, the tenant catalog and the edition-aware index builds |
+| [D1 SPA structure](d1-spa-structure.md)                           | Routes, Query, providers, shared packages and the API client                                      |
+| [D2 Request contract](d2-request-contract.md)                     | What an edit sends and how each refusal is answered                                               |
+| [D4 API client generation](d4-api-client-generation.md)           | OpenAPI documents per route group, generated types, the clients and the CI checks                 |
+| [E1 Sign-in](e1-sign-in.md)                                       | Password with an optional second step, passkeys, and the demo handoff                             |
+| [E2 Invites and password reset](e2-invites-and-password-reset.md) | Inviting staff, accepting, and resetting a password                                               |
+| [E3 Support session](e3-support-session.md)                       | Start, handoff, read-only, allow changes, end, and the Owner notice                               |
 
 ## How diagrams get here
 
