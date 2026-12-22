@@ -10,6 +10,7 @@
     "./button": "./src/button/button.tsx",
     "./data-table": "./src/data-table/data-table.tsx",
     "./field": "./src/field/field.tsx",
+    "./dish-image": "./src/dish-image/dish-image.tsx",
     "./dialog": "./src/dialog/dialog.tsx",
     "./banner": "./src/banner/banner.tsx",
     "./money": "./src/money/money.ts",

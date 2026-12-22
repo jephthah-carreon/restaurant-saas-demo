@@ -41,7 +41,7 @@ Caddy serves every app host on `127.0.0.1:443` with a certificate from its own l
 | --------------------------------------------------- | -------------------------------------------------- |
 | `https://demo.localhost`                            | Landing                                            |
 | `https://admin.demo.localhost`                      | Admin                                              |
-| `https://media.demo.localhost`                      | Uploaded images, from the `media` volume           |
+| `https://media.demo.localhost`                      | Uploaded photos (`media` volume), preset images    |
 | `https://{tenant}.demo.localhost`                   | Storefront; `/manage` and below is the back office |
 | `/api`, `/hubs` and below, on every host            | The API (`api:8080`)                               |
 | `/health/live`, `/health/ready`, on the base domain | The API's health checks                            |

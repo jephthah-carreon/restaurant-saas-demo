@@ -4895,7 +4895,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "One size of an image, as WebP. The file never changes, so it can be cached for good."
+        "description": "One size of an image. The file never changes, so it can be cached for good."
       },
       "InviteLookupResponse": {
         "required": [
@@ -5104,27 +5104,38 @@
       "MenuImageResponse": {
         "required": [
           "id",
+          "presetKey",
           "small",
           "large"
         ],
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "description": "The image's id, to send when saving an item with it.",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An uploaded photo's id, to send when saving an item with it; null for a preset image.",
             "format": "uuid"
           },
+          "presetKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A preset image's key, to send when saving an item with it; null for an uploaded photo."
+          },
           "small": {
-            "description": "At most 400 pixels wide and high.",
+            "description": "The one for lists: an uploaded photo at most 400 pixels wide and high.",
             "$ref": "#/components/schemas/ImageFileResponse"
           },
           "large": {
-            "description": "At most 1,600 pixels wide and high.",
+            "description": "The one to look at: an uploaded photo at most 1,600 pixels wide and high.",
             "$ref": "#/components/schemas/ImageFileResponse"
           }
         },
         "additionalProperties": false,
-        "description": "A photo for the menu, in two sizes."
+        "description": "An uploaded photo or a preset image, in two sizes."
       },
       "MenuItemRequest": {
         "type": "object",
@@ -5200,6 +5211,13 @@
             ],
             "description": "The uploaded photo it shows; null for none.",
             "format": "uuid"
+          },
+          "presetImageKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The preset image it shows instead of an uploaded photo; null for none."
           }
         },
         "additionalProperties": false,
@@ -5273,7 +5291,7 @@
                 "type": "null"
               },
               {
-                "description": "Its photo; null for none.",
+                "description": "Its photo or preset image; null for none.",
                 "$ref": "#/components/schemas/MenuImageResponse"
               }
             ]
@@ -5329,6 +5347,7 @@
           "categories",
           "items",
           "modifierGroups",
+          "presetImages",
           "limits"
         ],
         "type": "object",
@@ -5379,6 +5398,13 @@
               "$ref": "#/components/schemas/ModifierGroupResponse"
             },
             "description": "Every modifier group, by name."
+          },
+          "presetImages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PresetImageResponse"
+            },
+            "description": "The images any item can show without an upload."
           },
           "limits": {
             "description": "How much the menu can hold.",
@@ -6161,6 +6187,7 @@
           "suggestedPrice",
           "taxCategoryId",
           "dietaryTags",
+          "imageKey",
           "onMenu"
         ],
         "type": "object",
@@ -6193,6 +6220,10 @@
             },
             "description": "What it suits or warns about."
           },
+          "imageKey": {
+            "type": "string",
+            "description": "The preset image it comes with."
+          },
           "onMenu": {
             "type": "boolean",
             "description": "Whether the menu already has an item with its name."
@@ -6200,6 +6231,30 @@
         },
         "additionalProperties": false,
         "description": "A ready-made dish to add to the menu as it is."
+      },
+      "PresetImageResponse": {
+        "required": [
+          "key",
+          "name",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The image's key, to send when saving an item with it."
+          },
+          "name": {
+            "type": "string",
+            "description": "What it shows."
+          },
+          "url": {
+            "type": "string",
+            "description": "Where to get it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A ready-made image for an item."
       },
       "PresetItemRequest": {
         "type": "object",

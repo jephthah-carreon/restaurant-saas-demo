@@ -124,6 +124,7 @@ erDiagram
         nvarchar DietaryTags
         uniqueidentifier ImageId FK "null"
         nvarchar Name
+        nvarchar PresetImageKey "null"
         rowversion RowVersion
         uniqueidentifier TaxCategoryId FK
         uniqueidentifier TenantId FK

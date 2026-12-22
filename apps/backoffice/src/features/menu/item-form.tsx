@@ -7,6 +7,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { backoffice } from '../../shared/api';
 import { Choices, stillOnMenu } from './choices';
 import { ItemGroups } from './item-groups';
+import { ItemImage } from './item-image';
 import {
   itemField,
   itemSchema,
@@ -17,6 +18,7 @@ import {
 } from './item-schema';
 import { menuQuery, tagNames, type Menu, type MenuItem } from './menu-query';
 import { FormProblem, StaleBanner } from '../../shared/use-save';
+import { useWrite } from '../../shared/use-write';
 import { useMenuSave } from './use-save';
 
 const tagOptions = tags.map((id) => ({ id, name: tagNames[id] }));
@@ -41,27 +43,31 @@ export function ItemForm({
     itemField,
     "Couldn't save the item. Try again.",
   );
+  const upload = useWrite();
   const { errors, isSubmitting } = form.formState;
 
-  const submit = form.handleSubmit(async ({ price, description, categoryIds, ...values }) => {
-    const body = {
-      ...values,
-      description: description || null,
-      categoryIds: stillOnMenu(categoryIds, menu),
-      basePrice: { amount: price, currency: menu.currency },
-      imageId: current?.image?.id ?? null,
-    };
-    await save<MenuItem>(
-      () =>
-        current
-          ? backoffice.PUT('/api/backoffice/menu/items/{menuItemId}', {
-              params: { path: { menuItemId: current.id }, header: { 'If-Match': current.etag } },
-              body,
-            })
-          : backoffice.POST('/api/backoffice/menu/items', { body }),
-      onSaved,
-    );
-  });
+  const submit = form.handleSubmit(
+    async ({ price, description, categoryIds, image, ...values }) => {
+      const body = {
+        ...values,
+        description: description || null,
+        categoryIds: stillOnMenu(categoryIds, menu),
+        basePrice: { amount: price, currency: menu.currency },
+        imageId: image?.id ?? null,
+        presetImageKey: image?.presetKey ?? null,
+      };
+      await save<MenuItem>(
+        () =>
+          current
+            ? backoffice.PUT('/api/backoffice/menu/items/{menuItemId}', {
+                params: { path: { menuItemId: current.id }, header: { 'If-Match': current.etag } },
+                body,
+              })
+            : backoffice.POST('/api/backoffice/menu/items', { body }),
+        onSaved,
+      );
+    },
+  );
 
   function show(fresh: Menu) {
     if (!current) {
@@ -79,6 +85,7 @@ export function ItemForm({
     const found = fresh.items.find(({ id }) => id === current.id);
     if (found) {
       setCurrent(found);
+      upload.setMessage(undefined);
       form.reset(itemValues(found, fresh), { keepFieldsRef: true });
       form.setFocus('name');
     }
@@ -123,6 +130,7 @@ export function ItemForm({
         />
         <Field.Error />
       </Field.Root>
+      <ItemImage form={form} menu={menu} upload={upload} />
       <Field.Root error={errors.price?.message}>
         <Field.Label>Price ({menu.currency})</Field.Label>
         <Field.Control inputMode="decimal" autoComplete="off" {...form.register('price')} />
@@ -170,7 +178,7 @@ export function ItemForm({
       ) : null}
       <div className="flex justify-end gap-3">
         <Dialog.Close render={<Button variant="ghost" />}>Cancel</Dialog.Close>
-        <Button type="submit" disabled={isSubmitting || stale}>
+        <Button type="submit" disabled={isSubmitting || stale || upload.busy}>
           {isSubmitting ? 'Saving…' : current ? 'Save item' : 'Add item'}
         </Button>
       </div>

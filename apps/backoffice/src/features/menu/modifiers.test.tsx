@@ -70,6 +70,7 @@ const menu = (extra: Record<string, unknown> = {}) =>
     categories: [],
     items: [burger],
     modifierGroups: [extras, side],
+    presetImages: [],
     limits: { categories: 10, items: 50, modifierGroups: 30, optionsPerGroup: 30 },
     ...extra,
   });

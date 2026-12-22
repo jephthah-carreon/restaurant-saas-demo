@@ -13,6 +13,7 @@ public sealed record SeedModifierGroup(string Name, int Min, int? Max, IReadOnly
 public sealed record SeedMenuItem(
     string Name,
     string Description,
+    string ImageKey,
     decimal Price,
     IReadOnlyList<SeedModifierGroup>? Modifiers = null,
     IReadOnlyList<DietaryTag>? Tags = null,
@@ -41,40 +42,40 @@ public static class DemoMenus
         SeedModifierGroup size = new("Size", 1, 1, [new("Regular", IsDefault: true), new("Large", 1.00m)]);
         SeedModifierGroup protein = new("Add protein", 0, 1, [new("Grilled chicken", 5.00m), new("Grilled shrimp", 7.00m)]);
 
-        SeedMenuItem burger = new("Harbor burger", "Two beef patties, cheddar, lettuce, tomato and house sauce on a toasted bun.", 14.50m, [cooked, side, extras, leaveOff]);
-        SeedMenuItem fish = new("Fish and chips", "Beer-battered cod, tartar sauce and lemon.", 17.00m);
-        SeedMenuItem chowder = new("Clam chowder", "Creamy New England style, with oyster crackers.", 8.50m);
+        SeedMenuItem burger = new("Harbor burger", "Two beef patties, cheddar, lettuce, tomato and house sauce on a toasted bun.", "burger", 14.50m, [cooked, side, extras, leaveOff]);
+        SeedMenuItem fish = new("Fish and chips", "Beer-battered cod, tartar sauce and lemon.", "fish-and-chips", 17.00m);
+        SeedMenuItem chowder = new("Clam chowder", "Creamy New England style, with oyster crackers.", "chowder", 8.50m);
 
         return new([
             new("Favorites", [burger, fish, chowder]),
             new("Starters",
             [
                 chowder,
-                new("Crispy calamari", "Lightly fried, with marinara and lemon aioli.", 13.00m),
-                new("Chicken wings", "Eight wings, tossed in your choice of sauce.", 12.50m, [sauce], [DietaryTag.Spicy]),
+                new("Crispy calamari", "Lightly fried, with marinara and lemon aioli.", "fried-bites", 13.00m),
+                new("Chicken wings", "Eight wings, tossed in your choice of sauce.", "fried-bites", 12.50m, [sauce], [DietaryTag.Spicy]),
             ]),
             new("Burgers",
             [
                 burger,
-                new("Smokehouse burger", "Beef patty, smoked bacon, onion rings and barbecue sauce.", 16.50m, [cooked, side, extras, leaveOff]),
-                new("Garden burger", "Black bean and corn patty, avocado and chipotle mayo.", 13.50m, [side, extras, leaveOff], [DietaryTag.Vegetarian]),
+                new("Smokehouse burger", "Beef patty, smoked bacon, onion rings and barbecue sauce.", "burger", 16.50m, [cooked, side, extras, leaveOff]),
+                new("Garden burger", "Black bean and corn patty, avocado and chipotle mayo.", "burger", 13.50m, [side, extras, leaveOff], [DietaryTag.Vegetarian]),
             ]),
             new("Mains",
             [
                 fish,
-                new("Grilled salmon", "With seasonal vegetables and herb butter.", 23.00m, [side]),
-                new("Caesar salad", "Romaine, parmesan and croutons.", 12.00m, [protein]),
+                new("Grilled salmon", "With seasonal vegetables and herb butter.", "fish", 23.00m, [side]),
+                new("Caesar salad", "Romaine, parmesan and croutons.", "caesar-salad", 12.00m, [protein]),
             ]),
             new("Desserts",
             [
-                new("Key lime pie", "Graham cracker crust and whipped cream.", 7.50m, Tags: [DietaryTag.Vegetarian]),
-                new("Walnut brownie", "Served warm with vanilla ice cream.", 8.00m, Tags: [DietaryTag.Vegetarian, DietaryTag.ContainsNuts]),
+                new("Key lime pie", "Graham cracker crust and whipped cream.", "pie", 7.50m, Tags: [DietaryTag.Vegetarian]),
+                new("Walnut brownie", "Served warm with vanilla ice cream.", "brownie", 8.00m, Tags: [DietaryTag.Vegetarian, DietaryTag.ContainsNuts]),
             ]),
             new("Drinks",
             [
-                new("Fountain soda", "Cola, diet cola, lemon-lime or root beer.", 3.25m, [size], [DietaryTag.Vegan]),
-                new("Iced tea", "Brewed daily, sweetened or not.", 3.50m, [size], [DietaryTag.Vegan]),
-                new("Canned cola", "12 oz can.", 2.75m, Tags: [DietaryTag.Vegan], TaxCategory: TaxCategoryKind.SoftDrink),
+                new("Fountain soda", "Cola, diet cola, lemon-lime or root beer.", "cold-drink", 3.25m, [size], [DietaryTag.Vegan]),
+                new("Iced tea", "Brewed daily, sweetened or not.", "cold-drink", 3.50m, [size], [DietaryTag.Vegan]),
+                new("Canned cola", "12 oz can.", "soda-can", 2.75m, Tags: [DietaryTag.Vegan], TaxCategory: TaxCategoryKind.SoftDrink),
             ]),
         ]);
     }
@@ -86,30 +87,30 @@ public static class DemoMenus
         SeedModifierGroup toppings = new("Extra toppings", 0, 5, [new("Soft egg", 2.50m), new("Braised pork", 5.00m), new("Nori", 1.50m), new("Sweet corn", 1.50m), new("Bamboo shoots", 2.00m)]);
         SeedModifierGroup dumplings = new("How cooked?", 1, 1, [new("Pan fried", IsDefault: true), new("Steamed")]);
 
-        SeedMenuItem tonkotsu = new("Tonkotsu ramen", "Rich pork broth, braised pork, soft egg and spring onion.", 19.50m, [noodles, toppings]);
-        SeedMenuItem gyoza = new("Pork gyoza", "Six dumplings with soy and black vinegar.", 12.50m, [dumplings]);
+        SeedMenuItem tonkotsu = new("Tonkotsu ramen", "Rich pork broth, braised pork, soft egg and spring onion.", "ramen", 19.50m, [noodles, toppings]);
+        SeedMenuItem gyoza = new("Pork gyoza", "Six dumplings with soy and black vinegar.", "dumplings", 12.50m, [dumplings]);
 
         return new([
             new("Popular", [tonkotsu, gyoza]),
             new("Noodles",
             [
                 tonkotsu,
-                new("Miso mushroom ramen", "Miso broth, roasted mushrooms, corn and nori.", 18.50m, [noodles, toppings], [DietaryTag.Vegetarian]),
-                new("Spicy beef noodle soup", "Slow-cooked beef in a chilli broth.", 21.00m, [noodles, heat, toppings], [DietaryTag.Spicy]),
-                new("Cold sesame noodles", "Sesame and peanut dressing with cucumber.", 16.50m, [heat], [DietaryTag.Vegan, DietaryTag.ContainsNuts]),
+                new("Miso mushroom ramen", "Miso broth, roasted mushrooms, corn and nori.", "noodles", 18.50m, [noodles, toppings], [DietaryTag.Vegetarian]),
+                new("Spicy beef noodle soup", "Slow-cooked beef in a chilli broth.", "beef-noodles", 21.00m, [noodles, heat, toppings], [DietaryTag.Spicy]),
+                new("Cold sesame noodles", "Sesame and peanut dressing with cucumber.", "noodles", 16.50m, [heat], [DietaryTag.Vegan, DietaryTag.ContainsNuts]),
             ]),
             new("Dumplings and sides",
             [
                 gyoza,
-                new("Vegetable dumplings", "Six dumplings with cabbage, carrot and tofu.", 11.50m, [dumplings], [DietaryTag.Vegan]),
-                new("Chicken karaage", "Crisp fried chicken with kewpie mayonnaise.", 14.00m),
-                new("Edamame", "Steamed, with sea salt.", 7.00m, Tags: [DietaryTag.Vegan, DietaryTag.GlutenFree]),
+                new("Vegetable dumplings", "Six dumplings with cabbage, carrot and tofu.", "dumplings", 11.50m, [dumplings], [DietaryTag.Vegan]),
+                new("Chicken karaage", "Crisp fried chicken with kewpie mayonnaise.", "fried-bites", 14.00m),
+                new("Edamame", "Steamed, with sea salt.", "edamame", 7.00m, Tags: [DietaryTag.Vegan, DietaryTag.GlutenFree]),
             ]),
-            new("Desserts", [new("Matcha ice cream", "Two scoops.", 7.50m, Tags: [DietaryTag.Vegetarian, DietaryTag.GlutenFree])]),
+            new("Desserts", [new("Matcha ice cream", "Two scoops.", "ice-cream", 7.50m, Tags: [DietaryTag.Vegetarian, DietaryTag.GlutenFree])]),
             new("Drinks",
             [
-                new("Green tea", "Pot for one.", 4.50m, Tags: [DietaryTag.Vegan]),
-                new("Canned lemonade", "330 ml can.", 4.50m, Tags: [DietaryTag.Vegan], TaxCategory: TaxCategoryKind.SoftDrink),
+                new("Green tea", "Pot for one.", "tea", 4.50m, Tags: [DietaryTag.Vegan]),
+                new("Canned lemonade", "330 ml can.", "lemon-soda-can", 4.50m, Tags: [DietaryTag.Vegan], TaxCategory: TaxCategoryKind.SoftDrink),
             ]),
         ]);
     }

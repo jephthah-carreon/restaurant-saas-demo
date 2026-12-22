@@ -4713,7 +4713,7 @@ export interface components {
                 [key: string]: string[];
             };
         };
-        /** @description One size of an image, as WebP. The file never changes, so it can be cached for good. */
+        /** @description One size of an image. The file never changes, so it can be cached for good. */
         ImageFileResponse: {
             /** @description Where to get it. */
             url: string;
@@ -4810,16 +4810,18 @@ export interface components {
             /** @description Every persona of this restaurant, this one included. */
             personas: components["schemas"]["MePersona"][];
         };
-        /** @description A photo for the menu, in two sizes. */
+        /** @description An uploaded photo or a preset image, in two sizes. */
         MenuImageResponse: {
             /**
              * Format: uuid
-             * @description The image's id, to send when saving an item with it.
+             * @description An uploaded photo's id, to send when saving an item with it; null for a preset image.
              */
-            id: string;
-            /** @description At most 400 pixels wide and high. */
+            id: null | string;
+            /** @description A preset image's key, to send when saving an item with it; null for an uploaded photo. */
+            presetKey: null | string;
+            /** @description The one for lists: an uploaded photo at most 400 pixels wide and high. */
             small: components["schemas"]["ImageFileResponse"];
-            /** @description At most 1,600 pixels wide and high. */
+            /** @description The one to look at: an uploaded photo at most 1,600 pixels wide and high. */
             large: components["schemas"]["ImageFileResponse"];
         };
         /** @description An item as it should be. Fields are nullable so an unknown item answers 404 first. */
@@ -4845,6 +4847,8 @@ export interface components {
              * @description The uploaded photo it shows; null for none.
              */
             imageId?: null | string;
+            /** @description The preset image it shows instead of an uploaded photo; null for none. */
+            presetImageKey?: null | string;
         };
         /** @description Something the restaurant sells. */
         MenuItemResponse: {
@@ -4915,6 +4919,8 @@ export interface components {
             items: components["schemas"]["MenuItemResponse"][];
             /** @description Every modifier group, by name. */
             modifierGroups: components["schemas"]["ModifierGroupResponse"][];
+            /** @description The images any item can show without an upload. */
+            presetImages: components["schemas"]["PresetImageResponse"][];
             /** @description How much the menu can hold. */
             limits: components["schemas"]["MenuLimitsResponse"];
         };
@@ -5258,8 +5264,19 @@ export interface components {
             taxCategoryId: string;
             /** @description What it suits or warns about. */
             dietaryTags: components["schemas"]["DietaryTag"][];
+            /** @description The preset image it comes with. */
+            imageKey: string;
             /** @description Whether the menu already has an item with its name. */
             onMenu: boolean;
+        };
+        /** @description A ready-made image for an item. */
+        PresetImageResponse: {
+            /** @description The image's key, to send when saving an item with it. */
+            key: string;
+            /** @description What it shows. */
+            name: string;
+            /** @description Where to get it. */
+            url: string;
         };
         /** @description A preset dish to add. It brings its own name, description, tax category and dietary tags. */
         PresetItemRequest: {

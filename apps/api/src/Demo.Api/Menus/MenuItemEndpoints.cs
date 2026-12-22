@@ -81,6 +81,7 @@ internal static class MenuItemEndpoints
                 new Money(dish.SuggestedPrice, currency),
                 taxCategories[dish.TaxCategory],
                 dish.DietaryTags,
+                dish.ImageKey,
                 names.Contains(dish.Name)))
             .ToList());
     }
@@ -108,6 +109,7 @@ internal static class MenuItemEndpoints
             DietaryTags = dish.DietaryTags,
             CategoryIds = request.CategoryIds,
             ModifierGroups = [],
+            PresetImageKey = dish.ImageKey,
         };
         return await CreateAsync(item, db, edit, media, time, context, cancellationToken);
     }
@@ -213,6 +215,7 @@ internal static class MenuItemEndpoints
         item.BasePrice = request.BasePrice!.Amount;
         item.TaxCategoryId = request.TaxCategoryId!.Value;
         item.DietaryTags = [.. request.DietaryTags!.Distinct().Order()];
+        item.PresetImageKey = request.PresetImageKey;
     }
 
     /// <summary>Makes the item's links match the request; it goes last in each category it joins.</summary>
@@ -291,6 +294,10 @@ internal static class MenuItemEndpoints
         Refuse(nameof(request.ImageId), request.ImageId is null || await db.MenuImages.AnyAsync(image => image.Id == request.ImageId, cancellationToken)
             ? null
             : "This photo is gone. Upload it again.");
+        Refuse(nameof(request.PresetImageKey), request.PresetImageKey is null ? null
+            : !PresetImages.Has(request.PresetImageKey) ? "Choose one of the preset images."
+            : request.ImageId is not null ? "Choose a preset image or an uploaded photo, not both."
+            : null);
 
         var categoryIds = request.CategoryIds?.Distinct().ToList();
         Refuse(nameof(request.CategoryIds), categoryIds is not null
@@ -344,7 +351,7 @@ internal static class MenuItemEndpoints
             .ToListAsync(cancellationToken);
         var groups = await db.MenuItemModifierGroups.AsNoTracking().Where(link => link.MenuItemId == item.Id).ToListAsync(cancellationToken);
         var image = await db.MenuImages.AsNoTracking().SingleOrDefaultAsync(row => row.Id == item.ImageId, cancellationToken);
-        return MenuItemResponse.From(item, currency, categoryIds, groups, media.Of(image));
+        return MenuItemResponse.From(item, currency, categoryIds, groups, media.Of(item, image));
     }
 }
 
@@ -374,6 +381,9 @@ public sealed record MenuItemRequest
 
     /// <summary>The uploaded photo it shows; null for none.</summary>
     public Guid? ImageId { get; init; }
+
+    /// <summary>The preset image it shows instead of an uploaded photo; null for none.</summary>
+    public string? PresetImageKey { get; init; }
 }
 
 /// <summary>A preset dish to add. It brings its own name, description, tax category and dietary tags.</summary>

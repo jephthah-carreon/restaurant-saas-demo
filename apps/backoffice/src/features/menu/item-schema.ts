@@ -7,10 +7,22 @@ import { priceSchema } from './price';
 
 export const tags = Object.keys(tagNames) as DietaryTag[];
 
+/** What the image field holds: an uploaded photo by its id, or a preset image by its key. */
+export interface ShownImage {
+  id: string | null;
+  presetKey: string | null;
+  url: string;
+}
+
+export function shownImage({ id, presetKey, small }: NonNullable<MenuItem['image']>): ShownImage {
+  return { id, presetKey, url: small.url };
+}
+
 export const itemSchema = z.object({
   name: z.string().trim().min(1, 'Enter a name.').max(100, 'Use up to 100 characters.'),
   description: z.string().trim().max(500, 'Use up to 500 characters.'),
   price: priceSchema,
+  image: z.custom<ShownImage | null>(),
   taxCategoryId: z.string(),
   dietaryTags: z.array(z.enum(tags)),
   categoryIds: z.array(z.string()),
@@ -32,6 +44,7 @@ export function itemValues(item: MenuItem | null, menu: Menu): ItemValues {
     description: item?.description ?? '',
     price: item ? majorUnits(item.basePrice.amount) : '',
     taxCategoryId: item?.taxCategoryId ?? menu.taxCategories[0]?.id ?? '',
+    image: item?.image ? shownImage(item.image) : null,
     dietaryTags: item?.dietaryTags ?? [],
     categoryIds: item?.categoryIds ?? [],
     modifierGroups:
@@ -53,6 +66,9 @@ export function itemField(field: string): FieldPath<ItemValues> | undefined {
   switch (field) {
     case 'basePrice':
       return 'price';
+    case 'imageId':
+    case 'presetImageKey':
+      return 'image';
     case 'name':
     case 'description':
     case 'taxCategoryId':

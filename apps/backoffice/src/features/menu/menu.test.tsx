@@ -25,6 +25,7 @@ const item = (id: string, name: string, categoryIds: string[], extra = {}) => ({
   modifierGroups: [{ modifierGroupId: 'g1', minSelections: null, maxSelections: 2 }],
   image: {
     id: 'p1',
+    presetKey: null,
     small: { url: 'https://media.test/p1-400.webp', width: 400, height: 300 },
     large: { url: 'https://media.test/p1-1600.webp', width: 1600, height: 1200 },
   },
@@ -58,6 +59,10 @@ const menu = (extra: Record<string, unknown> = {}) =>
     categories: [mains, starters],
     items: [burger, pie, soup],
     modifierGroups: [],
+    presetImages: [
+      { key: 'burger', name: 'Burger', url: 'https://media.test/burger.svg' },
+      { key: 'pie', name: 'Pie', url: 'https://media.test/pie.svg' },
+    ],
     limits: { categories: 10, items: 50, modifierGroups: 30, optionsPerGroup: 30 },
     ...extra,
   });
@@ -68,6 +73,7 @@ const dish = (key: string, name: string, price: number, onMenu = false) => ({
   suggestedPrice: usd(price),
   taxCategoryId: 't-food',
   dietaryTags: ['vegan'],
+  imageKey: 'pie',
   onMenu,
 });
 const section = (name: string) => screen.findByRole('region', { name }, wait);
@@ -145,6 +151,7 @@ test('a price edit sends the whole item with its version and keeps its modifier 
     categoryIds: ['c1'],
     modifierGroups: burger.modifierGroups,
     imageId: 'p1',
+    presetImageKey: null,
   });
 });
 
@@ -180,6 +187,7 @@ test('adding an item sends the chosen categories, tags and tax', async () => {
     categoryIds: ['c2'],
     modifierGroups: [],
     imageId: null,
+    presetImageKey: null,
   });
 });
 
@@ -384,6 +392,7 @@ test('a shared demo restaurant keeps its text and adds preset dishes', async () 
   expect(within(add).getByLabelText('Price (USD)')).toHaveValue('15.50');
   await user.selectOptions(choice, 'Apple pie');
   expect(within(add).getByText('Apple pie as it comes.')).toBeVisible();
+  expect(add.querySelector('img')).toHaveAttribute('src', 'https://media.test/pie.svg');
   expect(within(add).getByLabelText('Price (USD)')).toHaveValue('8.00');
   await user.click(within(add).getByLabelText('Mains'));
   await user.click(within(add).getByRole('button', { name: 'Add dish' }));
@@ -412,6 +421,224 @@ test('preset dishes that fail to load can be tried again', async () => {
   await user.click(await screen.findByRole('button', { name: 'Try again' }, wait));
 
   expect(await screen.findByLabelText('Dish')).toHaveDisplayValue('Fish tacos');
+});
+
+const shown = (region: HTMLElement) => region.querySelector('img')?.getAttribute('src');
+
+async function editBurger(user: ReturnType<typeof userEvent.setup>) {
+  open('/manage/menu');
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+  return screen.findByRole('dialog', { name: 'Edit Burger' });
+}
+
+test('items show their image, or a placeholder without one', async () => {
+  serve({ ...me, [`GET ${path}`]: menu({ items: [burger, { ...pie, image: null }, soup] }) });
+  open('/manage/menu');
+
+  expect(shown(await section('Mains'))).toBe('https://media.test/p1-400.webp');
+  const loose = await section('Not in a category');
+  expect(shown(loose)).toBeUndefined();
+  expect(loose.querySelector('li svg')).not.toBeNull();
+});
+
+test('a shared demo restaurant swaps a photo for a preset image, and gets no upload', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: menu({ textLocked: true }),
+    [`PUT ${path}/items/i1`]: Response.json(burger),
+  });
+  const dialog = await editBurger(user);
+  const image = within(dialog).getByLabelText('Image');
+
+  expect(within(dialog).queryByLabelText('Upload a photo')).toBeNull();
+  expect(image).toHaveDisplayValue('Uploaded photo');
+  await user.selectOptions(image, 'Pie');
+  expect(shown(dialog)).toBe('https://media.test/pie.svg');
+  await user.selectOptions(image, 'Uploaded photo');
+  expect(shown(dialog)).toBe('https://media.test/p1-400.webp');
+  await user.selectOptions(image, 'No image');
+  expect(shown(dialog)).toBeUndefined();
+  await user.selectOptions(image, 'Burger');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+
+  expect(await screen.findByText('Burger saved.')).toHaveFocus();
+  expect(sent.find(({ method }) => method === 'PUT')?.body).toMatchObject({
+    imageId: null,
+    presetImageKey: 'burger',
+  });
+});
+
+test('an uploaded photo shows at once and is saved with the item', async () => {
+  const user = userEvent.setup();
+  const types: (string | null)[] = [];
+  let finish: (reply: Response) => void = () => undefined;
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: menu(),
+    [`POST ${path}/images`]: (request: Request) => {
+      types.push(request.headers.get('Content-Type'));
+      return new Promise<Response>((resolve) => (finish = resolve));
+    },
+    [`PUT ${path}/items/i1`]: Response.json(burger),
+  });
+  const dialog = await editBurger(user);
+  await user.upload(
+    within(dialog).getByLabelText('Upload a photo'),
+    new File(['photo'], 'burger.jpg', { type: 'image/jpeg' }),
+  );
+
+  expect(await within(dialog).findByText('Uploading…')).toBeVisible();
+  expect(within(dialog).getByRole('button', { name: 'Save item' })).toBeDisabled();
+  finish(
+    Response.json(
+      {
+        ...burger.image,
+        id: 'p2',
+        small: { url: 'https://media.test/p2-400.webp', width: 400, height: 300 },
+      },
+      { status: 201 },
+    ),
+  );
+
+  expect(await within(dialog).findByText('Photo uploaded. Save the item to use it.')).toBeVisible();
+  expect(shown(dialog)).toBe('https://media.test/p2-400.webp');
+  expect(types).toEqual(['application/octet-stream']);
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+  expect(await screen.findByText('Burger saved.')).toHaveFocus();
+  expect(sent.find(({ method }) => method === 'PUT')?.body).toMatchObject({
+    imageId: 'p2',
+    presetImageKey: null,
+  });
+});
+
+test('a photo that is too large or refused says why and keeps the old one', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: menu(),
+    [`POST ${path}/images`]: problem(400, 'validation_failed', {
+      errors: { file: ['This photo is damaged. Choose another.'] },
+    }),
+  });
+  const dialog = await editBurger(user);
+  const upload = within(dialog).getByLabelText('Upload a photo');
+
+  await user.upload(
+    upload,
+    new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.jpg', { type: 'image/jpeg' }),
+  );
+  expect(await within(dialog).findByText('Choose a photo of up to 5 MB.')).toBeVisible();
+  expect(sent.some(({ method }) => method === 'POST')).toBe(false);
+
+  await user.upload(upload, new File(['x'], 'damaged.jpg', { type: 'image/jpeg' }));
+  expect(await within(dialog).findByText('This photo is damaged. Choose another.')).toBeVisible();
+  expect(upload).toHaveAttribute('aria-invalid', 'true');
+  expect(shown(dialog)).toBe('https://media.test/p1-400.webp');
+  expect(within(dialog).getByRole('button', { name: 'Save item' })).toBeEnabled();
+});
+
+test('an image chosen from the list waits for a running upload', async () => {
+  const user = userEvent.setup();
+  let finish: (reply: Response) => void = () => undefined;
+  serve({
+    ...me,
+    [`GET ${path}`]: menu(),
+    [`POST ${path}/images`]: () => new Promise<Response>((resolve) => (finish = resolve)),
+  });
+  const dialog = await editBurger(user);
+  const upload = within(dialog).getByLabelText('Upload a photo');
+
+  await user.upload(upload, new File(['photo'], 'burger.jpg', { type: 'image/jpeg' }));
+
+  expect(await within(dialog).findByText('Uploading…')).toBeVisible();
+  expect(within(dialog).getByLabelText('Image')).toBeDisabled();
+  expect(upload).toHaveFocus();
+  finish(Response.json({ ...burger.image, id: 'p2' }, { status: 201 }));
+  expect(await within(dialog).findByText('Photo uploaded. Save the item to use it.')).toBeVisible();
+  expect(within(dialog).getByLabelText('Image')).toBeEnabled();
+  expect(upload).toHaveFocus();
+});
+
+test('reloading a changed item shows its image and keeps the uploaded photo to choose', async () => {
+  const user = userEvent.setup();
+  const fresh = {
+    ...burger,
+    image: {
+      id: null,
+      presetKey: 'pie',
+      small: { url: 'https://media.test/pie.svg', width: 1200, height: 900 },
+      large: { url: 'https://media.test/pie.svg', width: 1200, height: 900 },
+    },
+    etag: '"i1-2"',
+  };
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: [menu(), menu({ items: [fresh, pie, soup] })],
+    [`POST ${path}/images`]: Response.json(
+      {
+        ...burger.image,
+        id: 'p2',
+        small: { url: 'https://media.test/p2-400.webp', width: 400, height: 300 },
+      },
+      { status: 201 },
+    ),
+    [`PUT ${path}/items/i1`]: [problem(412, 'request.precondition_failed'), Response.json(fresh)],
+  });
+  const dialog = await editBurger(user);
+  await user.upload(
+    within(dialog).getByLabelText('Upload a photo'),
+    new File(['photo'], 'burger.jpg', { type: 'image/jpeg' }),
+  );
+  await within(dialog).findByText('Photo uploaded. Save the item to use it.');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+  await user.click(await within(dialog).findByRole('button', { name: 'Reload' }));
+
+  await waitFor(() => expect(shown(dialog)).toBe('https://media.test/pie.svg'));
+  expect(within(dialog).queryByText('Photo uploaded. Save the item to use it.')).toBeNull();
+
+  await user.selectOptions(within(dialog).getByLabelText('Image'), 'Uploaded photo');
+  expect(shown(dialog)).toBe('https://media.test/p2-400.webp');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+  expect(await screen.findByText('Burger saved.')).toHaveFocus();
+  expect(sent.findLast(({ method }) => method === 'PUT')?.body).toMatchObject({ imageId: 'p2' });
+});
+
+test("reloading a changed item clears a failed upload's message", async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: [menu(), menu({ items: [{ ...burger, etag: '"i1-2"' }, pie, soup] })],
+    [`PUT ${path}/items/i1`]: problem(412, 'request.precondition_failed'),
+  });
+  const dialog = await editBurger(user);
+  await user.upload(
+    within(dialog).getByLabelText('Upload a photo'),
+    new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.jpg', { type: 'image/jpeg' }),
+  );
+  expect(await within(dialog).findByText('Choose a photo of up to 5 MB.')).toBeVisible();
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+  await user.click(await within(dialog).findByRole('button', { name: 'Reload' }));
+
+  await waitFor(() =>
+    expect(within(dialog).queryByText('Choose a photo of up to 5 MB.')).toBeNull(),
+  );
+});
+
+test('a refused image shows on the image field', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: menu(),
+    [`PUT ${path}/items/i1`]: problem(400, 'validation_failed', {
+      errors: { ImageId: ['This photo is gone. Upload it again.'] },
+    }),
+  });
+  const dialog = await editBurger(user);
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+
+  expect(await within(dialog).findByText('This photo is gone. Upload it again.')).toBeVisible();
+  expect(within(dialog).getByLabelText('Image')).toHaveFocus();
 });
 
 test('a full menu explains itself instead of offering to add', async () => {

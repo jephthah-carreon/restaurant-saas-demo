@@ -84,7 +84,7 @@ internal static class MenuImageEndpoints
         await db.SaveChangesAsync(cancellationToken);
         await blobs.PutAsync(image.Key(ImageRules.SmallSize), result.Small.Content, cancellationToken);
         await blobs.PutAsync(image.Key(ImageRules.LargeSize), result.Large.Content, cancellationToken);
-        var response = media.Of(image)!;
+        var response = media.Of(image);
         return TypedResults.Created(response.Large.Url, response);
     }
 

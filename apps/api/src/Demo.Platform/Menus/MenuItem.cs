@@ -18,6 +18,8 @@ public sealed class MenuItem : IHasStandardColumns, ITenantOwned, IArchivable
 {
     public const int MaxNameLength = 100;
 
+    public const int MaxPresetImageKeyLength = 50;
+
     public const int MaxDescriptionLength = 500;
 
     public Guid Id { get; init; }
@@ -37,6 +39,9 @@ public sealed class MenuItem : IHasStandardColumns, ITenantOwned, IArchivable
 
     /// <summary>Its uploaded photo; <see langword="null"/> for none.</summary>
     public Guid? ImageId { get; set; }
+
+    /// <summary>The key of the preset image it shows when it has no photo of its own; <see langword="null"/> for none.</summary>
+    public string? PresetImageKey { get; set; }
 
     public DateTime? ArchivedAtUtc { get; set; }
 

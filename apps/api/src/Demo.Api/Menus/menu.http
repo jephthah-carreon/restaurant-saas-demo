@@ -72,6 +72,8 @@ Content-Type: application/octet-stream
 
 < ./photo.jpg
 
+### Preset images are listed in the menu as "presetImages". Save an item with "presetImageKey": "burger" to show one
+
 ### Archive an item: 204
 DELETE {{baseUrl}}/api/backoffice/menu/items/{{menuItemId}}
 If-Match: {{etag}}

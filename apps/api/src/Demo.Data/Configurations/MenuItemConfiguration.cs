@@ -9,10 +9,15 @@ internal sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
 {
     public void Configure(EntityTypeBuilder<MenuItem> builder)
     {
-        builder.ToTable(nameof(MenuItem), Schemas.App, table => table.HasCheckConstraint("CK_MenuItem_BasePrice", "[BasePrice] >= 0"));
+        builder.ToTable(nameof(MenuItem), Schemas.App, table =>
+        {
+            table.HasCheckConstraint("CK_MenuItem_BasePrice", "[BasePrice] >= 0");
+            table.HasCheckConstraint("CK_MenuItem_OneImage", "[ImageId] IS NULL OR [PresetImageKey] IS NULL");
+        });
 
         builder.Property(item => item.Name).HasMaxLength(MenuItem.MaxNameLength);
         builder.Property(item => item.Description).HasMaxLength(MenuItem.MaxDescriptionLength);
+        builder.Property(item => item.PresetImageKey).HasMaxLength(MenuItem.MaxPresetImageKeyLength);
         builder.Property(item => item.BasePrice).HasPrecision(12, 2);
         builder.PrimitiveCollection(item => item.DietaryTags).ElementType(tag => tag.HasConversion<string>());
 

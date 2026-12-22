@@ -169,6 +169,56 @@ public sealed class MenuImageTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_item_shows_a_preset_image_instead_of_a_photo()
+    {
+        var photo = (await UploadedAsync()).GetProperty("id").GetGuid();
+        var item = await SavedAsync(HttpMethod.Post, null, photo);
+
+        item = await SavedAsync(HttpMethod.Put, item, null, "burger");
+
+        var image = item.GetProperty("image");
+        image.GetProperty("id").ValueKind.ShouldBe(JsonValueKind.Null);
+        image.GetProperty("presetKey").GetString().ShouldBe("burger");
+        image.GetProperty("small").GetProperty("url").GetString().ShouldBe("https://media.demo.localhost/presets/v1/burger.svg");
+        (await UnusedAsync()).ShouldBe([photo]);
+        var menu = await MenuAsync();
+        JsonElement.DeepEquals(menu.GetProperty("items").EnumerateArray().Single().GetProperty("image"), image).ShouldBeTrue();
+        menu.GetProperty("presetImages").EnumerateArray().Select(row => row.GetProperty("key").GetString())
+            .ShouldBe(PresetImages.All.Select(preset => preset.Key));
+
+        item = await SavedAsync(HttpMethod.Put, item, null);
+        item.GetProperty("image").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task A_preset_image_must_exist_and_be_the_only_image()
+    {
+        var photo = (await UploadedAsync()).GetProperty("id").GetGuid();
+
+        using var unknown = await SaveAsync(HttpMethod.Post, null, null, "../secret");
+        using var both = await SaveAsync(HttpMethod.Post, null, photo, "burger");
+
+        await ShouldRefuseAsync(unknown, "PresetImageKey", "Choose one of the preset images.");
+        await ShouldRefuseAsync(both, "PresetImageKey", "Choose a preset image or an uploaded photo, not both.");
+    }
+
+    [Fact]
+    public async Task A_shared_demo_restaurant_picks_preset_images()
+    {
+        var item = await SavedAsync(HttpMethod.Post, null, null);
+        await TenantRows.MarkSeededAsync(sql, _tenant);
+
+        item = await SavedAsync(HttpMethod.Put, item, null, "burger");
+        var dish = PresetDishes.All[0];
+        using var added = await _owner.PostAsJsonAsync($"{Items}/from-preset",
+            new { presetKey = dish.Key, basePrice = new { amount = 800, currency = "USD" }, categoryIds = Array.Empty<Guid>() }, Ct);
+
+        item.GetProperty("image").GetProperty("presetKey").GetString().ShouldBe("burger");
+        added.StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await BodyAsync(added)).GetProperty("image").GetProperty("presetKey").GetString().ShouldBe(dish.ImageKey);
+    }
+
+    [Fact]
     public async Task An_archived_item_keeps_its_photo()
     {
         var image = (await UploadedAsync()).GetProperty("id").GetGuid();
@@ -288,7 +338,7 @@ public sealed class MenuImageTests(SqlServerFixture sql) : IAsyncLifetime
         return await BodyAsync(response);
     }
 
-    private async Task<HttpResponseMessage> SaveAsync(HttpMethod method, JsonElement? item, Guid? imageId)
+    private async Task<HttpResponseMessage> SaveAsync(HttpMethod method, JsonElement? item, Guid? imageId, string? presetImageKey = null)
     {
         using var request = new HttpRequestMessage(method, item is { } row ? $"{Items}/{row.GetProperty("id").GetGuid()}" : Items)
         {
@@ -301,6 +351,7 @@ public sealed class MenuImageTests(SqlServerFixture sql) : IAsyncLifetime
                 categoryIds = Array.Empty<Guid>(),
                 modifierGroups = Array.Empty<object>(),
                 imageId,
+                presetImageKey,
             }),
         };
         if (item is { } current)
@@ -311,9 +362,9 @@ public sealed class MenuImageTests(SqlServerFixture sql) : IAsyncLifetime
         return await _owner.SendAsync(request, Ct);
     }
 
-    private async Task<JsonElement> SavedAsync(HttpMethod method, JsonElement? item, Guid? imageId)
+    private async Task<JsonElement> SavedAsync(HttpMethod method, JsonElement? item, Guid? imageId, string? presetImageKey = null)
     {
-        using var response = await SaveAsync(method, item, imageId);
+        using var response = await SaveAsync(method, item, imageId, presetImageKey);
         response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync(Ct));
         return await BodyAsync(response);
     }
