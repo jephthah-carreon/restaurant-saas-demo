@@ -183,6 +183,7 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
             Name = seed.Name,
             Description = seed.Description,
             BasePrice = seed.Price,
+            PresetImageKey = seed.ImageKey,
             TaxCategoryId = taxCategoryId,
             DietaryTags = [.. seed.Tags ?? []],
         };

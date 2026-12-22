@@ -48,10 +48,11 @@ export function serve(routes: Record<string, Reply | Reply[]>) {
     }
 
     const text = request.method === 'GET' ? '' : await request.clone().text();
+    const isJson = request.headers.get('Content-Type')?.includes('json');
     sent.push({
       method: request.method,
       path: pathname,
-      body: text ? JSON.parse(text) : undefined,
+      body: text ? (isJson ? JSON.parse(text) : text) : undefined,
     });
     const queue = queues.get(`${request.method} ${pathname}`);
     const reply = queue && queue.length > 1 ? queue.shift() : queue?.[0];

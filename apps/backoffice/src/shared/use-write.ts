@@ -1,4 +1,4 @@
-import { problemMessage, unreachableMessage } from '@demo/api-client/problems';
+import { fieldErrors, problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { sessionKey, signedOut } from './session';
@@ -33,7 +33,10 @@ export function useWrite({ onRefused }: { onRefused?: () => void } = {}) {
       if (result.response.status === 401) {
         queryClient.setQueryData(sessionKey, signedOut);
       } else {
-        setMessage(problemMessage(result.response, result.error, fallback));
+        setMessage(
+          Object.values(fieldErrors(result.error))[0] ??
+            problemMessage(result.response, result.error, fallback),
+        );
         onRefused?.();
       }
     } catch {

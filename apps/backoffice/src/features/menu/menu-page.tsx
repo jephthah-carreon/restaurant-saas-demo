@@ -1,5 +1,6 @@
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
+import { DishImage } from '@demo/ui/dish-image';
 import { formatMoney } from '@demo/ui/money';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -153,8 +154,8 @@ export function MenuPage() {
       {menu.readOnlyReason ? <Banner.Info>{menu.readOnlyReason}</Banner.Info> : null}
       {canChange && textLocked ? (
         <Banner.Info>
-          This is a shared demo restaurant. You can change prices, categories and the order, and add
-          preset dishes; names and descriptions stay as they are.
+          This is a shared demo restaurant. You can change prices, images, categories and the order,
+          and add preset dishes; names and descriptions stay as they are.
         </Banner.Info>
       ) : null}
       {feedback}
@@ -274,6 +275,7 @@ function MenuSection({
 function ItemRow({ item, children }: { item: MenuItem; children: ReactNode }) {
   return (
     <li className="flex flex-wrap items-center gap-3 p-3">
+      <DishImage url={item.image?.small.url} className="w-16" />
       <div className="min-w-48 flex-1">
         <div className="flex flex-wrap justify-between gap-x-3">
           <h3 className="font-medium">{item.name}</h3>

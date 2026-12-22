@@ -14,6 +14,7 @@ namespace Demo.Api.Menus;
 /// <param name="Categories">The categories, in menu order.</param>
 /// <param name="Items">Every item, by name.</param>
 /// <param name="ModifierGroups">Every modifier group, by name.</param>
+/// <param name="PresetImages">The images any item can show without an upload.</param>
 /// <param name="Limits">How much the menu can hold.</param>
 public sealed record MenuResponse(
     string Currency,
@@ -24,7 +25,14 @@ public sealed record MenuResponse(
     IReadOnlyList<CategoryResponse> Categories,
     IReadOnlyList<MenuItemResponse> Items,
     IReadOnlyList<ModifierGroupResponse> ModifierGroups,
+    IReadOnlyList<PresetImageResponse> PresetImages,
     MenuLimitsResponse Limits);
+
+/// <summary>A ready-made image for an item.</summary>
+/// <param name="Key">The image's key, to send when saving an item with it.</param>
+/// <param name="Name">What it shows.</param>
+/// <param name="Url">Where to get it.</param>
+public sealed record PresetImageResponse(string Key, string Name, string Url);
 
 /// <summary>How much a menu can hold.</summary>
 /// <param name="Categories">Categories.</param>
@@ -59,7 +67,7 @@ public sealed record CategoryResponse(Guid Id, string Name, IReadOnlyList<Guid> 
 /// <param name="DietaryTags">What it suits or warns about.</param>
 /// <param name="CategoryIds">The categories it is in, in menu order.</param>
 /// <param name="ModifierGroups">The choices it offers, in order.</param>
-/// <param name="Image">Its photo; null for none.</param>
+/// <param name="Image">Its photo or preset image; null for none.</param>
 /// <param name="Etag">The version to send in If-Match when changing or archiving it.</param>
 public sealed record MenuItemResponse(
     Guid Id,
@@ -94,6 +102,7 @@ public sealed record MenuItemResponse(
 /// <param name="SuggestedPrice">A price to start from.</param>
 /// <param name="TaxCategoryId">How it is taxed.</param>
 /// <param name="DietaryTags">What it suits or warns about.</param>
+/// <param name="ImageKey">The preset image it comes with.</param>
 /// <param name="OnMenu">Whether the menu already has an item with its name.</param>
 public sealed record PresetDishResponse(
     string Key,
@@ -102,6 +111,7 @@ public sealed record PresetDishResponse(
     Money SuggestedPrice,
     Guid TaxCategoryId,
     IReadOnlyList<DietaryTag> DietaryTags,
+    string ImageKey,
     bool OnMenu);
 
 /// <summary>A modifier group on an item.</summary>

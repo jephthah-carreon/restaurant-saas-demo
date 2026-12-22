@@ -1055,6 +1055,10 @@ namespace Demo.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("PresetImageKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -1083,6 +1087,8 @@ namespace Demo.Data.Migrations
                     b.ToTable("MenuItem", "app", t =>
                         {
                             t.HasCheckConstraint("CK_MenuItem_BasePrice", "[BasePrice] >= 0");
+
+                            t.HasCheckConstraint("CK_MenuItem_OneImage", "[ImageId] IS NULL OR [PresetImageKey] IS NULL");
                         });
                 });
 

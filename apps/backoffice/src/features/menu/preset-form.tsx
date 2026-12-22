@@ -2,6 +2,7 @@ import type { BackofficeSchemas } from '@demo/api-client/backoffice';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
+import { DishImage } from '@demo/ui/dish-image';
 import { Field } from '@demo/ui/field';
 import { majorUnits } from '@demo/ui/money';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -85,6 +86,7 @@ function DishForm({
   const { errors, isSubmitting } = form.formState;
   const chosenKey = useWatch({ control: form.control, name: 'presetKey' });
   const chosen = dishes.find(({ key }) => key === chosenKey);
+  const image = menu.presetImages.find(({ key }) => key === chosen?.imageKey);
 
   const submit = form.handleSubmit(async ({ presetKey, price, categoryIds }) => {
     const body = {
@@ -134,11 +136,14 @@ function DishForm({
         <Field.Error />
       </Field.Root>
       {chosen ? (
-        <div className="text-muted-foreground text-sm">
-          <p>{chosen.description}</p>
-          {chosen.dietaryTags.length > 0 ? (
-            <p>{chosen.dietaryTags.map((tag) => tagNames[tag]).join(', ')}</p>
-          ) : null}
+        <div className="flex items-start gap-4">
+          <DishImage url={image?.url} className="w-32" />
+          <div className="text-muted-foreground flex-1 text-sm">
+            <p>{chosen.description}</p>
+            {chosen.dietaryTags.length > 0 ? (
+              <p>{chosen.dietaryTags.map((tag) => tagNames[tag]).join(', ')}</p>
+            ) : null}
+          </div>
         </div>
       ) : null}
       <Field.Root error={errors.price?.message}>

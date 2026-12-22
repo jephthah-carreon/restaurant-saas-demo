@@ -33,6 +33,7 @@ public sealed class MenuSeedTests(SqlServerFixture sql) : IAsyncLifetime
             (await db.MenuItems.CountAsync(Ct)).ShouldBeGreaterThanOrEqualTo(10);
             (await db.MenuItems.Where(item => !db.CategoryItems.Any(link => link.MenuItemId == item.Id)).Select(item => item.Name).ToListAsync(Ct)).ShouldBeEmpty();
             (await db.Categories.Where(category => !db.CategoryItems.Any(link => link.CategoryId == category.Id)).Select(category => category.Name).ToListAsync(Ct)).ShouldBeEmpty();
+            (await db.MenuItems.Select(item => item.PresetImageKey).ToListAsync(Ct)).ShouldAllBe(key => key != null && PresetImages.Has(key));
             (await db.ModifierGroups.Where(group => group.MinSelections > db.ModifierOptions.Count(option => option.ModifierGroupId == group.Id)).AnyAsync(Ct)).ShouldBeFalse();
         });
     }

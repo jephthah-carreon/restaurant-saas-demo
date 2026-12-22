@@ -30,19 +30,38 @@ admin.{$APP_BASE_DOMAIN} {
 	import admin
 }
 
-# Uploaded images (D19.3). A key is never written twice, so what is there can be cached for good.
+# Uploaded photos and preset images (D19.3). A key is never written twice, so what is there can be cached for good.
 media.{$APP_BASE_DOMAIN} {
-	header X-Content-Type-Options nosniff
-	@image {
+	header {
+		X-Content-Type-Options nosniff
+		Content-Security-Policy "default-src 'none'"
+	}
+	@photo {
 		path *.webp
 		file {
 			root /srv/media
 		}
 	}
-	handle @image {
+	handle @photo {
 		root * /srv/media
 		header Cache-Control "public, max-age=31536000, immutable"
 		file_server
+	}
+	handle_path /presets/* {
+		@preset {
+			path *.svg
+			file {
+				root /srv/presets
+			}
+		}
+		handle @preset {
+			root * /srv/presets
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+		handle {
+			respond 404
+		}
 	}
 	handle {
 		respond 404

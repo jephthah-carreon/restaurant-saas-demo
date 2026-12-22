@@ -155,6 +155,7 @@ services:
     volumes:
       - ./deploy/caddy:/etc/caddy:ro
       - media:/srv/media:ro
+      - ./deploy/media/presets:/srv/presets:ro
       - caddy-data:/data
       - caddy-config:/config
     networks:

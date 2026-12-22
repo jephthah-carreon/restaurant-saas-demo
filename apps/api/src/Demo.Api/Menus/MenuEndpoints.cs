@@ -2,6 +2,7 @@ using Demo.Api.Access;
 using Demo.Api.Support;
 using Demo.Data;
 using Demo.Platform.Access;
+using Demo.Platform.Menus;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -75,8 +76,9 @@ internal static class MenuEndpoints
             restaurant.IsSeeded,
             [.. taxCategories.OrderBy(category => category.Kind).Select(category => new TaxCategoryResponse(category.Id, category.Kind, category.Name))],
             [.. categories.Select(category => CategoryResponse.From(category, itemsIn[category.Id]))],
-            [.. items.Select(item => MenuItemResponse.From(item, restaurant.Currency, categories.Select(category => category.Id).Where(categoriesOf[item.Id].Contains), groupLinks[item.Id], media.Of(images.GetValueOrDefault(item.ImageId ?? Guid.Empty))))],
+            [.. items.Select(item => MenuItemResponse.From(item, restaurant.Currency, categories.Select(category => category.Id).Where(categoriesOf[item.Id].Contains), groupLinks[item.Id], media.Of(item, images.GetValueOrDefault(item.ImageId ?? Guid.Empty))))],
             [.. groups.Select(group => ModifierGroupResponse.From(group, restaurant.Currency, options[group.Id]))],
+            [.. PresetImages.All.Select(image => new PresetImageResponse(image.Key, image.Name, media.OfPreset(image.Key).Small.Url))],
             new MenuLimitsResponse(MenuLimits.Categories, MenuLimits.Items, MenuLimits.ModifierGroups, MenuLimits.OptionsPerGroup)));
     }
 
