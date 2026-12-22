@@ -64,4 +64,5 @@ test('opening the page after the session ended goes to sign-in', async () => {
   await user.click(await screen.findByRole('link', { name: 'Security' }));
 
   await waitFor(() => expect(history.location.pathname).toBe('/manage/sign-in'));
+  expect(await screen.findByLabelText('Email')).toBeVisible();
 });
