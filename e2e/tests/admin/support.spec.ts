@@ -14,6 +14,8 @@ test('a demo admin starts a support session in a shared restaurant, opens its ba
   await page.getByRole('button', { name: 'Start session' }).click();
   await expect(page.getByText('Support session started in Harbor Grill.')).toBeVisible();
 
+  const tabErrors: string[][] = [];
+  page.context().on('page', (tab) => tabErrors.push(trackConsoleErrors(tab)));
   const opened = page.context().waitForEvent('page');
   await page.getByRole('button', { name: 'Open back office' }).click();
   const backOffice = await opened;
@@ -29,4 +31,5 @@ test('a demo admin starts a support session in a shared restaurant, opens its ba
   await open.getByRole('button', { name: /End session/ }).click();
   await expect(page.getByText('No support sessions are open.')).toBeVisible();
   expect(errors).toEqual([]);
+  expect(tabErrors.flat()).toEqual([]);
 });
