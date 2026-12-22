@@ -1,6 +1,7 @@
 using System.Data;
 using System.Data.Common;
 using Demo.Platform.Access;
+using Demo.Platform.Devices;
 using Demo.Platform.Tenancy;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,9 @@ public enum PlanLimit
 
     /// <summary>Members, open invites included.</summary>
     Staff,
+
+    /// <summary>Devices that aren't disabled.</summary>
+    Devices,
 }
 
 /// <summary>A limit with no room left.</summary>
@@ -35,6 +39,10 @@ public sealed class PlanLimits(DemoDbContext db, ITenantContext tenant, TimeProv
             && invite.MembershipId == member.Id
             && invite.AcceptedAtUtc == null
             && invite.ExpiresAtUtc <= now));
+
+    /// <summary>The devices that take a place on the plan: every one that isn't disabled, in every store.</summary>
+    public static IQueryable<Device> Devices(DemoDbContext db) =>
+        db.Devices.IgnoreStoreScope().Where(device => device.Status != DeviceStatus.Disabled);
 
     /// <summary>
     /// The limit when it has no room for one more, or null when it has. Until the caller's transaction ends, no other
@@ -56,6 +64,7 @@ public sealed class PlanLimits(DemoDbContext db, ITenantContext tenant, TimeProv
         {
             PlanLimit.Stores => (await db.Stores.CountAsync(store => store.Status == StoreStatus.Active, cancellationToken), plan.MaxStores),
             PlanLimit.Staff => (await Staff(db, timeProvider.GetUtcNow().UtcDateTime).CountAsync(cancellationToken), plan.MaxStaff),
+            PlanLimit.Devices => (await Devices(db).CountAsync(cancellationToken), plan.MaxDevices),
             _ => throw new ArgumentOutOfRangeException(nameof(limit), limit, "No such plan limit."),
         };
         return used < max ? null : new PlanFull(plan.Name, max);

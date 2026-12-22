@@ -1,6 +1,7 @@
 using Demo.Data.Conventions;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
+using Demo.Platform.Devices;
 using Demo.Platform.Email;
 using Demo.Platform.Identity;
 using Demo.Platform.Jobs;
@@ -62,6 +63,8 @@ public sealed class DemoDbContext(
     public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
 
     public DbSet<JobRun> JobRuns => Set<JobRun>();
+
+    public DbSet<Device> Devices => Set<Device>();
 
     /// <summary>The scope's tenant, or <see langword="null"/> when none is set.</summary>
     internal Guid? ScopeTenantId => tenant.TenantId;

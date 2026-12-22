@@ -16,6 +16,25 @@ erDiagram
     classDef identity fill:#B3E65F,stroke:#84AC43,color:#2F440B
     classDef ops fill:#DDDDD8,stroke:#A8A8A0,color:#434339
     classDef platform fill:#A0C4FB,stroke:#6A8BBF,color:#14315E
+    Device {
+        uniqueidentifier Id PK
+        bit AllowCash
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        int IdleResetSeconds
+        datetime2 LastSeenAtUtc "null"
+        nvarchar Name
+        datetime2 PairingCodeExpiresAtUtc "null"
+        binary PairingCodeHash "null"
+        varchar ReaderId "null"
+        rowversion RowVersion
+        varchar Status
+        uniqueidentifier StoreId FK
+        uniqueidentifier TenantId FK
+        varchar Type
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
     Invite {
         uniqueidentifier Id PK
         datetime2 AcceptedAtUtc "null"
@@ -353,7 +372,9 @@ erDiagram
     PlatformUser ||--o{ SupportSession : "PlatformUserId"
     Role ||--o{ Membership : "TenantId, RoleId"
     Role ||--o{ RolePermission : "TenantId, RoleId"
+    Store ||--o{ Device : "TenantId, StoreId"
     Store ||--o{ MembershipStore : "TenantId, StoreId"
+    Tenant ||--o{ Device : "TenantId"
     Tenant ||--o{ Invite : "TenantId"
     Tenant ||--o{ Membership : "TenantId"
     Tenant ||--o{ MembershipStore : "TenantId"
@@ -374,7 +395,7 @@ erDiagram
     User ||--o{ UserLogin : "UserId"
     User ||--o{ UserPasskey : "UserId"
     User ||--o{ UserToken : "UserId"
-    class Invite,Membership,MembershipStore,Role,RolePermission,Store,TenantSettings app
+    class Device,Invite,Membership,MembershipStore,Role,RolePermission,Store,TenantSettings app
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops

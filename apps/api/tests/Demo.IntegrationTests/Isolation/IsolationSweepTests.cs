@@ -10,8 +10,10 @@ using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
+using Demo.Platform.Devices;
 using Demo.Platform.Identity;
 using Demo.Platform.Support;
+using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.SqlClient;
@@ -42,6 +44,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         ["GET /api/backoffice/settings/security/"] = "reads the host's tenant",
         ["GET /api/backoffice/notices/"] = "reads the host's tenant",
         ["GET /api/backoffice/audit"] = "reads the host's tenant",
+        ["GET /api/backoffice/devices/"] = "lists the host's tenant's devices in the member's stores",
         ["PUT /api/backoffice/settings/security/"] = "writes the host's tenant",
         ["POST /api/auth/sign-in"] = "email and password",
         ["POST /api/auth/sign-in/second-factor"] = "a code for the pending sign-in in this browser",
@@ -71,6 +74,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     private static readonly HashSet<string> _bodyIdCases = new(StringComparer.Ordinal)
     {
         "POST /api/backoffice/staff/invites",
+        "POST /api/backoffice/devices/",
         "POST /api/auth/invites/lookup",
         "POST /api/auth/invites/accept",
     };
@@ -121,6 +125,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["sessionId"] = sessionOnA.ToString(),
             ["/api/auth/mfa/passkeys/{id}|id"] = await AddPasskeyAsync(_ownerAId),
             ["/api/backoffice/notices/{id:guid}/read|id"] = await AddNoticeAsync(_tenantA),
+            ["deviceId"] = await AddDeviceAsync(_tenantA, "main-a"),
         };
     }
 
@@ -188,6 +193,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["sessionId"] = (await SignInRows.SignedInAsync(otherSession, _ownerB, _password)).ToString(),
             ["/api/auth/mfa/passkeys/{id}|id"] = await AddPasskeyAsync(_ownerBId),
             ["/api/backoffice/notices/{id:guid}/read|id"] = await AddNoticeAsync(_tenantB),
+            ["deviceId"] = await AddDeviceAsync(_tenantB, "main-b"),
         };
         idsOfB.Keys.ShouldBe(_idsOfA.Keys, ignoreOrder: true, "Give tenant B an ID for every route ID tenant A has.");
         var failures = new List<string>();
@@ -243,6 +249,12 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             await ShouldAnswerAlikeAsync(swept, browser, "/api/backoffice/staff/invites", HttpStatusCode.BadRequest, "request.rejected",
                 new { email = SignInRows.NewEmail("x"), displayName = "X", roleId = roleB, storeIds = new[] { storeA } },
                 new { email = SignInRows.NewEmail("x"), displayName = "X", roleId = roleB, storeIds = new[] { Guid.NewGuid() } });
+
+            using var device = await browser.PostAsJsonAsync("/api/backoffice/devices/", new { storeId = storeB, type = "pos", name = "Control" }, Ct);
+            device.StatusCode.ShouldBe(HttpStatusCode.Created, email);
+            await ShouldAnswerAlikeAsync(swept, browser, "/api/backoffice/devices/", HttpStatusCode.BadRequest, "request.invalid",
+                new { storeId = storeA, type = "pos", name = "X" },
+                new { storeId = Guid.NewGuid(), type = "pos", name = "X" });
         }
 
         var emailsBefore = await InviteRows.QueuedEmailCountAsync(sql);
@@ -377,6 +389,18 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         await using var command = new SqlCommand("SELECT COUNT(*) FROM [identity].UserPasskey WHERE UserId = @user", connection);
         command.Parameters.AddWithValue("@user", userId);
         return (int)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    private async Task<string> AddDeviceAsync(Guid tenantId, string storeSlug)
+    {
+        var storeId = await StoreIdAsync(tenantId, storeSlug);
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var device = db.Devices.Add(new Device { StoreId = storeId, Type = DeviceType.Pos, Name = "Sweep" }).Entity;
+        await db.SaveChangesAsync(Ct);
+        return device.Id.ToString();
     }
 
     private async Task<Guid> StoreIdAsync(Guid tenantId, string slug)

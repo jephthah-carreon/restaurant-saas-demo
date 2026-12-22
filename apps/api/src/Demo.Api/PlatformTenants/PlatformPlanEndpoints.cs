@@ -6,6 +6,7 @@ using Demo.Api.PlatformAuth;
 using Demo.Data;
 using Demo.Data.Tenancy;
 using Demo.Platform.Audit;
+using Demo.Platform.Devices;
 using Demo.Platform.Errors;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -155,12 +156,15 @@ internal static class PlatformPlanEndpoints
             .CountAsync(store => store.TenantId == tenant.Id && store.Status == StoreStatus.Active, cancellationToken);
         var staff = await PlanLimits.Staff(db, time.GetUtcNow().UtcDateTime).IgnoreTenantFilter()
             .CountAsync(member => member.TenantId == tenant.Id, cancellationToken);
+        var devices = await db.Devices.IgnoreTenantFilter()
+            .CountAsync(device => device.TenantId == tenant.Id && device.Status != DeviceStatus.Disabled, cancellationToken);
         var etag = ETags.For(tenant.RowVersion);
         context.Response.Headers.ETag = etag;
         return TypedResults.Ok(new TenantPlanResponse(
             new PlanResponse(plan.Key, plan.Name, plan.MaxStores, plan.MaxStaff, plan.MaxDevices),
             stores,
             staff,
+            devices,
             [.. Features.All.Select(feature => new FeatureResponse(feature, !tenant.DisabledFeatures.Contains(feature)))],
             etag));
     }
@@ -186,9 +190,10 @@ public sealed record PlanResponse(string Key, string Name, int MaxStores, int Ma
 /// <param name="Plan">The plan and its limits.</param>
 /// <param name="Stores">How many active stores the tenant has.</param>
 /// <param name="Staff">How many people it has, open invites included.</param>
+/// <param name="Devices">How many of its devices aren't disabled.</param>
 /// <param name="Features">Every feature and whether it is on.</param>
 /// <param name="Etag">The tenant's version, for If-Match.</param>
-public sealed record TenantPlanResponse(PlanResponse Plan, int Stores, int Staff, IReadOnlyList<FeatureResponse> Features, string Etag);
+public sealed record TenantPlanResponse(PlanResponse Plan, int Stores, int Staff, int Devices, IReadOnlyList<FeatureResponse> Features, string Etag);
 
 /// <summary>A feature and whether the tenant has it.</summary>
 /// <param name="Key">The feature's key, such as <c>devices</c>.</param>

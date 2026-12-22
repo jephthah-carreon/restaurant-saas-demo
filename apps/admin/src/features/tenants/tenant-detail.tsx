@@ -19,6 +19,7 @@ import { TenantMembers } from '../users/tenant-members';
 import { TenantFields, tenantFieldsSchema, type TenantFieldValues } from './tenant-fields';
 import { statusNames } from './tenant-labels';
 import { tenantPlanQuery } from './plan-query';
+import { TenantDevices } from './tenant-devices';
 import { TenantPlan } from './tenant-plan';
 import { TenantStores } from './tenant-stores';
 import { tenantQuery, type Tenant } from './tenants-query';
@@ -80,6 +81,7 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
       />
       <TenantPlan tenant={data} onChanged={setOwnVersion} />
       <TenantStores tenant={data} />
+      <TenantDevices tenant={data} />
       <TenantMembers tenant={data} />
       <TenantSupport tenant={data} />
       <TenantActions tenant={data} onChanged={setOwnVersion} />

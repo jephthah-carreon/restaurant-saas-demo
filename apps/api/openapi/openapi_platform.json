@@ -2501,6 +2501,157 @@
         }
       }
     },
+    "/api/platform/tenants/{tenantId}/devices": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "A tenant's devices",
+        "description": "Every POS terminal and kiosk, by store and name.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformDeviceListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/tenants/{tenantId}/devices/{deviceId}/disable": {
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Disable a tenant's device",
+        "description": "The device stops working and no longer counts against the plan; the restaurant can pair it again. Disabling a disabled device changes nothing. Not for shared demo restaurants.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "deviceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/platform/plans": {
       "get": {
         "tags": [
@@ -4605,6 +4756,96 @@
         "additionalProperties": false,
         "description": "A new tenant."
       },
+      "DeviceResponse": {
+        "required": [
+          "id",
+          "storeId",
+          "storeName",
+          "type",
+          "name",
+          "status",
+          "pairingCodeExpiresAt",
+          "readerId",
+          "lastSeenAt",
+          "allowCash",
+          "idleResetSeconds",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The device's id.",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "description": "The store it belongs to.",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "description": "That store's name."
+          },
+          "type": {
+            "description": "POS or kiosk.",
+            "$ref": "#/components/schemas/DeviceType"
+          },
+          "name": {
+            "type": "string",
+            "description": "What staff call it, such as Front counter."
+          },
+          "status": {
+            "description": "Unpaired (waiting for a pairing code to be used), active or disabled.",
+            "$ref": "#/components/schemas/DeviceStatus"
+          },
+          "pairingCodeExpiresAt": {
+            "description": "When its current pairing code stops working; null when it has none.",
+            "format": "date-time"
+          },
+          "readerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The card reader linked to it, if any."
+          },
+          "lastSeenAt": {
+            "description": "When it last called the API; null when it never has.",
+            "format": "date-time"
+          },
+          "allowCash": {
+            "type": "boolean",
+            "description": "POS: whether it takes cash."
+          },
+          "idleResetSeconds": {
+            "type": "integer",
+            "description": "Kiosk: seconds without a touch before it starts over.",
+            "format": "int32"
+          },
+          "etag": {
+            "type": "string",
+            "description": "The version to send in If-Match when changing it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A POS terminal or kiosk."
+      },
+      "DeviceStatus": {
+        "enum": [
+          "unpaired",
+          "active",
+          "disabled"
+        ],
+        "description": "Where a device is in its life: waiting to pair, in use, or switched off."
+      },
+      "DeviceType": {
+        "enum": [
+          "pos",
+          "kiosk"
+        ],
+        "description": "The kind of in-store device (D1.12b): the POS and kiosk apps aren't built in v1, but their records are."
+      },
       "EmailHealthResponse": {
         "required": [
           "pending",
@@ -4678,11 +4919,12 @@
           "support.read_only",
           "support.handoff_invalid",
           "plan.limit_reached",
+          "feature.off",
           "member.last_owner",
           "member.ownership_refused"
         ],
         "type": "string",
-        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.seeded` (409): Shared demo restaurant\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership"
+        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `settings.shared_tenant` (409): Shared demo restaurant\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `invite.shared_tenant` (409): Shared demo restaurant\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.seeded` (409): Shared demo restaurant\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `feature.off` (409): Feature switched off\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership"
       },
       "FeatureResponse": {
         "required": [
@@ -5200,6 +5442,23 @@
         },
         "additionalProperties": false,
         "description": "A plan and its limits."
+      },
+      "PlatformDeviceListResponse": {
+        "required": [
+          "devices"
+        ],
+        "type": "object",
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceResponse"
+            },
+            "description": "Every POS terminal and kiosk, by store and name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A tenant's devices."
       },
       "PlatformHealthResponse": {
         "required": [
@@ -5889,6 +6148,7 @@
           "plan",
           "stores",
           "staff",
+          "devices",
           "features",
           "etag"
         ],
@@ -5906,6 +6166,11 @@
           "staff": {
             "type": "integer",
             "description": "How many people it has, open invites included.",
+            "format": "int32"
+          },
+          "devices": {
+            "type": "integer",
+            "description": "How many of its devices aren't disabled.",
             "format": "int32"
           },
           "features": {
@@ -6244,6 +6509,9 @@
     },
     {
       "name": "Stores"
+    },
+    {
+      "name": "Devices"
     },
     {
       "name": "Plans"

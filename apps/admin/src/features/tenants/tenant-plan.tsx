@@ -49,7 +49,7 @@ export function TenantPlan({ tenant, onChanged }: TenantPlanProps) {
   );
 }
 
-function Usage({ plan: { plan, stores, staff } }: { plan: PlanData }) {
+function Usage({ plan: { plan, stores, staff, devices } }: { plan: PlanData }) {
   return (
     <dl className="text-muted-foreground grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
       <dt>Active stores</dt>
@@ -60,8 +60,10 @@ function Usage({ plan: { plan, stores, staff } }: { plan: PlanData }) {
       <dd>
         {staff} of {plan.maxStaff}
       </dd>
-      <dt>Devices allowed</dt>
-      <dd>{plan.maxDevices}</dd>
+      <dt>Devices in use</dt>
+      <dd>
+        {devices} of {plan.maxDevices}
+      </dd>
     </dl>
   );
 }
