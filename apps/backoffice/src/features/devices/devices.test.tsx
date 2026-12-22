@@ -306,6 +306,7 @@ test.each([
   await user.click(await screen.findByRole('button', { name: button }));
 
   await waitFor(() => expect(history.location.pathname).toBe('/manage/sign-in'));
+  expect(await screen.findByLabelText('Email')).toBeVisible();
 });
 
 test('an add refused because devices were switched off reloads the list as read-only', async () => {
