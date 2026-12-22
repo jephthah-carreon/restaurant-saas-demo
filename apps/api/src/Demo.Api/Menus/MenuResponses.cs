@@ -1,0 +1,129 @@
+using Demo.Api.Concurrency;
+using Demo.Platform.Menus;
+using Demo.Platform.Monetary;
+using Demo.Platform.Taxes;
+
+namespace Demo.Api.Menus;
+
+/// <summary>The restaurant's menu, and what you can change on it.</summary>
+/// <param name="Currency">The currency of every price on it.</param>
+/// <param name="CanChange">Whether you can change it.</param>
+/// <param name="ReadOnlyReason">Why you can't, to show beside it; null when you can.</param>
+/// <param name="TextLocked">A shared demo restaurant: names and descriptions stay as they are, and categories and modifier groups can't be added or archived.</param>
+/// <param name="TaxCategories">The tax categories an item or option can have.</param>
+/// <param name="Categories">The categories, in menu order.</param>
+/// <param name="Items">Every item, by name.</param>
+/// <param name="ModifierGroups">Every modifier group, by name.</param>
+/// <param name="Limits">How much the menu can hold.</param>
+public sealed record MenuResponse(
+    string Currency,
+    bool CanChange,
+    string? ReadOnlyReason,
+    bool TextLocked,
+    IReadOnlyList<TaxCategoryResponse> TaxCategories,
+    IReadOnlyList<CategoryResponse> Categories,
+    IReadOnlyList<MenuItemResponse> Items,
+    IReadOnlyList<ModifierGroupResponse> ModifierGroups,
+    MenuLimitsResponse Limits);
+
+/// <summary>How much a menu can hold.</summary>
+/// <param name="Categories">Categories.</param>
+/// <param name="Items">Items.</param>
+/// <param name="ModifierGroups">Modifier groups.</param>
+/// <param name="OptionsPerGroup">Options in one modifier group.</param>
+public sealed record MenuLimitsResponse(int Categories, int Items, int ModifierGroups, int OptionsPerGroup);
+
+/// <summary>How something on the menu is taxed.</summary>
+/// <param name="Id">The tax category's id.</param>
+/// <param name="Kind">Which category it is.</param>
+/// <param name="Name">What to call it.</param>
+public sealed record TaxCategoryResponse(Guid Id, TaxCategoryKind Kind, string Name);
+
+/// <summary>A section of the menu.</summary>
+/// <param name="Id">The category's id.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="ItemIds">The items in it, in order.</param>
+/// <param name="Etag">The version to send in If-Match when renaming or archiving it.</param>
+public sealed record CategoryResponse(Guid Id, string Name, IReadOnlyList<Guid> ItemIds, string Etag)
+{
+    internal static CategoryResponse From(Category category, IEnumerable<Guid> itemIds) =>
+        new(category.Id, category.Name, [.. itemIds], ETags.For(category.RowVersion));
+}
+
+/// <summary>Something the restaurant sells.</summary>
+/// <param name="Id">The item's id.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Description">What it is; null for none.</param>
+/// <param name="BasePrice">The price before modifiers, at stores without their own.</param>
+/// <param name="TaxCategoryId">How it is taxed.</param>
+/// <param name="DietaryTags">What it suits or warns about.</param>
+/// <param name="CategoryIds">The categories it is in, in menu order.</param>
+/// <param name="ModifierGroups">The choices it offers, in order.</param>
+/// <param name="Etag">The version to send in If-Match when changing or archiving it.</param>
+public sealed record MenuItemResponse(
+    Guid Id,
+    string Name,
+    string? Description,
+    Money BasePrice,
+    Guid TaxCategoryId,
+    IReadOnlyList<DietaryTag> DietaryTags,
+    IReadOnlyList<Guid> CategoryIds,
+    IReadOnlyList<ItemModifierGroupResponse> ModifierGroups,
+    string Etag)
+{
+    internal static MenuItemResponse From(MenuItem item, string currency, IEnumerable<Guid> categoryIds, IEnumerable<MenuItemModifierGroup> groups) => new(
+        item.Id,
+        item.Name,
+        item.Description,
+        new Money(item.BasePrice, currency),
+        item.TaxCategoryId,
+        item.DietaryTags,
+        [.. categoryIds],
+        [.. groups.OrderBy(link => link.SortOrder).Select(link => new ItemModifierGroupResponse(link.ModifierGroupId, link.MinSelections, link.MaxSelections))],
+        ETags.For(item.RowVersion));
+}
+
+/// <summary>A modifier group on an item.</summary>
+/// <param name="ModifierGroupId">The group.</param>
+/// <param name="MinSelections">The fewest options to choose on this item; null uses the group's.</param>
+/// <param name="MaxSelections">The most options to choose on this item; null uses the group's.</param>
+public sealed record ItemModifierGroupResponse(Guid ModifierGroupId, int? MinSelections, int? MaxSelections);
+
+/// <summary>A choice customers make on an item. Items can share one.</summary>
+/// <param name="Id">The group's id.</param>
+/// <param name="Name">What customers see.</param>
+/// <param name="KitchenName">What the kitchen sees; null uses the name.</param>
+/// <param name="MinSelections">The fewest options to choose.</param>
+/// <param name="MaxSelections">The most options to choose; null for any number.</param>
+/// <param name="FreeSelections">How many choices are free before options add their price.</param>
+/// <param name="Options">The options, in order.</param>
+/// <param name="Etag">The version to send in If-Match when changing the group or its options, or archiving it.</param>
+public sealed record ModifierGroupResponse(
+    Guid Id,
+    string Name,
+    string? KitchenName,
+    int MinSelections,
+    int? MaxSelections,
+    int FreeSelections,
+    IReadOnlyList<ModifierOptionResponse> Options,
+    string Etag)
+{
+    internal static ModifierGroupResponse From(ModifierGroup group, string currency, IEnumerable<ModifierOption> options) => new(
+        group.Id,
+        group.Name,
+        group.KitchenName,
+        group.MinSelections,
+        group.MaxSelections,
+        group.FreeSelections,
+        [.. options.OrderBy(option => option.SortOrder).ThenBy(option => option.Id).Select(option =>
+            new ModifierOptionResponse(option.Id, option.Name, new Money(option.PriceDelta, currency), option.TaxCategoryId, option.IsDefault))],
+        ETags.For(group.RowVersion));
+}
+
+/// <summary>One option of a modifier group.</summary>
+/// <param name="Id">The option's id.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="PriceDelta">What it adds to the item's price.</param>
+/// <param name="TaxCategoryId">Its own tax category; null uses the item's.</param>
+/// <param name="IsDefault">Chosen until the customer changes it.</param>
+public sealed record ModifierOptionResponse(Guid Id, string Name, Money PriceDelta, Guid? TaxCategoryId, bool IsDefault);

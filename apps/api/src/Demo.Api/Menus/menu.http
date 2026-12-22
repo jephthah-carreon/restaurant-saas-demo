@@ -1,0 +1,88 @@
+# The menu every store shares, in the back office. Sign in first with auth.http on the tenant host. Reading needs
+# menus.read; every change needs menus.write in every store (403 permission.all_stores_required otherwise). PUT and
+# DELETE need If-Match: 428 without it, 412 when stale. Prices are in minor units.
+# The demo's shared restaurants answer 409 tenant.seeded when a name or description would change, and when a category,
+# item, modifier group or option would be added.
+@baseUrl = https://demo-tenant.demo.localhost
+
+### Read: 200 { currency, canChange, textLocked, taxCategories[], categories[], items[], modifierGroups[], limits }
+GET {{baseUrl}}/api/backoffice/menu
+
+### Add a category: 201 + ETag; 400 request.invalid; 409 menu.limit_reached at 10
+POST {{baseUrl}}/api/backoffice/menu/categories
+Content-Type: application/json
+
+{ "name": "Burgers" }
+
+### Rename a category: 200 + ETag
+PUT {{baseUrl}}/api/backoffice/menu/categories/{{categoryId}}
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "name": "Burgers and sandwiches" }
+
+### Archive a category: 204; its items stay on the menu
+DELETE {{baseUrl}}/api/backoffice/menu/categories/{{categoryId}}
+If-Match: {{etag}}
+
+### Order the categories: 204; 409 request.conflict unless every category is listed once
+PUT {{baseUrl}}/api/backoffice/menu/category-order
+Content-Type: application/json
+
+{ "categoryIds": ["{{categoryId}}"] }
+
+### Order a category's items: 204; 409 request.conflict unless every item in it is listed once
+PUT {{baseUrl}}/api/backoffice/menu/categories/{{categoryId}}/item-order
+Content-Type: application/json
+
+{ "itemIds": ["{{menuItemId}}"] }
+
+### Add an item: 201 + ETag; 400 by field; 409 menu.limit_reached at 50
+POST {{baseUrl}}/api/backoffice/menu/items
+Content-Type: application/json
+
+{
+  "name": "Harbor burger", "description": "Two beef patties.", "basePrice": { "amount": 1450, "currency": "USD" },
+  "taxCategoryId": "{{taxCategoryId}}", "dietaryTags": ["spicy"], "categoryIds": ["{{categoryId}}"],
+  "modifierGroups": [{ "modifierGroupId": "{{modifierGroupId}}", "maxSelections": 2 }]
+}
+
+### Change an item, its categories and its modifier groups: 200 + ETag
+PUT {{baseUrl}}/api/backoffice/menu/items/{{menuItemId}}
+Content-Type: application/json
+If-Match: {{etag}}
+
+{
+  "name": "Harbor burger", "description": "Two beef patties.", "basePrice": { "amount": 1525, "currency": "USD" },
+  "taxCategoryId": "{{taxCategoryId}}", "dietaryTags": [], "categoryIds": [], "modifierGroups": []
+}
+
+### Archive an item: 204
+DELETE {{baseUrl}}/api/backoffice/menu/items/{{menuItemId}}
+If-Match: {{etag}}
+
+### Add a modifier group with its options: 201 + ETag; 409 menu.limit_reached at 30
+POST {{baseUrl}}/api/backoffice/menu/modifier-groups
+Content-Type: application/json
+
+{
+  "name": "Choose a side", "minSelections": 1, "maxSelections": 1,
+  "options": [
+    { "name": "Fries", "priceDelta": { "amount": 0, "currency": "USD" }, "isDefault": true },
+    { "name": "Onion rings", "priceDelta": { "amount": 200, "currency": "USD" } }
+  ]
+}
+
+### Change a group: 200 + ETag; an option left out is archived, one without an id is added
+PUT {{baseUrl}}/api/backoffice/menu/modifier-groups/{{modifierGroupId}}
+Content-Type: application/json
+If-Match: {{etag}}
+
+{
+  "name": "Choose a side", "minSelections": 1, "maxSelections": 1,
+  "options": [{ "id": "{{optionId}}", "name": "Fries", "priceDelta": { "amount": 0, "currency": "USD" }, "isDefault": true }]
+}
+
+### Archive a group: 204; it comes off every item
+DELETE {{baseUrl}}/api/backoffice/menu/modifier-groups/{{modifierGroupId}}
+If-Match: {{etag}}

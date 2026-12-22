@@ -4,19 +4,24 @@ using System.Net.Http.Json;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Demo.Api.Access;
 using Demo.Data;
 using Demo.Data.Identity;
+using Demo.Data.Menus;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
 using Demo.Platform.Devices;
+using Demo.Platform.Errors;
 using Demo.Platform.Identity;
+using Demo.Platform.Menus;
 using Demo.Platform.Support;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Demo.IntegrationTests.Isolation;
@@ -45,6 +50,8 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         ["GET /api/backoffice/notices/"] = "reads the host's tenant",
         ["GET /api/backoffice/audit"] = "reads the host's tenant",
         ["GET /api/backoffice/devices/"] = "lists the host's tenant's devices in the member's stores",
+        ["GET /api/backoffice/menu/"] = "reads the host's tenant's menu",
+        ["POST /api/backoffice/menu/categories/"] = "a name",
         ["GET /api/backoffice/payments/"] = "lists the host's tenant's payment settings in the member's stores",
         ["PUT /api/backoffice/settings/security/"] = "writes the host's tenant",
         ["POST /api/auth/sign-in"] = "email and password",
@@ -76,6 +83,9 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     {
         "POST /api/backoffice/staff/invites",
         "POST /api/backoffice/devices/",
+        "POST /api/backoffice/menu/items/",
+        "POST /api/backoffice/menu/modifier-groups/",
+        "PUT /api/backoffice/menu/category-order",
         "POST /api/auth/invites/lookup",
         "POST /api/auth/invites/accept",
     };
@@ -118,6 +128,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         var both = await SignInRows.AddAccountAsync(sql, _bothTenants, _password);
         await SignInRows.AddMemberWithRoleAsync(sql, _tenantA, both, null);
         await SignInRows.AddMemberWithRoleAsync(sql, _tenantB, both, null, [.. PermissionCatalogue.All.Select(permission => permission.Key)]);
+        var menu = await AddMenuAsync(_tenantA);
         using var bothOnA = SignInRows.Browser(sql.Api, _hostA);
         var sessionOnA = await SignInRows.SignedInAsync(bothOnA, _bothTenants, _password);
         _idsOfA = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -128,6 +139,9 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["/api/backoffice/notices/{id:guid}/read|id"] = await AddNoticeAsync(_tenantA),
             ["deviceId"] = await AddDeviceAsync(_tenantA, "main-a"),
             ["storeId"] = (await StoreIdAsync(_tenantA, "main-a")).ToString(),
+            ["categoryId"] = menu.Category.ToString(),
+            ["menuItemId"] = menu.Item.ToString(),
+            ["modifierGroupId"] = menu.Group.ToString(),
         };
     }
 
@@ -172,7 +186,15 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
 
                 using var response = await browser.SendAsync(request, Ct);
                 var matched = response.Headers.TryGetValues(TestEndpointsStartupFilter.MatchedRouteHeader, out var routes) ? routes.Single() : null;
-                if (response.StatusCode != HttpStatusCode.NotFound || matched != endpoint.Endpoint.RoutePattern.RawText)
+                if (email == _storeMemberB && endpoint.Endpoint.Metadata.GetMetadata<AllStoresRequired>() is not null)
+                {
+                    // Refused for the stores they work in, before the id is looked at.
+                    if (await CodeAsync(response) != ErrorCatalogue.AllStoresRequired.Code)
+                    {
+                        failures.Add($"{email.Split('-')[0]} {endpoint.Key}: {(int)response.StatusCode} instead of all stores required");
+                    }
+                }
+                else if (response.StatusCode != HttpStatusCode.NotFound || matched != endpoint.Endpoint.RoutePattern.RawText)
                 {
                     failures.Add($"{email.Split('-')[0]} {endpoint.Key}: {(int)response.StatusCode} from {matched ?? "no endpoint"}");
                 }
@@ -189,6 +211,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     {
         var routeIdEndpoints = TenantHostEndpoints().Where(endpoint => IdParameters(endpoint).Count > 0).ToList();
         using var otherSession = SignInRows.Browser(sql.Api, _hostB);
+        var menu = await AddMenuAsync(_tenantB);
         var idsOfB = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["storeSlug"] = "main-b",
@@ -197,6 +220,9 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["/api/backoffice/notices/{id:guid}/read|id"] = await AddNoticeAsync(_tenantB),
             ["deviceId"] = await AddDeviceAsync(_tenantB, "main-b"),
             ["storeId"] = (await StoreIdAsync(_tenantB, "main-b")).ToString(),
+            ["categoryId"] = menu.Category.ToString(),
+            ["menuItemId"] = menu.Item.ToString(),
+            ["modifierGroupId"] = menu.Group.ToString(),
         };
         idsOfB.Keys.ShouldBe(_idsOfA.Keys, ignoreOrder: true, "Give tenant B an ID for every route ID tenant A has.");
         var failures = new List<string>();
@@ -260,6 +286,8 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
                 new { storeId = Guid.NewGuid(), type = "pos", name = "X" });
         }
 
+        await SweepMenuBodiesAsync(swept);
+
         var emailsBefore = await InviteRows.QueuedEmailCountAsync(sql);
         using var anonymous = SignInRows.Browser(sql.Api, _hostB);
         var madeUp = Base64Url.EncodeToString(Guid.NewGuid().ToByteArray());
@@ -275,10 +303,10 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task ShouldAnswerAlikeAsync(
-        HashSet<string> swept, HttpClient browser, string path, HttpStatusCode? status, string? code, object withIdOfA, object withMadeUpId)
+        HashSet<string> swept, HttpClient browser, string path, HttpStatusCode? status, string? code, object withIdOfA, object withMadeUpId, string method = "POST")
     {
-        using var forA = await browser.PostAsJsonAsync(path, withIdOfA, Ct);
-        using var madeUp = await browser.PostAsJsonAsync(path, withMadeUpId, Ct);
+        using var forA = await browser.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(withIdOfA) }, Ct);
+        using var madeUp = await browser.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(withMadeUpId) }, Ct);
 
         forA.IsSuccessStatusCode.ShouldBeFalse(path);
         forA.StatusCode.ShouldBe(madeUp.StatusCode, path);
@@ -289,7 +317,48 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             (await CodeAsync(forA)).ShouldBe(code, path);
         }
 
-        swept.Add($"POST {path}");
+        swept.Add($"{method} {path}");
+    }
+
+    /// <summary>Tenant A's menu rows in tenant B's menu requests, each beside a control that B's own rows pass.</summary>
+    private async Task SweepMenuBodiesAsync(HashSet<string> swept)
+    {
+        const string Menu = "/api/backoffice/menu";
+        var a = await AddMenuAsync(_tenantA);
+        var b = await AddMenuAsync(_tenantB);
+        using var browser = await SignedInOnBAsync(_ownerB);
+        object Item(Guid tax, Guid category, Guid group) => new
+        {
+            name = "X",
+            basePrice = new { amount = 100, currency = "USD" },
+            taxCategoryId = tax,
+            dietaryTags = Array.Empty<string>(),
+            categoryIds = new[] { category },
+            modifierGroups = new[] { new { modifierGroupId = group } },
+        };
+        object Group(Guid tax, Guid? option) => new
+        {
+            name = "X",
+            minSelections = 0,
+            options = new[] { new { id = option, name = "X", priceDelta = new { amount = 0, currency = "USD" }, taxCategoryId = tax } },
+        };
+        using var control = await browser.PostAsJsonAsync($"{Menu}/items/", Item(b.Tax, b.Category, b.Group), Ct);
+        control.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        foreach (var (withA, madeUp) in new[]
+        {
+            (Item(a.Tax, b.Category, b.Group), Item(Guid.NewGuid(), b.Category, b.Group)),
+            (Item(b.Tax, a.Category, b.Group), Item(b.Tax, Guid.NewGuid(), b.Group)),
+            (Item(b.Tax, b.Category, a.Group), Item(b.Tax, b.Category, Guid.NewGuid())),
+        })
+        {
+            await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/items/", HttpStatusCode.BadRequest, "request.invalid", withA, madeUp);
+        }
+
+        await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/modifier-groups/", HttpStatusCode.BadRequest, "request.invalid", Group(a.Tax, null), Group(Guid.NewGuid(), null));
+        await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/modifier-groups/", HttpStatusCode.BadRequest, "request.invalid", Group(b.Tax, a.Option), Group(b.Tax, Guid.NewGuid()));
+        await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/category-order", HttpStatusCode.Conflict, "request.conflict",
+            new { categoryIds = new[] { a.Category } }, new { categoryIds = new[] { Guid.NewGuid() } }, "PUT");
     }
 
     private async Task<HttpClient> SignedInOnBAsync(string email)
@@ -404,6 +473,22 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         var device = db.Devices.Add(new Device { StoreId = storeId, Type = DeviceType.Pos, Name = "Sweep" }).Entity;
         await db.SaveChangesAsync(Ct);
         return device.Id.ToString();
+    }
+
+    private async Task<(Guid Category, Guid Item, Guid Group, Guid Option, Guid Tax)> AddMenuAsync(Guid tenantId)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        await db.ProvisionMenuAsync(Ct);
+        var tax = await db.TaxCategories.Select(category => category.Id).FirstAsync(Ct);
+        var category = db.Categories.Add(new Category { MenuId = await db.Menus.Select(menu => menu.Id).SingleAsync(Ct), Name = "Sweep" }).Entity;
+        var item = db.MenuItems.Add(new MenuItem { Name = "Sweep", BasePrice = 1m, TaxCategoryId = tax }).Entity;
+        var group = db.ModifierGroups.Add(new ModifierGroup { Name = "Sweep" }).Entity;
+        var option = db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = group.Id, Name = "Sweep" }).Entity;
+        await db.SaveChangesAsync(Ct);
+        return (category.Id, item.Id, group.Id, option.Id, tax);
     }
 
     private async Task<Guid> StoreIdAsync(Guid tenantId, string slug)

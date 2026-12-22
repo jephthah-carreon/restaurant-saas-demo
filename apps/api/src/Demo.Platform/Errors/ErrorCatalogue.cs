@@ -140,6 +140,12 @@ public static class ErrorCatalogue
     /// <summary>The tenant's plan has no room for one more.</summary>
     public static ErrorDefinition PlanLimitReached { get; } = new("plan.limit_reached", "Plan limit reached", 409);
 
+    /// <summary>The menu has as many of these as it may (D21.2).</summary>
+    public static ErrorDefinition MenuLimitReached { get; } = new("menu.limit_reached", "Menu limit reached", 409);
+
+    /// <summary>The tenant's currency can't change while its menu has prices in it.</summary>
+    public static ErrorDefinition TenantCurrencyInUse { get; } = new("tenant.currency_in_use", "Currency in use", 409);
+
     /// <summary>Platform staff switched this feature off for the tenant, so it can't change.</summary>
     public static ErrorDefinition FeatureOff { get; } = new("feature.off", "Feature switched off", 409);
 
@@ -166,6 +172,7 @@ public static class ErrorCatalogue
         PasswordResetInvalid,
         DemoActionBlocked, TenantSeeded, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, SupportReadOnly, SupportHandoffInvalid, PlanLimitReached, FeatureOff,
         MemberLastOwner, MemberOwnershipRefused,
+        MenuLimitReached, TenantCurrencyInUse,
     ];
 
     private static readonly Dictionary<string, ErrorDefinition> _byCode = All.ToDictionary(error => error.Code);
