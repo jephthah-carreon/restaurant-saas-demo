@@ -5,9 +5,11 @@ using Demo.Platform.Devices;
 using Demo.Platform.Email;
 using Demo.Platform.Identity;
 using Demo.Platform.Jobs;
+using Demo.Platform.Menus;
 using Demo.Platform.Messaging;
 using Demo.Platform.Payments;
 using Demo.Platform.Support;
+using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -70,6 +72,22 @@ public sealed class DemoDbContext(
     public DbSet<PaymentAccount> PaymentAccounts => Set<PaymentAccount>();
 
     public DbSet<StorePaymentSettings> StorePaymentSettings => Set<StorePaymentSettings>();
+
+    public DbSet<TaxCategory> TaxCategories => Set<TaxCategory>();
+
+    public DbSet<Menu> Menus => Set<Menu>();
+
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<CategoryItem> CategoryItems => Set<CategoryItem>();
+
+    public DbSet<MenuItem> MenuItems => Set<MenuItem>();
+
+    public DbSet<ModifierGroup> ModifierGroups => Set<ModifierGroup>();
+
+    public DbSet<MenuItemModifierGroup> MenuItemModifierGroups => Set<MenuItemModifierGroup>();
+
+    public DbSet<ModifierOption> ModifierOptions => Set<ModifierOption>();
 
     /// <summary>The scope's tenant, or <see langword="null"/> when none is set.</summary>
     internal Guid? ScopeTenantId => tenant.TenantId;

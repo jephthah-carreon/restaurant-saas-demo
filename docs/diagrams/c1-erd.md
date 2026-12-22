@@ -2,7 +2,7 @@
 
 Every table in the EF Core model, with its columns, keys and links. The diagram between the markers is generated from the model: [`ErdTests`](../../apps/api/tests/Demo.UnitTests/Data/ErdTests.cs) fails the build when it differs, so it always matches the code. After a model change, run the unit tests with `UPDATE_ERD=1` and commit this file.
 
-**Decisions:** D9.1, D6.2, D6.4, D7.1, D7.5, D8.1, D8.2, D25.4, D10.1
+**Decisions:** D9.1, D6.2, D6.4, D7.1, D7.5, D8.1, D8.2, D25.4, D10.1, D9.3, D10.5
 **Key:** blue = `platform` schema · green = `identity` · yellow = `app` (tenant-owned) · red = `audit` · grey = `ops` · `"null"` = nullable column · links are named by their foreign-key columns
 
 Rules the diagram doesn't draw (D9.1): every table with a `TenantId` sits under row-level security, links between tenant-owned tables include `TenantId`, and their indexes lead with it. Keys are sequential GUIDs assigned in the app. Types are the SQL Server types without their lengths, and `UK` marks single-column unique keys only, so lengths and composite unique keys aren't checked here; the migrations hold them.
@@ -16,6 +16,25 @@ erDiagram
     classDef identity fill:#B3E65F,stroke:#84AC43,color:#2F440B
     classDef ops fill:#DDDDD8,stroke:#A8A8A0,color:#434339
     classDef platform fill:#A0C4FB,stroke:#6A8BBF,color:#14315E
+    Category {
+        uniqueidentifier Id PK
+        datetime2 ArchivedAtUtc "null"
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        uniqueidentifier MenuId FK
+        nvarchar Name
+        rowversion RowVersion
+        int SortOrder
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    CategoryItem {
+        uniqueidentifier TenantId PK,FK
+        uniqueidentifier CategoryId PK,FK
+        uniqueidentifier MenuItemId PK,FK
+        int SortOrder
+    }
     Device {
         uniqueidentifier Id PK
         bit AllowCash
@@ -71,6 +90,70 @@ erDiagram
         uniqueidentifier MembershipId PK,FK
         uniqueidentifier StoreId PK,FK
     }
+    Menu {
+        uniqueidentifier Id PK
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        nvarchar Name
+        rowversion RowVersion
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    MenuItem {
+        uniqueidentifier Id PK
+        datetime2 ArchivedAtUtc "null"
+        decimal BasePrice
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        nvarchar Description "null"
+        nvarchar DietaryTags
+        nvarchar Name
+        rowversion RowVersion
+        uniqueidentifier TaxCategoryId FK
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    MenuItemModifierGroup {
+        uniqueidentifier TenantId PK,FK
+        uniqueidentifier MenuItemId PK,FK
+        uniqueidentifier ModifierGroupId PK,FK
+        int MaxSelections "null"
+        int MinSelections "null"
+        int SortOrder
+    }
+    ModifierGroup {
+        uniqueidentifier Id PK
+        datetime2 ArchivedAtUtc "null"
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        int FreeSelections
+        nvarchar KitchenName "null"
+        int MaxSelections "null"
+        int MinSelections
+        nvarchar Name
+        rowversion RowVersion
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    ModifierOption {
+        uniqueidentifier Id PK
+        datetime2 ArchivedAtUtc "null"
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        bit IsDefault
+        uniqueidentifier ModifierGroupId FK
+        nvarchar Name
+        decimal PriceDelta
+        rowversion RowVersion
+        int SortOrder
+        uniqueidentifier TaxCategoryId FK "null"
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
     Role {
         uniqueidentifier Id PK
         datetime2 ArchivedAtUtc "null"
@@ -123,6 +206,17 @@ erDiagram
         uniqueidentifier UpdatedBy "null"
         bit WebCard
         bit WebWallets
+    }
+    TaxCategory {
+        uniqueidentifier Id PK
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        varchar Kind
+        nvarchar Name
+        rowversion RowVersion
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
     }
     TenantSettings {
         uniqueidentifier Id PK
@@ -393,9 +487,15 @@ erDiagram
         datetime2 UpdatedAtUtc
         uniqueidentifier UpdatedBy "null"
     }
+    Category ||--o{ CategoryItem : "TenantId, CategoryId"
     Membership ||--o{ Invite : "TenantId, MembershipId"
     Membership ||--o{ MembershipStore : "TenantId, MembershipId"
     Membership ||--o{ UserSession : "TenantId, MembershipId"
+    Menu ||--o{ Category : "TenantId, MenuId"
+    MenuItem ||--o{ CategoryItem : "TenantId, MenuItemId"
+    MenuItem ||--o{ MenuItemModifierGroup : "TenantId, MenuItemId"
+    ModifierGroup ||--o{ MenuItemModifierGroup : "TenantId, ModifierGroupId"
+    ModifierGroup ||--o{ ModifierOption : "TenantId, ModifierGroupId"
     Plan ||--o{ Tenant : "PlanKey"
     PlatformUser ||--o{ PlatformUserPasskey : "UserId"
     PlatformUser ||--o{ PlatformUserToken : "UserId"
@@ -405,10 +505,19 @@ erDiagram
     Store ||--o{ Device : "TenantId, StoreId"
     Store ||--o{ MembershipStore : "TenantId, StoreId"
     Store ||--o| StorePaymentSettings : "TenantId, StoreId"
+    TaxCategory ||--o{ MenuItem : "TenantId, TaxCategoryId"
+    TaxCategory |o--o{ ModifierOption : "TenantId, TaxCategoryId"
+    Tenant ||--o{ Category : "TenantId"
+    Tenant ||--o{ CategoryItem : "TenantId"
     Tenant ||--o{ Device : "TenantId"
     Tenant ||--o{ Invite : "TenantId"
     Tenant ||--o{ Membership : "TenantId"
     Tenant ||--o{ MembershipStore : "TenantId"
+    Tenant ||--o{ Menu : "TenantId"
+    Tenant ||--o{ MenuItem : "TenantId"
+    Tenant ||--o{ MenuItemModifierGroup : "TenantId"
+    Tenant ||--o{ ModifierGroup : "TenantId"
+    Tenant ||--o{ ModifierOption : "TenantId"
     Tenant ||--o{ OutgoingEmail : "TenantId"
     Tenant ||--o{ PasswordReset : "TenantId"
     Tenant ||--o{ Role : "TenantId"
@@ -416,6 +525,7 @@ erDiagram
     Tenant ||--o{ Store : "TenantId"
     Tenant ||--o{ StorePaymentSettings : "TenantId"
     Tenant ||--o{ SupportSession : "TenantId"
+    Tenant ||--o{ TaxCategory : "TenantId"
     Tenant ||--o{ TenantHost : "TenantId"
     Tenant ||--o{ TenantNotice : "TenantId"
     Tenant ||--o| TenantPlacement : "TenantId"
@@ -427,7 +537,7 @@ erDiagram
     User ||--o{ UserLogin : "UserId"
     User ||--o{ UserPasskey : "UserId"
     User ||--o{ UserToken : "UserId"
-    class Device,Invite,Membership,MembershipStore,Role,RolePermission,Store,StorePaymentSettings,TenantSettings app
+    class Category,CategoryItem,Device,Invite,Membership,MembershipStore,Menu,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Role,RolePermission,Store,StorePaymentSettings,TaxCategory,TenantSettings app
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops

@@ -94,6 +94,18 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
         keys.ShouldBe(SystemRoles.All.Select(definition => (string?)definition.Key), ignoreOrder: true);
     }
 
+    [Fact]
+    public async Task A_created_tenant_has_a_main_menu_and_tax_categories()
+    {
+        var id = (await BodyAsync(await CreateAsync("harbor-menu"))).GetProperty("id").GetGuid();
+
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        (await db.Menus.IgnoreTenantFilter().SingleAsync(menu => menu.TenantId == id, TestContext.Current.CancellationToken)).Name.ShouldBe("Main");
+        (await db.TaxCategories.IgnoreTenantFilter().CountAsync(category => category.TenantId == id, TestContext.Current.CancellationToken)).ShouldBe(3);
+    }
+
     [Theory]
     [InlineData("ab", "Harbor", "US", "USD", "America/New_York", "Slug")]
     [InlineData("admin", "Harbor", "US", "USD", "America/New_York", "Slug")]
