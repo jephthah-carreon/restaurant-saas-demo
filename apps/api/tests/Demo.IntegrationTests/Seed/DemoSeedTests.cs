@@ -65,6 +65,27 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Every_store_has_hours_and_a_rerun_keeps_a_visitors_change()
+    {
+        await SeedAsync();
+        await using var connection = await sql.OpenAsync(DbLogin.Migrator);
+        await using var change = new Microsoft.Data.SqlClient.SqlCommand("""
+            DELETE p FROM app.StoreOpeningPeriod AS p JOIN app.Store AS s ON s.TenantId = p.TenantId AND s.Id = p.StoreId
+            WHERE s.Slug = 'austin' AND p.Day <> 'Sunday'
+            """, connection);
+        await change.ExecuteNonQueryAsync(Ct);
+
+        await SeedAsync();
+
+        await using var command = new Microsoft.Data.SqlClient.SqlCommand("""
+            SELECT STRING_AGG(CONCAT(x.Slug, ' ', x.Periods), ', ') WITHIN GROUP (ORDER BY x.Slug)
+            FROM (SELECT s.Slug, COUNT(*) AS Periods FROM app.StoreOpeningPeriod AS p
+                  JOIN app.Store AS s ON s.TenantId = p.TenantId AND s.Id = p.StoreId GROUP BY s.Slug) AS x
+            """, connection);
+        (await command.ExecuteScalarAsync(Ct)).ShouldBe("austin 1, chicago 7, sydney 10");
+    }
+
+    [Fact]
     public async Task The_us_manager_works_only_in_chicago_and_everyone_else_in_every_store()
     {
         await SeedAsync();

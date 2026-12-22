@@ -118,7 +118,7 @@ public sealed class PlatformStoresTests(SqlServerFixture sql) : IAsyncLifetime
         row.GetProperty("timeZone").GetString().ShouldBe("Australia/Sydney");
         row.GetProperty("taxMarket").GetString().ShouldBe("au");
         var changes = (await EntriesAsync(store)).Single(entry => entry.Action == "store.updated").Changes.ShouldNotBeNull();
-        foreach (var value in (string[])["America/New_York", "Australia/Sydney", "TaxMarket"])
+        foreach (var value in (string[])["America/New_York", "Australia/Sydney", "TaxMarket", "PreviousTimeZone"])
         {
             changes.ShouldContain(value);
         }

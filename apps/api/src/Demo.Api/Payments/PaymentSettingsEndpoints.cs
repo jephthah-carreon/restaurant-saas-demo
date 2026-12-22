@@ -57,14 +57,12 @@ internal static class PaymentSettingsEndpoints
         DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, CancellationToken cancellationToken)
     {
         var member = await members.GetAsync(cancellationToken);
-        var scope = member?.Stores ?? StoreScope.None;
         var restaurant = await db.Tenants
             .Where(row => row.Id == tenant.TenantId)
             .Join(db.PaymentAccounts, row => row.Market, account => account.Market, (row, account) => new { row.IsSeeded, row.Currency, Account = account })
             .SingleAsync(cancellationToken);
         var account = restaurant.Account;
-        var stores = await db.Stores.AsNoTracking()
-            .Where(store => scope.AllStores || scope.StoreIds.Contains(store.Id))
+        var stores = await db.StoresOf(member).AsNoTracking()
             .OrderBy(store => store.Name)
             .ThenBy(store => store.Id)
             .Select(store => new { store.Id, store.Name })
@@ -96,14 +94,13 @@ internal static class PaymentSettingsEndpoints
             return ApiProblems.For(ErrorCatalogue.TenantSeeded, SharedTenantReason);
         }
 
-        var scope = (await members.GetAsync(cancellationToken))?.Stores ?? StoreScope.None;
-        var storeName = await db.Stores
-            .Where(store => store.Id == storeId && (scope.AllStores || scope.StoreIds.Contains(store.Id)))
+        var storeName = await db.StoresOf(await members.GetAsync(cancellationToken))
+            .Where(store => store.Id == storeId)
             .Select(store => store.Name)
             .SingleOrDefaultAsync(cancellationToken);
         if (storeName is null)
         {
-            return ApiProblems.For(ErrorCatalogue.NotFound, "None of your stores has this id.");
+            return MemberStores.NotFound();
         }
 
         var (kind, version) = ETags.ReadIfMatch(context.Request);

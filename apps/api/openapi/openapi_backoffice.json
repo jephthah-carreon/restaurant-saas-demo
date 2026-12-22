@@ -2855,6 +2855,185 @@
         }
       }
     },
+    "/api/backoffice/stores/{storeId}/hours": {
+      "get": {
+        "tags": [
+          "Store hours"
+        ],
+        "summary": "A store's opening hours and closeout hour",
+        "description": "Weekly hours in the store's own time, whether they have it open now, and a closeout hour that is waiting for its first day.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreHoursResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Store hours"
+        ],
+        "summary": "Change a store's opening hours and closeout hour",
+        "description": "Replaces the whole week. Needs If-Match with the ETag read. A new closeout hour applies from the next trading day; past sales keep theirs.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreHoursRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreHoursResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -4284,6 +4463,27 @@
         "additionalProperties": false,
         "description": "A section of the menu."
       },
+      "CloseoutChangeResponse": {
+        "required": [
+          "currentHour",
+          "appliesOn"
+        ],
+        "type": "object",
+        "properties": {
+          "currentHour": {
+            "type": "integer",
+            "description": "The hour that ends today's trading day.",
+            "format": "int32"
+          },
+          "appliesOn": {
+            "type": "string",
+            "description": "The first trading day that ends at the new hour.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A closeout hour that is saved but doesn't apply yet."
+      },
       "ConfirmAuthenticatorRequest": {
         "required": [
           "code"
@@ -4316,6 +4516,17 @@
           }
         },
         "additionalProperties": false
+      },
+      "DayOfWeek": {
+        "enum": [
+          "sunday",
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday"
+        ]
       },
       "DeviceAllowanceResponse": {
         "required": [
@@ -6143,6 +6354,105 @@
         "additionalProperties": false,
         "description": "That a store has run out of something."
       },
+      "StoreHoursRequest": {
+        "type": "object",
+        "properties": {
+          "closeoutHour": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The local hour, 0 to 11, that ends a trading day. Required.",
+            "format": "int32"
+          },
+          "periods": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StorePeriodRequest"
+            },
+            "description": "Up to three periods a day, none overlapping. An empty list has the store closed every day. Required."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A store's whole week and its closeout hour; send both."
+      },
+      "StoreHoursResponse": {
+        "required": [
+          "storeId",
+          "storeName",
+          "timeZone",
+          "periods",
+          "isOpen",
+          "closeoutHour",
+          "closeoutChange",
+          "canChange",
+          "readOnlyReason",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "The store.",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The IANA time zone every time here is in."
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorePeriodResponse"
+            },
+            "description": "When it opens and closes, Monday first; a day without any is closed."
+          },
+          "isOpen": {
+            "type": "boolean",
+            "description": "Whether these hours have it open now."
+          },
+          "closeoutHour": {
+            "type": "integer",
+            "description": "The local hour, 0 to 11, that ends a trading day: sales before it count towards the day before.",
+            "format": "int32"
+          },
+          "closeoutChange": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Set while a new closeout hour waits for its first day; null otherwise.",
+                "$ref": "#/components/schemas/CloseoutChangeResponse"
+              }
+            ]
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "Whether you can change these."
+          },
+          "readOnlyReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why you can't, to show beside them; null when you can."
+          },
+          "etag": {
+            "type": "string",
+            "description": "The version to send in If-Match when changing them."
+          }
+        },
+        "additionalProperties": false,
+        "description": "When a store is open and when its trading day ends."
+      },
       "StoreMenuItemRequest": {
         "type": "object",
         "properties": {
@@ -6474,6 +6784,62 @@
         "additionalProperties": false,
         "description": "How one store takes payment."
       },
+      "StorePeriodRequest": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The day it opens. Required.",
+                "$ref": "#/components/schemas/DayOfWeek"
+              }
+            ]
+          },
+          "opensAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it opens in the store's own time, as HH:mm. Required."
+          },
+          "closesAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it closes, as HH:mm: the next day when it isn't after the opening time. Required."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One stretch of the week when the store is open."
+      },
+      "StorePeriodResponse": {
+        "required": [
+          "day",
+          "opensAt",
+          "closesAt"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "description": "The day it opens.",
+            "$ref": "#/components/schemas/DayOfWeek"
+          },
+          "opensAt": {
+            "type": "string",
+            "description": "When it opens, as HH:mm."
+          },
+          "closesAt": {
+            "type": "string",
+            "description": "When it closes, as HH:mm. It is the next day when it isn't after the opening time, so equal times are 24 hours."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One stretch of the week when a store is open."
+      },
       "SupportSignInRequest": {
         "required": [
           "code"
@@ -6662,6 +7028,9 @@
     },
     {
       "name": "Store menu"
+    },
+    {
+      "name": "Store hours"
     },
     {
       "name": "Auth"

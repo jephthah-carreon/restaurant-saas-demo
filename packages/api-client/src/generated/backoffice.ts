@@ -2745,6 +2745,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/stores/{storeId}/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A store's opening hours and closeout hour
+         * @description Weekly hours in the store's own time, whether they have it open now, and a closeout hour that is waiting for its first day.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreHoursResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change a store's opening hours and closeout hour
+         * @description Replaces the whole week. Needs If-Match with the ETag read. A new closeout hour applies from the next trading day; past sales keep theirs.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StoreHoursRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreHoursResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -4296,6 +4452,19 @@ export interface components {
             /** @description The version to send in If-Match when renaming or archiving it. */
             etag: string;
         };
+        /** @description A closeout hour that is saved but doesn't apply yet. */
+        CloseoutChangeResponse: {
+            /**
+             * Format: int32
+             * @description The hour that ends today's trading day.
+             */
+            currentHour: number;
+            /**
+             * Format: date
+             * @description The first trading day that ends at the new hour.
+             */
+            appliesOn: string;
+        };
         /** @description A code from the authenticator app being set up. */
         ConfirmAuthenticatorRequest: {
             /** @description The 6-digit code the app shows now. */
@@ -4305,6 +4474,8 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        /** @enum {unknown} */
+        DayOfWeek: "sunday" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday";
         /** @description How many devices count against the plan. */
         DeviceAllowanceResponse: {
             /**
@@ -5086,6 +5257,44 @@ export interface components {
             /** @description The name of the member who marked it; null for platform support. */
             setBy: null | string;
         };
+        /** @description A store's whole week and its closeout hour; send both. */
+        StoreHoursRequest: {
+            /**
+             * Format: int32
+             * @description The local hour, 0 to 11, that ends a trading day. Required.
+             */
+            closeoutHour?: null | number;
+            /** @description Up to three periods a day, none overlapping. An empty list has the store closed every day. Required. */
+            periods?: null | components["schemas"]["StorePeriodRequest"][];
+        };
+        /** @description When a store is open and when its trading day ends. */
+        StoreHoursResponse: {
+            /**
+             * Format: uuid
+             * @description The store.
+             */
+            storeId: string;
+            /** @description Its name. */
+            storeName: string;
+            /** @description The IANA time zone every time here is in. */
+            timeZone: string;
+            /** @description When it opens and closes, Monday first; a day without any is closed. */
+            periods: components["schemas"]["StorePeriodResponse"][];
+            /** @description Whether these hours have it open now. */
+            isOpen: boolean;
+            /**
+             * Format: int32
+             * @description The local hour, 0 to 11, that ends a trading day: sales before it count towards the day before.
+             */
+            closeoutHour: number;
+            closeoutChange: null | components["schemas"]["CloseoutChangeResponse"];
+            /** @description Whether you can change these. */
+            canChange: boolean;
+            /** @description Why you can't, to show beside them; null when you can. */
+            readOnlyReason: null | string;
+            /** @description The version to send in If-Match when changing them. */
+            etag: string;
+        };
         /** @description What a store changes about an item. Send all of it; an empty price or place goes back to the shared menu's. */
         StoreMenuItemRequest: {
             price?: null | components["schemas"]["Money"];
@@ -5208,6 +5417,23 @@ export interface components {
             saved: boolean;
             /** @description The value to send in If-Match to change them. */
             etag: string;
+        };
+        /** @description One stretch of the week when the store is open. */
+        StorePeriodRequest: {
+            day?: null | components["schemas"]["DayOfWeek"];
+            /** @description When it opens in the store's own time, as HH:mm. Required. */
+            opensAt?: null | string;
+            /** @description When it closes, as HH:mm: the next day when it isn't after the opening time. Required. */
+            closesAt?: null | string;
+        };
+        /** @description One stretch of the week when a store is open. */
+        StorePeriodResponse: {
+            /** @description The day it opens. */
+            day: components["schemas"]["DayOfWeek"];
+            /** @description When it opens, as HH:mm. */
+            opensAt: string;
+            /** @description When it closes, as HH:mm. It is the next day when it isn't after the opening time, so equal times are 24 hours. */
+            closesAt: string;
         };
         /** @description The code from the admin app's link. */
         SupportSignInRequest: {

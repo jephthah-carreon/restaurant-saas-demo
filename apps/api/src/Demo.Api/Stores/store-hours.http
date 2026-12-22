@@ -1,0 +1,35 @@
+# When a store is open and when its trading day ends. Sign in first with auth.http on the tenant host. Reading needs
+# stores.read; changes need stores.hours.write, in a store you work in (404 not_found for any other).
+@baseUrl = https://demo-tenant.demo.localhost
+@storeId = 00000000-0000-0000-0000-000000000000
+@etag = "AAAAAAAAAAA="
+
+### Read: 200 { storeId, storeName, timeZone, periods[], isOpen, closeoutHour, closeoutChange, canChange, readOnlyReason, etag }
+GET {{baseUrl}}/api/backoffice/stores/{{storeId}}/hours
+
+### Replace the week: 200 + ETag; 412 when stale. Friday closes at 01:00 on Saturday; Monday has a split shift
+PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/hours
+Content-Type: application/json
+If-Match: {{etag}}
+
+{
+  "closeoutHour": 4,
+  "periods": [
+    { "day": "monday", "opensAt": "11:30", "closesAt": "14:30" },
+    { "day": "monday", "opensAt": "17:00", "closesAt": "22:00" },
+    { "day": "friday", "opensAt": "11:30", "closesAt": "01:00" }
+  ]
+}
+
+### Overlapping hours: 400 with the later period's opensAt
+PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/hours
+Content-Type: application/json
+If-Match: {{etag}}
+
+{
+  "closeoutHour": 4,
+  "periods": [
+    { "day": "monday", "opensAt": "09:00", "closesAt": "17:00" },
+    { "day": "monday", "opensAt": "16:00", "closesAt": "20:00" }
+  ]
+}

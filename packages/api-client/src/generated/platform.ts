@@ -2577,7 +2577,7 @@ export interface paths {
         get?: never;
         /**
          * Change a store's time zone or tax market
-         * @description Needs If-Match with the store's ETag. Not for shared demo restaurants.
+         * @description Needs If-Match with the store's ETag. Sales count under the new time zone from the next trading day. Not for shared demo restaurants.
          */
         put: {
             parameters: {
