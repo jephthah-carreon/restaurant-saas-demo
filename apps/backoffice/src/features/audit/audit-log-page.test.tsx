@@ -55,6 +55,7 @@ test('the Owner reads the log, loads more and narrows it to one support session'
         entries: [
           entry('allowed', {
             supportSessionId: 's1',
+            actorType: 'platformStaff',
             actorName: 'Pat Support',
             action: 'support.changes_allowed',
           }),
@@ -67,7 +68,7 @@ test('the Owner reads the log, loads more and narrows it to one support session'
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Audit log' }, wait)).toBeVisible();
   expect(await screen.findByText('store.renamed', {}, wait)).toBeVisible();
-  const session = screen.getByRole('region', { name: 'Support session s1' });
+  const session = screen.getByRole('region', { name: 'Support session by Pat Support' });
   expect(within(session).getByText('Reason: The owner asked')).toBeVisible();
 
   await user.click(screen.getByRole('button', { name: 'Load more' }));
@@ -81,6 +82,12 @@ test('the Owner reads the log, loads more and narrows it to one support session'
   ).toBeVisible();
   expect(urls[2]!.searchParams.get('supportSessionId')).toBe('s1');
   expect(screen.getByRole('link', { name: 'Audit log' })).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: 'Show everything' }));
+  expect(await screen.findByText('store.created', {}, wait)).toBeVisible();
+  expect(
+    screen.queryByText('Showing one support session.', { exact: false }),
+  ).not.toBeInTheDocument();
 });
 
 test('filters go to the API', async () => {
@@ -100,6 +107,17 @@ test('filters go to the API', async () => {
   await user.click(screen.getByRole('button', { name: 'Filter' }));
 
   await vi.waitFor(() => expect(urls.at(-1)!.searchParams.get('action')).toBe('support.'));
+  expect(screen.getByLabelText('Action')).toHaveValue('support.');
+});
+
+test('refused filters say to change them', async () => {
+  serve({
+    'GET /api/backoffice/me': Response.json(owner),
+    [`GET ${path}`]: Response.json({ status: 400, code: 'request.invalid' }, { status: 400 }),
+  });
+  open('/manage/audit');
+
+  expect(await screen.findByText(/weren.t accepted/, {}, wait)).toBeVisible();
 });
 
 test('a member without audit.read gets the refusal page and no menu entry', async () => {

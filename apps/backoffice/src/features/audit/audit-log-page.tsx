@@ -1,9 +1,9 @@
+import { AuditEntries, AuditFilters, type AuditFilterValues } from '@demo/ui/audit-log';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
-import { AuditEntries, AuditFilters, type AuditFilterValues } from '@demo/ui/audit-log';
 import { infiniteQueryOptions, useInfiniteQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { backoffice, read } from '../../shared/api';
+import { useRef, useState } from 'react';
+import { backoffice, ProblemError, read } from '../../shared/api';
 
 export function auditLogQuery(filters: AuditFilterValues) {
   return infiniteQueryOptions({
@@ -16,13 +16,33 @@ export function auditLogQuery(filters: AuditFilterValues) {
       ),
     initialPageParam: '',
     getNextPageParam: (page) => page.nextCursor ?? undefined,
+    // Coming back to the tab would reload every page already loaded, one after another.
+    refetchOnWindowFocus: false,
+    // A permission taken away mid-session shows the refusal page, as other screens do.
+    throwOnError: (error) => error instanceof ProblemError && error.status === 403,
   });
 }
 
 export function AuditLogPage() {
   const [filters, setFilters] = useState<AuditFilterValues>({});
   const log = useInfiniteQuery(auditLogQuery(filters));
+  const status = useRef<HTMLParagraphElement>(null);
+  const [announcement, setAnnouncement] = useState('');
   const entries = log.data?.pages.flatMap((page) => page.entries) ?? [];
+
+  async function loadMore() {
+    const result = await log.fetchNextPage();
+    if (!result.isFetchNextPageError) {
+      const shown = result.data?.pages.reduce((count, page) => count + page.entries.length, 0) ?? 0;
+      setAnnouncement(`Showing ${shown} entries.`);
+      status.current?.focus();
+    }
+  }
+
+  function apply(next: AuditFilterValues) {
+    setAnnouncement('');
+    setFilters(next);
+  }
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -33,11 +53,20 @@ export function AuditLogPage() {
           why.
         </p>
       </div>
-      <AuditFilters onApply={setFilters} />
+      <AuditFilters
+        key={JSON.stringify(filters)}
+        applied={filters}
+        onApply={(values) =>
+          apply({
+            ...values,
+            ...(filters.supportSessionId ? { supportSessionId: filters.supportSessionId } : {}),
+          })
+        }
+      />
       {filters.supportSessionId ? (
         <Banner.Info>
           Showing one support session.{' '}
-          <Button variant="ghost" onClick={() => setFilters({})}>
+          <Button variant="ghost" onClick={() => apply({})}>
             Show everything
           </Button>
         </Banner.Info>
@@ -46,14 +75,19 @@ export function AuditLogPage() {
         <p role="status">Loading the audit log…</p>
       ) : log.isError && entries.length === 0 ? (
         <Banner.Danger>
-          The audit log didn&rsquo;t load. Refresh the page to try again.
+          {log.error instanceof ProblemError && log.error.status === 400
+            ? 'Those filters weren’t accepted. Change them and try again.'
+            : 'The audit log didn’t load. Refresh the page to try again.'}
         </Banner.Danger>
       ) : (
         <>
           <AuditEntries
             entries={entries}
-            onShowSession={(supportSessionId) => setFilters({ supportSessionId })}
+            onShowSession={(supportSessionId) => apply({ supportSessionId })}
           />
+          <p ref={status} tabIndex={-1} role="status" className="outline-none">
+            {announcement}
+          </p>
           {log.isFetchNextPageError ? (
             <Banner.Danger>More entries didn&rsquo;t load. Try again.</Banner.Danger>
           ) : null}
@@ -62,7 +96,7 @@ export function AuditLogPage() {
               variant="secondary"
               className="self-start"
               disabled={log.isFetchingNextPage}
-              onClick={() => void log.fetchNextPage()}
+              onClick={() => void loadMore()}
             >
               {log.isFetchingNextPage ? 'Loading…' : 'Load more'}
             </Button>

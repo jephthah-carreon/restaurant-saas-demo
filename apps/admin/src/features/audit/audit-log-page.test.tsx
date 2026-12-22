@@ -75,17 +75,52 @@ test('a demo admin can read but not verify, and sees support sessions grouped', 
     'GET /api/platform/auth/session': Response.json({ ...fullSession, isDemo: true }),
     'GET /api/platform/audit': Response.json({
       entries: [
-        entry('one', { supportSessionId: 's1', actorName: 'Demo admin #1234', ipAddress: null }),
-        entry('two', { supportSessionId: 's1', actorName: 'Demo admin #1234', ipAddress: null }),
+        entry('one', {
+          supportSessionId: 's1',
+          actorType: 'platformStaff',
+          actorName: 'Demo admin #1234',
+          ipAddress: null,
+        }),
+        entry('two', {
+          supportSessionId: 's1',
+          actorType: 'platformStaff',
+          actorName: 'Demo admin #1234',
+          ipAddress: null,
+        }),
       ],
       nextCursor: null,
     }),
   });
   open('/audit');
 
-  const group = await screen.findByRole('region', { name: 'Support session s1' }, wait);
+  const group = await screen.findByRole(
+    'region',
+    { name: 'Support session by Demo admin #1234' },
+    wait,
+  );
   expect(within(group).getAllByRole('listitem')).toHaveLength(2);
   expect(screen.queryByRole('button', { name: 'Verify every chain now' })).not.toBeInTheDocument();
+});
+
+test('a tenant that is neither an id nor platform is refused before it is sent', async () => {
+  const user = userEvent.setup();
+  const urls: URL[] = [];
+  serve({
+    ...session,
+    'GET /api/platform/audit': (request: Request) => {
+      urls.push(new URL(request.url));
+      return Response.json({ entries: [], nextCursor: null });
+    },
+  });
+  open('/audit');
+  await screen.findByText('No entries match.', {}, wait);
+
+  await user.type(screen.getByLabelText('Tenant'), 'harbor');
+  await user.click(screen.getByRole('button', { name: 'Filter' }));
+
+  expect(screen.getByText('Give a tenant id, or platform for platform-only events.')).toBeVisible();
+  expect(screen.getByLabelText('Tenant')).toHaveFocus();
+  expect(urls).toHaveLength(1);
 });
 
 test('a failed load says so', async () => {

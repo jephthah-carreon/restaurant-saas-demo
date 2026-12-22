@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../button/button';
 import { Field } from '../field/field';
 
@@ -76,18 +76,35 @@ export function dayBoundary(day: string, end: boolean): string | undefined {
   return new Date(year!, month! - 1, date! + (end ? 1 : 0)).toISOString();
 }
 
+/** The date input's value for a boundary made by {@link dayBoundary}: the day itself, or the day before an end. */
+export function boundaryDay(boundary: string | undefined, end: boolean): string {
+  if (!boundary) {
+    return '';
+  }
+
+  const day = new Date(boundary);
+  if (end) {
+    day.setDate(day.getDate() - 1);
+  }
+
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+}
+
 /**
- * The filter form. `children` adds a view's own fields, such as the platform's tenant filter; `onApply` gets the
- * form's data too, to read them.
+ * The filter form, filled from `applied` (give it a `key` from the applied filters so it follows them). `children`
+ * adds a view's own fields, such as the platform's tenant filter; `onApply` gets the form's data too, to read them.
  */
 export function AuditFilters({
+  applied = {},
   onApply,
   children,
 }: {
+  applied?: AuditFilterValues;
   onApply: (values: AuditFilterValues, form: FormData) => void;
   children?: ReactNode;
 }) {
-  const [error, setError] = useState<string | undefined>();
+  const [errors, setErrors] = useState<{ entityKey?: string; to?: string }>({});
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,18 +115,31 @@ export function AuditFilters({
     };
     const from = dayBoundary(text('from') ?? '', false);
     const to = dayBoundary(text('to') ?? '', true);
-    if (from && to && from >= to) {
-      setError('The last day can’t be before the first.');
-      return;
+    const found: { entityKey?: string; to?: string } = {};
+    if (text('entityKey') && !text('entityType')) {
+      found.entityKey = 'Give the entity type with the key.';
     }
 
-    setError(undefined);
+    if (from && to && from >= to) {
+      found.to = 'The last day can’t be before the first.';
+    }
+
+    setErrors(found);
+    const first = found.entityKey ? 'entityKey' : found.to ? 'to' : undefined;
+    if (first) {
+      const field = event.currentTarget.elements.namedItem(first);
+      if (field instanceof HTMLElement) {
+        field.focus();
+      }
+
+      return;
+    }
     const values: AuditFilterValues = {};
     for (const [key, value] of Object.entries({
       action: text('action'),
       actorType: text('actorType'),
       entityType: text('entityType'),
-      entityKey: text('entityType') ? text('entityKey') : undefined,
+      entityKey: text('entityKey'),
       from,
       to,
     })) {
@@ -129,11 +159,15 @@ export function AuditFilters({
     >
       <Field.Root>
         <Field.Label>Action</Field.Label>
-        <Field.Control name="action" placeholder="store.updated or support." />
+        <Field.Control
+          name="action"
+          placeholder="store.updated or support."
+          defaultValue={applied.action}
+        />
       </Field.Root>
       <Field.Root>
         <Field.Label>Who</Field.Label>
-        <Field.Select name="actorType" defaultValue="">
+        <Field.Select name="actorType" defaultValue={applied.actorType ?? ''}>
           {actorTypes.map(([value, label]) => (
             <option key={value} value={value}>
               {label}
@@ -143,19 +177,20 @@ export function AuditFilters({
       </Field.Root>
       <Field.Root>
         <Field.Label>Entity type</Field.Label>
-        <Field.Control name="entityType" placeholder="Store" />
+        <Field.Control name="entityType" placeholder="Store" defaultValue={applied.entityType} />
       </Field.Root>
-      <Field.Root>
+      <Field.Root error={errors.entityKey}>
         <Field.Label>Entity key</Field.Label>
-        <Field.Control name="entityKey" />
+        <Field.Control name="entityKey" defaultValue={applied.entityKey} />
+        <Field.Error />
       </Field.Root>
       <Field.Root>
         <Field.Label>From</Field.Label>
-        <Field.Control name="from" type="date" />
+        <Field.Control name="from" type="date" defaultValue={boundaryDay(applied.from, false)} />
       </Field.Root>
-      <Field.Root error={error}>
+      <Field.Root error={errors.to}>
         <Field.Label>To</Field.Label>
-        <Field.Control name="to" type="date" />
+        <Field.Control name="to" type="date" defaultValue={boundaryDay(applied.to, true)} />
         <Field.Error />
       </Field.Root>
       {children}
@@ -179,7 +214,7 @@ export function AuditEntries({
   }
 
   return (
-    <ul className="flex flex-col gap-3">
+    <ul aria-label="Audit entries" className="flex flex-col gap-3">
       {groupBySupportSession(entries).map((group) =>
         group.kind === 'entry' ? (
           <li key={group.entry.id} className="border-border rounded-md border p-3">
@@ -190,28 +225,42 @@ export function AuditEntries({
             key={`${group.sessionId}-${group.entries[0]!.id}`}
             className="rounded-md border border-amber-300 p-3"
           >
-            <section
-              aria-label={`Support session ${group.sessionId}`}
-              className="flex flex-col gap-2"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-medium">Support session by {group.entries[0]!.actorName}</h2>
-                <Button variant="ghost" onClick={() => onShowSession(group.sessionId)}>
-                  Show only this session
-                </Button>
-              </div>
-              <ul className="flex flex-col gap-2">
-                {group.entries.map((entry) => (
-                  <li key={entry.id} className="border-border border-t pt-2">
-                    <EntryLine entry={entry} />
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <SessionGroup group={group} onShowSession={onShowSession} />
           </li>
         ),
       )}
     </ul>
+  );
+}
+
+function SessionGroup({
+  group,
+  onShowSession,
+}: {
+  group: Extract<AuditGroup, { kind: 'session' }>;
+  onShowSession: (sessionId: string) => void;
+}) {
+  const headingId = useId();
+  // Newest first, and a session's end is recorded by the system or whoever ended it: name the platform staff member.
+  const staff = group.entries.find((entry) => entry.actorType === 'platformStaff');
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id={headingId} className="font-medium">
+          {staff ? `Support session by ${staff.actorName}` : 'Support session'}
+        </h2>
+        <Button variant="ghost" onClick={() => onShowSession(group.sessionId)}>
+          Show only this session
+        </Button>
+      </div>
+      <ul className="flex flex-col gap-2">
+        {group.entries.map((entry) => (
+          <li key={entry.id} className="border-border border-t pt-2">
+            <EntryLine entry={entry} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

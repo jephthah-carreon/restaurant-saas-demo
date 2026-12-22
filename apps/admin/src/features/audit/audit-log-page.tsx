@@ -29,21 +29,58 @@ export function platformAuditQuery(filters: Filters) {
       }
 
       if (!data) {
-        throw new Error(`The audit log failed to load: ${response.status}`);
+        throw new AuditLoadError(response.status);
       }
 
       return data;
     },
     initialPageParam: '',
     getNextPageParam: (page) => page.nextCursor ?? undefined,
+    // Coming back to the tab would reload every page already loaded, one after another.
+    refetchOnWindowFocus: false,
+    retry: (failures, error) =>
+      !(error instanceof AuditLoadError && error.status < 500) && failures < 1,
   });
+}
+
+class AuditLoadError extends Error {
+  constructor(readonly status: number) {
+    super(`The audit log failed to load: ${status}`);
+    this.name = 'AuditLoadError';
+  }
+}
+
+const tenantPattern = /^(platform|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+/** The tenant filter's problem, if it has one. */
+export function tenantProblem(tenant: string): string | undefined {
+  return tenant && !tenantPattern.test(tenant)
+    ? 'Give a tenant id, or platform for platform-only events.'
+    : undefined;
 }
 
 export function PlatformAuditPage() {
   const [filters, setFilters] = useState<Filters>({});
+  const [tenantError, setTenantError] = useState<string | undefined>();
   const log = useInfiniteQuery(platformAuditQuery(filters));
   const session = useQuery(platformSessionQuery());
+  const status = useRef<HTMLParagraphElement>(null);
+  const [announcement, setAnnouncement] = useState('');
   const entries = log.data?.pages.flatMap((page) => page.entries) ?? [];
+
+  async function loadMore() {
+    const result = await log.fetchNextPage();
+    if (!result.isFetchNextPageError) {
+      const shown = result.data?.pages.reduce((count, page) => count + page.entries.length, 0) ?? 0;
+      setAnnouncement(`Showing ${shown} entries.`);
+      status.current?.focus();
+    }
+  }
+
+  function apply(next: Filters) {
+    setAnnouncement('');
+    setFilters(next);
+  }
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -55,18 +92,32 @@ export function PlatformAuditPage() {
       </div>
       {session.data?.isDemo === false ? <VerifyChains /> : null}
       <AuditFilters
+        key={JSON.stringify(filters)}
+        applied={filters}
         onApply={(values, form) => {
           const field = form.get('tenant');
           const tenant = typeof field === 'string' ? field.trim() : '';
-          setFilters({ ...values, ...(tenant ? { tenant } : {}) });
+          const problem = tenantProblem(tenant);
+          setTenantError(problem);
+          if (problem) {
+            const input = document.querySelector<HTMLInputElement>('input[name="tenant"]');
+            input?.focus();
+            return;
+          }
+
+          apply({
+            ...values,
+            ...(tenant ? { tenant } : {}),
+            ...(filters.supportSessionId ? { supportSessionId: filters.supportSessionId } : {}),
+          });
         }}
       >
-        <TenantFilter />
+        <TenantFilter defaultValue={filters.tenant} error={tenantError} />
       </AuditFilters>
       {filters.supportSessionId ? (
         <Banner.Info>
           Showing one support session.{' '}
-          <Button variant="ghost" onClick={() => setFilters({})}>
+          <Button variant="ghost" onClick={() => apply({})}>
             Show everything
           </Button>
         </Banner.Info>
@@ -75,14 +126,19 @@ export function PlatformAuditPage() {
         <p role="status">Loading the audit log…</p>
       ) : log.isError && entries.length === 0 ? (
         <Banner.Danger>
-          The audit log didn&rsquo;t load. Check the filters and try again.
+          {log.error instanceof AuditLoadError && log.error.status === 400
+            ? 'Those filters weren’t accepted. Change them and try again.'
+            : 'The audit log didn’t load. Try again.'}
         </Banner.Danger>
       ) : (
         <>
           <AuditEntries
             entries={entries}
-            onShowSession={(supportSessionId) => setFilters({ supportSessionId })}
+            onShowSession={(supportSessionId) => apply({ supportSessionId })}
           />
+          <p ref={status} tabIndex={-1} role="status" className="outline-none">
+            {announcement}
+          </p>
           {log.isFetchNextPageError ? (
             <Banner.Danger>More entries didn&rsquo;t load. Try again.</Banner.Danger>
           ) : null}
@@ -91,7 +147,7 @@ export function PlatformAuditPage() {
               variant="secondary"
               className="self-start"
               disabled={log.isFetchingNextPage}
-              onClick={() => void log.fetchNextPage()}
+              onClick={() => void loadMore()}
             >
               {log.isFetchingNextPage ? 'Loading…' : 'Load more'}
             </Button>
@@ -102,11 +158,22 @@ export function PlatformAuditPage() {
   );
 }
 
-function TenantFilter() {
+function TenantFilter({
+  defaultValue,
+  error,
+}: {
+  defaultValue: string | undefined;
+  error: string | undefined;
+}) {
   return (
-    <Field.Root>
+    <Field.Root error={error}>
       <Field.Label>Tenant</Field.Label>
-      <Field.Control name="tenant" placeholder="A tenant id, or platform" />
+      <Field.Control
+        name="tenant"
+        placeholder="A tenant id, or platform"
+        defaultValue={defaultValue}
+      />
+      <Field.Error />
     </Field.Root>
   );
 }
@@ -126,7 +193,9 @@ function VerifyChains() {
       const { data, error, response } = await platform.POST('/api/platform/audit/verify');
       if (data) {
         setResult(data);
-        status.current?.focus();
+        if (data.breaks.length === 0) {
+          status.current?.focus();
+        }
       } else if (response.status === 401) {
         queryClient.setQueryData(platformSessionKey, null);
       } else {
