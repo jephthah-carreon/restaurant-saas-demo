@@ -85,6 +85,7 @@ test('the Owner reads the log, loads more and narrows it to one support session'
 
   await user.click(screen.getByRole('button', { name: 'Show everything' }));
   expect(await screen.findByText('store.created', {}, wait)).toBeVisible();
+  expect(screen.getByRole('heading', { level: 1, name: 'Audit log' })).toHaveFocus();
   expect(
     screen.queryByText('Showing one support session.', { exact: false }),
   ).not.toBeInTheDocument();

@@ -87,15 +87,21 @@ export function PlatformAuditPage() {
     setFilters(next);
   }
 
+  // The button that changed the filters goes away with the old list, so the page heading takes focus.
+  const heading = useRef<HTMLHeadingElement>(null);
+
   function replace(next: Filters) {
     apply(next);
     setFormKey((key) => key + 1);
+    heading.current?.focus();
   }
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <div>
-        <h1 className="text-3xl font-semibold">Audit log</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold outline-none">
+          Audit log
+        </h1>
         <p className="text-muted-foreground mt-1">
           Every restaurant&rsquo;s entries and the platform&rsquo;s own, newest first.
         </p>

@@ -92,8 +92,8 @@ export function boundaryDay(boundary: string | undefined, end: boolean): string 
 }
 
 /**
- * The filter form, filled from `applied` (give it a `key` from the applied filters so it follows them). `children`
- * adds a view's own fields, such as the platform's tenant filter; `onApply` gets the form's data too, to read them.
+ * The filter form, filled from `applied`: change its `key` when the filters change from outside the form, not on its
+ * own submit, which would remount it and lose focus. `children` adds a view's own fields, such as the platform's tenant filter; `onApply` gets the form's data too, to read them.
  */
 export function AuditFilters({
   applied = {},

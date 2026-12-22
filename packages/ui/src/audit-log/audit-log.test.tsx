@@ -151,6 +151,20 @@ test('a key without a type, or a last day before the first, is refused and focus
   await vi.waitFor(() => expect(screen.getByLabelText('To')).toHaveFocus());
 });
 
+test('an error found on Enter in its own field is read out: the field is left, then focused again', async () => {
+  const user = userEvent.setup();
+  render(<AuditFilters onApply={() => {}} />);
+  const key = screen.getByLabelText('Entity key');
+  const left = vi.fn();
+  key.addEventListener('blur', left);
+
+  await user.type(key, 'chicago{Enter}');
+
+  expect(screen.getByText('Give the entity type with the key.')).toBeVisible();
+  expect(left).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => expect(key).toHaveFocus());
+});
+
 test('an empty day is no boundary, and a boundary goes back to its day', () => {
   expect(dayBoundary('', false)).toBeUndefined();
   expect(boundaryDay(undefined, true)).toBe('');
