@@ -9,7 +9,7 @@ namespace Demo.Api.RateLimiting;
 
 /// <summary>
 /// In-memory rate limits keyed by client address (D21.2): a coarse limit on every request, and tighter ones that sign-in
-/// endpoints opt into. A refused request gets 429, <c>Retry-After</c> and <c>request.rate_limited</c>.
+/// and upload endpoints opt into. A refused request gets 429, <c>Retry-After</c> and <c>request.rate_limited</c>.
 /// </summary>
 internal static class RateLimits
 {
@@ -17,6 +17,7 @@ internal static class RateLimits
     public const string SignIn = "sign-in";
     public const string DemoSignIn = "demo-sign-in";
     public const string DemoAdmin = "demo-admin";
+    public const string Uploads = "uploads";
 
     private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan _hour = TimeSpan.FromHours(1);
@@ -41,6 +42,8 @@ internal static class RateLimits
                 new FixedWindowRateLimiter(Window(limits.DemoSignInPerIpPerHour, _hour)))));
             limiter.AddPolicy(DemoAdmin, context => RateLimitPartition.GetFixedWindowLimiter(
                 ClientAddress(context), _ => Window(limits.DemoAdminPerIpPerHour, _hour)));
+            limiter.AddPolicy(Uploads, context => RateLimitPartition.GetFixedWindowLimiter(
+                ClientAddress(context), _ => Window(limits.UploadsPerIpPerMinute, _minute)));
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             limiter.OnRejected = RejectAsync;
         });
@@ -48,7 +51,7 @@ internal static class RateLimits
         return services.AddRateLimiter(_ => { });
     }
 
-    /// <summary>Applies a sign-in policy and documents its 429.</summary>
+    /// <summary>Applies a tighter policy and documents its 429.</summary>
     public static RouteHandlerBuilder WithRateLimit(this RouteHandlerBuilder endpoint, string policy) =>
         endpoint.RequireRateLimiting(policy).ProducesProblem(StatusCodes.Status429TooManyRequests);
 

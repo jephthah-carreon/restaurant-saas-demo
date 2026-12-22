@@ -49,6 +49,7 @@ export function ItemForm({
       description: description || null,
       categoryIds: stillOnMenu(categoryIds, menu),
       basePrice: { amount: price, currency: menu.currency },
+      imageId: current?.image?.id ?? null,
     };
     await save<MenuItem>(
       () =>

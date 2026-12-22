@@ -21,5 +21,9 @@ internal sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
             .HasForeignKey(item => new { item.TenantId, item.TaxCategoryId })
             .HasPrincipalKey(taxCategory => new { taxCategory.TenantId, taxCategory.Id })
             .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<MenuImage>().WithMany()
+            .HasForeignKey(item => new { item.TenantId, item.ImageId })
+            .HasPrincipalKey(image => new { image.TenantId, image.Id })
+            .OnDelete(DeleteBehavior.NoAction);
     }
 }

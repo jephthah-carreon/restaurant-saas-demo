@@ -8,11 +8,12 @@ COPY apps/api/src/ apps/api/src/
 FROM build AS publish-api
 RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
     dotnet publish apps/api/src/Demo.Api/Demo.Api.csproj -c Release -o /app -p:OpenApiGenerateDocuments=false \
-    && mkdir /keys
+    && mkdir /keys /blobs
 
 FROM build AS publish-worker
 RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
-    dotnet publish apps/api/src/Demo.Worker/Demo.Worker.csproj -c Release -o /app
+    dotnet publish apps/api/src/Demo.Worker/Demo.Worker.csproj -c Release -o /app \
+    && mkdir /blobs
 
 FROM build AS publish-seed
 RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
@@ -29,8 +30,9 @@ RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra AS api
 WORKDIR /app
 COPY --from=publish-api /app .
-# An empty folder owned by the app user, so the Compose volume mounted here starts writable for it.
+# Empty folders owned by the app user, so the Compose volumes mounted here start writable for it.
 COPY --from=publish-api --chown=$APP_UID:$APP_UID /keys /keys
+COPY --from=publish-api --chown=$APP_UID:$APP_UID /blobs /blobs
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Demo.Api.dll"]
@@ -38,6 +40,7 @@ ENTRYPOINT ["dotnet", "Demo.Api.dll"]
 FROM mcr.microsoft.com/dotnet/runtime:10.0.16-noble-chiseled-extra AS worker
 WORKDIR /app
 COPY --from=publish-worker /app .
+COPY --from=publish-worker --chown=$APP_UID:$APP_UID /blobs /blobs
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Demo.Worker.dll"]
 

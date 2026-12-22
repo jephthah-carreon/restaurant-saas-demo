@@ -35,6 +35,9 @@ public sealed class MenuItem : IHasStandardColumns, ITenantOwned, IArchivable
 
     public List<DietaryTag> DietaryTags { get; set; } = [];
 
+    /// <summary>Its uploaded photo; <see langword="null"/> for none.</summary>
+    public Guid? ImageId { get; set; }
+
     public DateTime? ArchivedAtUtc { get; set; }
 
     public DateTime CreatedAtUtc { get; private set; }

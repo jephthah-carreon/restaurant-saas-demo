@@ -31,10 +31,11 @@ internal static class MenuEndpoints
         MenuCategoryEndpoints.Map(menu);
         MenuItemEndpoints.Map(menu);
         ModifierGroupEndpoints.Map(menu);
+        MenuImageEndpoints.Map(menu);
     }
 
     private static async Task<Ok<MenuResponse>> GetAsync(
-        DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
+        DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, MediaUrls media, HttpContext context, CancellationToken cancellationToken)
     {
         var restaurant = await db.Tenants
             .Where(row => row.Id == tenant.TenantId)
@@ -45,6 +46,8 @@ internal static class MenuEndpoints
         // Items come first: one whose links change during these reads then has its old ETag, so saving it answers 412
         // instead of undoing the change.
         var items = await db.MenuItems.AsNoTracking().OrderBy(item => item.Name).ThenBy(item => item.Id).ToListAsync(cancellationToken);
+        var imageIds = items.Select(item => item.ImageId).OfType<Guid>().Distinct().ToList();
+        var images = await db.MenuImages.AsNoTracking().Where(image => imageIds.Contains(image.Id)).ToDictionaryAsync(image => image.Id, cancellationToken);
         var categories = await db.Categories.AsNoTracking()
             .OrderBy(category => category.SortOrder).ThenBy(category => category.Id)
             .ToListAsync(cancellationToken);
@@ -72,7 +75,7 @@ internal static class MenuEndpoints
             restaurant.IsSeeded,
             [.. taxCategories.OrderBy(category => category.Kind).Select(category => new TaxCategoryResponse(category.Id, category.Kind, category.Name))],
             [.. categories.Select(category => CategoryResponse.From(category, itemsIn[category.Id]))],
-            [.. items.Select(item => MenuItemResponse.From(item, restaurant.Currency, categories.Select(category => category.Id).Where(categoriesOf[item.Id].Contains), groupLinks[item.Id]))],
+            [.. items.Select(item => MenuItemResponse.From(item, restaurant.Currency, categories.Select(category => category.Id).Where(categoriesOf[item.Id].Contains), groupLinks[item.Id], media.Of(images.GetValueOrDefault(item.ImageId ?? Guid.Empty))))],
             [.. groups.Select(group => ModifierGroupResponse.From(group, restaurant.Currency, options[group.Id]))],
             new MenuLimitsResponse(MenuLimits.Categories, MenuLimits.Items, MenuLimits.ModifierGroups, MenuLimits.OptionsPerGroup)));
     }

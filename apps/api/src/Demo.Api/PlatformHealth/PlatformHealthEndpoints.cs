@@ -122,6 +122,7 @@ internal static class PlatformHealthEndpoints
         new(RateLimits.SignIn, limits.SignInPerIpPerMinute, null, rejections.Of(RateLimits.SignIn)),
         new(RateLimits.DemoSignIn, limits.DemoSignInPerIpPerMinute, limits.DemoSignInPerIpPerHour, rejections.Of(RateLimits.DemoSignIn)),
         new(RateLimits.DemoAdmin, null, limits.DemoAdminPerIpPerHour, rejections.Of(RateLimits.DemoAdmin)),
+        new(RateLimits.Uploads, limits.UploadsPerIpPerMinute, null, rejections.Of(RateLimits.Uploads)),
     ];
 
     private static DateTimeOffset AsInstant(DateTime utc) => new(utc, TimeSpan.Zero);

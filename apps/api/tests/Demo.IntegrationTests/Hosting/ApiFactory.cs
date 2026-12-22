@@ -14,7 +14,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         "Server=tcp:127.0.0.1,1;User Id=sa;Password=unused;Connect Timeout=2;Encrypt=False";
 
     private static readonly string[] _rateLimitSettings =
-        ["PerIpPerMinute", "SignInPerIpPerMinute", "DemoSignInPerIpPerMinute", "DemoSignInPerIpPerHour", "DemoAdminPerIpPerHour"];
+        ["PerIpPerMinute", "SignInPerIpPerMinute", "DemoSignInPerIpPerMinute", "DemoSignInPerIpPerHour", "DemoAdminPerIpPerHour", "UploadsPerIpPerMinute"];
 
     private readonly string _connectionString;
     private readonly string _platformConnectionString;
@@ -30,11 +30,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         _platformConnectionString = platformConnectionString;
     }
 
+    /// <summary>Where this host keeps uploaded images, deleted with it.</summary>
+    public string MediaFolder { get; } = Path.Combine(Path.GetTempPath(), $"demo-media-{Guid.NewGuid():N}");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("App:BaseDomain", "demo.localhost");
         builder.UseSetting("App:TrustedProxyNetwork", TrustedProxyNetwork);
+        builder.UseSetting("Media:Folder", MediaFolder);
         builder.UseSetting("ConnectionStrings:Demo", _connectionString);
         builder.UseSetting("ConnectionStrings:DemoPlatform", _platformConnectionString);
         // Rate-limit tests set their own; every other test runs unlimited (E4 R9).
@@ -52,5 +56,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             var dispatcher = services.Single(service => service.ImplementationType == typeof(OutboxDispatcher));
             services.Remove(dispatcher);
         });
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        if (Directory.Exists(MediaFolder))
+        {
+            Directory.Delete(MediaFolder, recursive: true);
+        }
     }
 }

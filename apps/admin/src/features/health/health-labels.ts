@@ -14,6 +14,7 @@ export const limitNames: Record<string, string> = {
   'sign-in': 'Sign-in',
   'demo-sign-in': 'Demo sign-in',
   'demo-admin': 'Demo admin accounts',
+  uploads: 'Photo uploads',
 };
 
 /** "EmailDeliveryJob" → "Email delivery". */

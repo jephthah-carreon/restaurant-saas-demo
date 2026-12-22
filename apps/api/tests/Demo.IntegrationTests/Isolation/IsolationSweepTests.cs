@@ -53,6 +53,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         ["GET /api/backoffice/menu/"] = "reads the host's tenant's menu",
         ["GET /api/backoffice/menu/preset-dishes"] = "a list in code, marked with the host's tenant's items",
         ["POST /api/backoffice/menu/categories/"] = "a name",
+        ["POST /api/backoffice/menu/images"] = "a file",
         ["GET /api/backoffice/payments/"] = "lists the host's tenant's payment settings in the member's stores",
         ["PUT /api/backoffice/settings/security/"] = "writes the host's tenant",
         ["POST /api/auth/sign-in"] = "email and password",
@@ -331,7 +332,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         var a = await AddMenuAsync(_tenantA);
         var b = await AddMenuAsync(_tenantB);
         using var browser = await SignedInOnBAsync(_ownerB);
-        object Item(Guid tax, Guid category, Guid group) => new
+        object Item(Guid tax, Guid category, Guid group, Guid? image = null) => new
         {
             name = "X",
             basePrice = new { amount = 100, currency = "USD" },
@@ -339,6 +340,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             dietaryTags = Array.Empty<string>(),
             categoryIds = new[] { category },
             modifierGroups = new[] { new { modifierGroupId = group } },
+            imageId = image,
         };
         object Group(Guid tax, Guid? option) => new
         {
@@ -346,7 +348,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             minSelections = 0,
             options = new[] { new { id = option, name = "X", priceDelta = new { amount = 0, currency = "USD" }, taxCategoryId = tax } },
         };
-        using var control = await browser.PostAsJsonAsync($"{Menu}/items/", Item(b.Tax, b.Category, b.Group), Ct);
+        using var control = await browser.PostAsJsonAsync($"{Menu}/items/", Item(b.Tax, b.Category, b.Group, b.Image), Ct);
         control.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         foreach (var (withA, madeUp) in new[]
@@ -354,6 +356,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             (Item(a.Tax, b.Category, b.Group), Item(Guid.NewGuid(), b.Category, b.Group)),
             (Item(b.Tax, a.Category, b.Group), Item(b.Tax, Guid.NewGuid(), b.Group)),
             (Item(b.Tax, b.Category, a.Group), Item(b.Tax, b.Category, Guid.NewGuid())),
+            (Item(b.Tax, b.Category, b.Group, a.Image), Item(b.Tax, b.Category, b.Group, Guid.NewGuid())),
         })
         {
             await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/items/", HttpStatusCode.BadRequest, "request.invalid", withA, madeUp);
@@ -481,7 +484,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         return device.Id.ToString();
     }
 
-    private async Task<(Guid Category, Guid Item, Guid Group, Guid Option, Guid Tax)> AddMenuAsync(Guid tenantId)
+    private async Task<(Guid Category, Guid Item, Guid Group, Guid Option, Guid Tax, Guid Image)> AddMenuAsync(Guid tenantId)
     {
         await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
         await using var scope = services.CreateAsyncScope();
@@ -493,8 +496,9 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         var item = db.MenuItems.Add(new MenuItem { Name = "Sweep", BasePrice = 1m, TaxCategoryId = tax }).Entity;
         var group = db.ModifierGroups.Add(new ModifierGroup { Name = "Sweep" }).Entity;
         var option = db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = group.Id, Name = "Sweep" }).Entity;
+        var image = db.MenuImages.Add(new MenuImage { SmallWidth = 1, SmallHeight = 1, LargeWidth = 1, LargeHeight = 1, UnusedSinceUtc = null }).Entity;
         await db.SaveChangesAsync(Ct);
-        return (category.Id, item.Id, group.Id, option.Id, tax);
+        return (category.Id, item.Id, group.Id, option.Id, tax, image.Id);
     }
 
     private async Task<Guid> StoreIdAsync(Guid tenantId, string slug)

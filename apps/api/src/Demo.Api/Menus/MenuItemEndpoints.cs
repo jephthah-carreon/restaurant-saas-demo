@@ -57,7 +57,7 @@ internal static class MenuItemEndpoints
     }
 
     private static async Task<Results<Created<MenuItemResponse>, ValidationProblem, ProblemHttpResult>> AddAsync(
-        MenuItemRequest request, DemoDbContext db, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
+        MenuItemRequest request, DemoDbContext db, ITenantContext tenant, MediaUrls media, TimeProvider time, HttpContext context, CancellationToken cancellationToken)
     {
         await using var edit = await MenuEdit.BeginAsync(db, tenant, cancellationToken);
         if (edit.TextLocked)
@@ -65,7 +65,7 @@ internal static class MenuItemEndpoints
             return MenuEdit.PresetsOnly();
         }
 
-        return await CreateAsync(request, db, edit, context, cancellationToken);
+        return await CreateAsync(request, db, edit, media, time, context, cancellationToken);
     }
 
     private static async Task<Ok<List<PresetDishResponse>>> ListPresetsAsync(DemoDbContext db, ITenantContext tenant, CancellationToken cancellationToken)
@@ -86,7 +86,7 @@ internal static class MenuItemEndpoints
     }
 
     private static async Task<Results<Created<MenuItemResponse>, ValidationProblem, ProblemHttpResult>> AddPresetAsync(
-        PresetItemRequest request, DemoDbContext db, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
+        PresetItemRequest request, DemoDbContext db, ITenantContext tenant, MediaUrls media, TimeProvider time, HttpContext context, CancellationToken cancellationToken)
     {
         if (PresetDishes.All.SingleOrDefault(dish => dish.Key == request.PresetKey) is not { } dish)
         {
@@ -109,11 +109,11 @@ internal static class MenuItemEndpoints
             CategoryIds = request.CategoryIds,
             ModifierGroups = [],
         };
-        return await CreateAsync(item, db, edit, context, cancellationToken);
+        return await CreateAsync(item, db, edit, media, time, context, cancellationToken);
     }
 
     private static async Task<Results<Created<MenuItemResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
-        MenuItemRequest request, DemoDbContext db, MenuEdit edit, HttpContext context, CancellationToken cancellationToken)
+        MenuItemRequest request, DemoDbContext db, MenuEdit edit, MediaUrls media, TimeProvider time, HttpContext context, CancellationToken cancellationToken)
     {
         if (await ProblemsAsync(db, edit, request, cancellationToken) is { Count: > 0 } errors)
         {
@@ -129,14 +129,22 @@ internal static class MenuItemEndpoints
         db.MenuItems.Add(item);
         Apply(item, request);
         await LinkAsync(db, item.Id, request, cancellationToken);
+        await ShowImageAsync(db, item, request.ImageId, time, cancellationToken);
         await edit.SaveAsync(cancellationToken);
-        var response = await ReadAsync(db, item, edit.Currency, cancellationToken);
+        var response = await ReadAsync(db, item, edit.Currency, media, cancellationToken);
         context.Response.Headers.ETag = response.Etag;
         return TypedResults.Created($"/api/backoffice/menu/items/{item.Id}", response);
     }
 
     private static async Task<Results<Ok<MenuItemResponse>, ValidationProblem, ProblemHttpResult>> UpdateAsync(
-        Guid menuItemId, MenuItemRequest request, DemoDbContext db, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
+        Guid menuItemId,
+        MenuItemRequest request,
+        DemoDbContext db,
+        ITenantContext tenant,
+        MediaUrls media,
+        TimeProvider time,
+        HttpContext context,
+        CancellationToken cancellationToken)
     {
         await using var edit = await MenuEdit.BeginAsync(db, tenant, cancellationToken);
         if (await FindAsync(db, menuItemId, cancellationToken) is not { } item)
@@ -161,6 +169,7 @@ internal static class MenuItemEndpoints
 
         Apply(item, request);
         await LinkAsync(db, item.Id, request, cancellationToken);
+        await ShowImageAsync(db, item, request.ImageId, time, cancellationToken);
         if (db.ChangeTracker.HasChanges())
         {
             // The item's ETag covers its links, which have no version of their own.
@@ -168,7 +177,7 @@ internal static class MenuItemEndpoints
         }
 
         await edit.SaveAsync(cancellationToken);
-        var response = await ReadAsync(db, item, edit.Currency, cancellationToken);
+        var response = await ReadAsync(db, item, edit.Currency, media, cancellationToken);
         context.Response.Headers.ETag = response.Etag;
         return TypedResults.Ok(response);
     }
@@ -237,6 +246,27 @@ internal static class MenuItemEndpoints
         db.MenuItemModifierGroups.RemoveRange(groupLinks.Values);
     }
 
+    /// <summary>Gives the item its photo, and keeps track of which photos no item shows any more.</summary>
+    private static async Task ShowImageAsync(DemoDbContext db, MenuItem item, Guid? imageId, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var before = item.ImageId;
+        if (before == imageId)
+        {
+            return;
+        }
+
+        item.ImageId = imageId;
+        if (imageId is not null)
+        {
+            (await db.MenuImages.AsTracking().SingleAsync(image => image.Id == imageId, cancellationToken)).UnusedSinceUtc = null;
+        }
+
+        if (before is not null && !await db.MenuItems.IncludeArchived().AnyAsync(other => other.ImageId == before && other.Id != item.Id, cancellationToken))
+        {
+            (await db.MenuImages.AsTracking().SingleAsync(image => image.Id == before, cancellationToken)).UnusedSinceUtc = time.GetUtcNow().UtcDateTime;
+        }
+    }
+
     private static async Task<Dictionary<string, string[]>> ProblemsAsync(DemoDbContext db, MenuEdit edit, MenuItemRequest request, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
@@ -257,6 +287,10 @@ internal static class MenuItemEndpoints
             ? null
             : "Choose one of the restaurant's tax categories.");
         Refuse(nameof(request.DietaryTags), request.DietaryTags?.All(Enum.IsDefined) == true ? null : "List its dietary tags, or none.");
+
+        Refuse(nameof(request.ImageId), request.ImageId is null || await db.MenuImages.AnyAsync(image => image.Id == request.ImageId, cancellationToken)
+            ? null
+            : "This photo is gone. Upload it again.");
 
         var categoryIds = request.CategoryIds?.Distinct().ToList();
         Refuse(nameof(request.CategoryIds), categoryIds is not null
@@ -300,7 +334,7 @@ internal static class MenuItemEndpoints
         return errors;
     }
 
-    private static async Task<MenuItemResponse> ReadAsync(DemoDbContext db, MenuItem item, string currency, CancellationToken cancellationToken)
+    private static async Task<MenuItemResponse> ReadAsync(DemoDbContext db, MenuItem item, string currency, MediaUrls media, CancellationToken cancellationToken)
     {
         var categoryIds = await db.CategoryItems
             .Where(link => link.MenuItemId == item.Id)
@@ -309,7 +343,8 @@ internal static class MenuItemEndpoints
             .Select(category => category.Id)
             .ToListAsync(cancellationToken);
         var groups = await db.MenuItemModifierGroups.AsNoTracking().Where(link => link.MenuItemId == item.Id).ToListAsync(cancellationToken);
-        return MenuItemResponse.From(item, currency, categoryIds, groups);
+        var image = await db.MenuImages.AsNoTracking().SingleOrDefaultAsync(row => row.Id == item.ImageId, cancellationToken);
+        return MenuItemResponse.From(item, currency, categoryIds, groups, media.Of(image));
     }
 }
 
@@ -336,6 +371,9 @@ public sealed record MenuItemRequest
 
     /// <summary>The modifier groups it offers, in order; empty for none. Required.</summary>
     public IReadOnlyList<ItemModifierGroupRequest>? ModifierGroups { get; init; }
+
+    /// <summary>The uploaded photo it shows; null for none.</summary>
+    public Guid? ImageId { get; init; }
 }
 
 /// <summary>A preset dish to add. It brings its own name, description, tax category and dietary tags.</summary>

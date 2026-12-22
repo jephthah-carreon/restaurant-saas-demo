@@ -28,6 +28,7 @@ using Demo.Api.Telemetry;
 using Demo.Api.Tenancy;
 using Demo.Data;
 using Demo.Data.Messaging;
+using Demo.Integrations.Media;
 using Demo.Platform.Json;
 
 if (HealthProbe.IsRequested(args))
@@ -44,6 +45,9 @@ builder.Services.AddScoped<DemoStaffCleanup>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDemoData();
 builder.Services.AddOutboxDispatcher();
+builder.Services.AddBlobStore(builder.Configuration);
+builder.Services.AddImageProcessor();
+builder.Services.AddSingleton<MediaUrls>();
 builder.Services.ConfigureHttpJsonOptions(options => JsonDefaults.Apply(options.SerializerOptions));
 builder.Services.AddApiProblemDetails();
 builder.Services.AddValidation();

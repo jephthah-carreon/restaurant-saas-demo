@@ -12,7 +12,7 @@ flowchart LR
     classDef ext fill:#DDDDD8,stroke:#A8A8A0,color:#434339
     subgraph local[Local now: your machine]
         lbrowser(["Browser on demo.localhost hosts"]):::person
-        lcaddy[Caddy with its local certificate<br/>demo.localhost, slug.demo.localhost,<br/>admin.demo.localhost]:::ours
+        lcaddy[Caddy with its local certificate<br/>demo.localhost, slug.demo.localhost,<br/>admin.demo.localhost,<br/>media.demo.localhost]:::ours
         lspa[Four SPAs<br/>Vite dev servers, or builds<br/>APP_SERVING dev or static]:::ours
         lapi[Demo.Api]:::ours
         lworker[Demo.Worker]:::ours

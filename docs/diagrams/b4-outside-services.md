@@ -16,9 +16,9 @@ flowchart TB
         mail[IEmailSender<br/>demo: in-app outbox<br/>local and CI: Mailpit over SMTP<br/>production: Resend]:::iface
         keys[ISigningKeyProvider<br/>configured keys: env or file]:::iface
         pay[IPaymentGateway<br/>fake in PR tests,<br/>Stripe test mode]:::later
-        blob[IBlobStore<br/>folder locally,<br/>Cloudflare R2]:::later
+        blob[IBlobStore<br/>folder locally,<br/>Cloudflare R2]:::iface
         human[IHumanVerifier<br/>Turnstile]:::later
-        img[IImageProcessor<br/>SkiaSharp]:::later
+        img[IImageProcessor<br/>SkiaSharp]:::iface
         text[ITextFilter<br/>profanity library + denylist]:::later
         domreg[IPaymentDomainRegistry<br/>Apple Pay domains]:::later
     end
@@ -39,4 +39,5 @@ flowchart TB
 
 - **Email:** [`IEmailSender`](../../apps/api/src/Demo.Platform/Email/EmailMessage.cs) has two implementations in [`Demo.Integrations/Email`](../../apps/api/src/Demo.Integrations/Email): the in-app sender for demo mail, and the SMTP sender for Mailpit, wrapped so demo mail never leaves the app. The in-app sender and that guard sit beside the SMTP sender they wrap, although they call no outside service: an exception to [ADR-0017](../adr/0017-vendors-behind-capability-interfaces.md)'s rule that such implementations stay with their interface. Only the worker registers them: API endpoints queue `ops.OutgoingEmail` rows, and `EmailDeliveryJob` sends them. Resend for production arrives at M6.
 - **Signing keys:** `ISigningKeyProvider` is implemented by `ConfiguredSigningKeys` in Demo.Platform itself, reading keys from configuration ([ADR-0017](../adr/0017-vendors-behind-capability-interfaces.md)). Key Vault on Azure stays a later option.
+- **Menu photos (M3):** `IImageProcessor` is SkiaSharp and `IBlobStore` is a folder, both in [`Demo.Integrations/Media`](../../apps/api/src/Demo.Integrations/Media). The folder store calls no outside service, but it sits there so the Cloudflare R2 store can replace it at M6 without touching the hosts: the same exception as for email.
 - The dashed interfaces arrive with the milestones that need them (payments at M4), and the shared contract suite arrives with the first vendor that has a fake and a real implementation.

@@ -23,6 +23,11 @@ const item = (id: string, name: string, categoryIds: string[], extra = {}) => ({
   dietaryTags: [],
   categoryIds,
   modifierGroups: [{ modifierGroupId: 'g1', minSelections: null, maxSelections: 2 }],
+  image: {
+    id: 'p1',
+    small: { url: 'https://media.test/p1-400.webp', width: 400, height: 300 },
+    large: { url: 'https://media.test/p1-1600.webp', width: 1600, height: 1200 },
+  },
   etag: `"${id}-1"`,
   ...extra,
 });
@@ -107,7 +112,7 @@ test('an empty menu says so and takes its first category', async () => {
   expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({ name: 'Mains' });
 });
 
-test('a price edit sends the whole item with its version and keeps its modifier groups', async () => {
+test('a price edit sends the whole item with its version and keeps its modifier groups and photo', async () => {
   const user = userEvent.setup();
   const ifMatch: (string | null)[] = [];
   const sent = serve({
@@ -139,6 +144,7 @@ test('a price edit sends the whole item with its version and keeps its modifier 
     dietaryTags: ['spicy'],
     categoryIds: ['c1'],
     modifierGroups: burger.modifierGroups,
+    imageId: 'p1',
   });
 });
 
@@ -173,6 +179,7 @@ test('adding an item sends the chosen categories, tags and tax', async () => {
     dietaryTags: ['vegan'],
     categoryIds: ['c2'],
     modifierGroups: [],
+    imageId: null,
   });
 });
 

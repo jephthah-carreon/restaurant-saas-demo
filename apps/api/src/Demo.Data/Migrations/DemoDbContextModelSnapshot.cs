@@ -969,6 +969,57 @@ namespace Demo.Data.Migrations
                     b.ToTable("Menu", "app");
                 });
 
+            modelBuilder.Entity("Demo.Platform.Menus.MenuImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("LargeHeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LargeWidth")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SmallHeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SmallWidth")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UnusedSinceUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "UnusedSinceUtc")
+                        .HasFilter("[UnusedSinceUtc] IS NOT NULL");
+
+                    b.ToTable("MenuImage", "app");
+                });
+
             modelBuilder.Entity("Demo.Platform.Menus.MenuItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -996,6 +1047,9 @@ namespace Demo.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<Guid?>("ImageId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1021,6 +1075,8 @@ namespace Demo.Data.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ImageId");
 
                     b.HasIndex("TenantId", "TaxCategoryId");
 
@@ -2490,6 +2546,15 @@ namespace Demo.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Demo.Platform.Menus.MenuImage", b =>
+                {
+                    b.HasOne("Demo.Platform.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Demo.Platform.Menus.MenuItem", b =>
                 {
                     b.HasOne("Demo.Platform.Tenancy.Tenant", null)
@@ -2497,6 +2562,12 @@ namespace Demo.Data.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("Demo.Platform.Menus.MenuImage", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ImageId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("Demo.Platform.Taxes.TaxCategory", null)
                         .WithMany()
