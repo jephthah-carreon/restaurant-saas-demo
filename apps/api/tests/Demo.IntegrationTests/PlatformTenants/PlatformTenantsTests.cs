@@ -205,6 +205,40 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_tenants_currency_stays_while_a_store_has_its_own_price_for_something_free()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-store-priced"));
+        var id = tenant.GetProperty("id").GetGuid();
+        await TenantRows.AddStoreAsync(sql, id, "pier");
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(id);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var storeId = await db.Stores.Where(store => store.Slug == "pier").Select(store => store.Id).SingleAsync(TestContext.Current.CancellationToken);
+        var taxCategoryId = await db.TaxCategories.Select(category => category.Id).FirstAsync(TestContext.Current.CancellationToken);
+        var item = db.MenuItems.Add(new MenuItem { Name = "Water", BasePrice = 0m, TaxCategoryId = taxCategoryId }).Entity;
+        var group = db.ModifierGroups.Add(new ModifierGroup { Name = "Ice" }).Entity;
+        var option = db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = group.Id, Name = "Crushed" }).Entity;
+        var itemPrice = db.StoreMenuItems.Add(new StoreMenuItem { StoreId = storeId, MenuItemId = item.Id, Price = 1m }).Entity;
+        var optionPrice = db.StoreModifierOptions.Add(new StoreModifierOption { StoreId = storeId, ModifierOptionId = option.Id }).Entity;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var etag = tenant.GetProperty("etag").GetString()!;
+        var change = new { name = "Harbor", market = "AU", currency = "AUD", timeZone = "Australia/Sydney" };
+
+        using var itemPriced = await SendAsync(HttpMethod.Put, $"{Tenants}/{id}", etag, change);
+        (itemPrice.Price, optionPrice.PriceDelta) = (null, 1m);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var optionPriced = await SendAsync(HttpMethod.Put, $"{Tenants}/{id}", etag, change);
+        option.ArchivedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var allowed = await SendAsync(HttpMethod.Put, $"{Tenants}/{id}", etag, change);
+
+        await ProblemResponse.ShouldBeAsync(itemPriced, HttpStatusCode.Conflict, ErrorCatalogue.TenantCurrencyInUse.Code);
+        await ProblemResponse.ShouldBeAsync(optionPriced, HttpStatusCode.Conflict, ErrorCatalogue.TenantCurrencyInUse.Code);
+        allowed.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task A_seeded_tenant_keeps_its_market_currency_and_status_but_can_be_renamed()
     {
         var tenant = await BodyAsync(await CreateAsync("harbor-seeded"));

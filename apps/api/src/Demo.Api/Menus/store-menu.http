@@ -1,0 +1,43 @@
+# What one store changes about the shared menu. Sign in first with auth.http on the tenant host. Reading needs menus.read;
+# changes need menus.write, in a store you work in (404 not_found for any other). Prices are in minor units. The demo's
+# shared restaurants allow all of it.
+@baseUrl = https://demo-tenant.demo.localhost
+@storeId = 00000000-0000-0000-0000-000000000000
+@menuItemId = 00000000-0000-0000-0000-000000000000
+@modifierOptionId = 00000000-0000-0000-0000-000000000000
+@etag = "AAAAAAAAAAA="
+
+### Read: 200 { storeId, storeName, currency, canChange, readOnlyReason, items[], options[] }
+GET {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu
+
+### Set the store's price, hiding and place for an item: 200 + ETag; 412 when stale (never saved is "AAAAAAAAAAA=")
+PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu/items/{{menuItemId}}
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "price": { "amount": 1595, "currency": "USD" }, "isHidden": false, "sortOrder": null }
+
+### Set the store's price and hiding for a modifier option: 200 + ETag; an empty price goes back to the shared one
+PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu/options/{{modifierOptionId}}
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "priceDelta": null, "isHidden": true }
+
+### Mark an item sold out until a time: 200; 400 request.invalid when the time has passed
+PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu/items/{{menuItemId}}/sold-out
+Content-Type: application/json
+
+{ "until": "2030-01-01T09:00:00Z" }
+
+### Mark an item back in stock: 204, also when it is already
+DELETE {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu/items/{{menuItemId}}/sold-out
+
+### Mark a modifier option sold out until someone says otherwise: 200
+PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu/options/{{modifierOptionId}}/sold-out
+Content-Type: application/json
+
+{ "until": null }
+
+### Mark a modifier option back in stock: 204
+DELETE {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu/options/{{modifierOptionId}}/sold-out
