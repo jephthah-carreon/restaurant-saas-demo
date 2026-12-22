@@ -44,6 +44,7 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
         await TenantRows.AddHostAsync(sql, tenant, _host);
         await TenantRows.AddStoreAsync(sql, tenant, "main");
         await TenantRows.AddStoreAsync(sql, tenant, "second");
+        await TenantRows.ProvisionMenuAsync(sql, tenant);
 
         foreach (var role in SystemRoles.All)
         {

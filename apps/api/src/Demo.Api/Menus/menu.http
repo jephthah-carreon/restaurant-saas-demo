@@ -47,6 +47,15 @@ Content-Type: application/json
   "modifierGroups": [{ "modifierGroupId": "{{modifierGroupId}}", "maxSelections": 2 }]
 }
 
+### Preset dishes: 200 [{ key, name, description, suggestedPrice, taxCategoryId, dietaryTags, onMenu }]
+GET {{baseUrl}}/api/backoffice/menu/preset-dishes
+
+### Add a preset dish, in shared demo restaurants too: 201 + ETag; 409 request.conflict when it is on the menu
+POST {{baseUrl}}/api/backoffice/menu/items/from-preset
+Content-Type: application/json
+
+{ "presetKey": "fish-tacos", "basePrice": { "amount": 1550, "currency": "USD" }, "categoryIds": ["{{categoryId}}"] }
+
 ### Change an item, its categories and its modifier groups: 200 + ETag
 PUT {{baseUrl}}/api/backoffice/menu/items/{{menuItemId}}
 Content-Type: application/json

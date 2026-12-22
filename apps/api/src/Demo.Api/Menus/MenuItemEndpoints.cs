@@ -3,6 +3,7 @@ using Demo.Api.Errors;
 using Demo.Api.OpenApi;
 using Demo.Data;
 using Demo.Platform.Access;
+using Demo.Platform.Errors;
 using Demo.Platform.Menus;
 using Demo.Platform.Monetary;
 using Demo.Platform.Tenancy;
@@ -25,6 +26,16 @@ internal static class MenuItemEndpoints
             .ReturnsETag(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
+        items.MapPost("/from-preset", AddPresetAsync)
+            .WithSummary("Add a preset dish")
+            .WithDescription("Adds one of the preset dishes as it is, at the end of each category you name; the only way to add an item in a shared demo restaurant. "
+                + "Answers 409 when the menu already has the dish, or has 50 items.")
+            .ReturnsETag(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        menu.MapGet("/preset-dishes", ListPresetsAsync)
+            .WithSummary("Dishes to add to the menu")
+            .WithDescription("About 40 ready-made dishes with a suggested price, and whether each is on the menu.");
         items.MapPut("/{menuItemId:guid}", UpdateAsync)
             .WithSummary("Change an item")
             .WithDescription("Replaces the item, its categories and its modifier groups. It keeps its place in the categories it stays in. Needs If-Match with the item's ETag. "
@@ -51,9 +62,59 @@ internal static class MenuItemEndpoints
         await using var edit = await MenuEdit.BeginAsync(db, tenant, cancellationToken);
         if (edit.TextLocked)
         {
-            return MenuEdit.RowsRefused();
+            return MenuEdit.PresetsOnly();
         }
 
+        return await CreateAsync(request, db, edit, context, cancellationToken);
+    }
+
+    private static async Task<Ok<List<PresetDishResponse>>> ListPresetsAsync(DemoDbContext db, ITenantContext tenant, CancellationToken cancellationToken)
+    {
+        var currency = await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.Currency).SingleAsync(cancellationToken);
+        var taxCategories = await db.TaxCategories.ToDictionaryAsync(category => category.Kind, category => category.Id, cancellationToken);
+        var names = (await db.MenuItems.Select(item => item.Name).ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return TypedResults.Ok(PresetDishes.All
+            .Select(dish => new PresetDishResponse(
+                dish.Key,
+                dish.Name,
+                dish.Description,
+                new Money(dish.SuggestedPrice, currency),
+                taxCategories[dish.TaxCategory],
+                dish.DietaryTags,
+                names.Contains(dish.Name)))
+            .ToList());
+    }
+
+    private static async Task<Results<Created<MenuItemResponse>, ValidationProblem, ProblemHttpResult>> AddPresetAsync(
+        PresetItemRequest request, DemoDbContext db, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
+    {
+        if (PresetDishes.All.SingleOrDefault(dish => dish.Key == request.PresetKey) is not { } dish)
+        {
+            return ApiProblems.Validation(nameof(PresetItemRequest.PresetKey), ["Choose one of the preset dishes."]);
+        }
+
+        await using var edit = await MenuEdit.BeginAsync(db, tenant, cancellationToken);
+        if (await db.MenuItems.AnyAsync(item => item.Name == dish.Name, cancellationToken))
+        {
+            return ApiProblems.For(ErrorCatalogue.Conflict, $"{dish.Name} is already on the menu.");
+        }
+
+        var item = new MenuItemRequest
+        {
+            Name = dish.Name,
+            Description = dish.Description,
+            BasePrice = request.BasePrice,
+            TaxCategoryId = await db.TaxCategories.Where(category => category.Kind == dish.TaxCategory).Select(category => category.Id).SingleAsync(cancellationToken),
+            DietaryTags = dish.DietaryTags,
+            CategoryIds = request.CategoryIds,
+            ModifierGroups = [],
+        };
+        return await CreateAsync(item, db, edit, context, cancellationToken);
+    }
+
+    private static async Task<Results<Created<MenuItemResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
+        MenuItemRequest request, DemoDbContext db, MenuEdit edit, HttpContext context, CancellationToken cancellationToken)
+    {
         if (await ProblemsAsync(db, edit, request, cancellationToken) is { Count: > 0 } errors)
         {
             return ApiProblems.Validation(errors);
@@ -275,6 +336,19 @@ public sealed record MenuItemRequest
 
     /// <summary>The modifier groups it offers, in order; empty for none. Required.</summary>
     public IReadOnlyList<ItemModifierGroupRequest>? ModifierGroups { get; init; }
+}
+
+/// <summary>A preset dish to add. It brings its own name, description, tax category and dietary tags.</summary>
+public sealed record PresetItemRequest
+{
+    /// <summary>The dish's key. Required.</summary>
+    public string? PresetKey { get; init; }
+
+    /// <summary>The price, in the restaurant's currency, from 0 to 10,000. Required.</summary>
+    public Money? BasePrice { get; init; }
+
+    /// <summary>The categories it goes in; empty for none. Required.</summary>
+    public IReadOnlyList<Guid>? CategoryIds { get; init; }
 }
 
 /// <summary>A modifier group on an item.</summary>

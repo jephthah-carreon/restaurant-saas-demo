@@ -51,6 +51,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         ["GET /api/backoffice/audit"] = "reads the host's tenant",
         ["GET /api/backoffice/devices/"] = "lists the host's tenant's devices in the member's stores",
         ["GET /api/backoffice/menu/"] = "reads the host's tenant's menu",
+        ["GET /api/backoffice/menu/preset-dishes"] = "a list in code, marked with the host's tenant's items",
         ["POST /api/backoffice/menu/categories/"] = "a name",
         ["GET /api/backoffice/payments/"] = "lists the host's tenant's payment settings in the member's stores",
         ["PUT /api/backoffice/settings/security/"] = "writes the host's tenant",
@@ -84,6 +85,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         "POST /api/backoffice/staff/invites",
         "POST /api/backoffice/devices/",
         "POST /api/backoffice/menu/items/",
+        "POST /api/backoffice/menu/items/from-preset",
         "POST /api/backoffice/menu/modifier-groups/",
         "PUT /api/backoffice/menu/category-order",
         "POST /api/auth/invites/lookup",
@@ -355,6 +357,8 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/items/", HttpStatusCode.BadRequest, "request.invalid", withA, madeUp);
         }
 
+        object Preset(Guid category) => new { presetKey = "fish-tacos", basePrice = new { amount = 100, currency = "USD" }, categoryIds = new[] { category } };
+        await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/items/from-preset", HttpStatusCode.BadRequest, "request.invalid", Preset(a.Category), Preset(Guid.NewGuid()));
         await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/modifier-groups/", HttpStatusCode.BadRequest, "request.invalid", Group(a.Tax, null), Group(Guid.NewGuid(), null));
         await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/modifier-groups/", HttpStatusCode.BadRequest, "request.invalid", Group(b.Tax, a.Option), Group(b.Tax, Guid.NewGuid()));
         await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/category-order", HttpStatusCode.Conflict, "request.conflict",
