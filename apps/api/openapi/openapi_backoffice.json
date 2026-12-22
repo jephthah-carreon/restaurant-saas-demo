@@ -2493,7 +2493,8 @@
           "lastSeenAt",
           "allowCash",
           "idleResetSeconds",
-          "etag"
+          "etag",
+          "storeArchived"
         ],
         "type": "object",
         "properties": {
@@ -2550,6 +2551,10 @@
           "etag": {
             "type": "string",
             "description": "The version to send in If-Match when changing it."
+          },
+          "storeArchived": {
+            "type": "boolean",
+            "description": "Its store is archived: it can only be disabled, to free its plan place."
           }
         },
         "additionalProperties": false,

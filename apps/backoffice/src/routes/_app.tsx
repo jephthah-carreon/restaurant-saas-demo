@@ -68,7 +68,8 @@ function Shell({ me }: { me: Me }) {
           <StoreSwitcher />
           <ul className="flex flex-col gap-1">
             <NavItem to="/">Home</NavItem>
-            <NavItem to="/account">Your account</NavItem>
+            {/* A support visit isn't a staff account: its own password, MFA and sessions are the admin's. */}
+            {me.support ? null : <NavItem to="/account">Your account</NavItem>}
             <NavItem to="/settings/security">Security</NavItem>
             <Can permission="settings.read">
               <NavItem to="/settings/payments">Payments</NavItem>

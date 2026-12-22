@@ -5,5 +5,5 @@ export const Route = createFileRoute('/_staff/tenants/$tenantId')({ component: T
 
 function TenantPage() {
   const { tenantId } = Route.useParams();
-  return <TenantDetail tenantId={tenantId} />;
+  return <TenantDetail key={tenantId} tenantId={tenantId} />;
 }

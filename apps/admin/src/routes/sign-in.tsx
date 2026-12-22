@@ -38,7 +38,7 @@ function SignInPage() {
 
     queryClient.clear();
     if (outcome === 'set-up-mfa') {
-      await navigate({ to: '/mfa-setup' });
+      await navigate({ to: '/mfa-setup', search: next ? { next } : {} });
     } else {
       await navigate({ href: safeNextPath(next, '/') });
     }

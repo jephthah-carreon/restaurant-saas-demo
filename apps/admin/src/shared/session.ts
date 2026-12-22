@@ -48,7 +48,7 @@ export async function requireStaff({
   }
 
   if (session.mfaSetupRequired) {
-    throw redirect({ to: '/mfa-setup' });
+    throw redirect({ to: '/mfa-setup', search: { next: location.href } });
   }
 
   return { session };

@@ -288,8 +288,10 @@ test('a suspension that also carries someone else’s edit stops the save', asyn
 
   expect(await screen.findByText('Tenant suspended.')).toBeVisible();
   expect(
-    screen.getAllByText(/Someone changed this tenant since you opened it/)[0],
-  ).toBeInTheDocument();
+    screen
+      .getAllByRole('status')
+      .filter((region) => region.textContent?.includes('Someone changed this tenant')),
+  ).toHaveLength(1);
   expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   expect(sent.filter((request) => request.method === 'PUT')).toEqual([]);
 });

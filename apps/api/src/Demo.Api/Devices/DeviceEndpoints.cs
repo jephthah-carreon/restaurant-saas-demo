@@ -76,7 +76,7 @@ internal static partial class DeviceEndpoints
     {
         var now = time.GetUtcNow().UtcDateTime;
         var rows = await db.Devices.AsNoTracking()
-            .Join(db.Stores, device => device.StoreId, store => store.Id, (device, store) => new { Device = device, StoreName = store.Name })
+            .Join(db.Stores.IncludeArchived(), device => device.StoreId, store => store.Id, (device, store) => new { Device = device, StoreName = store.Name, StoreArchived = store.ArchivedAtUtc != null })
             .OrderBy(row => row.StoreName)
             .ThenBy(row => row.Device.Name)
             .ThenBy(row => row.Device.Id)
@@ -88,7 +88,7 @@ internal static partial class DeviceEndpoints
         var inUse = await PlanLimits.Devices(db).CountAsync(cancellationToken);
         var shared = restaurant.IsSeeded && !SupportMayChange(context);
         return TypedResults.Ok(new DeviceListResponse(
-            [.. rows.Select(row => DeviceResponse.From(row.Device, row.StoreName, now))],
+            [.. rows.Select(row => DeviceResponse.From(row.Device, row.StoreName, now, row.StoreArchived))],
             new DeviceAllowanceResponse(inUse, restaurant.MaxDevices),
             !shared && !restaurant.Off,
             shared ? SharedTenantReason : restaurant.Off ? SwitchedOffReason : null));
@@ -141,7 +141,7 @@ internal static partial class DeviceEndpoints
             await transaction.CommitAsync(cancellationToken);
         }
 
-        var response = DeviceResponse.From(device, storeName!, time.GetUtcNow().UtcDateTime);
+        var response = DeviceResponse.From(device, storeName!, time.GetUtcNow().UtcDateTime, storeArchived: false);
         context.Response.Headers.ETag = response.Etag;
         return TypedResults.Created($"/api/backoffice/devices/{device.Id}", response);
     }
@@ -160,7 +160,7 @@ internal static partial class DeviceEndpoints
             return refused;
         }
 
-        if (await FindAsync(db, deviceId, cancellationToken) is not { } found)
+        if (await FindAsync(db, deviceId, inArchivedStores: false, cancellationToken) is not { } found)
         {
             return NoDevice();
         }
@@ -211,7 +211,7 @@ internal static partial class DeviceEndpoints
             return conflict;
         }
 
-        return Respond(context, device, found.StoreName, time);
+        return Respond(context, device, found.StoreName, time, found.StoreArchived);
     }
 
     private static async Task<Results<Ok<DeviceResponse>, ProblemHttpResult>> DisableAsync(
@@ -222,7 +222,7 @@ internal static partial class DeviceEndpoints
             return refused;
         }
 
-        if (await FindAsync(db, deviceId, cancellationToken) is not { } found)
+        if (await FindAsync(db, deviceId, inArchivedStores: true, cancellationToken) is not { } found)
         {
             return NoDevice();
         }
@@ -238,7 +238,7 @@ internal static partial class DeviceEndpoints
             }
         }
 
-        return Respond(context, device, found.StoreName, time);
+        return Respond(context, device, found.StoreName, time, found.StoreArchived);
     }
 
     private static async Task<Results<Ok<PairingCodeResponse>, ProblemHttpResult>> PairAsync(
@@ -259,7 +259,7 @@ internal static partial class DeviceEndpoints
         for (var attempt = 1; attempt <= MaxPairingAttempts; attempt++)
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            if (await FindAsync(db, deviceId, cancellationToken) is not { } found)
+            if (await FindAsync(db, deviceId, inArchivedStores: false, cancellationToken) is not { } found)
             {
                 return NoDevice();
             }
@@ -284,7 +284,7 @@ internal static partial class DeviceEndpoints
                 await db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return TypedResults.Ok(new PairingCodeResponse(
-                    code, new DateTimeOffset(device.PairingCodeExpiresAtUtc!.Value, TimeSpan.Zero), DeviceResponse.From(device, found.StoreName, now)));
+                    code, new DateTimeOffset(device.PairingCodeExpiresAtUtc!.Value, TimeSpan.Zero), DeviceResponse.From(device, found.StoreName, now, found.StoreArchived)));
             }
             catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException || exception.InnerException is SqlException { Number: 2601 or 2627 })
             {
@@ -297,13 +297,19 @@ internal static partial class DeviceEndpoints
         return ApiProblems.For(ErrorCatalogue.Conflict, "The device changed at the same moment. Try again.");
     }
 
-    private static async Task<(Device Device, string StoreName)?> FindAsync(DemoDbContext db, Guid deviceId, CancellationToken cancellationToken)
+    /// <summary>
+    /// The device and its store's name. A device in an archived store is found only to be disabled, so its plan place can
+    /// be freed; it can't be changed or paired back into a store that no longer runs.
+    /// </summary>
+    private static async Task<(Device Device, string StoreName, bool StoreArchived)?> FindAsync(
+        DemoDbContext db, Guid deviceId, bool inArchivedStores, CancellationToken cancellationToken)
     {
+        var stores = inArchivedStores ? db.Stores.IncludeArchived() : db.Stores;
         var row = await db.Devices.AsTracking()
             .Where(device => device.Id == deviceId)
-            .Join(db.Stores, device => device.StoreId, store => store.Id, (device, store) => new { Device = device, StoreName = store.Name })
+            .Join(stores, device => device.StoreId, store => store.Id, (device, store) => new { Device = device, StoreName = store.Name, StoreArchived = store.ArchivedAtUtc != null })
             .SingleOrDefaultAsync(cancellationToken);
-        return row is null ? null : (row.Device, row.StoreName);
+        return row is null ? null : (row.Device, row.StoreName, row.StoreArchived);
     }
 
     private static async Task<ProblemHttpResult?> SaveAsync(DemoDbContext db, CancellationToken cancellationToken)
@@ -319,9 +325,10 @@ internal static partial class DeviceEndpoints
         }
     }
 
-    private static Ok<DeviceResponse> Respond(HttpContext context, Device device, string storeName, TimeProvider time)
+    private static Ok<DeviceResponse> Respond(
+        HttpContext context, Device device, string storeName, TimeProvider time, bool storeArchived)
     {
-        var response = DeviceResponse.From(device, storeName, time.GetUtcNow().UtcDateTime);
+        var response = DeviceResponse.From(device, storeName, time.GetUtcNow().UtcDateTime, storeArchived);
         context.Response.Headers.ETag = response.Etag;
         return TypedResults.Ok(response);
     }
@@ -345,7 +352,7 @@ internal static partial class DeviceEndpoints
             : null;
     }
 
-    /// <summary>A support session allowed to make changes may change a shared demo restaurant's devices: the tour's change (D1.2m), undone by the nightly reset.</summary>
+    /// <summary>A support session allowed to make changes may change a shared demo restaurant's devices: the tour's change (D1.2m), to be undone by the planned nightly reset (ADR-0020).</summary>
     private static bool SupportMayChange(HttpContext context) => SupportAuthentication.Visit(context)?.ChangesAllowed == true;
 
     private static Dictionary<string, string[]> NameProblems(string name)

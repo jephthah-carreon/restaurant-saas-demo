@@ -1,13 +1,16 @@
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import type { ReactNode, RefObject } from 'react';
 
-/** `finalFocus` takes focus on close when the dialog was opened without a trigger. */
+/**
+ * `finalFocus` takes focus on close when the dialog was opened without a trigger: an element, or a function called at
+ * close that returns one.
+ */
 function Popup({
   children,
   finalFocus,
 }: {
   children: ReactNode;
-  finalFocus?: RefObject<HTMLElement | null>;
+  finalFocus?: RefObject<HTMLElement | null> | (() => HTMLElement | null);
 }) {
   return (
     <BaseDialog.Portal>

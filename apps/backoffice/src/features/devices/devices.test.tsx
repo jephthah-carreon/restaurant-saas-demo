@@ -22,6 +22,7 @@ const device = (id: string, name: string, type: 'pos' | 'kiosk', status: string)
   allowCash: true,
   idleResetSeconds: 90,
   etag: `"etag-${id}"`,
+  storeArchived: false,
 });
 const till = device('d1', 'Front counter', 'pos', 'active');
 const kiosk = device('d2', 'Lobby kiosk', 'kiosk', 'unpaired');
@@ -365,4 +366,19 @@ test('reloading a device that left your stores says so', async () => {
 
   expect(await within(dialog).findByText(/no longer in your stores/)).toBeVisible();
   expect(within(dialog).queryByText(/Someone changed this device/)).toBeNull();
+});
+
+test('a device in an archived store can only be disabled', async () => {
+  serve({
+    ...me,
+    [`GET ${path}`]: list([{ ...till, storeArchived: true }]),
+  });
+  open('/manage/devices');
+
+  const row = within(await rows()).getByRole('listitem');
+
+  expect(row).toHaveTextContent('Chicago (archived store)');
+  expect(within(row).getByRole('button', { name: 'Disable Front counter' })).toBeVisible();
+  expect(within(row).queryByRole('button', { name: 'Pair Front counter' })).toBeNull();
+  expect(within(row).queryByRole('button', { name: 'Settings for Front counter' })).toBeNull();
 });

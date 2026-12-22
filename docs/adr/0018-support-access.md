@@ -19,7 +19,7 @@ Platform staff sometimes need to see a restaurant's back office to answer a ques
 - **Visible while it lasts:** a banner sits on every back-office page: amber while read-only, red once changes are allowed, with the time left, "Allow changes" and "End session". Allow changes opens the admin app for the MFA check and the reason. End session signs out of the tenant host first, so the support cookie goes, then the admin confirms the end in the admin app.
 - **Visible afterwards:** however a session ends (by the admin or by signing out, at its time limit, when idle, or revoked: by another admin, a staff suspension, or the tenant's suspension or deletion), its end is audited as `support.session_ended` and the restaurant gets a notice: who, why, when, how it ended, whether changes were allowed, and what the session did, read from the audit log. The Owner, and anyone with `audit.read`, reads and dismisses notices in the back office.
 - **No prior consent:** a restaurant doesn't approve a session in advance; it sees every session instead.
-- **Shared demo restaurants:** the demo admin may only enter the seeded tenants, which reset nightly. There a session with changes allowed may change devices, the change the public tour demonstrates; the restaurant's own staff and read-only sessions can't.
+- **Shared demo restaurants:** the demo admin may only enter the seeded tenants, which a planned nightly reset job will restore ([ADR-0020](0020-jobs-in-a-worker.md)); until it ships, a change there stays. There a session with changes allowed may change devices, the change the public tour demonstrates; the restaurant's own staff and read-only sessions can't.
 
 ## Options considered
 

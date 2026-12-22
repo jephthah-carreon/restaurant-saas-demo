@@ -75,27 +75,32 @@ export function DeviceRows({ list, onDone }: { list: DeviceList; onDone: (text: 
             <div className="min-w-48 flex-1">
               <p className="font-medium">{device.name}</p>
               <p className="text-muted-foreground text-sm">
-                {typeNames[device.type]} at {device.storeName}. {statusNames[device.status]}.
+                {typeNames[device.type]} at {device.storeName}
+                {device.storeArchived ? ' (archived store)' : ''}. {statusNames[device.status]}.
               </p>
             </div>
             {list.canChange ? (
               <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  aria-label={`Settings for ${device.name}`}
-                  disabled={busy}
-                  onClick={() => setOpen({ kind: 'settings', device })}
-                >
-                  Settings
-                </Button>
-                <Button
-                  variant="secondary"
-                  aria-label={`Pair ${device.name}`}
-                  disabled={busy}
-                  onClick={() => void pair(device)}
-                >
-                  {device.status === 'unpaired' ? 'New code' : 'Pair'}
-                </Button>
+                {device.storeArchived ? null : (
+                  <>
+                    <Button
+                      variant="secondary"
+                      aria-label={`Settings for ${device.name}`}
+                      disabled={busy}
+                      onClick={() => setOpen({ kind: 'settings', device })}
+                    >
+                      Settings
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      aria-label={`Pair ${device.name}`}
+                      disabled={busy}
+                      onClick={() => void pair(device)}
+                    >
+                      {device.status === 'unpaired' ? 'New code' : 'Pair'}
+                    </Button>
+                  </>
+                )}
                 {device.status === 'disabled' ? null : (
                   <Button
                     variant="secondary"

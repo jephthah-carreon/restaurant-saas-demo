@@ -16,3 +16,15 @@ export function trackConsoleErrors(page: Page): string[] {
   });
   return errors;
 }
+
+/**
+ * Drops the one refusal a signed-out page expects: its session check answered 401 (the response, and the browser's
+ * own log line for it). Any other 401, or a 401 to another path, stays an error.
+ */
+export function withoutSignedOutCheck(errors: string[], sessionPath: string): string[] {
+  return errors.filter(
+    (error) =>
+      !(error.startsWith('401 https://') && new URL(error.slice(4)).pathname === sessionPath) &&
+      !error.startsWith('Failed to load resource: the server responded with a status of 401'),
+  );
+}

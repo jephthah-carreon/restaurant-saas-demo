@@ -215,6 +215,39 @@ public sealed class DeviceTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Devices_in_an_archived_store_stay_listed_so_their_places_can_be_freed_but_not_changed()
+    {
+        using var owner = await SignedInAsync(_host, _owner);
+        var device = await BodyAsync(await AddAsync(owner, _austin, "kiosk", "Lobby"));
+        await InTenantAsync(_tenant, async db =>
+        {
+            var store = await db.Stores.SingleAsync(store => store.Id == _austin, Token);
+            store.ArchivedAtUtc = DateTime.UtcNow;
+            return await db.SaveChangesAsync(Token);
+        });
+
+        var listed = await ListAsync(owner);
+        using var renamed = await UpdateAsync(owner, device, device.GetProperty("etag").GetString(), new { name = "Hall", allowCash = true, idleResetSeconds = 90 });
+        using var paired = await PostAsync(owner, device, "pair");
+        using var disabled = await PostAsync(owner, device, "disable");
+        using var pairedAgain = await PostAsync(owner, device, "pair");
+        using var admin = await StaffAsync();
+        var staffView = await (await admin.GetAsync(PlatformPath(_tenant), Token)).Content.ReadFromJsonAsync<JsonElement>(Token);
+
+        listed.GetProperty("devices").EnumerateArray().Select(row => row.GetProperty("id").GetGuid()).ShouldContain(device.GetProperty("id").GetGuid());
+        listed.GetProperty("devices").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == device.GetProperty("id").GetGuid())
+            .GetProperty("storeArchived").GetBoolean().ShouldBeTrue();
+        renamed.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        paired.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        disabled.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await BodyAsync(disabled)).GetProperty("storeArchived").GetBoolean().ShouldBeTrue();
+        staffView.GetProperty("devices").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == device.GetProperty("id").GetGuid())
+            .GetProperty("storeArchived").GetBoolean().ShouldBeTrue();
+        pairedAgain.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ListAsync(owner)).GetProperty("allowance").GetProperty("inUse").GetInt32().ShouldBe(0);
+    }
+
+    [Fact]
     public async Task The_plan_limits_devices_that_are_not_disabled()
     {
         await SetPlanAsync(PlanKeys.Starter);

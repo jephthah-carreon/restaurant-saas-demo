@@ -128,3 +128,29 @@ test('a lost connection while starting says so', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't reach the server.");
 });
+
+test('after setup the admin goes on to the page they were going to', async () => {
+  const user = userEvent.setup();
+  let confirmed = false;
+  serve({
+    'GET /api/platform/auth/session': () => Response.json(confirmed ? fullSession : setupSession),
+    'POST /api/platform/auth/mfa/authenticator/setup': Response.json({
+      sharedKey: 'abcd efgh ijkl',
+      authenticatorUri: 'otpauth://totp/Demo:staff?secret=ABCDEFGHIJKL',
+    }),
+    'POST /api/platform/auth/mfa/authenticator/confirm': () => {
+      confirmed = true;
+      return Response.json({ recoveryCodes: ['aaaa-bbbb'] });
+    },
+    'GET /api/platform/support-sessions': Response.json({ sessions: [] }),
+  });
+  const { router } = open('/support?session=s1&ask=end');
+
+  await user.click(await screen.findByRole('button', { name: 'Start setup' }, wait));
+  await user.type(await screen.findByLabelText('Code from the app'), '123456');
+  await user.click(screen.getByRole('button', { name: 'Turn on MFA' }));
+  await user.click(await screen.findByRole('button', { name: 'Continue' }, wait));
+
+  await waitFor(() => expect(router.state.location.pathname).toBe('/support'), wait);
+  expect(router.state.location.search).toMatchObject({ session: 's1' });
+});

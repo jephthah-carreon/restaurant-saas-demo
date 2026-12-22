@@ -2629,6 +2629,8 @@ export interface components {
             idleResetSeconds: number;
             /** @description The version to send in If-Match when changing it. */
             etag: string;
+            /** @description Its store is archived: it can only be disabled, to free its plan place. */
+            storeArchived: boolean;
         };
         /**
          * @description Where a device is in its life: waiting to pair, in use, or switched off.

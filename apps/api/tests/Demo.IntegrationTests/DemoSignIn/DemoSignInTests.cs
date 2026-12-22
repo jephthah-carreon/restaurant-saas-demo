@@ -229,6 +229,33 @@ public sealed class DemoSignInTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_expired_demo_admins_unended_support_session_is_ended_with_a_notice_before_it_is_deleted()
+    {
+        await SeedRows.SeedAsync(sql, ownerPassword: null, adminPassword: SignInRows.NewPassword());
+        var tenant = await SeededTenantAsync();
+        using var first = PlatformRows.Browser(_api);
+        using var old = await first.PostAsync("/api/platform/auth/demo", null, TestContext.Current.CancellationToken);
+        using var started = await first.PostAsJsonAsync(
+            "/api/platform/support-sessions", new { tenantId = tenant, reason = "Looking around" }, TestContext.Current.CancellationToken);
+        started.StatusCode.ShouldBe(HttpStatusCode.Created);
+        _time.Advance(TimeSpan.FromHours(24) + TimeSpan.FromMinutes(1));
+        using var second = PlatformRows.Browser(_api);
+
+        using var fresh = await second.PostAsync("/api/platform/auth/demo", null, TestContext.Current.CancellationToken);
+
+        fresh.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await DemoAdminCountAsync()).ShouldBe(1);
+
+        await using var services = sql.CreateServices(_time, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        (await db.TenantNotices.IgnoreTenantFilter().CountAsync(notice => notice.TenantId == tenant && notice.Reason == "Looking around", TestContext.Current.CancellationToken))
+            .ShouldBe(1);
+        (await db.AuditLog.IgnoreTenantFilter().CountAsync(entry => entry.TenantId == tenant && entry.Action == "support.session_ended", TestContext.Current.CancellationToken))
+            .ShouldBe(1);
+    }
+
+    [Fact]
     public async Task The_demo_cleanup_keeps_real_staff_and_demo_admins_younger_than_24_hours()
     {
         await SeedRows.SeedAsync(sql, ownerPassword: null, adminPassword: SignInRows.NewPassword());
@@ -287,6 +314,13 @@ public sealed class DemoSignInTests(SqlServerFixture sql) : IAsyncLifetime
         await using var command = new SqlCommand("SELECT COUNT(*) FROM [platform].PlatformUser WHERE Email = @email AND IsDemo = 0", connection);
         command.Parameters.AddWithValue("@email", email);
         return (int)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
+
+    private async Task<Guid> SeededTenantAsync()
+    {
+        await using var connection = await sql.OpenAsync();
+        await using var command = new SqlCommand("SELECT TOP 1 Id FROM [platform].Tenant WHERE IsSeeded = 1 ORDER BY Slug", connection);
+        return (Guid)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 
     private async Task<int> DemoAdminCountAsync()

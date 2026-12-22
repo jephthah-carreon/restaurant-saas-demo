@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { browser } from '../../shared/browser';
@@ -115,4 +115,14 @@ test('the restaurant’s own staff see no support banner', async () => {
 
   expect(await screen.findByText('Olive Owner', {}, wait)).toBeVisible();
   expect(screen.queryByText(/Support session/)).toBeNull();
+});
+
+test('a support visit has no account page in the menu, since it has no staff account', async () => {
+  serve({ 'GET /api/backoffice/me': Response.json(supportMe()) });
+  open('/manage/');
+
+  const menu = await screen.findByRole('navigation', { name: 'Back office' }, wait);
+
+  expect(within(menu).getByRole('link', { name: 'Home' })).toBeVisible();
+  expect(within(menu).queryByRole('link', { name: 'Your account' })).toBeNull();
 });
