@@ -10,8 +10,9 @@ import { z } from 'zod';
 import { platform } from '../../shared/api';
 import { platformSessionQuery } from '../../shared/session';
 import type { Tenant } from '../tenants/tenants-query';
+import { AllowChangesDialog } from './allow-changes-dialog';
 import { endSession } from './end-session';
-import { supportSessionsQuery } from './support-query';
+import { supportSessionsQuery, type SupportSession } from './support-query';
 import { SupportSessionList } from './support-session-list';
 import { useSupportWrite } from './use-support-write';
 
@@ -41,6 +42,7 @@ function SupportAccess({ tenant }: { tenant: Tenant }) {
   const mine = sessions.data?.find((open) => open.isYours);
 
   const [blockedUrl, setBlockedUrl] = useState<string>();
+  const [allowing, setAllowing] = useState<SupportSession>();
 
   const openBackOffice = async (id: string) => {
     // Opened in the click itself: a tab opened after the request may be blocked as a popup.
@@ -101,6 +103,7 @@ function SupportAccess({ tenant }: { tenant: Tenant }) {
           sessions={sessions.data.filter((open) => open.tenantId === tenant.id)}
           busy={busy}
           onEnd={(open) => void endSession(run, open)}
+          onAllow={setAllowing}
         />
       ) : (
         <Banner.Danger>
@@ -169,6 +172,7 @@ function SupportAccess({ tenant }: { tenant: Tenant }) {
           </Dialog.Popup>
         </Dialog.Root>
       )}
+      <AllowChangesDialog session={allowing} run={run} onClose={() => setAllowing(undefined)} />
     </section>
   );
 }

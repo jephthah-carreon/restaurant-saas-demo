@@ -2969,7 +2969,8 @@
           "sessionId",
           "adminName",
           "endsAt",
-          "readOnly"
+          "readOnly",
+          "adminUrl"
         ],
         "type": "object",
         "properties": {
@@ -2989,6 +2990,10 @@
           "readOnly": {
             "type": "boolean",
             "description": "Whether it can only look."
+          },
+          "adminUrl": {
+            "type": "string",
+            "description": "The admin app's page for this session, where its admin allows changes or ends it."
           }
         },
         "additionalProperties": false,

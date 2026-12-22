@@ -2821,6 +2821,8 @@ export interface components {
             endsAt: unknown;
             /** @description Whether it can only look. */
             readOnly: boolean;
+            /** @description The admin app's page for this session, where its admin allows changes or ends it. */
+            adminUrl: string;
         };
         /**
          * @description A way to give the second factor.

@@ -7,10 +7,11 @@ interface SupportSessionListProps {
   sessions: SupportSession[];
   busy: boolean;
   onEnd: (session: SupportSession) => void;
+  onAllow: (session: SupportSession) => void;
 }
 
-/** Open support sessions, each with its reason and an End button. */
-export function SupportSessionList({ sessions, busy, onEnd }: SupportSessionListProps) {
+/** Open support sessions, each with its reason, an End button and, on your read-only one, Allow changes. */
+export function SupportSessionList({ sessions, busy, onEnd, onAllow }: SupportSessionListProps) {
   if (sessions.length === 0) {
     return <p>No support sessions are open.</p>;
   }
@@ -28,8 +29,20 @@ export function SupportSessionList({ sessions, busy, onEnd }: SupportSessionList
             <p className="text-muted-foreground text-sm">
               Started {time.format(new Date(String(session.startedAt)))}, ends by{' '}
               {time.format(new Date(String(session.expiresAt)))}
+              {session.changesAllowed ? '. Changes allowed.' : '. Read-only.'}
             </p>
           </div>
+          {session.isYours && !session.changesAllowed ? (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              focusableWhenDisabled
+              aria-label={`Allow changes: ${session.tenantName}`}
+              onClick={() => onAllow(session)}
+            >
+              Allow changes
+            </Button>
+          ) : null}
           <Button
             variant="secondary"
             disabled={busy}
