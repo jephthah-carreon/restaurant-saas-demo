@@ -58,50 +58,33 @@ function Label({ children }: { children: ReactNode }) {
   );
 }
 
-function Control({ className, ...props }: ComponentProps<'input'>) {
-  const { controlId, hintId, errorId, error, hasHint } = useField('Control');
+const controlClasses =
+  'border-border bg-background rounded-md border px-3 text-sm focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 aria-invalid:border-red-700';
+
+/** What every kind of control needs to be named and described by the field's other parts. */
+function useControlProps(part: string, className: string | undefined) {
+  const { controlId, hintId, errorId, error, hasHint } = useField(part);
   const describedBy = [hasHint ? hintId : undefined, error ? errorId : undefined]
     .filter(Boolean)
     .join(' ');
-  return (
-    <input
-      id={controlId}
-      aria-invalid={error ? true : undefined}
-      aria-describedby={describedBy || undefined}
-      className={[
-        'border-border bg-background h-10 rounded-md border px-3 text-sm',
-        'focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2',
-        'aria-invalid:border-red-700',
-        className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
-      {...props}
-    />
-  );
+  return {
+    id: controlId,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': describedBy || undefined,
+    className: [controlClasses, className].filter(Boolean).join(' '),
+  };
+}
+
+function Control({ className, ...props }: ComponentProps<'input'>) {
+  return <input {...useControlProps('Control', ['h-10', className].join(' '))} {...props} />;
 }
 
 function Select({ className, ...props }: ComponentProps<'select'>) {
-  const { controlId, hintId, errorId, error, hasHint } = useField('Select');
-  const describedBy = [hasHint ? hintId : undefined, error ? errorId : undefined]
-    .filter(Boolean)
-    .join(' ');
-  return (
-    <select
-      id={controlId}
-      aria-invalid={error ? true : undefined}
-      aria-describedby={describedBy || undefined}
-      className={[
-        'border-border bg-background h-10 rounded-md border px-3 text-sm',
-        'focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2',
-        'aria-invalid:border-red-700',
-        className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
-      {...props}
-    />
-  );
+  return <select {...useControlProps('Select', ['h-10', className].join(' '))} {...props} />;
+}
+
+function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
+  return <textarea {...useControlProps('Textarea', ['py-2', className].join(' '))} {...props} />;
 }
 
 function Hint({ children }: { children: ReactNode }) {
@@ -127,7 +110,7 @@ function FieldError() {
 }
 
 /**
- * A labelled input or select: `Root` takes the error, `Label`, `Control` (or `Select`) and `Hint` wire themselves up,
- * `Error` shows it.
+ * A labelled input: `Root` takes the error, `Label`, `Control` (or `Select` or `Textarea`) and `Hint` wire themselves
+ * up, `Error` shows it.
  */
-export const Field = { Root, Label, Control, Select, Hint, Error: FieldError };
+export const Field = { Root, Label, Control, Select, Textarea, Hint, Error: FieldError };

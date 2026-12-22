@@ -18,6 +18,7 @@ import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AppAuditRouteImport } from './routes/_app/audit'
 import { Route as AppDevicesRouteImport } from './routes/_app/devices'
+import { Route as AppMenuRouteImport } from './routes/_app/menu'
 import { Route as AppNoticesRouteImport } from './routes/_app/notices'
 import { Route as AppSettingsPaymentsRouteImport } from './routes/_app/settings/payments'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app/settings/security'
@@ -66,6 +67,11 @@ const AppDevicesRoute = AppDevicesRouteImport.update({
   path: '/devices',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMenuRoute = AppMenuRouteImport.update({
+  id: '/menu',
+  path: '/menu',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppNoticesRoute = AppNoticesRouteImport.update({
   id: '/notices',
   path: '/notices',
@@ -91,6 +97,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AppAccountRoute
   '/audit': typeof AppAuditRoute
   '/devices': typeof AppDevicesRoute
+  '/menu': typeof AppMenuRoute
   '/notices': typeof AppNoticesRoute
   '/settings/payments': typeof AppSettingsPaymentsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByTo {
   '/account': typeof AppAccountRoute
   '/audit': typeof AppAuditRoute
   '/devices': typeof AppDevicesRoute
+  '/menu': typeof AppMenuRoute
   '/notices': typeof AppNoticesRoute
   '/': typeof AppIndexRoute
   '/settings/payments': typeof AppSettingsPaymentsRoute
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/_app/account': typeof AppAccountRoute
   '/_app/audit': typeof AppAuditRoute
   '/_app/devices': typeof AppDevicesRoute
+  '/_app/menu': typeof AppMenuRoute
   '/_app/notices': typeof AppNoticesRoute
   '/_app/': typeof AppIndexRoute
   '/_app/settings/payments': typeof AppSettingsPaymentsRoute
@@ -134,6 +143,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/audit'
     | '/devices'
+    | '/menu'
     | '/notices'
     | '/settings/payments'
     | '/settings/security'
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/audit'
     | '/devices'
+    | '/menu'
     | '/notices'
     | '/'
     | '/settings/payments'
@@ -160,6 +171,7 @@ export interface FileRouteTypes {
     | '/_app/account'
     | '/_app/audit'
     | '/_app/devices'
+    | '/_app/menu'
     | '/_app/notices'
     | '/_app/'
     | '/_app/settings/payments'
@@ -238,6 +250,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDevicesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/menu': {
+      id: '/_app/menu'
+      path: '/menu'
+      fullPath: '/menu'
+      preLoaderRoute: typeof AppMenuRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/notices': {
       id: '/_app/notices'
       path: '/notices'
@@ -267,6 +286,7 @@ interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppAuditRoute: typeof AppAuditRoute
   AppDevicesRoute: typeof AppDevicesRoute
+  AppMenuRoute: typeof AppMenuRoute
   AppNoticesRoute: typeof AppNoticesRoute
   AppIndexRoute: typeof AppIndexRoute
   AppSettingsPaymentsRoute: typeof AppSettingsPaymentsRoute
@@ -278,6 +298,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppAuditRoute: AppAuditRoute,
   AppDevicesRoute: AppDevicesRoute,
+  AppMenuRoute: AppMenuRoute,
   AppNoticesRoute: AppNoticesRoute,
   AppIndexRoute: AppIndexRoute,
   AppSettingsPaymentsRoute: AppSettingsPaymentsRoute,

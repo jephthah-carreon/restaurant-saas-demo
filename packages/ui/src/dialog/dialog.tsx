@@ -17,7 +17,7 @@ function Popup({
       <BaseDialog.Backdrop className="fixed inset-0 bg-zinc-950/40" />
       <BaseDialog.Popup
         {...(finalFocus ? { finalFocus } : {})}
-        className="bg-background fixed top-1/2 left-1/2 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-xl p-6 shadow-xl"
+        className="bg-background fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-xl p-6 shadow-xl"
       >
         {children}
       </BaseDialog.Popup>

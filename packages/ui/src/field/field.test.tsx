@@ -75,3 +75,18 @@ test('a select is labelled, marked invalid and described like a control', () => 
   expect(select).toHaveAttribute('aria-invalid', 'true');
   expect(select).toHaveAccessibleDescription('Sets how tax is shown. Choose a market.');
 });
+
+test('a text area is labelled, marked invalid and described like a control', () => {
+  render(
+    <Field.Root error="Too long.">
+      <Field.Label>Description</Field.Label>
+      <Field.Textarea rows={3} />
+      <Field.Error />
+    </Field.Root>,
+  );
+
+  const area = screen.getByRole('textbox', { name: 'Description' });
+  expect(area.tagName).toBe('TEXTAREA');
+  expect(area).toHaveAttribute('aria-invalid', 'true');
+  expect(area).toHaveAccessibleDescription('Too long.');
+});
