@@ -138,6 +138,7 @@ test('settings save with the device’s version, and a stale version offers a re
   await user.click(within(dialog).getByLabelText('Takes cash'));
   await user.click(within(dialog).getByRole('button', { name: 'Save device' }));
   expect(await within(dialog).findByText(/Someone changed this device/)).toBeVisible();
+  expect(within(dialog).getByRole('button', { name: 'Reload' })).toHaveFocus();
 
   await user.click(within(dialog).getByRole('button', { name: 'Reload' }));
   await waitFor(() => expect(within(dialog).getByLabelText('Device name')).toHaveValue('Counter'));

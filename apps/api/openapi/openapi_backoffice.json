@@ -858,6 +858,176 @@
         }
       }
     },
+    "/api/backoffice/payments": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "This restaurant's payment settings",
+        "description": "The platform payment account for the restaurant's market and the settings of the stores you work in, with whether you can change them. A store nobody has saved settings for shows the defaults.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentSettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/payments/stores/{storeId}": {
+      "put": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Change a store's payment settings",
+        "description": "Needs payments.settings.write and If-Match with the store's ETag; a store nobody has saved settings for has its own ETag from the list. At least one storefront method stays on. Read-only in a shared demo restaurant.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStorePaymentSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorePaymentSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -2595,6 +2765,13 @@
         "additionalProperties": false
       },
       "JsonElement": { },
+      "Market": {
+        "enum": [
+          "us",
+          "au"
+        ],
+        "description": "The tax market a tenant trades in."
+      },
       "MeDemo": {
         "required": [
           "persona",
@@ -3078,6 +3255,87 @@
         },
         "additionalProperties": false
       },
+      "PaymentAccountResponse": {
+        "required": [
+          "market",
+          "provider",
+          "mode",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "market": {
+            "description": "The market the account serves.",
+            "$ref": "#/components/schemas/Market"
+          },
+          "provider": {
+            "type": "string",
+            "description": "The payment provider."
+          },
+          "mode": {
+            "description": "Test or live payments.",
+            "$ref": "#/components/schemas/PaymentMode"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The account's default ISO 4217 code; a restaurant may trade in another currency of its market."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The platform payment account for the restaurant's market (D10.1)."
+      },
+      "PaymentMode": {
+        "enum": [
+          "test",
+          "live"
+        ],
+        "description": "Whether a payment account takes test payments or real ones."
+      },
+      "PaymentSettingsResponse": {
+        "required": [
+          "account",
+          "currency",
+          "notice",
+          "stores",
+          "canChange",
+          "readOnlyReason"
+        ],
+        "type": "object",
+        "properties": {
+          "account": {
+            "description": "The platform account payments go to.",
+            "$ref": "#/components/schemas/PaymentAccountResponse"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The restaurant's currency, which amounts such as the delivery fee are in."
+          },
+          "notice": {
+            "type": "string",
+            "description": "What the demo does with payments, to show beside the settings."
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorePaymentSettingsResponse"
+            },
+            "description": "Each store's settings, by name."
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "Whether you can change them."
+          },
+          "readOnlyReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why you can't, when you can't."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The restaurant's payment account and the payment settings of the stores you work in."
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -3314,6 +3572,87 @@
         "additionalProperties": false,
         "description": "The session a sign-in started."
       },
+      "StorePaymentSettingsResponse": {
+        "required": [
+          "storeId",
+          "storeName",
+          "webCard",
+          "webWallets",
+          "posCash",
+          "posCard",
+          "kioskCard",
+          "tipsEnabled",
+          "tipPercentages",
+          "surchargeBasisPoints",
+          "deliveryFeeMinor",
+          "saved",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "The store.",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "description": "The store's name."
+          },
+          "webCard": {
+            "type": "boolean",
+            "description": "The storefront takes cards."
+          },
+          "webWallets": {
+            "type": "boolean",
+            "description": "The storefront takes wallets such as Apple Pay and Google Pay."
+          },
+          "posCash": {
+            "type": "boolean",
+            "description": "POS terminals take cash."
+          },
+          "posCard": {
+            "type": "boolean",
+            "description": "POS terminals take cards on a reader."
+          },
+          "kioskCard": {
+            "type": "boolean",
+            "description": "Kiosks take cards on a reader."
+          },
+          "tipsEnabled": {
+            "type": "boolean",
+            "description": "Customers are offered a tip."
+          },
+          "tipPercentages": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The tip choices, as whole percents."
+          },
+          "surchargeBasisPoints": {
+            "type": "integer",
+            "description": "The card surcharge in hundredths of a percent.",
+            "format": "int32"
+          },
+          "deliveryFeeMinor": {
+            "type": "integer",
+            "description": "The delivery fee in minor units of the restaurant's currency.",
+            "format": "int64"
+          },
+          "saved": {
+            "type": "boolean",
+            "description": "Whether anyone has saved settings for the store; until then these are the defaults."
+          },
+          "etag": {
+            "type": "string",
+            "description": "The value to send in If-Match to change them."
+          }
+        },
+        "additionalProperties": false,
+        "description": "How one store takes payment."
+      },
       "SupportSignInRequest": {
         "required": [
           "code"
@@ -3363,6 +3702,82 @@
         },
         "additionalProperties": false,
         "description": "A device's name and settings. Each field is required; they are nullable so an unknown device answers 404 first."
+      },
+      "UpdateStorePaymentSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "webCard": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "The storefront takes cards."
+          },
+          "webWallets": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "The storefront takes wallets such as Apple Pay and Google Pay."
+          },
+          "posCash": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "POS terminals take cash."
+          },
+          "posCard": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "POS terminals take cards on a reader."
+          },
+          "kioskCard": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Kiosks take cards on a reader."
+          },
+          "tipsEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Customers are offered a tip."
+          },
+          "tipPercentages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "One to three different whole percents from 1 to 50, checked even with tips off."
+          },
+          "surchargeBasisPoints": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The card surcharge in hundredths of a percent, 0 to 1000 (10 %).",
+            "format": "int32"
+          },
+          "deliveryFeeMinor": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The delivery fee in minor units of the restaurant's currency, 0 to 10000.",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A store's payment settings. Each field is required; they are nullable so an unknown store answers 404 first."
       }
     }
   },
@@ -3384,6 +3799,9 @@
     },
     {
       "name": "Devices"
+    },
+    {
+      "name": "Payments"
     },
     {
       "name": "Auth"

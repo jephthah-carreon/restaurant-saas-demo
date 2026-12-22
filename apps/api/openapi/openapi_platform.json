@@ -2652,6 +2652,68 @@
         }
       }
     },
+    "/api/platform/tenants/{tenantId}/payments": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "A tenant's payment settings",
+        "description": "The platform payment account for the tenant's market, with the names its keys are kept under (never the keys), and each store's payment settings.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformPaymentSettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/platform/plans": {
       "get": {
         "tags": [
@@ -5390,6 +5452,13 @@
         },
         "additionalProperties": false
       },
+      "PaymentMode": {
+        "enum": [
+          "test",
+          "live"
+        ],
+        "description": "Whether a payment account takes test payments or real ones."
+      },
       "PlanListResponse": {
         "required": [
           "plans"
@@ -5514,6 +5583,87 @@
         },
         "additionalProperties": false,
         "description": "How the platform is doing."
+      },
+      "PlatformPaymentAccountResponse": {
+        "required": [
+          "market",
+          "provider",
+          "providerAccountId",
+          "mode",
+          "currency",
+          "apiVersion",
+          "secretKeyRef",
+          "webhookSecretRef"
+        ],
+        "type": "object",
+        "properties": {
+          "market": {
+            "description": "The market the account serves.",
+            "$ref": "#/components/schemas/Market"
+          },
+          "provider": {
+            "type": "string",
+            "description": "The payment provider."
+          },
+          "providerAccountId": {
+            "type": "string",
+            "description": "The account's id at the provider."
+          },
+          "mode": {
+            "description": "Test or live payments.",
+            "$ref": "#/components/schemas/PaymentMode"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The account's default ISO 4217 code."
+          },
+          "apiVersion": {
+            "type": "string",
+            "description": "The provider API version the platform is pinned to."
+          },
+          "secretKeyRef": {
+            "type": "string",
+            "description": "The configuration key the secret API key is kept under."
+          },
+          "webhookSecretRef": {
+            "type": "string",
+            "description": "The configuration key the webhook signing secret is kept under."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A platform payment account as platform staff see it: where its keys are kept, never the keys."
+      },
+      "PlatformPaymentSettingsResponse": {
+        "required": [
+          "account",
+          "currency",
+          "notice",
+          "stores"
+        ],
+        "type": "object",
+        "properties": {
+          "account": {
+            "description": "The platform account for the tenant's market.",
+            "$ref": "#/components/schemas/PlatformPaymentAccountResponse"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The tenant's currency, which amounts such as the delivery fee are in."
+          },
+          "notice": {
+            "type": "string",
+            "description": "What the demo does with payments."
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorePaymentSettingsResponse"
+            },
+            "description": "Each store's settings, by name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A tenant's payment account and its stores' payment settings."
       },
       "PlatformSessionResponse": {
         "required": [
@@ -5953,6 +6103,87 @@
         },
         "additionalProperties": false,
         "description": "A tenant's stores, by name."
+      },
+      "StorePaymentSettingsResponse": {
+        "required": [
+          "storeId",
+          "storeName",
+          "webCard",
+          "webWallets",
+          "posCash",
+          "posCard",
+          "kioskCard",
+          "tipsEnabled",
+          "tipPercentages",
+          "surchargeBasisPoints",
+          "deliveryFeeMinor",
+          "saved",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "The store.",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "description": "The store's name."
+          },
+          "webCard": {
+            "type": "boolean",
+            "description": "The storefront takes cards."
+          },
+          "webWallets": {
+            "type": "boolean",
+            "description": "The storefront takes wallets such as Apple Pay and Google Pay."
+          },
+          "posCash": {
+            "type": "boolean",
+            "description": "POS terminals take cash."
+          },
+          "posCard": {
+            "type": "boolean",
+            "description": "POS terminals take cards on a reader."
+          },
+          "kioskCard": {
+            "type": "boolean",
+            "description": "Kiosks take cards on a reader."
+          },
+          "tipsEnabled": {
+            "type": "boolean",
+            "description": "Customers are offered a tip."
+          },
+          "tipPercentages": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The tip choices, as whole percents."
+          },
+          "surchargeBasisPoints": {
+            "type": "integer",
+            "description": "The card surcharge in hundredths of a percent.",
+            "format": "int32"
+          },
+          "deliveryFeeMinor": {
+            "type": "integer",
+            "description": "The delivery fee in minor units of the restaurant's currency.",
+            "format": "int64"
+          },
+          "saved": {
+            "type": "boolean",
+            "description": "Whether anyone has saved settings for the store; until then these are the defaults."
+          },
+          "etag": {
+            "type": "string",
+            "description": "The value to send in If-Match to change them."
+          }
+        },
+        "additionalProperties": false,
+        "description": "How one store takes payment."
       },
       "StoreResponse": {
         "required": [
@@ -6512,6 +6743,9 @@
     },
     {
       "name": "Devices"
+    },
+    {
+      "name": "Payments"
     },
     {
       "name": "Plans"

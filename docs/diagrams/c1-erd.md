@@ -105,6 +105,25 @@ erDiagram
         datetime2 UpdatedAtUtc
         uniqueidentifier UpdatedBy "null"
     }
+    StorePaymentSettings {
+        uniqueidentifier Id PK
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        bigint DeliveryFeeMinor
+        bit KioskCard
+        bit PosCard
+        bit PosCash
+        rowversion RowVersion
+        uniqueidentifier StoreId FK
+        int SurchargeBasisPoints
+        uniqueidentifier TenantId FK
+        nvarchar TipPercentages
+        bit TipsEnabled
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+        bit WebCard
+        bit WebWallets
+    }
     TenantSettings {
         uniqueidentifier Id PK
         datetime2 CreatedAtUtc
@@ -249,6 +268,17 @@ erDiagram
         datetime2 RevokedAtUtc "null"
         uniqueidentifier TenantId FK
     }
+    PaymentAccount {
+        uniqueidentifier Id PK
+        varchar ApiVersion
+        char Currency
+        varchar Market UK
+        varchar Mode
+        varchar Provider
+        varchar ProviderAccountId
+        varchar SecretKeyRef
+        varchar WebhookSecretRef
+    }
     Plan {
         varchar Key PK
         int MaxDevices
@@ -374,6 +404,7 @@ erDiagram
     Role ||--o{ RolePermission : "TenantId, RoleId"
     Store ||--o{ Device : "TenantId, StoreId"
     Store ||--o{ MembershipStore : "TenantId, StoreId"
+    Store ||--o| StorePaymentSettings : "TenantId, StoreId"
     Tenant ||--o{ Device : "TenantId"
     Tenant ||--o{ Invite : "TenantId"
     Tenant ||--o{ Membership : "TenantId"
@@ -383,6 +414,7 @@ erDiagram
     Tenant ||--o{ Role : "TenantId"
     Tenant ||--o{ RolePermission : "TenantId"
     Tenant ||--o{ Store : "TenantId"
+    Tenant ||--o{ StorePaymentSettings : "TenantId"
     Tenant ||--o{ SupportSession : "TenantId"
     Tenant ||--o{ TenantHost : "TenantId"
     Tenant ||--o{ TenantNotice : "TenantId"
@@ -395,11 +427,11 @@ erDiagram
     User ||--o{ UserLogin : "UserId"
     User ||--o{ UserPasskey : "UserId"
     User ||--o{ UserToken : "UserId"
-    class Device,Invite,Membership,MembershipStore,Role,RolePermission,Store,TenantSettings app
+    class Device,Invite,Membership,MembershipStore,Role,RolePermission,Store,StorePaymentSettings,TenantSettings app
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops
-    class Plan,PlatformUser,PlatformUserPasskey,PlatformUserToken,SupportSession,Tenant,TenantHost,TenantNotice,TenantPlacement platform
+    class PaymentAccount,Plan,PlatformUser,PlatformUserPasskey,PlatformUserToken,SupportSession,Tenant,TenantHost,TenantNotice,TenantPlacement platform
 ```
 
 <!-- erd:end -->

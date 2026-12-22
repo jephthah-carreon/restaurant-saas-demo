@@ -47,6 +47,9 @@ function valuesOf(device: Device): Values {
   };
 }
 
+/** Focuses the element once, when it mounts: a stable ref, so later renders leave focus where the user put it. */
+const focusOnMount = (node: HTMLElement | null) => node?.focus();
+
 /** A device's name, card reader and the setting its type uses: cash for a POS, the idle reset for a kiosk. */
 export function DeviceSettings({
   device,
@@ -133,6 +136,7 @@ export function DeviceSettings({
           </span>{' '}
           <Button
             variant="secondary"
+            ref={focusOnMount}
             onClick={() =>
               void reload().catch(() => form.setError('root', { message: unreachableMessage }))
             }

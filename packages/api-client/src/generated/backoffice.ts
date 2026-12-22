@@ -858,6 +858,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * This restaurant's payment settings
+         * @description The platform payment account for the restaurant's market and the settings of the stores you work in, with whether you can change them. A store nobody has saved settings for shows the defaults.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentSettingsResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/payments/stores/{storeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a store's payment settings
+         * @description Needs payments.settings.write and If-Match with the store's ETag; a store nobody has saved settings for has its own ETag from the list. At least one storefront method stays on. Read-only in a shared demo restaurant.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateStorePaymentSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StorePaymentSettingsResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -2563,6 +2733,11 @@ export interface components {
             token: string;
         };
         JsonElement: unknown;
+        /**
+         * @description The tax market a tenant trades in.
+         * @enum {unknown}
+         */
+        Market: "us" | "au";
         /** @description The demo persona this session belongs to. */
         MeDemo: {
             /** @description The persona's key, such as `manager`. */
@@ -2758,6 +2933,37 @@ export interface components {
         PasswordResetRequest: {
             email: string;
         };
+        /** @description The platform payment account for the restaurant's market (D10.1). */
+        PaymentAccountResponse: {
+            /** @description The market the account serves. */
+            market: components["schemas"]["Market"];
+            /** @description The payment provider. */
+            provider: string;
+            /** @description Test or live payments. */
+            mode: components["schemas"]["PaymentMode"];
+            /** @description The account's default ISO 4217 code; a restaurant may trade in another currency of its market. */
+            currency: string;
+        };
+        /**
+         * @description Whether a payment account takes test payments or real ones.
+         * @enum {unknown}
+         */
+        PaymentMode: "test" | "live";
+        /** @description The restaurant's payment account and the payment settings of the stores you work in. */
+        PaymentSettingsResponse: {
+            /** @description The platform account payments go to. */
+            account: components["schemas"]["PaymentAccountResponse"];
+            /** @description The restaurant's currency, which amounts such as the delivery fee are in. */
+            currency: string;
+            /** @description What the demo does with payments, to show beside the settings. */
+            notice: string;
+            /** @description Each store's settings, by name. */
+            stores: components["schemas"]["StorePaymentSettingsResponse"][];
+            /** @description Whether you can change them. */
+            canChange: boolean;
+            /** @description Why you can't, when you can't. */
+            readOnlyReason: null | string;
+        };
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -2849,6 +3055,44 @@ export interface components {
             /** @description The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint answers 403 `auth.mfa_setup_required`. */
             mfaSetupRequired: boolean;
         };
+        /** @description How one store takes payment. */
+        StorePaymentSettingsResponse: {
+            /**
+             * Format: uuid
+             * @description The store.
+             */
+            storeId: string;
+            /** @description The store's name. */
+            storeName: string;
+            /** @description The storefront takes cards. */
+            webCard: boolean;
+            /** @description The storefront takes wallets such as Apple Pay and Google Pay. */
+            webWallets: boolean;
+            /** @description POS terminals take cash. */
+            posCash: boolean;
+            /** @description POS terminals take cards on a reader. */
+            posCard: boolean;
+            /** @description Kiosks take cards on a reader. */
+            kioskCard: boolean;
+            /** @description Customers are offered a tip. */
+            tipsEnabled: boolean;
+            /** @description The tip choices, as whole percents. */
+            tipPercentages: number[];
+            /**
+             * Format: int32
+             * @description The card surcharge in hundredths of a percent.
+             */
+            surchargeBasisPoints: number;
+            /**
+             * Format: int64
+             * @description The delivery fee in minor units of the restaurant's currency.
+             */
+            deliveryFeeMinor: number;
+            /** @description Whether anyone has saved settings for the store; until then these are the defaults. */
+            saved: boolean;
+            /** @description The value to send in If-Match to change them. */
+            etag: string;
+        };
         /** @description The code from the admin app's link. */
         SupportSignInRequest: {
             /** @description The `code` from the link's fragment. */
@@ -2867,6 +3111,33 @@ export interface components {
             idleResetSeconds?: null | number;
             /** @description The card reader linked to it, such as a Stripe Terminal reader id; empty for none. */
             readerId?: null | string;
+        };
+        /** @description A store's payment settings. Each field is required; they are nullable so an unknown store answers 404 first. */
+        UpdateStorePaymentSettingsRequest: {
+            /** @description The storefront takes cards. */
+            webCard?: null | boolean;
+            /** @description The storefront takes wallets such as Apple Pay and Google Pay. */
+            webWallets?: null | boolean;
+            /** @description POS terminals take cash. */
+            posCash?: null | boolean;
+            /** @description POS terminals take cards on a reader. */
+            posCard?: null | boolean;
+            /** @description Kiosks take cards on a reader. */
+            kioskCard?: null | boolean;
+            /** @description Customers are offered a tip. */
+            tipsEnabled?: null | boolean;
+            /** @description One to three different whole percents from 1 to 50, checked even with tips off. */
+            tipPercentages?: null | number[];
+            /**
+             * Format: int32
+             * @description The card surcharge in hundredths of a percent, 0 to 1000 (10 %).
+             */
+            surchargeBasisPoints?: null | number;
+            /**
+             * Format: int64
+             * @description The delivery fee in minor units of the restaurant's currency, 0 to 10000.
+             */
+            deliveryFeeMinor?: null | number;
         };
     };
     responses: never;
