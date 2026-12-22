@@ -4145,26 +4145,17 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description Only entries by this actor: a membership for staff, a platform user for platform staff. */
-                    ActorId?: string;
-                    /** @description Only entries by this kind of actor, such as `staffMember` or `platformStaff`. */
-                    ActorType?: string;
-                    /** @description An action, such as `store.updated`, or a prefix ending in a dot, such as `support.`. */
-                    Action?: string;
-                    /** @description Only entries about this kind of row, such as `Store`. */
-                    EntityType?: string;
-                    /** @description Only entries about this row; goes with string? AuditLogQuery.EntityType. */
-                    EntityKey?: string;
-                    /** @description Only entries made in this support session. */
-                    SupportSessionId?: string;
-                    /** @description Entries at or after this time. */
-                    From?: unknown;
-                    /** @description Entries before this time. */
-                    To?: unknown;
-                    /** @description The `nextCursor` of the page before, for the page after it. */
-                    Cursor?: string;
-                    /** @description Entries a page, 1 to 100; 50 when left out. */
-                    Limit?: number;
+                    actorId?: string;
+                    actorType?: string;
+                    action?: string;
+                    entityType?: string;
+                    entityKey?: string;
+                    supportSessionId?: string;
+                    from?: unknown;
+                    to?: unknown;
+                    cursor?: string;
+                    limit?: number;
+                    /** @description A restaurant's id, or "platform" for platform-only events; every tenant when left out. */
                     tenant?: string;
                 };
                 header?: never;

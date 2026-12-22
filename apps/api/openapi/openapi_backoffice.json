@@ -126,83 +126,73 @@
         "description": "Newest first, 50 a page by default. Filter by actor, action (or a prefix ending in a dot), entity, support session and time. Personal data shows as changed, without its values.",
         "parameters": [
           {
-            "name": "ActorId",
+            "name": "actorId",
             "in": "query",
-            "description": "Only entries by this actor: a membership for staff, a platform user for platform staff.",
             "schema": {
               "type": "string",
               "format": "uuid"
             }
           },
           {
-            "name": "ActorType",
+            "name": "actorType",
             "in": "query",
-            "description": "Only entries by this kind of actor, such as `staffMember` or `platformStaff`.",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "Action",
+            "name": "action",
             "in": "query",
-            "description": "An action, such as `store.updated`, or a prefix ending in a dot, such as `support.`.",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "EntityType",
+            "name": "entityType",
             "in": "query",
-            "description": "Only entries about this kind of row, such as `Store`.",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "EntityKey",
+            "name": "entityKey",
             "in": "query",
-            "description": "Only entries about this row; goes with string? AuditLogQuery.EntityType.",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "SupportSessionId",
+            "name": "supportSessionId",
             "in": "query",
-            "description": "Only entries made in this support session.",
             "schema": {
               "type": "string",
               "format": "uuid"
             }
           },
           {
-            "name": "From",
+            "name": "from",
             "in": "query",
-            "description": "Entries at or after this time.",
             "schema": {
               "format": "date-time"
             }
           },
           {
-            "name": "To",
+            "name": "to",
             "in": "query",
-            "description": "Entries before this time.",
             "schema": {
               "format": "date-time"
             }
           },
           {
-            "name": "Cursor",
+            "name": "cursor",
             "in": "query",
-            "description": "The `nextCursor` of the page before, for the page after it.",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "Limit",
+            "name": "limit",
             "in": "query",
-            "description": "Entries a page, 1 to 100; 50 when left out.",
             "schema": {
               "type": "integer",
               "format": "int32"

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Demo.Data;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.PlatformAuth;
@@ -8,10 +9,12 @@ using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
+using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -96,6 +99,7 @@ public sealed class AuditLogViewTests(SqlServerFixture sql) : IAsyncLifetime
 
         await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.Forbidden, ErrorCatalogue.PermissionDenied.Code);
         PermissionCatalogue.All.Single(permission => permission.Key == Permissions.Audit.Read).IsSensitive.ShouldBeTrue();
+        SupportAccess.Granted.ShouldNotContain(Permissions.Audit.Read);
     }
 
     [Fact]
@@ -129,6 +133,30 @@ public sealed class AuditLogViewTests(SqlServerFixture sql) : IAsyncLifetime
         Actions(await PageAsync(owner, $"{TenantAudit}?action=test.&actorType=customer")).ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task Entries_at_the_same_instant_each_come_once_across_pages()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            await AddAsync(_tenant, Staff("Sam"), new AuditIntent($"test.same_{i}"));
+        }
+
+        using var owner = await OwnerAsync();
+        var seen = new List<string?>();
+        var url = $"{TenantAudit}?action=test.&limit=1";
+        for (var page = await PageAsync(owner, url); ; page = await PageAsync(owner, $"{url}&cursor={Cursor(page)}"))
+        {
+            seen.AddRange(Actions(page));
+            if (page.GetProperty("nextCursor").ValueKind == JsonValueKind.Null)
+            {
+                break;
+            }
+        }
+
+        seen.ShouldBe(["test.same_0", "test.same_1", "test.same_2"], ignoreOrder: true);
+        seen.Count.ShouldBe(3);
+    }
+
     [Theory]
     [InlineData("limit=0")]
     [InlineData("limit=101")]
@@ -136,6 +164,7 @@ public sealed class AuditLogViewTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData("entityKey=s1")]
     [InlineData("actorType=robot")]
     [InlineData("actorType=1")]
+    [InlineData("actorType=platformStaff,customer")]
     [InlineData("from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z")]
     public async Task A_bad_filter_is_refused(string filter)
     {
@@ -181,13 +210,16 @@ public sealed class AuditLogViewTests(SqlServerFixture sql) : IAsyncLifetime
             signedIn.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
 
+        var demoId = await DemoAdminIdAsync();
+        await AddAsync(null, new AuditContext(ActorType.PlatformStaff, demoId, "Demo admin"), new AuditIntent("test.demo_own"));
         var entries = Entries(await PageAsync(demo, PlatformAudit));
 
         entries.Select(entry => entry.GetProperty("action").GetString()).ShouldContain("test.seeded");
         entries.ShouldNotContain(entry => entry.GetProperty("action").GetString() == "test.other_tenant");
         entries.ShouldNotContain(entry => entry.GetProperty("action").GetString() == "test.platform_only");
+        entries.Select(entry => entry.GetProperty("action").GetString()).ShouldContain("test.demo_own");
         entries.Where(entry => entry.GetProperty("tenantId").ValueKind == JsonValueKind.Null)
-            .ShouldAllBe(entry => entry.GetProperty("actorName").GetString() != "Avery Admin");
+            .ShouldAllBe(entry => entry.GetProperty("actorId").GetGuid() == demoId);
         entries.ShouldAllBe(entry => entry.GetProperty("ipAddress").ValueKind == JsonValueKind.Null);
 
         using var verify = await demo.PostAsync($"{PlatformAudit}/verify", null, Token);
@@ -249,6 +281,14 @@ public sealed class AuditLogViewTests(SqlServerFixture sql) : IAsyncLifetime
         }
 
         await scope.ServiceProvider.GetRequiredService<IAuditWriter>().WriteAsync(intent, Token);
+    }
+
+    private async Task<Guid> DemoAdminIdAsync()
+    {
+        await using var services = sql.CreateServices(_time, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Set<PlatformUser>()
+            .Where(user => user.IsDemo).Select(user => user.Id).SingleAsync(Token);
     }
 
     private async Task TamperAsync(string action)

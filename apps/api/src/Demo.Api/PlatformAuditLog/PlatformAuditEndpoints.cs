@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Demo.Api.AuditLog;
 using Demo.Api.Auth;
 using Demo.Api.Errors;
@@ -8,6 +9,7 @@ using Demo.Platform.Errors;
 using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Demo.Api.PlatformAuditLog;
@@ -40,7 +42,7 @@ internal static class PlatformAuditEndpoints
 
     private static async Task<Results<Ok<AuditLogPageResponse>, ValidationProblem>> ListAsync(
         [AsParameters] AuditLogQuery query,
-        string? tenant,
+        [FromQuery(Name = "tenant"), Description("A restaurant's id, or \"platform\" for platform-only events; every tenant when left out.")] string? tenant,
         DemoDbContext db,
         UserManager<PlatformUser> users,
         HttpContext context,

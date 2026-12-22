@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Demo.Data.Audit;
 using Demo.Platform.Audit;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Demo.Api.AuditLog;
@@ -12,33 +13,43 @@ namespace Demo.Api.AuditLog;
 public sealed record AuditLogQuery
 {
     /// <summary>Only entries by this actor: a membership for staff, a platform user for platform staff.</summary>
+    [FromQuery(Name = "actorId")]
     public Guid? ActorId { get; init; }
 
     /// <summary>Only entries by this kind of actor, such as <c>staffMember</c> or <c>platformStaff</c>.</summary>
+    [FromQuery(Name = "actorType")]
     public string? ActorType { get; init; }
 
     /// <summary>An action, such as <c>store.updated</c>, or a prefix ending in a dot, such as <c>support.</c>.</summary>
+    [FromQuery(Name = "action")]
     public string? Action { get; init; }
 
     /// <summary>Only entries about this kind of row, such as <c>Store</c>.</summary>
+    [FromQuery(Name = "entityType")]
     public string? EntityType { get; init; }
 
-    /// <summary>Only entries about this row; goes with <see cref="EntityType"/>.</summary>
+    /// <summary>Only entries about this row; give the entity type with it.</summary>
+    [FromQuery(Name = "entityKey")]
     public string? EntityKey { get; init; }
 
     /// <summary>Only entries made in this support session.</summary>
+    [FromQuery(Name = "supportSessionId")]
     public Guid? SupportSessionId { get; init; }
 
     /// <summary>Entries at or after this time.</summary>
+    [FromQuery(Name = "from")]
     public DateTimeOffset? From { get; init; }
 
     /// <summary>Entries before this time.</summary>
+    [FromQuery(Name = "to")]
     public DateTimeOffset? To { get; init; }
 
     /// <summary>The <c>nextCursor</c> of the page before, for the page after it.</summary>
+    [FromQuery(Name = "cursor")]
     public string? Cursor { get; init; }
 
     /// <summary>Entries a page, 1 to 100; 50 when left out.</summary>
+    [FromQuery(Name = "limit")]
     public int? Limit { get; init; }
 }
 
@@ -179,7 +190,7 @@ internal static class AuditLogPages
             row.Action,
             row.EntityType,
             row.EntityKey,
-            row.Changes is null ? null : JsonDocument.Parse(row.Changes).RootElement.Clone(),
+            row.Changes is null ? null : JsonElement.Parse(row.Changes),
             row.Reason,
             row.IpAddress,
             row.UserAgent,
@@ -243,7 +254,9 @@ internal static class AuditLogPages
     }
 
     private static ActorType? ParseActorType(string value) =>
-        Enum.TryParse<ActorType>(value, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) && !int.TryParse(value, CultureInfo.InvariantCulture, out _) ? parsed : null;
+        Enum.GetNames<ActorType>().FirstOrDefault(name => string.Equals(name, value, StringComparison.OrdinalIgnoreCase)) is { } name
+            ? Enum.Parse<ActorType>(name)
+            : null;
 
     private static string Encode(DateTime at, Guid id) =>
         Base64Url.EncodeToString(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{at.Ticks}:{id:N}")));
