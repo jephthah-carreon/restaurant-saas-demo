@@ -8,5 +8,5 @@ GET {{baseUrl}}/api/storefront/stores
 ### Menu: 200 { restaurantName, store, currency, pricesIncludeTax, categories[], items[] }
 GET {{baseUrl}}/api/storefront/{{storeSlug}}/menu
 
-### A store that doesn't exist: 404 not_found
+### A store that doesn't exist: 404 request.not_found
 GET {{baseUrl}}/api/storefront/nowhere/menu

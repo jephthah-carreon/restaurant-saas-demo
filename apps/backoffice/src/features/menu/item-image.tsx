@@ -118,10 +118,12 @@ export function ItemImage({
               onChange={(event) => void send(event)}
             />
             <Field.Hint>JPEG, PNG or WebP, up to 5 MB.</Field.Hint>
-            <Field.Error />
+            <div role="alert">
+              <Field.Error />
+            </div>
           </Field.Root>
         )}
-        <p role="status" className="text-sm empty:hidden">
+        <p role="status" className="text-sm">
           {upload.busy
             ? 'Uploading…'
             : uploadedId !== null && image?.id === uploadedId

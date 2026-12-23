@@ -14,7 +14,7 @@ public static class TenantMenus
         (TaxCategoryKind.NonTaxable, "Not taxed"),
     ];
 
-    /// <summary>The lock that changes to a tenant's menu, and to the currency its prices are in, take in turn.</summary>
+    /// <summary>The lock that changes to a tenant's menu, to its stores' taxes, and to the currency both are in, take in turn.</summary>
     public static string LockName(Guid tenantId) => $"menu:{tenantId:N}";
 
     /// <summary>Adds the scope tenant's main menu and the tax categories it lacks.</summary>

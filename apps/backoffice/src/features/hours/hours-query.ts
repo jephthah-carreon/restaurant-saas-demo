@@ -16,5 +16,7 @@ export function hoursQuery(storeId: string) {
       ),
     // Whether the store is open changes by itself.
     refetchInterval: 60_000,
+    // The form starts from what is read first, so opening the page again must not start from an old week.
+    gcTime: 0,
   });
 }

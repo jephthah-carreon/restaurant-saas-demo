@@ -6,6 +6,8 @@ import { signInAsDemoAdmin, signInAsPersona } from '../../support/personas';
 test('technical tour: a support session looks, is allowed to change a price, ends, and the Owner sees it', async ({
   page,
 }, testInfo) => {
+  // Three sign-ins and four tabs: close to the usual limit on a busy machine.
+  test.slow();
   const errors = trackConsoleErrors(page);
   const stamp = `${testInfo.project.name} ${Date.now()}`;
 

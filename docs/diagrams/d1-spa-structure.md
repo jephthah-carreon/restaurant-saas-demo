@@ -49,3 +49,9 @@ flowchart TB
 - [`packages/ui`](../../packages/ui) also has PermissionsProvider and `<Can>`, which know only a set of permission keys. The back office feeds them from `/api/backoffice/me`.
 - The back office has `src/features/sign-in`, `mfa`, `sessions`, `settings` and `shell` (breadcrumbs, store switcher, persona banner). In `src/shared`, `requireSession` guards every signed-in route, `requirePermission(key)` guards one page, and `SessionProvider` supplies who is signed in and the store they are looking at. A guard and a refused API read throw the same error, so `RouteError` shows one 403 and one 404 page.
 - Still to come: the realtime connection (M4).
+
+## As built at M3 (menus, stores and the storefront)
+
+- The back office gained `src/features/menu` (menu, modifier groups, a store's own menu), `hours` and `taxes`. They share three pieces in `src/shared`: `StorePage` asks for a store and reads its data, `useSave` sends a form with its ETag and offers a reload after a 412, and `useChanges` holds one form dialog and says what changed.
+- The storefront has `src/features/menu` (the store list and a store's menu) and `item` (an item's details with its options). It reads the storefront API without a sign-in.
+- [`packages/ui`](../../packages/ui) gained `DishImage` and money formatting.

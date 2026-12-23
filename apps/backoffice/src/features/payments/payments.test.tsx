@@ -165,7 +165,7 @@ test('someone else saving first offers a reload that brings their change in', as
       '3.00',
     ),
   );
-  expect(screen.queryByText(/Someone changed these settings/)).toBeNull();
+  expect(screen.queryByText(/Someone changed this store/)).toBeNull();
   expect(within(await section('Chicago')).getByLabelText('Storefront: cards')).toHaveFocus();
 });
 

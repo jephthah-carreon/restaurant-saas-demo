@@ -270,6 +270,23 @@ public sealed class MenuImageTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Photos_uploaded_at_the_same_moment_share_the_last_place()
+    {
+        await InTenantAsync(async db =>
+        {
+            db.MenuImages.AddRange(Enumerable.Range(0, 99).Select(_ => NewImage()));
+            return await db.SaveChangesAsync(Ct);
+        });
+        var photo = Photo();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => UploadAsync(photo)));
+
+        responses.Count(response => response.StatusCode == HttpStatusCode.Created).ShouldBe(1);
+        (await ImagesAsync()).Count.ShouldBe(100);
+        Array.ForEach(responses, response => response.Dispose());
+    }
+
+    [Fact]
     public async Task An_upload_whose_files_cannot_be_kept_fails_and_is_cleaned_up_like_any_unused_photo()
     {
         await using var api = sql.Api.WithWebHostBuilder(builder =>

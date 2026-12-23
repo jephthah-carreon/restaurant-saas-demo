@@ -1,9 +1,18 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
-import { vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 import { App } from '../App';
 import { createAppRouter } from '../router';
+
+let current: ReturnType<typeof createAppRouter> | undefined;
+
+// A page still loading when the last test ends would touch a window that is gone.
+afterEach(async () => {
+  const router = current;
+  current = undefined;
+  await vi.waitFor(() => expect(router?.state.isLoading ?? false).toBe(false), { timeout: 5_000 });
+});
 
 type Reply = Response | ((request: Request) => Response | Promise<Response>);
 
@@ -113,5 +122,6 @@ export function open(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [path] }));
   render(<App queryClient={queryClient} router={router} />);
+  current = router;
   return { router, queryClient };
 }

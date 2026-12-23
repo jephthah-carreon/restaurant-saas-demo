@@ -172,6 +172,47 @@ test('a store that didn’t load can be tried again', async () => {
   expect(screen.getByRole('heading', { level: 1, name: 'Menu at Chicago' })).toHaveFocus();
 });
 
+test('a store that is no longer theirs says so, and their stores are read again', async () => {
+  const user = userEvent.setup();
+  const both = {
+    ...owner,
+    permissions: ['menus.read'],
+    stores: { allStores: false, storeIds: [], open: [austin, chicago] },
+  };
+  localStorage.setItem('backoffice.store', chicago.id);
+  serve({
+    ...manager,
+    'GET /api/backoffice/me': [
+      Response.json(both),
+      Response.json({ ...both, stores: { ...both.stores, open: [austin] } }),
+    ],
+    [`GET ${path}`]: problem(404, 'request.not_found'),
+    [`GET /api/backoffice/stores/${austin.id}/menu`]: menu({
+      storeId: austin.id,
+      storeName: 'Austin',
+    }),
+  });
+  open('/manage/menu/store');
+
+  expect(await screen.findByText(/no longer one of yours/, {}, wait)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Show my stores' }));
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Menu at Austin' })).toHaveFocus();
+});
+
+test('a permission taken away meanwhile is named', async () => {
+  serve({
+    ...manager,
+    [`GET ${path}`]: problem(403, 'permission.denied', { permission: 'menus.read' }),
+  });
+  open('/manage/menu/store');
+
+  expect(
+    await screen.findByRole('heading', { name: "You don't have access to this page" }, wait),
+  ).toBeVisible();
+  expect(screen.getByText('menus.read')).toBeVisible();
+});
+
 test('a refused return to stock keeps its button and says why', async () => {
   const user = userEvent.setup();
   serve({
@@ -193,7 +234,9 @@ test('a sold-out mark leaves the page when its time is up', async () => {
   serve({ ...manager, [`GET ${path}`]: [menu({ items: [{ ...burger, soldOut }] }), menu()] });
   open('/manage/menu/store');
 
-  expect(within(await row('Burger')).getByText(/^Sold out until/)).toBeVisible();
+  expect(within(await row('Burger')).getByText(/^Sold out until/)).toHaveTextContent(
+    new Date().toLocaleTimeString(undefined, { timeZoneName: 'short' }).split(' ').at(-1)!,
+  );
 
   await waitFor(() => expect(screen.queryByText(/^Sold out until/)).toBeNull(), wait);
 });

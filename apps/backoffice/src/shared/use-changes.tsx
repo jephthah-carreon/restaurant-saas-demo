@@ -67,6 +67,8 @@ export function useChanges<TOpened>(refreshes: QueryKey) {
   const dialog = (form: ReactNode) => (
     <Dialog.Root
       open={opened !== null}
+      // A stray click beside a form would throw away what was typed.
+      disablePointerDismissal
       onOpenChange={(next) => {
         if (!next && queryClient.isMutating({ mutationKey: savingKey }) === 0) {
           setOpened(null);

@@ -10,7 +10,8 @@ interface Result {
 
 /**
  * Sends writes one at a time and holds what to tell the person when one is refused. An ended session is forgotten, which
- * sends the page to sign-in. `onRefused` runs after any other refusal, for a page whose data may be out of date.
+ * sends the page to sign-in. `onRefused` runs after any other refusal, and when no answer
+ * came, for a page whose data may be out of date.
  */
 export function useWrite({ onRefused }: { onRefused?: () => void } = {}) {
   const queryClient = useQueryClient();
@@ -41,6 +42,7 @@ export function useWrite({ onRefused }: { onRefused?: () => void } = {}) {
       }
     } catch {
       setMessage(unreachableMessage);
+      onRefused?.();
     } finally {
       setBusy(false);
     }

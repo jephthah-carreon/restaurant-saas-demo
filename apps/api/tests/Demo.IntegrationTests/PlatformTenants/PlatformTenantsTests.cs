@@ -10,6 +10,7 @@ using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
 using Demo.Platform.Menus;
+using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -236,6 +237,25 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
         await ProblemResponse.ShouldBeAsync(itemPriced, HttpStatusCode.Conflict, ErrorCatalogue.TenantCurrencyInUse.Code);
         await ProblemResponse.ShouldBeAsync(optionPriced, HttpStatusCode.Conflict, ErrorCatalogue.TenantCurrencyInUse.Code);
         allowed.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task A_tenants_currency_stays_once_a_store_has_taxes()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-taxed"));
+        var id = tenant.GetProperty("id").GetGuid();
+        await TenantRows.AddStoreAsync(sql, id, "pier");
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(id);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        db.TaxProfiles.Add(TaxPresets.Chicago.ProfileFor(await db.Stores.Select(store => store.Id).SingleAsync(TestContext.Current.CancellationToken)));
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        using var refused = await SendAsync(
+            HttpMethod.Put, $"{Tenants}/{id}", tenant.GetProperty("etag").GetString()!, new { name = "Harbor", market = "AU", currency = "AUD", timeZone = "Australia/Sydney" });
+
+        await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.Conflict, ErrorCatalogue.TenantCurrencyInUse.Code);
     }
 
     [Fact]

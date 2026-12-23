@@ -1,10 +1,19 @@
 import { createMemoryHistory, type RouterHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
-import { vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 import { App } from '../App';
 import { createAppRouter } from '../router';
 import { createQueryClient } from '../shared/query-client';
 import type { Me } from '../shared/session';
+
+let current: ReturnType<typeof createAppRouter> | undefined;
+
+// A page still loading when the last test ends would touch a window that is gone.
+afterEach(async () => {
+  const router = current;
+  current = undefined;
+  await vi.waitFor(() => expect(router?.state.isLoading ?? false).toBe(false), { timeout: 5_000 });
+});
 
 type Reply = Response | ((request: Request) => Response | Promise<Response>);
 
@@ -80,5 +89,6 @@ export function open(
   const queryClient = createQueryClient();
   const router = createAppRouter(queryClient, history);
   render(<App queryClient={queryClient} router={router} />);
+  current = router;
   return { queryClient, history };
 }

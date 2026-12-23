@@ -365,7 +365,7 @@ test('reloading a device that left your stores says so', async () => {
   await user.click(await within(dialog).findByRole('button', { name: 'Reload' }));
 
   expect(await within(dialog).findByText(/no longer in your stores/)).toBeVisible();
-  expect(within(dialog).queryByText(/Someone changed this device/)).toBeNull();
+  expect(within(dialog).getByRole('button', { name: 'Save device' })).toBeDisabled();
 });
 
 test('a device in an archived store can only be disabled', async () => {

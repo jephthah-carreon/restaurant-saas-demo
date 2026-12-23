@@ -45,7 +45,13 @@ export function PresetForm({ menu, onSaved }: PresetFormProps) {
     <>
       <Dialog.Title>Add a preset dish</Dialog.Title>
       {dishes?.[0] ? (
-        <DishForm menu={menu} dishes={dishes} first={dishes[0]} onSaved={onSaved} />
+        <DishForm
+          menu={menu}
+          dishes={dishes}
+          first={dishes[0]}
+          nameOf={(dishKey) => data?.find(({ key }) => key === dishKey)?.name}
+          onSaved={onSaved}
+        />
       ) : (
         <>
           {dishes ? (
@@ -73,8 +79,13 @@ function DishForm({
   menu,
   dishes,
   first,
+  nameOf,
   onSaved,
-}: PresetFormProps & { dishes: PresetDish[]; first: PresetDish }) {
+}: PresetFormProps & {
+  dishes: PresetDish[];
+  first: PresetDish;
+  nameOf: (dishKey: string) => string | undefined;
+}) {
   const form = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -105,12 +116,18 @@ function DishForm({
     }
   }
 
-  // Someone else can add the chosen dish while the form is open; the list then shows its first one instead.
+  // The chosen dish can get on the menu while the form is open; the list then shows its first one instead.
   const moveOn = useEffectEvent(() => {
+    const name = nameOf(chosenKey);
+    if (name) {
+      form.setError('root', { message: `${name} is on the menu already.` });
+    }
+
     form.setValue('presetKey', first.key);
     suggestPrice(first);
   });
-  const isGone = chosen === undefined;
+  // One that this form is adding leaves the list too, just before the dialog closes.
+  const isGone = chosen === undefined && !isSubmitting;
   useEffect(() => {
     if (isGone) {
       moveOn();

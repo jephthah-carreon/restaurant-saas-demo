@@ -227,6 +227,12 @@ internal static class PlatformTenantEndpoints
                 return ApiProblems.For(
                     ErrorCatalogue.TenantCurrencyInUse, $"The menu, or a store's own menu, has prices in {tenant.Currency}. Clear the stores' prices and archive the priced items and options first.");
             }
+
+            if (await db.TaxProfiles.IgnoreTenantFilter().AnyAsync(profile => profile.TenantId == id, cancellationToken))
+            {
+                return ApiProblems.For(
+                    ErrorCatalogue.TenantCurrencyInUse, $"A store already has taxes set up for {tenant.Currency}, so the currency can't change.");
+            }
         }
 
         var changes = new Dictionary<string, object>();

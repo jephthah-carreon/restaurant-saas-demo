@@ -143,7 +143,7 @@ public static class ErrorCatalogue
     /// <summary>The menu has as many of these as it may (D21.2).</summary>
     public static ErrorDefinition MenuLimitReached { get; } = new("menu.limit_reached", "Menu limit reached", 409);
 
-    /// <summary>The tenant's currency can't change while its menu has prices in it.</summary>
+    /// <summary>The tenant's currency can't change while its menu has prices in it, or once a store has taxes.</summary>
     public static ErrorDefinition TenantCurrencyInUse { get; } = new("tenant.currency_in_use", "Currency in use", 409);
 
     /// <summary>Platform staff switched this feature off for the tenant, so it can't change.</summary>

@@ -1,5 +1,5 @@
 # What one store changes about the shared menu. Sign in first with auth.http on the tenant host. Reading needs menus.read;
-# changes need menus.write, in a store you work in (404 not_found for any other). Prices are in minor units. The demo's
+# changes need menus.write, in a store you work in (404 request.not_found for any other). Prices are in minor units. The demo's
 # shared restaurants allow all of it.
 @baseUrl = https://demo-tenant.demo.localhost
 @storeId = 00000000-0000-0000-0000-000000000000

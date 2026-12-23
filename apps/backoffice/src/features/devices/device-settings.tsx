@@ -1,16 +1,13 @@
-import { fieldErrors, problemMessage, unreachableMessage } from '@demo/api-client/problems';
-import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
 import { Field } from '@demo/ui/field';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { backoffice } from '../../shared/api';
-import { sessionKey, signedOut } from '../../shared/session';
-import { devicesQuery, type Device } from './devices-query';
+import { FormProblem, StaleBanner, useSave } from '../../shared/use-save';
+import { devicesQuery, type Device, type DeviceList } from './devices-query';
 
 export const nameSchema = z
   .string()
@@ -47,8 +44,7 @@ function valuesOf(device: Device): Values {
   };
 }
 
-/** Focuses the element once, when it mounts: a stable ref, so later renders leave focus where the user put it. */
-const focusOnMount = (node: HTMLElement | null) => node?.focus();
+const formField = (field: string) => fields.find((name) => name === field);
 
 /** A device's name, card reader and the setting its type uses: cash for a POS, the idle reset for a kiosk. */
 export function DeviceSettings({
@@ -58,94 +54,57 @@ export function DeviceSettings({
   device: Device;
   onSaved: (saved: Device) => Promise<void>;
 }) {
-  const queryClient = useQueryClient();
   const [current, setCurrent] = useState(device);
-  const [stale, setStale] = useState(false);
   const form = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: valuesOf(device),
   });
   const { errors, isSubmitting } = form.formState;
-
-  async function reload() {
-    form.clearErrors('root');
-    const fresh = await queryClient.fetchQuery({ ...devicesQuery(), staleTime: 0 });
-    const found = fresh.devices.find((row) => row.id === device.id);
-    if (found) {
-      setCurrent(found);
-      form.reset(valuesOf(found), { keepFieldsRef: true });
-      setStale(false);
-      form.setFocus('name');
-    } else {
-      setStale(false);
-      form.setError('root', {
-        message: 'This device is no longer in your stores. Close this and check the list.',
-      });
-    }
-  }
-
-  const submit = form.handleSubmit(async (values) => {
-    const { data, error, response } = await backoffice.PUT('/api/backoffice/devices/{deviceId}', {
-      params: { path: { deviceId: current.id }, header: { 'If-Match': current.etag } },
-      body: { ...values, readerId: values.readerId || null },
-    });
-    if (data) {
-      await onSaved(data);
-      return;
-    }
-
-    if (response.status === 401) {
-      queryClient.setQueryData(sessionKey, signedOut);
-      return;
-    }
-
-    if (response.status === 412) {
-      setStale(true);
-      return;
-    }
-
-    const byField = fieldErrors(error);
-    for (const field of fields) {
-      if (byField[field]) {
-        form.setError(field, { message: byField[field] });
-      }
-    }
-
-    if (!fields.some((field) => byField[field])) {
-      form.setError('root', {
-        message: problemMessage(response, error, "Couldn't save the device. Try again."),
-      });
-      void queryClient.invalidateQueries({ queryKey: devicesQuery().queryKey });
-    }
+  const { save, stale, reload } = useSave(form, {
+    formField,
+    fallback: "Couldn't save the device. Try again.",
+    refreshes: devicesQuery().queryKey,
   });
 
+  function show({ devices }: DeviceList) {
+    const found = devices.find((row) => row.id === device.id);
+    if (!found) {
+      return false;
+    }
+
+    setCurrent(found);
+    form.reset(valuesOf(found), { keepFieldsRef: true });
+    form.setFocus('name');
+    return true;
+  }
+
+  const submit = form.handleSubmit((values) =>
+    save(
+      () =>
+        backoffice.PUT('/api/backoffice/devices/{deviceId}', {
+          params: { path: { deviceId: current.id }, header: { 'If-Match': current.etag } },
+          body: { ...values, readerId: values.readerId || null },
+        }),
+      onSaved,
+    ),
+  );
+
   return (
-    <form
-      noValidate
-      onSubmit={(event) =>
-        void submit(event).catch(() => form.setError('root', { message: unreachableMessage }))
-      }
-      className="flex flex-col gap-4"
-    >
+    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
       <Dialog.Title>Settings for {current.name}</Dialog.Title>
       {stale ? (
-        <Banner.Warning>
-          <span>
-            Someone changed this device since you opened it. Reload to see their change, then make
-            yours again.
-          </span>{' '}
-          <Button
-            variant="secondary"
-            ref={focusOnMount}
-            onClick={() =>
-              void reload().catch(() => form.setError('root', { message: unreachableMessage }))
-            }
-          >
-            Reload
-          </Button>
-        </Banner.Warning>
+        <StaleBanner
+          thing="device"
+          onReload={() =>
+            void reload(
+              devicesQuery(),
+              show,
+              'This device is no longer in your stores. Close this and check the list.',
+            )
+          }
+        />
       ) : null}
-      {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
+      <FormProblem message={errors.root?.message} />
       <Field.Root error={errors.name?.message}>
         <Field.Label>Device name</Field.Label>
         <Field.Control autoComplete="off" {...form.register('name')} />

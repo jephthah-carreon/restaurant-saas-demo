@@ -19,6 +19,7 @@ using Demo.Platform.Menus;
 using Demo.Platform.Support;
 using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.SqlClient;
@@ -82,7 +83,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     /// <summary>Route parameter names too generic to fill by name alone: each route that uses one names its own ID.</summary>
     private static readonly HashSet<string> _genericNames = new(StringComparer.Ordinal) { "id" };
 
-    /// <summary>Endpoints with a tenant's ID in the body; swept by <see cref="Ids_in_a_body_get_the_answer_a_made_up_id_gets"/>.</summary>
+    /// <summary>Endpoints with a tenant's ID in the body, whatever their route has; swept by <see cref="Ids_in_a_body_get_the_answer_a_made_up_id_gets"/>.</summary>
     private static readonly HashSet<string> _bodyIdCases = new(StringComparer.Ordinal)
     {
         "POST /api/backoffice/staff/invites",
@@ -90,7 +91,10 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         "POST /api/backoffice/menu/items/",
         "POST /api/backoffice/menu/items/from-preset",
         "POST /api/backoffice/menu/modifier-groups/",
+        "PUT /api/backoffice/menu/items/{menuItemId:guid}",
+        "PUT /api/backoffice/menu/modifier-groups/{modifierGroupId:guid}",
         "PUT /api/backoffice/menu/category-order",
+        "PUT /api/backoffice/menu/categories/{categoryId:guid}/item-order",
         "POST /api/auth/invites/lookup",
         "POST /api/auth/invites/accept",
     };
@@ -166,9 +170,15 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         var unknownIds = endpoints
             .SelectMany(endpoint => IdParameters(endpoint).Where(name => IdOfA(endpoint, name) is null).Select(name => $"{endpoint.Key}: {{{name}}}"))
             .ToList();
+        var unsweptBodies = endpoints
+            .Where(endpoint => endpoint.Endpoint.Metadata.GetMetadata<IAcceptsMetadata>()?.RequestType is { } body && HoldsIds(body))
+            .Select(endpoint => endpoint.Key)
+            .Except(_bodyIdCases)
+            .ToList();
         var stale = _noTenantIds.Keys.Concat(_bodyIdCases).Except(endpoints.Select(endpoint => endpoint.Key)).ToList();
 
         unswept.ShouldBeEmpty("New tenant-host endpoints: add a body-ID case, or list them in _noTenantIds with the reason.");
+        unsweptBodies.ShouldBeEmpty("Request bodies with IDs in them: add a body-ID case for each.");
         unknownIds.ShouldBeEmpty("Route IDs the sweep can't fill: add one of tenant A's IDs for each in InitializeAsync (generic names like {id} per route).");
         stale.ShouldBeEmpty("Listed endpoints that no longer exist.");
     }
@@ -312,10 +322,11 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task ShouldAnswerAlikeAsync(
-        HashSet<string> swept, HttpClient browser, string path, HttpStatusCode? status, string? code, object withIdOfA, object withMadeUpId, string method = "POST")
+        HashSet<string> swept, HttpClient browser, string path, HttpStatusCode? status, string? code, object withIdOfA, object withMadeUpId,
+        string method = "POST", string? ifMatch = null)
     {
-        using var forA = await browser.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(withIdOfA) }, Ct);
-        using var madeUp = await browser.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(withMadeUpId) }, Ct);
+        using var forA = await SendAsync(withIdOfA);
+        using var madeUp = await SendAsync(withMadeUpId);
 
         forA.IsSuccessStatusCode.ShouldBeFalse(path);
         forA.StatusCode.ShouldBe(madeUp.StatusCode, path);
@@ -326,7 +337,18 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             (await CodeAsync(forA)).ShouldBe(code, path);
         }
 
-        swept.Add($"{method} {path}");
+        swept.Add($"{method} {forA.Headers.GetValues(TestEndpointsStartupFilter.MatchedRouteHeader).Single()}");
+
+        async Task<HttpResponseMessage> SendAsync(object body)
+        {
+            using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(body) };
+            if (ifMatch is not null)
+            {
+                request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+            }
+
+            return await browser.SendAsync(request, Ct);
+        }
     }
 
     /// <summary>Tenant A's menu rows in tenant B's menu requests, each beside a control that B's own rows pass.</summary>
@@ -355,6 +377,9 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         using var control = await browser.PostAsJsonAsync($"{Menu}/items/", Item(b.Tax, b.Category, b.Group, b.Image), Ct);
         control.StatusCode.ShouldBe(HttpStatusCode.Created);
 
+        var menu = await browser.GetFromJsonAsync<JsonElement>($"{Menu}/", Ct);
+        string ETagOf(string rows, Guid id) =>
+            menu.GetProperty(rows).EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == id).GetProperty("etag").GetString()!;
         foreach (var (withA, madeUp) in new[]
         {
             (Item(a.Tax, b.Category, b.Group), Item(Guid.NewGuid(), b.Category, b.Group)),
@@ -364,14 +389,40 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         })
         {
             await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/items/", HttpStatusCode.BadRequest, "request.invalid", withA, madeUp);
+            await ShouldAnswerAlikeAsync(
+                swept, browser, $"{Menu}/items/{b.Item}", HttpStatusCode.BadRequest, "request.invalid", withA, madeUp, "PUT", ETagOf("items", b.Item));
         }
 
         object Preset(Guid category) => new { presetKey = "fish-tacos", basePrice = new { amount = 100, currency = "USD" }, categoryIds = new[] { category } };
         await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/items/from-preset", HttpStatusCode.BadRequest, "request.invalid", Preset(a.Category), Preset(Guid.NewGuid()));
         await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/modifier-groups/", HttpStatusCode.BadRequest, "request.invalid", Group(a.Tax, null), Group(Guid.NewGuid(), null));
         await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/modifier-groups/", HttpStatusCode.BadRequest, "request.invalid", Group(b.Tax, a.Option), Group(b.Tax, Guid.NewGuid()));
+        foreach (var (withA, madeUp) in new[]
+        {
+            (Group(a.Tax, null), Group(Guid.NewGuid(), null)),
+            (Group(b.Tax, a.Option), Group(b.Tax, Guid.NewGuid())),
+        })
+        {
+            await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/modifier-groups/{b.Group}", HttpStatusCode.BadRequest, "request.invalid",
+                withA, madeUp, "PUT", ETagOf("modifierGroups", b.Group));
+        }
+
+        await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/categories/{b.Category}/item-order", HttpStatusCode.Conflict, "request.conflict",
+            new { itemIds = new[] { a.Item } }, new { itemIds = new[] { Guid.NewGuid() } }, "PUT");
         await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/category-order", HttpStatusCode.Conflict, "request.conflict",
             new { categoryIds = new[] { a.Category } }, new { categoryIds = new[] { Guid.NewGuid() } }, "PUT");
+    }
+
+    /// <summary>Whether a request, or anything it holds, has an ID.</summary>
+    private static bool HoldsIds(Type type)
+    {
+        if (type.IsArray || (type.IsGenericType && type != typeof(string)))
+        {
+            return (type.IsArray ? [type.GetElementType()!] : type.GetGenericArguments()).Any(HoldsIds);
+        }
+
+        return type == typeof(Guid)
+            || (type.Assembly == typeof(AllStoresRequired).Assembly && !type.IsEnum && type.GetProperties().Any(property => HoldsIds(property.PropertyType)));
     }
 
     private async Task<HttpClient> SignedInOnBAsync(string email)

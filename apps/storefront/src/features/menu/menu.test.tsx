@@ -7,7 +7,10 @@ import { App } from '../../App';
 import { createAppRouter } from '../../router';
 import { createQueryClient } from '../../shared/api';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const wait = { timeout: 10_000 };
 const chicago = {
@@ -71,6 +74,7 @@ function open(path: string, replies: Record<string, () => Response>) {
 }
 
 test('a restaurant with several stores lists them, and one opens its menu', async () => {
+  vi.useFakeTimers({ now: new Date('2026-12-23T12:00:00Z'), toFake: ['Date'] });
   open('/', {
     stores: () => stores(austin, { ...chicago, isOpen: false, opensAt: '2026-12-23T17:00:00Z' }),
     'austin/menu': () => menu({ store: austin }),

@@ -1,13 +1,20 @@
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
-import { useQuery, type QueryKey, type UseQueryOptions } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+  type UseQueryOptions,
+} from '@tanstack/react-query';
 import { useRef, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { ProblemError } from './api';
+import { sessionKey } from './session';
 import { useSession } from './session-provider';
 
 /**
  * A page about the store picked in the store switcher, which asks for one when none is. It reads `query` itself, since a
- * route's loader doesn't know the store, and keeps a failed read inside the page. Each store's content starts afresh.
+ * route's loader doesn't know the store, and keeps a failed read inside the page, except one the role doesn't allow. Each store's content starts afresh.
  */
 export function StorePage<T, TKey extends QueryKey>({
   heading,
@@ -67,13 +74,35 @@ function StoreData<T, TKey extends QueryKey>({
   onRetry: () => void;
   children: (data: T) => ReactNode;
 }) {
-  const { data, isError, refetch } = useQuery(query);
+  const queryClient = useQueryClient();
+  const { data, error, isError, refetch } = useQuery(query);
   if (data !== undefined) {
     return children(data);
   }
 
   if (!isError) {
     return <p role="status">Loading…</p>;
+  }
+
+  if (error instanceof ProblemError && error.status === 403) {
+    throw error;
+  }
+
+  if (error instanceof ProblemError && error.status === 404) {
+    return (
+      <>
+        <Banner.Danger>This store is no longer one of yours.</Banner.Danger>
+        <Button
+          className="self-start"
+          onClick={() => {
+            onRetry();
+            void queryClient.invalidateQueries({ queryKey: sessionKey });
+          }}
+        >
+          Show my stores
+        </Button>
+      </>
+    );
   }
 
   return (

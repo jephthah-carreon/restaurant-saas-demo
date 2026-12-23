@@ -254,3 +254,26 @@ test('someone with several stores picks one first', async () => {
 
   expect(screen.getByRole('heading', { level: 1, name: 'Opening hours at Austin' })).toHaveFocus();
 });
+
+test('opening the page again shows the week as it is now', async () => {
+  const user = userEvent.setup();
+  const later = { day: 'monday', opensAt: '09:00', closesAt: '14:30' };
+  serve({
+    ...manager,
+    [`GET ${path}`]: [hours(), hours({ periods: [later], etag: '"h-2"' })],
+  });
+  open('/manage/hours');
+  expect(within(await group('Monday, hours 1')).getByLabelText('Opens')).toHaveValue('11:00');
+
+  await user.click(screen.getAllByRole('link', { name: 'Home' })[0]!);
+  await waitFor(() => expect(screen.queryByLabelText('Opens')).toBeNull());
+  await user.click(screen.getByRole('link', { name: 'Opening hours' }));
+
+  await waitFor(
+    () =>
+      expect(
+        screen.getAllByLabelText('Opens').map((field) => (field as HTMLInputElement).value),
+      ).toEqual(['09:00']),
+    wait,
+  );
+});

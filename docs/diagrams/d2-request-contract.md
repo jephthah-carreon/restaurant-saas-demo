@@ -1,6 +1,6 @@
 # D2 Request contract: edit a record
 
-What the back-office app sends when it changes a record, and how it answers each refusal. Branches follow the pipeline order in [B2](b2-request-pipeline.md), then the handler's own checks. Once edit endpoints arrive, every update and delete will send `If-Match` (missing gives 428), creates an `Idempotency-Key`, and refunds and paid-order cancels both; the 412 dialog will offer reload or compare, never overwrite.
+What the back-office app sends when it changes a record, and how it answers each refusal. Branches follow the pipeline order in [B2](b2-request-pipeline.md), then the handler's own checks. Every edit of a record and every archive sends `If-Match` (missing gives 428); from M4, creating an order will send an `Idempotency-Key`, and refunds and paid-order cancels both. After a 412 the form offers a reload, never an overwrite.
 
 **Decisions:** D5.2, D5.7, D5.8, D15.1, D14.1
 **Key:** solid arrow = request · dashed arrow = response
@@ -45,7 +45,7 @@ sequenceDiagram
         B-->>U: Saved
     else Someone else saved first
         A-->>B: 412 problem details
-        B-->>U: Changed by someone else: reload or compare
+        B-->>U: Changed by someone else: reload
     end
 ```
 
@@ -53,4 +53,5 @@ sequenceDiagram
 
 - **Built:** the session cookie, rate limits with `Retry-After`, the CSRF checks with one retry after a fresh token ([`csrf.ts`](../../packages/api-client/src/csrf.ts)), the permission check, the tenant 404 from the tenant match filter, the store-scope 404 from the handler's filtered query, and validation problems with field errors. The permission check runs before the tenant match, as in B2.
 - **Built since:** the ETag, `If-Match`, 428 and 412 parts ([ADR-0013](../adr/0013-etags-on-rowversion.md)), first on platform tenants and devices (M2), then on the menu, store menus, opening hours and store taxes (M3).
-- **Later:** idempotency keys, with orders at M4.
+- **Without `If-Match`:** changes that send the whole state and lose nothing when repeated: a menu's category order, a category's item order, marking something sold out or back in stock, and switches such as the security settings.
+- **Later:** idempotency keys, with orders at M4, and comparing the two versions after a 412.
