@@ -46,6 +46,7 @@ internal static class OrderEndpoints
             .WithDescription("Newest first, 50 a page by default, unpaid and expired ones included. Filter by status, type and trading day.")
             .ProducesValidationProblem();
         orders.MapGet("/kitchen", KitchenAsync)
+            .ReadsByItself()
             .WithSummary("The orders a store has work on")
             .WithDescription("Paid and not with the customer yet, the first paid first. An order nobody has paid for is never here.");
         orders.MapGet("/{orderId:guid}", GetAsync)

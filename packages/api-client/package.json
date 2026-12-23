@@ -7,6 +7,7 @@
     "./storefront": "./src/storefront.ts",
     "./backoffice": "./src/backoffice.ts",
     "./platform": "./src/platform.ts",
+    "./csrf": "./src/csrf.ts",
     "./errors": "./src/errors.ts",
     "./problems": "./src/problems.ts",
     "./demo": "./src/demo.ts"

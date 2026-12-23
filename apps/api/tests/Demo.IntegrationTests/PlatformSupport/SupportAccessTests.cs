@@ -146,6 +146,19 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_open_order_board_that_reads_by_itself_does_not_keep_the_session_open()
+    {
+        using var browser = await SupportBrowserAsync();
+        var kitchen = $"/api/backoffice/stores/{Guid.NewGuid()}/orders/kitchen";
+
+        _time.Advance(TimeSpan.FromMinutes(10));
+        (await browser.GetAsync(kitchen, Token)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        _time.Advance(TimeSpan.FromMinutes(5));
+
+        (await browser.GetAsync(kitchen, Token)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task A_change_is_refused_and_recorded_with_the_admin_and_the_session()
     {
         using var browser = await SupportBrowserAsync();

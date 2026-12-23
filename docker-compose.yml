@@ -105,6 +105,10 @@ services:
       RateLimits__DemoSignInPerIpPerHour: 300
       RateLimits__DemoAdminPerIpPerHour: 30
       RateLimits__UploadsPerIpPerMinute: 200
+      RateLimits__QuotesPerIpPerMinute: 600
+      RateLimits__CheckoutPerIpPerMinute: 50
+      RateLimits__CheckoutPerIpPerHour: 300
+      RateLimits__LiveConnectionsPerIp: 200
       DataProtection__KeysPath: /keys
       ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_tenant_api;Password=${DEMO_TENANT_API_PASSWORD:?Set DEMO_TENANT_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       ConnectionStrings__DemoPlatform: Server=sql,1433;Database=Demo;User Id=demo_platform_api;Password=${DEMO_PLATFORM_API_PASSWORD:?Set DEMO_PLATFORM_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True

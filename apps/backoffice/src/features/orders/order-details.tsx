@@ -1,0 +1,123 @@
+import { Banner } from '@demo/ui/banner';
+import { Button } from '@demo/ui/button';
+import { Dialog } from '@demo/ui/dialog';
+import { formatMoney } from '@demo/ui/money';
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { shortDateTime, zonedDateTime } from '../../shared/dates';
+import { statusNames, typeNames } from './order-names';
+import { orderQuery, type Order } from './orders-query';
+
+/** Everything about one order, inside a dialog. */
+export function OrderDetails({
+  storeId,
+  orderId,
+  number,
+  version,
+}: {
+  storeId: string;
+  orderId: string;
+  number: number;
+  version: string | undefined;
+}) {
+  const { data, isError, refetch } = useQuery(orderQuery(storeId, orderId, version));
+
+  return (
+    <>
+      <Dialog.Title>Order {number}</Dialog.Title>
+      {data ? <Details order={data} /> : null}
+      {!data && !isError ? <p role="status">Loading…</p> : null}
+      {!data && isError ? (
+        <>
+          <Banner.Danger>This order didn&rsquo;t load.</Banner.Danger>
+          <Button variant="secondary" onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </>
+      ) : null}
+      <Dialog.Close render={<Button variant="secondary" className="self-end" />}>
+        Close
+      </Dialog.Close>
+    </>
+  );
+}
+
+function Details({ order }: { order: Order }) {
+  const { customer, address } = order;
+  const place = address
+    ? [address.line1, address.line2, address.city, address.region, address.postalCode]
+        .filter(Boolean)
+        .join(', ')
+    : null;
+
+  return (
+    <div className="flex flex-col gap-4 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        <Fact name="Status">{statusNames[order.status]}</Fact>
+        <Fact name="Type">{typeNames[order.type]}</Fact>
+        <Fact name="Placed">{shortDateTime(order.placedAt)}</Fact>
+        {order.pickupAt ? <Fact name="Pickup">{zonedDateTime(order.pickupAt)}</Fact> : null}
+        {order.tableNumber ? <Fact name="Table">{order.tableNumber}</Fact> : null}
+        {customer.name ? <Fact name="Customer">{customer.name}</Fact> : null}
+        {customer.phone ? <Fact name="Phone">{customer.phone}</Fact> : null}
+        {customer.email ? <Fact name="Email">{customer.email}</Fact> : null}
+        {place ? <Fact name="Address">{place}</Fact> : null}
+        {order.instructions ? <Fact name="Instructions">{order.instructions}</Fact> : null}
+      </dl>
+      {order.detailsErased ? <p>The customer&rsquo;s details were erased.</p> : null}
+      <ul className="flex flex-col gap-1">
+        {order.lines.map((line) => (
+          <li
+            key={line.id}
+            className={`flex justify-between gap-4 ${line.parentLineId ? 'pl-4' : ''}`}
+          >
+            <span className="min-w-0">
+              {line.quantity} × {line.name}
+              {line.options.length > 0 ? (
+                <span className="text-muted-foreground block">{line.options.join(', ')}</span>
+              ) : null}
+            </span>
+            {line.kind === 'comboPart' ? null : <span>{formatMoney(line.total)}</span>}
+          </li>
+        ))}
+      </ul>
+      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 [&>dd]:text-right">
+        <Fact name="Subtotal">{formatMoney(order.subtotal)}</Fact>
+        {order.charges.amount > 0 ? <Fact name="Charges">{formatMoney(order.charges)}</Fact> : null}
+        {order.discount.amount > 0 ? (
+          <Fact name="Discount">−{formatMoney(order.discount)}</Fact>
+        ) : null}
+        {order.taxes.map((tax) => (
+          <Fact key={tax.name} name={order.pricesIncludeTax ? `${tax.name} (included)` : tax.name}>
+            {formatMoney(tax.amount)}
+          </Fact>
+        ))}
+        {order.tip.amount > 0 ? <Fact name="Tip">{formatMoney(order.tip)}</Fact> : null}
+        <Fact name="Total">
+          <strong>{formatMoney(order.total)}</strong>
+        </Fact>
+        {order.refunded.amount > 0 ? (
+          <Fact name="Refunded">{formatMoney(order.refunded)}</Fact>
+        ) : null}
+      </dl>
+      <h3 className="font-semibold">What happened</h3>
+      <ol className="flex flex-col gap-1">
+        {order.history.map((step) => (
+          <li key={`${step.to} ${String(step.at)}`}>
+            {shortDateTime(step.at)}: {statusNames[step.to]}
+            {step.actorName ? ` by ${step.actorName}` : ''}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-muted-foreground">{name}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </>
+  );
+}

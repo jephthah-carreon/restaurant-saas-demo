@@ -40,15 +40,23 @@ export function useChanges<TOpened>(refreshes: QueryKey) {
   }
 
   /** Sends a change and holds the page's buttons until the page shows it, so the next one starts from fresh versions. */
-  function change<T extends { response: Response }>(send: () => Promise<T>, fallback: string) {
-    return run(async () => {
-      const result = await send();
-      if (result.response.ok) {
-        await refresh();
-      }
+  function change<T extends { response: Response; error?: unknown }>(
+    send: () => Promise<T>,
+    fallback: string,
+    explain?: (refusal: unknown) => string | undefined,
+  ) {
+    return run(
+      async () => {
+        const result = await send();
+        if (result.response.ok) {
+          await refresh();
+        }
 
-      return result;
-    }, fallback);
+        return result;
+      },
+      fallback,
+      explain,
+    );
   }
 
   const feedback = (
@@ -75,9 +83,26 @@ export function useChanges<TOpened>(refreshes: QueryKey) {
         }
       }}
     >
-      <Dialog.Popup finalFocus={() => focusOnClose.current}>{form}</Dialog.Popup>
+      <Dialog.Popup // What opened it may be gone by now, such as the button of a row that moved.
+        finalFocus={() =>
+          focusOnClose.current?.isConnected ? focusOnClose.current : status.current
+        }
+      >
+        {form}
+      </Dialog.Popup>
     </Dialog.Root>
   );
 
-  return { opened, open, announce, say: setAnnouncement, done, change, busy, feedback, dialog };
+  return {
+    opened,
+    open,
+    announce,
+    say: setAnnouncement,
+    warn: setMessage,
+    done,
+    change,
+    busy,
+    feedback,
+    dialog,
+  };
 }

@@ -14,17 +14,21 @@ import { useSession } from './session-provider';
 
 /**
  * A page about the store picked in the store switcher, which asks for one when none is. It reads `query` itself, since a
- * route's loader doesn't know the store, and keeps a failed read inside the page, except one the role doesn't allow. Each store's content starts afresh.
+ * route's loader doesn't know the store, and keeps a failed read inside the page, except one the role doesn't allow. What was
+ * read stays when reading it again fails, unless the store is no longer theirs. Each store's content starts afresh.
  */
 export function StorePage<T, TKey extends QueryKey>({
   heading,
   prompt,
   query,
+  className = 'max-w-3xl',
   children,
 }: {
   heading: string;
   prompt: string;
   query: (storeId: string) => UseQueryOptions<T, Error, T, TKey>;
+  /** How wide it may get. */
+  className?: string;
   children: (data: T) => ReactNode;
 }) {
   const { me, storeId, chooseStore } = useSession();
@@ -33,7 +37,7 @@ export function StorePage<T, TKey extends QueryKey>({
   const store = stores.find(({ id }) => id === storeId);
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className={`flex flex-col gap-6 ${className}`}>
       <h1 ref={title} tabIndex={-1} className="text-2xl font-semibold outline-none">
         {heading} at {store ? store.name : 'a store'}
       </h1>
@@ -75,8 +79,9 @@ function StoreData<T, TKey extends QueryKey>({
   children: (data: T) => ReactNode;
 }) {
   const queryClient = useQueryClient();
-  const { data, error, isError, refetch } = useQuery(query);
-  if (data !== undefined) {
+  const { data, error, isError, isFetching, refetch } = useQuery(query);
+  const lost = error instanceof ProblemError && (error.status === 403 || error.status === 404);
+  if (data !== undefined && !lost) {
     return children(data);
   }
 
@@ -85,6 +90,11 @@ function StoreData<T, TKey extends QueryKey>({
   }
 
   if (error instanceof ProblemError && error.status === 403) {
+    // An earlier visit's refusal is asked about again before it counts, since throwing it stops the read.
+    if (isFetching) {
+      return <p role="status">Loading…</p>;
+    }
+
     throw error;
   }
 

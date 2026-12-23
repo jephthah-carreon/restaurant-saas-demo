@@ -77,7 +77,7 @@ SQLCMDPASSWORD="$(sed -n 's/^MSSQL_SA_PASSWORD=//p' .env | tr -d '\r' | sed -E "
 
 ### A store that is always open
 
-`tests/storefront/checkout.spec.ts` orders from Harbor Grill Austin, whose seeded hours leave it closed at night. Keep it open once per database, with the command above and `e2e/fixtures/open-store.sql` as its file. It replaces that store's opening hours, so use it only on a stack for tests.
+`tests/storefront/checkout.spec.ts` and `tests/backoffice/live-board.spec.ts` order from Harbor Grill Austin, whose seeded hours leave it closed at night. Keep it open once per database, with the command above and `e2e/fixtures/open-store.sql` as its file. It replaces that store's opening hours, so use it only on a stack for tests.
 
 ## Evidence
 

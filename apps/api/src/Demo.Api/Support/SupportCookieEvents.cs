@@ -7,7 +7,8 @@ namespace Demo.Api.Support;
 
 /// <summary>
 /// Checks the support session behind the cookie on every request (D1.2k), so an ended, revoked or timed-out session
-/// stops at once, and moves its idle limit on at most once a minute. Answers 401 and 403 instead of redirecting.
+/// stops at once, and moves its idle limit on at most once a minute, unless a page made the request by itself.
+/// Answers 401 and 403 instead of redirecting.
 /// </summary>
 internal sealed class SupportCookieEvents(ITenantContext tenant, SupportVisits visits, TimeProvider timeProvider) : CookieAuthenticationEvents
 {
@@ -32,7 +33,8 @@ internal sealed class SupportCookieEvents(ITenantContext tenant, SupportVisits v
         }
 
         SupportAuthentication.KeepVisit(context.HttpContext, visit);
-        if (timeProvider.GetUtcNow().UtcDateTime - visit.LastSeenAtUtc >= _seenUpdate)
+        var readsByItself = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<ReadsByItself>() is not null;
+        if (!readsByItself && timeProvider.GetUtcNow().UtcDateTime - visit.LastSeenAtUtc >= _seenUpdate)
         {
             await visits.MarkSeenAsync(visit.Id, cancellationToken);
         }

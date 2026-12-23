@@ -18,10 +18,12 @@ export function useWrite({ onRefused }: { onRefused?: () => void } = {}) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
 
-  /** The result once accepted, or `undefined` when it was refused; `fallback` is shown when the refusal has no text. */
+  /** The result once accepted, or `undefined` when it was refused; `fallback` is shown when the refusal has no text,
+   * `explain` can give a better one than the refusal's own. */
   async function run<T extends Result>(
     write: () => Promise<T>,
     fallback: string,
+    explain?: (refusal: unknown) => string | undefined,
   ): Promise<T | undefined> {
     setBusy(true);
     setMessage(undefined);
@@ -35,7 +37,8 @@ export function useWrite({ onRefused }: { onRefused?: () => void } = {}) {
         queryClient.setQueryData(sessionKey, signedOut);
       } else {
         setMessage(
-          Object.values(fieldErrors(result.error))[0] ??
+          explain?.(result.error) ??
+            Object.values(fieldErrors(result.error))[0] ??
             problemMessage(result.response, result.error, fallback),
         );
         onRefused?.();
