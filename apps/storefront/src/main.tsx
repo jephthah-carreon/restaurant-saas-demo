@@ -1,11 +1,11 @@
-import { QueryClient } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { createAppRouter } from './router';
+import { createQueryClient } from './shared/api';
 import './styles.css';
 
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
 const router = createAppRouter(queryClient);
 const container = document.getElementById('root');
 
