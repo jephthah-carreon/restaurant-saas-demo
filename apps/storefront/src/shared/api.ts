@@ -22,6 +22,11 @@ export function read<T>({ data, response }: { data?: T | undefined; response: Re
   return data;
 }
 
+/** What a read answers, or null when there is nothing at the address. */
+export function readOrNull<T>(answer: { data?: T | undefined; response: Response }) {
+  return answer.response.status === 404 ? null : read(answer);
+}
+
 /** Tries once more after a lost connection or a server fault, never after a refusal. */
 export function createQueryClient() {
   return new QueryClient({

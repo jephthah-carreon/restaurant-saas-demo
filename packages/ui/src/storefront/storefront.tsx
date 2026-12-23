@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { DishImage } from '../dish-image/dish-image';
 
 /** A customer page: the restaurant's name on top, an optional `aside` beside it, and the page under it. */
@@ -15,7 +15,7 @@ export function StorefrontPage({
     <div className="bg-background text-foreground min-h-dvh font-sans">
       <header className="bg-primary text-primary-foreground">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-4">
-          <p className="text-lg font-semibold">{restaurant}</p>
+          <p className="min-w-0 text-lg font-semibold wrap-break-word">{restaurant}</p>
           <div className="text-sm [&_a]:underline [&_a]:underline-offset-4">{aside}</div>
         </div>
       </header>
@@ -24,37 +24,61 @@ export function StorefrontPage({
   );
 }
 
-/** A page with only a message, for when there is nothing else to show. */
-export function StorefrontMessage({ title, children }: { title: string; children?: ReactNode }) {
+/** A page with only a message, for when there is nothing else to show. `titleRef` can take focus. */
+export function StorefrontMessage({
+  title,
+  titleRef,
+  children,
+}: {
+  title: string;
+  titleRef?: Ref<HTMLHeadingElement>;
+  children?: ReactNode;
+}) {
   return (
     <main className="grid min-h-dvh place-items-center p-6 font-sans">
       <div className="flex max-w-md flex-col items-center gap-4 text-center [&_a]:underline">
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        <h1 ref={titleRef} tabIndex={-1} className="text-2xl font-semibold outline-none">
+          {title}
+        </h1>
         {children}
       </div>
     </main>
   );
 }
 
-/** The title of a customer page, with what goes under it. */
-export function StorefrontTitle({ title, children }: { title: string; children?: ReactNode }) {
+/** The title of a customer page, with what goes under it. `titleRef` can take focus. */
+export function StorefrontTitle({
+  title,
+  titleRef,
+  children,
+}: {
+  title: string;
+  titleRef?: Ref<HTMLHeadingElement>;
+  children?: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-1">
-      <h1 className="text-3xl font-semibold text-balance">{title}</h1>
+      <h1
+        ref={titleRef}
+        tabIndex={-1}
+        className="text-3xl font-semibold text-balance wrap-break-word outline-none"
+      >
+        {title}
+      </h1>
       <div className="text-muted-foreground">{children}</div>
     </div>
   );
 }
 
 export function StoreList({ children }: { children: ReactNode }) {
-  return <ul className="grid gap-4 sm:grid-cols-2">{children}</ul>;
+  return <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</ul>;
 }
 
 /** A store in the list. `link` is the link with its name; the whole card follows it. */
 export function StoreCard({ link, status }: { link: ReactNode; status: ReactNode }) {
   return (
     <li className="border-border hover:bg-muted has-focus-visible:outline-ring relative flex flex-col gap-1 rounded-lg border p-5 has-focus-visible:outline-2 has-focus-visible:outline-offset-2">
-      <h2 className="text-lg font-semibold [&_a]:outline-none [&_a]:after:absolute [&_a]:after:inset-0">
+      <h2 className="text-lg font-semibold wrap-break-word [&_a]:outline-none [&_a]:after:absolute [&_a]:after:inset-0">
         {link}
       </h2>
       <p className="text-muted-foreground text-sm">{status}</p>
@@ -97,10 +121,10 @@ export function MenuSection({
   const headingId = `${id}-name`;
   return (
     <section id={id} aria-labelledby={headingId} className="flex scroll-mt-20 flex-col gap-3">
-      <h2 id={headingId} className="text-xl font-semibold">
+      <h2 id={headingId} className="text-xl font-semibold wrap-break-word">
         {name}
       </h2>
-      <ul className="grid gap-4 md:grid-cols-2">{children}</ul>
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">{children}</ul>
     </section>
   );
 }

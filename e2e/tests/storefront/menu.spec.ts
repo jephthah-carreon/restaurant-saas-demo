@@ -11,9 +11,9 @@ test('a customer chooses a store and sees its menu', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Choose a store' })).toBeVisible();
   expect(await fitsTheScreen(page)).toBe(true);
 
-  await page.getByRole('link', { name: 'Harbor Grill Chicago' }).click();
+  await page.getByRole('link', { name: 'Harbor Grill Austin' }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Harbor Grill Chicago' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Harbor Grill Austin' })).toBeVisible();
   const mains = page.getByRole('region', { name: 'Mains' });
   const salad = mains.getByRole('listitem').filter({ hasText: 'Caesar salad' });
   await expect(salad.getByText('$12.00')).toBeVisible();
@@ -36,4 +36,27 @@ test('a restaurant with one store opens on its menu', async ({ page }) => {
     page.getByRole('heading', { level: 1, name: 'Sunrise Noodle Bar Sydney' }),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Change store' })).toHaveCount(0);
+});
+
+test('long names wrap instead of widening the page', async ({ page }) => {
+  const long = 'Donaudampfschifffahrtsgesellschaft'.repeat(2);
+  await page.route('**/api/storefront/austin/menu', async (route) => {
+    const response = await route.fetch();
+    const menu = (await response.json()) as {
+      restaurantName: string;
+      store: { name: string };
+      categories: { name: string }[];
+      items: { name: string }[];
+    };
+    menu.restaurantName = menu.store.name = long;
+    for (const named of [...menu.categories, ...menu.items]) {
+      named.name = long;
+    }
+
+    await route.fulfill({ response, json: menu });
+  });
+  await page.goto(`${tenantUrl('harbor-grill')}/austin`);
+
+  await expect(page.getByRole('heading', { level: 1, name: long })).toBeVisible();
+  expect(await fitsTheScreen(page)).toBe(true);
 });

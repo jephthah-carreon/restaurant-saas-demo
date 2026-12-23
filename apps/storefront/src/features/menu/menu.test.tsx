@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,13 +18,14 @@ const chicago = {
   opensAt: null as string | null,
 };
 const austin = { ...chicago, slug: 'austin', name: 'Harbor Grill Austin' };
+const picture = (url: string) => ({ url, width: 400, height: 300 });
 const burger = {
   id: 'b1',
   name: 'Harbor burger',
   description: 'Two beef patties.',
   price: { amount: 1450, currency: 'USD' },
   dietaryTags: ['containsNuts', 'spicy'],
-  image: null,
+  image: { small: picture('/small.webp'), large: picture('/large.webp') },
   isSoldOut: false,
   modifierGroups: [],
 };
@@ -44,6 +46,13 @@ const menu = (extra: Record<string, unknown> = {}) =>
     ...extra,
   });
 const refused = (status: number) => Response.json({ status }, { status });
+
+/** Reads the menu again, and waits until the page has the answer. */
+const refresh = (queryClient: QueryClient) =>
+  act(async () => {
+    await queryClient.refetchQueries({ queryKey: ['menu'] });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
 
 /** Opens the app with the API answering by path; an unlisted path answers 404. */
 function open(path: string, replies: Record<string, () => Response>) {
@@ -79,7 +88,9 @@ test('a restaurant with several stores lists them, and one opens its menu', asyn
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Harbor Grill Austin' }),
   ).toBeVisible();
-  expect(await screen.findByRole('link', { name: 'Change store' })).toBeVisible();
+  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  await userEvent.click(await screen.findByRole('link', { name: 'Change store' }));
+  expect(await screen.findByRole('heading', { name: 'Choose a store' })).toHaveFocus();
 });
 
 test('a restaurant with one store goes straight to its menu', async () => {
@@ -104,6 +115,9 @@ test('the menu shows its categories, prices, tags and what is sold out', async (
   const [soupCard, burgerCard] = mains.getAllByRole('listitem');
   expect(soupCard).toHaveTextContent('Sold out');
   expect(burgerCard).toHaveTextContent('$14.50');
+  expect(burgerCard).toHaveTextContent('Two beef patties.');
+  expect(burgerCard?.querySelector('img')).toHaveAttribute('src', '/small.webp');
+  await waitFor(() => expect(document.title).toBe('Menu · Harbor Grill Chicago'));
   expect(burgerCard).toHaveTextContent('Contains nuts · Spicy');
   expect(burgerCard).not.toHaveTextContent('Sold out');
   expect(screen.getByRole('link', { name: 'Mains' })).toHaveAttribute('href', '#c2');
@@ -111,7 +125,8 @@ test('the menu shows its categories, prices, tags and what is sold out', async (
 });
 
 test('a closed store shows its menu and when it opens', async () => {
-  const closed = { ...chicago, isOpen: false, opensAt: '2026-12-23T17:00:00Z' };
+  // Wednesday evening in Chicago, already Thursday in UTC.
+  const closed = { ...chicago, isOpen: false, opensAt: '2026-12-24T01:00:00Z' };
   open('/chicago', { 'chicago/menu': () => menu({ store: closed }) });
 
   expect(await screen.findByRole('status', {}, wait)).toHaveTextContent(
@@ -146,7 +161,7 @@ test('a menu that did not load is tried again', async () => {
   ).toBeVisible();
 });
 
-test('a failed refresh keeps the menu, and a store that is gone does not', async () => {
+test('a failed refresh keeps the menu, and a store that is gone stays gone', async () => {
   let status = 200;
   const { queryClient } = open('/chicago', {
     'chicago/menu': () => (status === 200 ? menu() : refused(status)),
@@ -154,12 +169,52 @@ test('a failed refresh keeps the menu, and a store that is gone does not', async
   await screen.findByRole('heading', { level: 1, name: 'Harbor Grill Chicago' }, wait);
 
   status = 503;
-  await act(() => queryClient.refetchQueries({ queryKey: ['menu'] }));
+  await refresh(queryClient);
   expect(screen.getByRole('heading', { level: 1, name: 'Harbor Grill Chicago' })).toBeVisible();
 
   status = 404;
-  await act(() => queryClient.refetchQueries({ queryKey: ['menu'] }));
+  await refresh(queryClient);
   await waitFor(() =>
     expect(screen.getByRole('heading', { name: "There's no store at this address" })).toBeVisible(),
   );
+
+  status = 503;
+  await refresh(queryClient);
+  expect(screen.getByRole('heading', { name: "There's no store at this address" })).toBeVisible();
+});
+
+test('the page for a failed load stays while it tries again', async () => {
+  let answer: () => Response | Promise<Response> = () => refused(400);
+  vi.stubGlobal('fetch', () => Promise.resolve(answer()));
+  const queryClient = createQueryClient();
+  const history = createMemoryHistory({ initialEntries: ['/chicago'] });
+  render(<App queryClient={queryClient} router={createAppRouter(queryClient, history)} />);
+  const retry = await screen.findByRole('button', { name: 'Try again' }, wait);
+
+  let reply: (response: Response) => void = () => {};
+  answer = () => new Promise((resolve) => (reply = resolve));
+  await userEvent.click(retry);
+
+  expect(await screen.findByText('Trying again…')).toBeVisible();
+  expect(retry).toHaveFocus();
+  act(() => reply(refused(400)));
+  expect(await screen.findByText('Check your connection and try again.')).toBeVisible();
+  expect(retry).toHaveFocus();
+});
+
+test('a link to a category scrolls to it once the menu is there', async () => {
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = function () {
+    scrolled(this.id);
+  };
+  let reply: (response: Response) => void = () => {};
+  vi.stubGlobal('fetch', () => new Promise((resolve) => (reply = resolve)));
+  const queryClient = createQueryClient();
+  const history = createMemoryHistory({ initialEntries: ['/chicago#c2'] });
+  render(<App queryClient={queryClient} router={createAppRouter(queryClient, history)} />);
+  await screen.findByRole('heading', { name: 'Loading…' }, wait);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  act(() => reply(menu()));
+
+  await waitFor(() => expect(scrolled).toHaveBeenCalledWith('c2'), wait);
 });

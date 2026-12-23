@@ -1,7 +1,7 @@
 import type { StorefrontStore } from './menu-query';
 
 /** Whether a store is open, or when it opens on its own clock: "Closed. Opens Wednesday 11:00 AM CST". */
-export function openingText({ isOpen, opensAt, timeZone }: StorefrontStore) {
+export function openingText({ isOpen, opensAt, timeZone }: StorefrontStore, now = new Date()) {
   if (isOpen) {
     return 'Open now';
   }
@@ -11,12 +11,12 @@ export function openingText({ isOpen, opensAt, timeZone }: StorefrontStore) {
   }
 
   const opens = new Date(opensAt);
-  const day = new Intl.DateTimeFormat(undefined, { timeZone, weekday: 'long' }).format(opens);
-  const time = new Intl.DateTimeFormat(undefined, {
-    timeZone,
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).format(opens);
-  return `Closed. Opens ${day} ${time}`;
+  const write = (date: Date, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(undefined, { timeZone, ...options }).format(date);
+  const weekday = { weekday: 'long' } as const;
+  const date = { ...weekday, month: 'long', day: 'numeric' } as const;
+  const isNextWeek =
+    write(opens, weekday) === write(now, weekday) && write(opens, date) !== write(now, date);
+  const time = write(opens, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+  return `Closed. Opens ${write(opens, isNextWeek ? date : weekday)} ${time}`;
 }
