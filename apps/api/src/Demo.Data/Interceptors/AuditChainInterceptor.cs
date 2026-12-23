@@ -19,14 +19,12 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
 {
     private static readonly TimeSpan _lockTimeout = TimeSpan.FromSeconds(15);
 
-    private IDbContextTransaction? _owned;
-
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
         if (eventData.Context is DemoDbContext db && NewEntries(db) is { Count: > 0 } entries)
         {
-            EnsureNoOwnedTransaction();
-            _owned = db.Database.CurrentTransaction is null ? db.Database.BeginTransaction() : null;
+            EnsureNoOwnedTransaction(db);
+            db.AuditTransaction = db.Database.CurrentTransaction is null ? db.Database.BeginTransaction() : null;
             try
             {
                 foreach (var chain in InLockOrder(entries))
@@ -39,7 +37,7 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
             }
             catch
             {
-                EndOwned(commit: false);
+                EndOwned(db, commit: false);
                 AuditInterceptor.Forget(db);
                 throw;
             }
@@ -53,8 +51,8 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
     {
         if (eventData.Context is DemoDbContext db && NewEntries(db) is { Count: > 0 } entries)
         {
-            EnsureNoOwnedTransaction();
-            _owned = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+            EnsureNoOwnedTransaction(db);
+            db.AuditTransaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
             try
             {
                 foreach (var chain in InLockOrder(entries))
@@ -68,7 +66,7 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
             }
             catch
             {
-                await EndOwnedAsync(commit: false, CancellationToken.None);
+                await EndOwnedAsync(db, commit: false);
                 AuditInterceptor.Forget(db);
                 throw;
             }
@@ -79,26 +77,26 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
 
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
-        EndOwned(commit: true);
+        EndOwned(eventData.Context, commit: true);
         return result;
     }
 
     public override async ValueTask<int> SavedChangesAsync(
         SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
     {
-        await EndOwnedAsync(commit: true, CancellationToken.None);
+        await EndOwnedAsync(eventData.Context, commit: true);
         return result;
     }
 
-    public override void SaveChangesFailed(DbContextErrorEventData eventData) => EndOwned(commit: false);
+    public override void SaveChangesFailed(DbContextErrorEventData eventData) => EndOwned(eventData.Context, commit: false);
 
     public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default) =>
-        EndOwnedAsync(commit: false, CancellationToken.None);
+        EndOwnedAsync(eventData.Context, commit: false);
 
-    public override void SaveChangesCanceled(DbContextEventData eventData) => EndOwned(commit: false);
+    public override void SaveChangesCanceled(DbContextEventData eventData) => EndOwned(eventData.Context, commit: false);
 
     public override Task SaveChangesCanceledAsync(DbContextEventData eventData, CancellationToken cancellationToken = default) =>
-        EndOwnedAsync(commit: false, CancellationToken.None);
+        EndOwnedAsync(eventData.Context, commit: false);
 
     /// <summary>
     /// A save that fails before EF starts writing (no key, a lock it can't get) never reaches <c>SaveChangesFailed</c>,
@@ -108,9 +106,9 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
     private static IEnumerable<IGrouping<Guid?, AuditLogEntry>> InLockOrder(List<AuditLogEntry> entries) =>
         entries.GroupBy(entry => entry.TenantId).OrderBy(chain => chain.Key.HasValue).ThenBy(chain => chain.Key);
 
-    private void EnsureNoOwnedTransaction()
+    private static void EnsureNoOwnedTransaction(DemoDbContext db)
     {
-        if (_owned is not null)
+        if (db.AuditTransaction is not null)
         {
             throw new InvalidOperationException("A save in this scope is already linking audit entries; use one context per scope.");
         }
@@ -189,15 +187,14 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
         }
     }
 
-    private void EndOwned(bool commit)
+    internal static void EndOwned(DbContext? context, bool commit)
     {
-        if (_owned is null)
+        if (context is not DemoDbContext { AuditTransaction: { } transaction } db)
         {
             return;
         }
 
-        var transaction = _owned;
-        _owned = null;
+        db.AuditTransaction = null;
         try
         {
             if (commit)
@@ -211,20 +208,19 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
         }
     }
 
-    private async Task EndOwnedAsync(bool commit, CancellationToken cancellationToken = default)
+    internal static async Task EndOwnedAsync(DbContext? context, bool commit)
     {
-        if (_owned is null)
+        if (context is not DemoDbContext { AuditTransaction: { } transaction } db)
         {
             return;
         }
 
-        var transaction = _owned;
-        _owned = null;
+        db.AuditTransaction = null;
         try
         {
             if (commit)
             {
-                await transaction.CommitAsync(cancellationToken);
+                await transaction.CommitAsync(CancellationToken.None);
             }
         }
         finally

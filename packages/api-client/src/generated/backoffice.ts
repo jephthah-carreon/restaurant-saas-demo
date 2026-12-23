@@ -3504,6 +3504,337 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/stores/{storeId}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A store's orders
+         * @description Newest first, 50 a page by default, unpaid and expired ones included. Filter by status, type and trading day.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only orders with one of these statuses, separated by commas, such as paid,preparing. */
+                    status?: string;
+                    /** @description Only orders of these types, separated by commas, such as pickup,delivery. */
+                    type?: string;
+                    /** @description The first trading day. */
+                    from?: string;
+                    /** @description The last trading day, itself included. */
+                    to?: string;
+                    /** @description The nextCursor of the page before, for the page after it. */
+                    cursor?: string;
+                    /** @description Orders a page, 1 to 200; 50 when left out. */
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderPageResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/stores/{storeId}/orders/kitchen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The orders a store has work on
+         * @description Paid and not with the customer yet, the first paid first. An order nobody has paid for is never here.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KitchenResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/stores/{storeId}/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One order
+         * @description What was sold, its payments and every status it had.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    storeId: string;
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/stores/{storeId}/orders/{orderId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an order along
+         * @description Send the status it should have and the one it had when you looked. A status it has already answers 200. A 409 order.moved (someone was first), order.step_refused (that status can't follow) or order.payment_started has where the order is now in order. Only an unpaid order can be cancelled here.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    storeId: string;
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrderStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -5225,9 +5556,12 @@ export interface components {
          *     - `checkout.already_paid` (409): Already paid
          *     - `checkout.total_too_small` (409): Total too small
          *     - `checkout.payment_unavailable` (503): Payments not available
+         *     - `order.moved` (409): Order already moved
+         *     - `order.step_refused` (409): Order can't get that status
+         *     - `order.payment_started` (409): Order is being paid
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable" | "order.moved" | "order.step_refused" | "order.payment_started";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -5324,6 +5658,99 @@ export interface components {
             itemIds?: null | string[];
         };
         JsonElement: unknown;
+        /** @description Something to make. */
+        KitchenLineResponse: {
+            /**
+             * Format: uuid
+             * @description The line.
+             */
+            id: string;
+            /** @description Whether it is an item, a combo or a part of one. */
+            kind: components["schemas"]["OrderLineKind"];
+            /**
+             * Format: uuid
+             * @description The combo a part belongs to.
+             */
+            parentLineId: null | string;
+            /** @description Its name when it was sold. */
+            name: string;
+            /**
+             * Format: int32
+             * @description How many.
+             */
+            quantity: number;
+            /** @description The choices made for it. */
+            options: string[];
+        };
+        /** @description A paid order to make or hand over. */
+        KitchenOrderResponse: {
+            /**
+             * Format: uuid
+             * @description The order.
+             */
+            id: string;
+            /**
+             * Format: int32
+             * @description What people call it by.
+             */
+            number: number;
+            /** @description Where it comes from. */
+            source: components["schemas"]["OrderSource"];
+            /** @description How the customer gets it. */
+            type: components["schemas"]["OrderType"];
+            /** @description Where it is. */
+            status: components["schemas"]["OrderStatus"];
+            /**
+             * Format: date-time
+             * @description When it was placed.
+             */
+            placedAt: unknown;
+            /**
+             * Format: date-time
+             * @description When it was paid, which is when the kitchen got it.
+             */
+            paidAt: unknown;
+            /**
+             * Format: date-time
+             * @description When it got its status.
+             */
+            statusSince: unknown;
+            /**
+             * Format: date-time
+             * @description When the customer wants to pick it up; null for as soon as possible.
+             */
+            pickupAt: unknown;
+            /** @description Who ordered. */
+            customerName: null | string;
+            /** @description The table to bring it to. */
+            tableNumber: null | string;
+            /** @description What the customer wants the store to know. */
+            instructions: null | string;
+            /** @description What to make, without its charges. */
+            lines: components["schemas"]["KitchenLineResponse"][];
+            /** @description The statuses it can be given next. */
+            nextStatuses: components["schemas"]["OrderStatus"][];
+            /** @description Its version. */
+            etag: string;
+        };
+        /** @description What a store still has work on. */
+        KitchenResponse: {
+            /**
+             * Format: uuid
+             * @description The store.
+             */
+            storeId: string;
+            /** @description Its name. */
+            storeName: string;
+            /** @description Whether you can move its orders along. */
+            canChange: boolean;
+            /** @description Why you can't; null when you can. */
+            readOnlyReason: null | string;
+            /** @description The orders, the longest waiting first. */
+            orders: components["schemas"]["KitchenOrderResponse"][];
+            /** @description Whether there are more than these: the ones paid last are left out. */
+            hasMore: boolean;
+        };
         /**
          * @description The tax market a tenant trades in.
          * @enum {unknown}
@@ -5703,6 +6130,287 @@ export interface components {
             /** @description What the session did, from the audit log, newest first: up to 50. */
             changes: components["schemas"]["NoticeChange"][];
         };
+        /** @description Where a delivery goes. */
+        OrderAddressResponse: {
+            /** @description Street and number. */
+            line1: null | string;
+            /** @description Flat, floor or building. */
+            line2: null | string;
+            /** @description The city or suburb. */
+            city: null | string;
+            /** @description The state. */
+            region: null | string;
+            /** @description The postal code. */
+            postalCode: null | string;
+        };
+        /** @description Who ordered. */
+        OrderCustomerResponse: {
+            /** @description Their name. */
+            name: null | string;
+            /** @description Their email address. */
+            email: null | string;
+            /** @description Their phone number. */
+            phone: null | string;
+        };
+        /**
+         * @description Where a discount comes from (D1.10).
+         * @enum {unknown}
+         */
+        OrderDiscountKind: "promoCode" | "comp";
+        /** @description A discount on an order. */
+        OrderDiscountResponse: {
+            /** @description Where it comes from. */
+            kind: components["schemas"]["OrderDiscountKind"];
+            /** @description The promo code. */
+            code: null | string;
+            /** @description Why a staff member gave it. */
+            reason: null | string;
+            /** @description The amount off. */
+            amount: components["schemas"]["Money"];
+        };
+        /**
+         * @description What a line of an order is for. Charges are lines too, so one way of taxing covers everything (D9.4 (2)).
+         * @enum {unknown}
+         */
+        OrderLineKind: "item" | "combo" | "comboPart" | "deliveryFee" | "surcharge";
+        /** @description A line of an order, as it was sold. */
+        OrderLineResponse: {
+            /**
+             * Format: uuid
+             * @description The line.
+             */
+            id: string;
+            /** @description What it is for. */
+            kind: components["schemas"]["OrderLineKind"];
+            /**
+             * Format: uuid
+             * @description The combo a part belongs to.
+             */
+            parentLineId: null | string;
+            /** @description Its name when it was sold. */
+            name: string;
+            /**
+             * Format: int32
+             * @description How many.
+             */
+            quantity: number;
+            /** @description The choices made for it. */
+            options: string[];
+            /** @description The price of one, with its choices. */
+            unitPrice: components["schemas"]["Money"];
+            /** @description The price of all of them, before its discount. */
+            total: components["schemas"]["Money"];
+            /** @description Its share of the order's discounts. */
+            discount: components["schemas"]["Money"];
+        };
+        /** @description One page of a store's orders, newest first. */
+        OrderPageResponse: {
+            /**
+             * Format: uuid
+             * @description The store.
+             */
+            storeId: string;
+            /** @description Its name. */
+            storeName: string;
+            /** @description The orders. */
+            orders: components["schemas"]["OrderSummaryResponse"][];
+            /** @description Pass as `cursor` for the next page; null on the last page. */
+            nextCursor: null | string;
+        };
+        /** @description A payment made or started for an order. Never holds a card number. */
+        OrderPaymentResponse: {
+            /** @description Where it is. */
+            state: components["schemas"]["PaymentState"];
+            /** @description The amount asked. */
+            amount: components["schemas"]["Money"];
+            /** @description How it was paid, such as card. */
+            method: null | string;
+            /** @description The card's brand. */
+            cardBrand: null | string;
+            /** @description The card's last four digits. */
+            cardLast4: null | string;
+            /**
+             * Format: date-time
+             * @description When the money was taken.
+             */
+            paidAt: unknown;
+        };
+        /** @description Everything about an order. Its customer's details are null once erased. */
+        OrderResponse: {
+            /**
+             * Format: uuid
+             * @description The order.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The store.
+             */
+            storeId: string;
+            /** @description Its name. */
+            storeName: string;
+            /**
+             * Format: int32
+             * @description What people call it by; it starts again at 1 every trading day.
+             */
+            number: number;
+            /**
+             * Format: date
+             * @description The trading day it counts towards.
+             */
+            businessDate: string;
+            /**
+             * Format: date-time
+             * @description When it was placed.
+             */
+            placedAt: unknown;
+            /** @description Where it comes from. */
+            source: components["schemas"]["OrderSource"];
+            /** @description How the customer gets it. */
+            type: components["schemas"]["OrderType"];
+            /** @description Where it is. */
+            status: components["schemas"]["OrderStatus"];
+            /** @description What has been paid, or given back. */
+            paymentStatus: components["schemas"]["PaymentStatus"];
+            /**
+             * Format: date-time
+             * @description When the customer wants to pick it up; null for as soon as possible.
+             */
+            pickupAt: unknown;
+            /** @description The table to bring it to. */
+            tableNumber: null | string;
+            /** @description Who ordered. */
+            customer: components["schemas"]["OrderCustomerResponse"];
+            address: null | components["schemas"]["OrderAddressResponse"];
+            /** @description What the customer wants the store or the driver to know. */
+            instructions: null | string;
+            /** @description Whether the customer's details were erased. */
+            detailsErased: boolean;
+            /** @description What was sold, charges such as the delivery fee included. */
+            lines: components["schemas"]["OrderLineResponse"][];
+            /** @description What was taken off. */
+            discounts: components["schemas"]["OrderDiscountResponse"][];
+            /** @description Each tax on the whole order. */
+            taxes: components["schemas"]["OrderTaxResponse"][];
+            /** @description Whether the taxes are inside the amounts, not on top. */
+            pricesIncludeTax: boolean;
+            /** @description The items, before charges, discounts, tax and tip. */
+            subtotal: components["schemas"]["Money"];
+            /** @description What the store charges besides the food. */
+            charges: components["schemas"]["Money"];
+            /** @description All discounts together. */
+            discount: components["schemas"]["Money"];
+            /** @description All taxes together. */
+            tax: components["schemas"]["Money"];
+            /** @description The tip. */
+            tip: components["schemas"]["Money"];
+            /** @description What the customer pays. */
+            total: components["schemas"]["Money"];
+            /** @description What was given back, or is on its way back. */
+            refunded: components["schemas"]["Money"];
+            /** @description The payments made or started for it. */
+            payments: components["schemas"]["OrderPaymentResponse"][];
+            /** @description Every status it had, in order. */
+            history: components["schemas"]["OrderStepResponse"][];
+            /** @description The statuses it can be given next. */
+            nextStatuses: components["schemas"]["OrderStatus"][];
+            /** @description Whether you can give it one. */
+            canChange: boolean;
+            /** @description Why you can't; null when you can. */
+            readOnlyReason: null | string;
+            /** @description Its version. */
+            etag: string;
+        };
+        /**
+         * @description Where an order comes from (D25.2). A table QR code is OrderSource.Web with a table number.
+         * @enum {unknown}
+         */
+        OrderSource: "web" | "pos" | "kiosk" | "app" | "marketplace";
+        /**
+         * @description Where an order is on its way to the customer. The payment has a status of its own (D9.4 (5)).
+         * @enum {unknown}
+         */
+        OrderStatus: "awaitingPayment" | "paid" | "preparing" | "ready" | "completed" | "outForDelivery" | "delivered" | "cancelled" | "expired";
+        /** @description The status to give an order. */
+        OrderStatusRequest: {
+            status?: null | components["schemas"]["OrderStatus"];
+            expectedStatus?: null | components["schemas"]["OrderStatus"];
+        };
+        /** @description A step in an order's life. */
+        OrderStepResponse: {
+            /** @description The status it got. */
+            to: components["schemas"]["OrderStatus"];
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            at: unknown;
+            /** @description What kind of actor did it. */
+            actorType: components["schemas"]["ActorType"];
+            /** @description The staff member's name, or Platform Support; null for anyone else. */
+            actorName: null | string;
+        };
+        /** @description An order in a list. */
+        OrderSummaryResponse: {
+            /**
+             * Format: uuid
+             * @description The order.
+             */
+            id: string;
+            /**
+             * Format: int32
+             * @description What people call it by; it starts again at 1 every trading day.
+             */
+            number: number;
+            /**
+             * Format: date
+             * @description The trading day it counts towards.
+             */
+            businessDate: string;
+            /**
+             * Format: date-time
+             * @description When it was placed.
+             */
+            placedAt: unknown;
+            /** @description Where it comes from. */
+            source: components["schemas"]["OrderSource"];
+            /** @description How the customer gets it. */
+            type: components["schemas"]["OrderType"];
+            /** @description Where it is. */
+            status: components["schemas"]["OrderStatus"];
+            /** @description What has been paid, or given back. */
+            paymentStatus: components["schemas"]["PaymentStatus"];
+            /** @description Who ordered; null when nobody gave a name or it was erased. */
+            customerName: null | string;
+            /** @description The table to bring it to. */
+            tableNumber: null | string;
+            /**
+             * Format: date-time
+             * @description When the customer wants to pick it up; null for as soon as possible.
+             */
+            pickupAt: unknown;
+            /** @description What the customer pays. */
+            total: components["schemas"]["Money"];
+            /** @description Its version. */
+            etag: string;
+        };
+        /** @description A tax on the whole order. */
+        OrderTaxResponse: {
+            /** @description Its name on the receipt. */
+            name: string;
+            /**
+             * Format: double
+             * @description The rate, such as 0.0825.
+             */
+            rate: number;
+            /** @description The tax. */
+            amount: components["schemas"]["Money"];
+        };
+        /**
+         * @description How the customer gets the food.
+         * @enum {unknown}
+         */
+        OrderType: "dineIn" | "pickup" | "delivery";
         /** @description A device's new pairing code: shown once, never stored. */
         PairingCodeResponse: {
             /** @description The 8-character code to type on the device. */
@@ -5773,6 +6481,16 @@ export interface components {
             /** @description Why you can't, when you can't. */
             readOnlyReason: null | string;
         };
+        /**
+         * @description Where a payment is at the provider.
+         * @enum {unknown}
+         */
+        PaymentState: "pending" | "processing" | "succeeded" | "cancelled" | "mismatched";
+        /**
+         * @description What has been paid for an order, and given back.
+         * @enum {unknown}
+         */
+        PaymentStatus: "unpaid" | "paid" | "partiallyRefunded" | "refunded";
         /** @description A ready-made dish to add to the menu as it is. */
         PresetDishResponse: {
             /** @description The dish's key, to send when adding it. */

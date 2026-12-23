@@ -10,6 +10,7 @@ using Demo.Data.Identity;
 using Demo.Data.Menus;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
+using Demo.IntegrationTests.Ordering;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
 using Demo.Platform.Devices;
@@ -164,6 +165,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["modifierGroupId"] = menu.Group.ToString(),
             ["modifierOptionId"] = menu.Option.ToString(),
             ["taxComponentId"] = await AddTaxAsync(_tenantA, "main-a"),
+            ["orderId"] = await AddOrderAsync(_tenantA, "main-a"),
         };
     }
 
@@ -254,6 +256,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["modifierGroupId"] = menu.Group.ToString(),
             ["modifierOptionId"] = menu.Option.ToString(),
             ["taxComponentId"] = await AddTaxAsync(_tenantB, "main-b"),
+            ["orderId"] = await AddOrderAsync(_tenantB, "main-b"),
         };
         idsOfB.Keys.ShouldBe(_idsOfA.Keys, ignoreOrder: true, "Give tenant B an ID for every route ID tenant A has.");
         var failures = new List<string>();
@@ -609,6 +612,18 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         var tax = db.TaxComponents.Add(TaxPresets.Austin.ComponentsFor(storeId).Single()).Entity;
         await db.SaveChangesAsync(Ct);
         return tax.Id.ToString();
+    }
+
+    private async Task<string> AddOrderAsync(Guid tenantId, string storeSlug)
+    {
+        var storeId = await StoreIdAsync(tenantId, storeSlug);
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var order = db.Orders.Add(StaffOrderTests.PaidOrder(storeId, await StaffOrderTests.MenuAsync(db), 1)).Entity;
+        await db.SaveChangesAsync(Ct);
+        return order.Id.ToString();
     }
 
     private async Task<(Guid Category, Guid Item, Guid Group, Guid Option, Guid Tax, Guid Image)> AddMenuAsync(Guid tenantId)

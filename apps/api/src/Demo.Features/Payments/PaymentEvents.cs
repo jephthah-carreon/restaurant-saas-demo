@@ -65,6 +65,12 @@ public sealed partial class PaymentEvents(DemoDbContext db, IWebhookInbox inbox,
                 break;
         }
 
+        if (db.Entry(payment).State == EntityState.Modified)
+        {
+            // The order shows its payment, so it gets a new version with it.
+            db.Entry(order).Property(row => row.UpdatedAtUtc).IsModified = true;
+        }
+
         inbox.Record(source, happened.Id, payload.Span);
         try
         {

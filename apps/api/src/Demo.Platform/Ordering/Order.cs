@@ -194,26 +194,59 @@ public sealed class Order : IHasStandardColumns, ITenantOwned, IStoreOwned
             throw new InvalidOperationException($"Only an order awaiting payment can be paid; this one is {Status}.");
         }
 
-        History.Add(new() { From = Status, To = OrderStatus.Paid, AtUtc = utc, ActorType = actor });
-        Status = OrderStatus.Paid;
+        Step(OrderStatus.Paid, utc, actor);
         PaymentStatus = PaymentStatus.Paid;
     }
 
     /// <summary>Cancels an order nobody has paid for, with the payments started for it; what it held is free again.</summary>
     /// <remarks>Its <see cref="Payments"/> must be loaded, and cancelled at the provider first.</remarks>
-    public void CancelUnpaid(DateTime utc, ActorType actor)
+    public void CancelUnpaid(DateTime utc, ActorType actor, Guid? actorId = null)
     {
         if (Status != OrderStatus.AwaitingPayment)
         {
             throw new InvalidOperationException($"Only an order awaiting payment can be cancelled this way; this one is {Status}.");
         }
 
-        History.Add(new() { From = Status, To = OrderStatus.Cancelled, AtUtc = utc, ActorType = actor });
-        Status = OrderStatus.Cancelled;
+        Step(OrderStatus.Cancelled, utc, actor, actorId);
         CheckoutKey = null;
         foreach (var payment in Payments)
         {
             payment.Status = PaymentState.Cancelled;
         }
+    }
+
+    /// <summary>Takes one of the steps of <see cref="OrderSteps"/>; a delivery's job goes along with it (D25.3).</summary>
+    /// <remarks>
+    /// Its <see cref="DeliveryJobs"/> must be loaded, and to cancel it what <see cref="CancelUnpaid"/> asks.
+    /// </remarks>
+    public void MoveTo(OrderStatus status, DateTime utc, ActorType actor, Guid? actorId)
+    {
+        if (!OrderSteps.After(Status, Type).Contains(status))
+        {
+            throw new InvalidOperationException($"A {Type} order can't go from {Status} to {status}.");
+        }
+
+        if (status == OrderStatus.Cancelled)
+        {
+            CancelUnpaid(utc, actor, actorId);
+            return;
+        }
+
+        Step(status, utc, actor, actorId);
+        if (status == OrderStatus.OutForDelivery)
+        {
+            DeliveryJobs.Add(new() { Status = DeliveryStatus.OutForDelivery, OutAtUtc = utc });
+        }
+        else if (status == OrderStatus.Delivered && DeliveryJobs.Find(job => job.Status == DeliveryStatus.OutForDelivery) is { } job)
+        {
+            job.Status = DeliveryStatus.Delivered;
+            job.DeliveredAtUtc = utc;
+        }
+    }
+
+    private void Step(OrderStatus to, DateTime utc, ActorType actor, Guid? actorId = null)
+    {
+        History.Add(new() { From = Status, To = to, AtUtc = utc, ActorType = actor, ActorId = actorId });
+        Status = to;
     }
 }
