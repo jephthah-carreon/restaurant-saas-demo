@@ -200,14 +200,20 @@ public sealed class Order : IHasStandardColumns, ITenantOwned, IStoreOwned
 
     /// <summary>Cancels an order nobody has paid for, with the payments started for it; what it held is free again.</summary>
     /// <remarks>Its <see cref="Payments"/> must be loaded, and cancelled at the provider first.</remarks>
-    public void CancelUnpaid(DateTime utc, ActorType actor, Guid? actorId = null)
+    public void CancelUnpaid(DateTime utc, ActorType actor, Guid? actorId = null) => EndUnpaid(OrderStatus.Cancelled, utc, actor, actorId);
+
+    /// <summary>Ends an order whose time to pay ran out, as <see cref="CancelUnpaid"/> does.</summary>
+    /// <remarks>It asks the same.</remarks>
+    public void ExpireUnpaid(DateTime utc) => EndUnpaid(OrderStatus.Expired, utc, ActorType.System, null);
+
+    private void EndUnpaid(OrderStatus to, DateTime utc, ActorType actor, Guid? actorId)
     {
         if (Status != OrderStatus.AwaitingPayment)
         {
-            throw new InvalidOperationException($"Only an order awaiting payment can be cancelled this way; this one is {Status}.");
+            throw new InvalidOperationException($"Only an order awaiting payment can end unpaid; this one is {Status}.");
         }
 
-        Step(OrderStatus.Cancelled, utc, actor, actorId);
+        Step(to, utc, actor, actorId);
         CheckoutKey = null;
         foreach (var payment in Payments)
         {

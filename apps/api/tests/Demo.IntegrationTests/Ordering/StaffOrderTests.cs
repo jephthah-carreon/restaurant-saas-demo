@@ -507,7 +507,7 @@ public sealed class StaffOrderTests(SqlServerFixture sql) : IAsyncLifetime
 
     /// <summary>A paid order of 30.00 USD for two burgers with onion rings, placed <paramref name="number"/> minutes past noon.</summary>
     internal static Order PaidOrder(Guid storeId, Menu menu, int number, OrderType type = OrderType.Pickup, int day = 0) =>
-        Placed(NewOrder(storeId, menu, number, type, day), order =>
+        Placed(NewOrder(storeId, menu, number, _noon.AddDays(day).AddMinutes(number), type), order =>
         {
             order.Payments.Add(new()
             {
@@ -531,9 +531,8 @@ public sealed class StaffOrderTests(SqlServerFixture sql) : IAsyncLifetime
         return order;
     }
 
-    private static Order NewOrder(Guid storeId, Menu menu, int number, OrderType type = OrderType.Pickup, int day = 0)
+    internal static Order NewOrder(Guid storeId, Menu menu, int number, DateTime placedAt, OrderType type = OrderType.Pickup)
     {
-        var placedAt = _noon.AddDays(day).AddMinutes(number);
         var order = new Order
         {
             StoreId = storeId,
@@ -571,7 +570,7 @@ public sealed class StaffOrderTests(SqlServerFixture sql) : IAsyncLifetime
         return order;
     }
 
-    private Func<Menu, Order> Unpaid(int number, Action<Order>? change = null) => menu => Placed(NewOrder(_austin, menu, number), order =>
+    private Func<Menu, Order> Unpaid(int number, Action<Order>? change = null) => menu => Placed(NewOrder(_austin, menu, number, _noon.AddMinutes(number)), order =>
     {
         order.Payments.Add(new() { Provider = PaymentProviders.Test, ProviderPaymentId = $"pi_{number}", AmountMinor = 3000 });
         change?.Invoke(order);

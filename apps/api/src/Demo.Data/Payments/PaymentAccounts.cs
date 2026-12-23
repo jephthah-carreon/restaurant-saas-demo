@@ -1,8 +1,7 @@
-using Demo.Data;
 using Demo.Platform.Payments;
 using Microsoft.EntityFrameworkCore;
 
-namespace Demo.Features.Payments;
+namespace Demo.Data.Payments;
 
 /// <summary>Which of the platform's provider accounts takes a restaurant's payments.</summary>
 public static class PaymentAccounts
