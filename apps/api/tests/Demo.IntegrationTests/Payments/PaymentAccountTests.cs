@@ -1,5 +1,5 @@
 using Demo.Data;
-using Demo.Features.Payments;
+using Demo.Data.Payments;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Payments;
 using Demo.Platform.Tenancy;

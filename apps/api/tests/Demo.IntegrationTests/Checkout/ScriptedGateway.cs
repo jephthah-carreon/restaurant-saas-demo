@@ -11,13 +11,18 @@ internal sealed class ScriptedGateway : IPaymentGateway
 
     public PaymentFailure? CancelFails { get; set; }
 
+    public PaymentFailure? CancelFailsOnce { get; set; }
+
+    /// <summary>Runs once while a payment is being cancelled, before the answer.</summary>
+    public Func<Task>? WhileCancelling { get; set; }
+
     /// <summary>Runs while a payment is being started, before its answer.</summary>
     public Func<Task>? WhileStarting { get; set; }
 
     /// <summary>What the provider says of a payment that is cancelled.</summary>
     public PaymentState Cancelling { get; set; } = PaymentState.Cancelled;
 
-    public string Provider { get; init; } = PaymentProviders.Test;
+    public string Provider { get; set; } = PaymentProviders.Test;
 
     public string? PublicKeyOf(PaymentAccount account) => "public";
 
@@ -41,15 +46,22 @@ internal sealed class ScriptedGateway : IPaymentGateway
         return new($"pi_{payment.PaymentId:N}", PaymentState.Pending, "secret") { PublicKey = "public" };
     }
 
-    public Task<ProviderPayment> CancelAsync(PaymentAccount account, string providerPaymentId, CancellationToken cancellationToken)
+    public async Task<ProviderPayment> CancelAsync(PaymentAccount account, string providerPaymentId, CancellationToken cancellationToken)
     {
-        if (CancelFails is { } reason)
+        if (WhileCancelling is { } work)
         {
+            WhileCancelling = null;
+            await work();
+        }
+
+        if ((CancelFails ?? CancelFailsOnce) is { } reason)
+        {
+            CancelFailsOnce = null;
             throw new PaymentProviderException(reason, "The test says so.");
         }
 
         Calls.Add($"cancel {providerPaymentId}");
-        return Task.FromResult(new ProviderPayment(providerPaymentId, Cancelling, null));
+        return new(providerPaymentId, Cancelling);
     }
 
     public Task<ProviderRefund> RefundAsync(PaymentAccount account, NewRefund refund, CancellationToken cancellationToken) => throw new NotSupportedException();

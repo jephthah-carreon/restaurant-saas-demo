@@ -1,5 +1,5 @@
 using Demo.Data;
-using Demo.Features.Payments;
+using Demo.Data.Payments;
 using Demo.Platform.Audit;
 using Demo.Platform.Identity;
 using Demo.Platform.Monetary;

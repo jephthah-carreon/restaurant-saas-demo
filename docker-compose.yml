@@ -138,6 +138,10 @@ services:
       ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_jobs;Password=${DEMO_JOBS_PASSWORD:?Set DEMO_JOBS_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       SigningKeys__AuditChain__CurrentKeyId: k1
       SigningKeys__AuditChain__Keys__k1: ${AUDIT_CHAIN_KEY:?Set AUDIT_CHAIN_KEY in .env (see .env.example)}
+      Demo__Enabled: ${DEMO_ENABLED:-true}
+      Payments__Provider: ${PAYMENTS_PROVIDER:-Test}
+      Payments__Stripe__US__SecretKey: ${STRIPE_US_SECRET_KEY:-}
+      Payments__Stripe__AU__SecretKey: ${STRIPE_AU_SECRET_KEY:-}
       Email__Provider: ${EMAIL_PROVIDER:-Mailpit}
       Email__Smtp__Host: mailpit
       Email__Smtp__Port: 1025
