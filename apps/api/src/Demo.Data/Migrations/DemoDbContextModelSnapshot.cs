@@ -1605,9 +1605,6 @@ namespace Demo.Data.Migrations
                     b.Property<Guid>("StoreId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<int>("SurchargeBasisPoints")
-                        .HasColumnType("int");
-
                     b.Property<Guid>("TenantId")
                         .IsConcurrencyToken()
                         .HasColumnType("uniqueidentifier");

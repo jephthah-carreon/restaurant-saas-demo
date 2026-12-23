@@ -5968,11 +5968,6 @@ export interface components {
             /** @description The tip choices, as whole percents. */
             tipPercentages: number[];
             /**
-             * Format: int32
-             * @description The card surcharge in hundredths of a percent.
-             */
-            surchargeBasisPoints: number;
-            /**
              * Format: int64
              * @description The delivery fee in minor units of the restaurant's currency.
              */
@@ -6126,11 +6121,6 @@ export interface components {
             tipsEnabled?: null | boolean;
             /** @description One to three different whole percents from 1 to 50, checked even with tips off. */
             tipPercentages?: null | number[];
-            /**
-             * Format: int32
-             * @description The card surcharge in hundredths of a percent, 0 to 1000 (10 %).
-             */
-            surchargeBasisPoints?: null | number;
             /**
              * Format: int64
              * @description The delivery fee in minor units of the restaurant's currency, 0 to 10000.

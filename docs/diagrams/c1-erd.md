@@ -257,7 +257,6 @@ erDiagram
         bit PosCash
         rowversion RowVersion
         uniqueidentifier StoreId FK
-        int SurchargeBasisPoints
         uniqueidentifier TenantId FK
         nvarchar TipPercentages
         bit TipsEnabled

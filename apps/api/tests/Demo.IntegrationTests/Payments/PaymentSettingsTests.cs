@@ -18,7 +18,7 @@ namespace Demo.IntegrationTests.Payments;
 
 /// <summary>
 /// Payment settings (D1.12d, D10.1): each tenant's payment account is the platform one for its market; each store's
-/// methods by source, tips, surcharge and delivery fee change under the sensitive payments.settings.write, within the
+/// methods by source, tips and delivery fee change under the sensitive payments.settings.write, within the
 /// member's stores, never from a support session; platform staff look at them; the shared restaurants stay as they are.
 /// </summary>
 [Collection(SqlServerCollectionDefinition.Name)]
@@ -79,7 +79,7 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
         austin.GetProperty("kioskCard").GetBoolean().ShouldBeTrue();
         austin.GetProperty("tipsEnabled").GetBoolean().ShouldBeFalse();
         austin.GetProperty("tipPercentages").EnumerateArray().Select(tip => tip.GetInt32()).ShouldBe([10, 15, 20]);
-        austin.GetProperty("surchargeBasisPoints").GetInt32().ShouldBe(0);
+        austin.TryGetProperty("surchargeBasisPoints", out _).ShouldBeFalse();
         austin.GetProperty("deliveryFeeMinor").GetInt64().ShouldBe(0);
     }
 
@@ -117,9 +117,9 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
         using var stale = await UpdateAsync(owner, _chicago, NeverSaved, Valid());
         await ShouldBeProblemAsync(stale, HttpStatusCode.PreconditionFailed, ErrorCatalogue.PreconditionFailed.Code);
 
-        using var second = await UpdateAsync(owner, _chicago, saved.GetProperty("etag").GetString(), Valid() with { SurchargeBasisPoints = 150 });
+        using var second = await UpdateAsync(owner, _chicago, saved.GetProperty("etag").GetString(), Valid() with { DeliveryFeeMinor = 150 });
         second.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await StoredAsync(_chicago)).SurchargeBasisPoints.ShouldBe(150);
+        (await StoredAsync(_chicago)).DeliveryFeeMinor.ShouldBe(150);
         (await ActionsAsync()).ShouldBe(["payments.settings_changed", "payments.settings_changed"]);
     }
 
@@ -172,8 +172,6 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData("tips-zero", "TipPercentages")]
     [InlineData("tips-51", "TipPercentages")]
     [InlineData("tips-missing", "TipPercentages")]
-    [InlineData("surcharge-1001", "SurchargeBasisPoints")]
-    [InlineData("surcharge-negative", "SurchargeBasisPoints")]
     [InlineData("fee-negative", "DeliveryFeeMinor")]
     [InlineData("fee-10001", "DeliveryFeeMinor")]
     [InlineData("cash-missing", "PosCash")]
@@ -189,8 +187,6 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
             "tips-zero" => Valid() with { TipPercentages = [0, 10] },
             "tips-51" => Valid() with { TipPercentages = [51] },
             "tips-missing" => Valid() with { TipPercentages = null },
-            "surcharge-1001" => Valid() with { SurchargeBasisPoints = 1001 },
-            "surcharge-negative" => Valid() with { SurchargeBasisPoints = -1 },
             "fee-negative" => Valid() with { DeliveryFeeMinor = -1 },
             "fee-10001" => Valid() with { DeliveryFeeMinor = 10_001 },
             _ => Valid() with { PosCash = null },
@@ -211,7 +207,6 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
         {
             WebCard = false,
             TipPercentages = [1, 50],
-            SurchargeBasisPoints = 1000,
             DeliveryFeeMinor = 10_000,
         });
 
@@ -318,7 +313,7 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static Settings Valid() => new(true, true, true, true, true, false, [10, 15, 20], 0, 0);
+    private static Settings Valid() => new(true, true, true, true, true, false, [10, 15, 20], 0);
 
     private async Task<HttpClient> SignedInAsync(string email)
     {
@@ -463,6 +458,5 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
         bool? KioskCard,
         bool? TipsEnabled,
         int[]? TipPercentages,
-        int? SurchargeBasisPoints,
         long? DeliveryFeeMinor);
 }

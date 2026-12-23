@@ -21,7 +21,6 @@ const settings = (store: { id: string; name: string }, extra: Record<string, unk
   kioskCard: true,
   tipsEnabled: false,
   tipPercentages: [10, 15, 20],
-  surchargeBasisPoints: 0,
   deliveryFeeMinor: 0,
   saved: false,
   etag: '"AAAAAAAAAAA="',
@@ -49,17 +48,17 @@ test('the page shows the honest label, the account and each store at its default
   expect(within(chicagoSection).getByLabelText('Storefront: cards')).toBeChecked();
   expect(within(chicagoSection).getByLabelText('Tip choices (%)')).toHaveValue('10, 15, 20');
   expect(within(chicagoSection).getByLabelText('Delivery fee (USD)')).toHaveValue('0.00');
+  expect(within(chicagoSection).queryByLabelText(/surcharge/i)).not.toBeInTheDocument();
   expect(within(chicagoSection).getByText(/they are the defaults/)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Payments' })).toHaveAttribute('aria-current', 'page');
 });
 
-test('saving sends the store ETag and the amounts in minor units and basis points', async () => {
+test('saving sends the store ETag and the amounts in minor units', async () => {
   const user = userEvent.setup();
   let ifMatch: string | null = null;
   const saved = settings(chicago, {
     tipsEnabled: true,
     tipPercentages: [18, 20],
-    surchargeBasisPoints: 150,
     deliveryFeeMinor: 499,
     saved: true,
     etag: '"etag-2"',
@@ -78,8 +77,6 @@ test('saving sends the store ETag and the amounts in minor units and basis point
   await user.click(within(form).getByLabelText('Offer a tip'));
   await user.clear(within(form).getByLabelText('Tip choices (%)'));
   await user.type(within(form).getByLabelText('Tip choices (%)'), '18, 20');
-  await user.clear(within(form).getByLabelText('Card surcharge (%)'));
-  await user.type(within(form).getByLabelText('Card surcharge (%)'), '1.5');
   await user.clear(within(form).getByLabelText('Delivery fee (USD)'));
   await user.type(within(form).getByLabelText('Delivery fee (USD)'), '4.99');
   await user.click(within(form).getByRole('button', { name: 'Save Chicago' }));
@@ -94,7 +91,6 @@ test('saving sends the store ETag and the amounts in minor units and basis point
     kioskCard: true,
     tipsEnabled: true,
     tipPercentages: [18, 20],
-    surchargeBasisPoints: 150,
     deliveryFeeMinor: 499,
   });
   await waitFor(async () =>
@@ -117,12 +113,9 @@ test('the form checks the rules before sending', async () => {
   await user.click(within(form).getByLabelText('Storefront: cards'));
   await user.clear(within(form).getByLabelText('Tip choices (%)'));
   await user.type(within(form).getByLabelText('Tip choices (%)'), '10, 10, 60, 5');
-  await user.clear(within(form).getByLabelText('Card surcharge (%)'));
-  await user.type(within(form).getByLabelText('Card surcharge (%)'), '10.5');
   await user.click(within(form).getByRole('button', { name: 'Save Chicago' }));
 
   expect(await within(form).findByText(/Enter one to 3 different tips/)).toBeVisible();
-  expect(within(form).getByText('Enter a card surcharge from 0 to 10%.')).toBeVisible();
   expect(sent.some(({ method }) => method === 'PUT')).toBe(false);
 });
 

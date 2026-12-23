@@ -16,7 +16,7 @@ namespace Demo.Api.Payments;
 
 /// <summary>
 /// The restaurant's payment settings in the back office (D1.12d, D10.1): the platform account for its market and, for
-/// each store the member works in, the methods each order source takes, tips, a card surcharge and the delivery fee.
+/// each store the member works in, the methods each order source takes, tips and the delivery fee.
 /// <c>settings.read</c> reads them; <c>payments.settings.write</c>, which is sensitive and so never in a support
 /// session's set (D1.2k), changes them. The demo's shared restaurants are read-only.
 /// </summary>
@@ -134,7 +134,6 @@ internal static class PaymentSettingsEndpoints
         settings.KioskCard = request.KioskCard!.Value;
         settings.TipsEnabled = request.TipsEnabled!.Value;
         settings.TipPercentages = [.. request.TipPercentages!];
-        settings.SurchargeBasisPoints = request.SurchargeBasisPoints!.Value;
         settings.DeliveryFeeMinor = request.DeliveryFeeMinor!.Value;
         audit.Record(new AuditIntent("payments.settings_changed", nameof(StorePaymentSettings), settings.Id.ToString("D")));
         try
@@ -171,11 +170,6 @@ internal static class PaymentSettingsEndpoints
         {
             errors[nameof(request.TipPercentages)] =
                 [$"Enter one to {StorePaymentSettings.MaxTipPresets} different tips, each a whole percent from {StorePaymentSettings.MinTipPercent} to {StorePaymentSettings.MaxTipPercent}."];
-        }
-
-        if (request.SurchargeBasisPoints is null or < 0 or > StorePaymentSettings.MaxSurchargeBasisPoints)
-        {
-            errors[nameof(request.SurchargeBasisPoints)] = ["Enter a card surcharge from 0 to 10%."];
         }
 
         if (request.DeliveryFeeMinor is null or < 0 or > StorePaymentSettings.MaxDeliveryFeeMinor)

@@ -6122,7 +6122,6 @@
           "kioskCard",
           "tipsEnabled",
           "tipPercentages",
-          "surchargeBasisPoints",
           "deliveryFeeMinor",
           "saved",
           "etag"
@@ -6169,11 +6168,6 @@
               "format": "int32"
             },
             "description": "The tip choices, as whole percents."
-          },
-          "surchargeBasisPoints": {
-            "type": "integer",
-            "description": "The card surcharge in hundredths of a percent.",
-            "format": "int32"
           },
           "deliveryFeeMinor": {
             "type": "integer",

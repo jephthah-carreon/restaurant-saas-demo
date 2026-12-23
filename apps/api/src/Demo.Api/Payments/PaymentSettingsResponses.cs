@@ -31,7 +31,6 @@ public sealed record PaymentAccountResponse(Market Market, string Provider, Paym
 /// <param name="KioskCard">Kiosks take cards on a reader.</param>
 /// <param name="TipsEnabled">Customers are offered a tip.</param>
 /// <param name="TipPercentages">The tip choices, as whole percents.</param>
-/// <param name="SurchargeBasisPoints">The card surcharge in hundredths of a percent.</param>
 /// <param name="DeliveryFeeMinor">The delivery fee in minor units of the restaurant's currency.</param>
 /// <param name="Saved">Whether anyone has saved settings for the store; until then these are the defaults.</param>
 /// <param name="Etag">The value to send in If-Match to change them.</param>
@@ -45,7 +44,6 @@ public sealed record StorePaymentSettingsResponse(
     bool KioskCard,
     bool TipsEnabled,
     IReadOnlyList<int> TipPercentages,
-    int SurchargeBasisPoints,
     long DeliveryFeeMinor,
     bool Saved,
     string Etag)
@@ -66,7 +64,6 @@ public sealed record StorePaymentSettingsResponse(
             shown.KioskCard,
             shown.TipsEnabled,
             [.. shown.TipPercentages],
-            shown.SurchargeBasisPoints,
             shown.DeliveryFeeMinor,
             settings is not null,
             settings is null ? NeverSavedEtag : ETags.For(settings.RowVersion));
@@ -96,9 +93,6 @@ public sealed record UpdateStorePaymentSettingsRequest
 
     /// <summary>One to three different whole percents from 1 to 50, checked even with tips off.</summary>
     public IReadOnlyList<int>? TipPercentages { get; init; }
-
-    /// <summary>The card surcharge in hundredths of a percent, 0 to 1000 (10 %).</summary>
-    public int? SurchargeBasisPoints { get; init; }
 
     /// <summary>The delivery fee in minor units of the restaurant's currency, 0 to 10000.</summary>
     public long? DeliveryFeeMinor { get; init; }

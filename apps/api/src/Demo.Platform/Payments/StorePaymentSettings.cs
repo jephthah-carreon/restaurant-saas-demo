@@ -5,8 +5,8 @@ using Demo.Platform.Tenancy;
 namespace Demo.Platform.Payments;
 
 /// <summary>
-/// How one store takes payment (D1.12d): the methods each order source accepts, tips, a card surcharge and the delivery
-/// fee. A store without a row uses <see cref="Default"/>.
+/// How one store takes payment (D1.12d): the methods each order source accepts, tips and the delivery fee.
+/// A store without a row uses <see cref="Default"/>.
 /// </summary>
 public sealed class StorePaymentSettings : IHasStandardColumns, ITenantOwned, IStoreOwned
 {
@@ -15,8 +15,6 @@ public sealed class StorePaymentSettings : IHasStandardColumns, ITenantOwned, IS
     public const int MaxTipPercent = 50;
 
     public const int MaxTipPresets = 3;
-
-    public const int MaxSurchargeBasisPoints = 1000;
 
     public const long MaxDeliveryFeeMinor = 10_000;
 
@@ -45,9 +43,6 @@ public sealed class StorePaymentSettings : IHasStandardColumns, ITenantOwned, IS
 
     /// <summary>The tip choices offered, as whole percents.</summary>
     public List<int> TipPercentages { get; set; } = [10, 15, 20];
-
-    /// <summary>The surcharge added to card payments, in hundredths of a percent.</summary>
-    public int SurchargeBasisPoints { get; set; }
 
     /// <summary>The delivery fee in the tenant's currency, in minor units.</summary>
     public long DeliveryFeeMinor { get; set; }
