@@ -2,8 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { trackConsoleErrors } from '../../support/console';
 import { tenantUrl } from '../../support/hosts';
 
-const fitsTheScreen = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const fitsTheScreen = async (page: Page) =>
+  (await page.evaluate(() => document.documentElement.scrollWidth)) <=
+  (page.viewportSize()?.width ?? 0);
 
 test('a customer chooses a store and sees its menu', async ({ page }) => {
   const errors = trackConsoleErrors(page);
@@ -40,21 +41,22 @@ test('a restaurant with one store opens on its menu', async ({ page }) => {
 
 test('long names wrap instead of widening the page', async ({ page }) => {
   const long = 'Donaudampfschifffahrtsgesellschaft'.repeat(2);
-  await page.route('**/api/storefront/austin/menu', async (route) => {
-    const response = await route.fetch();
-    const menu = (await response.json()) as {
+  await page.goto(tenantUrl('harbor-grill'));
+  const menu = await page.evaluate(async () => {
+    const response = await fetch('/api/storefront/austin/menu');
+    return (await response.json()) as {
       restaurantName: string;
       store: { name: string };
       categories: { name: string }[];
       items: { name: string }[];
     };
-    menu.restaurantName = menu.store.name = long;
-    for (const named of [...menu.categories, ...menu.items]) {
-      named.name = long;
-    }
-
-    await route.fulfill({ response, json: menu });
   });
+  menu.restaurantName = menu.store.name = long;
+  for (const named of [...menu.categories, ...menu.items]) {
+    named.name = long;
+  }
+
+  await page.route('**/api/storefront/austin/menu', (route) => route.fulfill({ json: menu }));
   await page.goto(`${tenantUrl('harbor-grill')}/austin`);
 
   await expect(page.getByRole('heading', { level: 1, name: long })).toBeVisible();
