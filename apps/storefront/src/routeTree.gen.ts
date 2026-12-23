@@ -10,11 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as StoreSlugRouteImport } from './routes/$storeSlug'
 import { Route as DemoStartRouteImport } from './routes/demo/start'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StoreSlugRoute = StoreSlugRouteImport.update({
+  id: '/$storeSlug',
+  path: '/$storeSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DemoStartRoute = DemoStartRouteImport.update({
@@ -25,27 +31,31 @@ const DemoStartRoute = DemoStartRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$storeSlug': typeof StoreSlugRoute
   '/demo/start': typeof DemoStartRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$storeSlug': typeof StoreSlugRoute
   '/demo/start': typeof DemoStartRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$storeSlug': typeof StoreSlugRoute
   '/demo/start': typeof DemoStartRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/demo/start'
+  fullPaths: '/' | '/$storeSlug' | '/demo/start'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/demo/start'
-  id: '__root__' | '/' | '/demo/start'
+  to: '/' | '/$storeSlug' | '/demo/start'
+  id: '__root__' | '/' | '/$storeSlug' | '/demo/start'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  StoreSlugRoute: typeof StoreSlugRoute
   DemoStartRoute: typeof DemoStartRoute
 }
 
@@ -56,6 +66,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$storeSlug': {
+      id: '/$storeSlug'
+      path: '/$storeSlug'
+      fullPath: '/$storeSlug'
+      preLoaderRoute: typeof StoreSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/demo/start': {
@@ -70,6 +87,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  StoreSlugRoute: StoreSlugRoute,
   DemoStartRoute: DemoStartRoute,
 }
 export const routeTree = rootRouteImport
