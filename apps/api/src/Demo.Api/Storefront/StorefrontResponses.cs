@@ -2,6 +2,7 @@ using Demo.Api.Menus;
 using Demo.Features.Menus;
 using Demo.Platform.Menus;
 using Demo.Platform.Monetary;
+using Demo.Platform.Ordering;
 using Demo.Platform.Tenancy;
 
 namespace Demo.Api.Storefront;
@@ -22,6 +23,7 @@ public sealed record StorefrontStoreResponse(string Slug, string Name, string Ti
 /// <summary>What a store sells now.</summary>
 /// <param name="RestaurantName">What the restaurant is called.</param>
 /// <param name="Store">The store.</param>
+/// <param name="OrderTypes">The orders it takes online; empty when it only shows its menu.</param>
 /// <param name="Currency">The currency of every price on it.</param>
 /// <param name="PricesIncludeTax">Whether the prices already hold the tax.</param>
 /// <param name="Categories">The categories that have something in them, in menu order.</param>
@@ -29,14 +31,17 @@ public sealed record StorefrontStoreResponse(string Slug, string Name, string Ti
 public sealed record StorefrontMenuResponse(
     string RestaurantName,
     StorefrontStoreResponse Store,
+    IReadOnlyList<OrderType> OrderTypes,
     string Currency,
     bool PricesIncludeTax,
     IReadOnlyList<StorefrontCategoryResponse> Categories,
     IReadOnlyList<StorefrontItemResponse> Items)
 {
-    internal static StorefrontMenuResponse From(string restaurantName, string currency, Store store, ResolvedMenu menu, MediaUrls media) => new(
+    internal static StorefrontMenuResponse From(
+        string restaurantName, string currency, Store store, StoreOrderingSettings ordering, ResolvedMenu menu, MediaUrls media) => new(
         restaurantName,
         new StorefrontStoreResponse(store.Slug, store.Name, store.TimeZone, menu.IsOpen, menu.OpensAtUtc),
+        [.. Enum.GetValues<OrderType>().Where(type => ordering.Accepts(OrderSource.Web, type, isScheduled: false))],
         currency,
         store.TaxMarket.PricesIncludeTax(),
         [.. menu.Categories.Select(row => new StorefrontCategoryResponse(row.Category.Id, row.Category.Name, [.. row.Items.Select(item => item.Item.Id)]))],

@@ -39,6 +39,7 @@ const menu = (extra: Record<string, unknown> = {}) =>
   Response.json({
     restaurantName: 'Harbor Grill',
     store: chicago,
+    orderTypes: ['pickup'],
     currency: 'USD',
     pricesIncludeTax: false,
     categories: [

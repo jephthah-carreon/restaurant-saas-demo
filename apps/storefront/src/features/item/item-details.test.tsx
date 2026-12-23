@@ -63,6 +63,7 @@ function open(path: string, items: unknown[] = [burger], pricesIncludeTax = fals
           isOpen: true,
           opensAt: null,
         },
+        orderTypes: ['pickup'],
         currency: 'USD',
         pricesIncludeTax,
         categories: [{ id: 'c1', name: 'Burgers', itemIds: ['b1'] }],

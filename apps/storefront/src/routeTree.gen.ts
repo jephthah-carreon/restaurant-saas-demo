@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as StoreSlugRouteImport } from './routes/$storeSlug'
+import { Route as StoreSlugCartRouteImport } from './routes/$storeSlug_.cart'
 import { Route as DemoStartRouteImport } from './routes/demo/start'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const StoreSlugRoute = StoreSlugRouteImport.update({
   path: '/$storeSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StoreSlugCartRoute = StoreSlugCartRouteImport.update({
+  id: '/$storeSlug_/cart',
+  path: '/$storeSlug/cart',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DemoStartRoute = DemoStartRouteImport.update({
   id: '/demo/start',
   path: '/demo/start',
@@ -32,30 +38,34 @@ const DemoStartRoute = DemoStartRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$storeSlug': typeof StoreSlugRoute
+  '/$storeSlug/cart': typeof StoreSlugCartRoute
   '/demo/start': typeof DemoStartRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$storeSlug': typeof StoreSlugRoute
+  '/$storeSlug/cart': typeof StoreSlugCartRoute
   '/demo/start': typeof DemoStartRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$storeSlug': typeof StoreSlugRoute
+  '/$storeSlug_/cart': typeof StoreSlugCartRoute
   '/demo/start': typeof DemoStartRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/$storeSlug' | '/demo/start'
+  fullPaths: '/' | '/$storeSlug' | '/$storeSlug/cart' | '/demo/start'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/$storeSlug' | '/demo/start'
-  id: '__root__' | '/' | '/$storeSlug' | '/demo/start'
+  to: '/' | '/$storeSlug' | '/$storeSlug/cart' | '/demo/start'
+  id: '__root__' | '/' | '/$storeSlug' | '/$storeSlug_/cart' | '/demo/start'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   StoreSlugRoute: typeof StoreSlugRoute
+  StoreSlugCartRoute: typeof StoreSlugCartRoute
   DemoStartRoute: typeof DemoStartRoute
 }
 
@@ -75,6 +85,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StoreSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$storeSlug_/cart': {
+      id: '/$storeSlug_/cart'
+      path: '/$storeSlug/cart'
+      fullPath: '/$storeSlug/cart'
+      preLoaderRoute: typeof StoreSlugCartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/demo/start': {
       id: '/demo/start'
       path: '/demo/start'
@@ -88,6 +105,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   StoreSlugRoute: StoreSlugRoute,
+  StoreSlugCartRoute: StoreSlugCartRoute,
   DemoStartRoute: DemoStartRoute,
 }
 export const routeTree = rootRouteImport

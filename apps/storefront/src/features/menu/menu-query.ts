@@ -29,6 +29,10 @@ export function menuQuery(storeSlug: string) {
   });
 }
 
+/** The orders a customer can place from here. One at a table starts from the table's own code. */
+export const typesOffered = ({ orderTypes }: StorefrontMenu) =>
+  orderTypes.filter((type) => type !== 'dineIn');
+
 /** How a price relates to tax. The market with tax inside its prices is Australia and New Zealand, where it is GST. */
 export const taxNote = (pricesIncludeTax: boolean) =>
   pricesIncludeTax ? 'including GST' : 'before tax';

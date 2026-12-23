@@ -1717,9 +1717,9 @@
         "enum": [
           "dineIn",
           "pickup",
-          "delivery",
-          null
-        ]
+          "delivery"
+        ],
+        "description": "How the customer gets the food."
       },
       "PasskeyAddedResponse": {
         "required": [
@@ -2305,6 +2305,7 @@
         "required": [
           "restaurantName",
           "store",
+          "orderTypes",
           "currency",
           "pricesIncludeTax",
           "categories",
@@ -2319,6 +2320,13 @@
           "store": {
             "description": "The store.",
             "$ref": "#/components/schemas/StorefrontStoreResponse"
+          },
+          "orderTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderType"
+            },
+            "description": "The orders it takes online; empty when it only shows its menu."
           },
           "currency": {
             "type": "string",
