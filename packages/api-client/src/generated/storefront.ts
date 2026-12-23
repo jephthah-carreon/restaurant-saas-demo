@@ -24,6 +24,8 @@ export interface paths {
                 /** @description OK */
                 200: {
                     headers: {
+                        /** @description The version to send in If-None-Match when reading it again. */
+                        ETag?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -72,6 +74,8 @@ export interface paths {
                 /** @description OK */
                 200: {
                     headers: {
+                        /** @description The version to send in If-None-Match when reading it again. */
+                        ETag?: string;
                         [name: string]: unknown;
                     };
                     content: {

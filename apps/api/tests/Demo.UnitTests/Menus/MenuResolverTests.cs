@@ -135,6 +135,18 @@ public sealed class MenuResolverTests
     }
 
     [Fact]
+    public void An_archived_group_that_is_still_linked_is_left_out()
+    {
+        AddGroup(AddItem("Burger", 14.50m, AddCategory("Mains")), min: 1);
+        _groups.Clear();
+
+        var item = Only(Resolve());
+
+        item.Groups.ShouldBeEmpty();
+        item.IsSoldOut.ShouldBeFalse();
+    }
+
+    [Fact]
     public void A_closed_store_says_when_it_opens()
     {
         _hours.Add(new StoreOpeningPeriod { Day = DayOfWeek.Wednesday, OpensAt = new(11, 0), ClosesAt = new(14, 0) });

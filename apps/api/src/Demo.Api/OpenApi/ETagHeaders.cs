@@ -23,7 +23,8 @@ internal static class ETagHeaders
         });
 
     /// <summary>The operation's success response carries the resource's ETag header.</summary>
-    public static TBuilder ReturnsETag<TBuilder>(this TBuilder builder, int status)
+    public static TBuilder ReturnsETag<TBuilder>(
+        this TBuilder builder, int status, string description = "The version to send in If-Match when changing the resource.")
         where TBuilder : IEndpointConventionBuilder =>
         builder.AddOpenApiOperationTransformer((operation, _, _) =>
         {
@@ -33,7 +34,7 @@ internal static class ETagHeaders
                 concrete.Headers ??= new Dictionary<string, IOpenApiHeader>();
                 concrete.Headers["ETag"] = new OpenApiHeader
                 {
-                    Description = "The version to send in If-Match when changing the resource.",
+                    Description = description,
                     Schema = new OpenApiSchema { Type = JsonSchemaType.String },
                 };
             }

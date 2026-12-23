@@ -80,6 +80,16 @@ public sealed class OpeningHoursTests
         OpeningHours.NextOpening([], "UTC", Utc("2026-12-21T12:00:00Z")).ShouldBeNull();
     }
 
+    // Chicago's clock goes from 2:00 to 3:00 on 8 March 2026.
+    [Fact]
+    public void The_next_opening_follows_a_clock_change_and_is_marked_as_utc()
+    {
+        var opens = OpeningHours.NextOpening([Period(DayOfWeek.Sunday, "09:00", "17:00")], "America/Chicago", Utc("2026-03-08T07:00:00Z"));
+
+        opens.ShouldBe(Utc("2026-03-08T14:00:00Z"));
+        opens!.Value.Kind.ShouldBe(DateTimeKind.Utc);
+    }
+
     [Fact]
     public void Hours_that_only_touch_do_not_overlap() => OpeningHours.Overlapping(
     [

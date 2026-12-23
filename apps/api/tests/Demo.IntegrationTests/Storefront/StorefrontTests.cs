@@ -118,6 +118,59 @@ public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_item_in_two_categories_comes_once_with_its_picture_and_no_sold_out_default()
+    {
+        await InTenantAsync(async db =>
+        {
+            var food = await db.TaxCategories.Where(category => category.Kind == TaxCategoryKind.PreparedFood).Select(category => category.Id).SingleAsync(Ct);
+            var menu = await db.Menus.Select(row => row.Id).SingleAsync(Ct);
+            var chicago = await db.Stores.Where(store => store.Slug == "chicago").Select(store => store.Id).SingleAsync(Ct);
+            var photo = db.MenuImages.Add(new MenuImage { SmallWidth = 400, SmallHeight = 300, LargeWidth = 1600, LargeHeight = 1200, UnusedSinceUtc = null }).Entity;
+            var burger = db.MenuItems.Add(new MenuItem { Name = "Burger", BasePrice = 14.50m, TaxCategoryId = food, ImageId = photo.Id }).Entity;
+            var soup = db.MenuItems.Add(new MenuItem { Name = "Soup", BasePrice = 6m, TaxCategoryId = food, PresetImageKey = "soup" }).Entity;
+            foreach (var (name, place) in new[] { ("Favorites", 0), ("Mains", 1) })
+            {
+                var category = db.Categories.Add(new Category { MenuId = menu, Name = name, SortOrder = place }).Entity;
+                db.CategoryItems.Add(new CategoryItem { CategoryId = category.Id, MenuItemId = burger.Id });
+                db.CategoryItems.Add(new CategoryItem { CategoryId = category.Id, MenuItemId = soup.Id, SortOrder = 1 });
+            }
+
+            var side = db.ModifierGroups.Add(new ModifierGroup { Name = "Choose a side" }).Entity;
+            db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = burger.Id, ModifierGroupId = side.Id });
+            var fries = db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = side.Id, Name = "Fries", IsDefault = true }).Entity;
+            db.StoreSoldOuts.Add(new StoreSoldOut { StoreId = chicago, ModifierOptionId = fries.Id });
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        var menu = await _visitor.GetFromJsonAsync<JsonElement>(Menu("chicago"), Ct);
+
+        menu.GetProperty("categories").GetArrayLength().ShouldBe(2);
+        var items = menu.GetProperty("items").EnumerateArray().ToList();
+        items.Select(item => item.GetProperty("name").GetString()).ShouldBe(["Burger", "Soup"]);
+        items[0].GetProperty("image").GetProperty("small").GetProperty("width").GetInt32().ShouldBe(400);
+        items[1].GetProperty("image").GetProperty("small").GetProperty("url").GetString()!.ShouldEndWith("/soup.svg");
+        var option = items[0].GetProperty("modifierGroups")[0].GetProperty("options")[0];
+        option.GetProperty("isSoldOut").GetBoolean().ShouldBeTrue();
+        option.GetProperty("isDefault").GetBoolean().ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task An_answer_that_ends_a_session_is_not_cached_for_others()
+    {
+        var email = SignInRows.NewEmail("gone");
+        var password = SignInRows.NewPassword();
+        var membership = await SignInRows.AddMemberWithRoleAsync(sql, _tenant, await SignInRows.AddAccountAsync(sql, email, password), null);
+        await SignInRows.SignedInAsync(_visitor, email, password);
+        await SignInRows.ArchiveMemberAsync(sql, _tenant, membership);
+
+        using var response = await _visitor.GetAsync(Menu("chicago"), Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Headers.Contains("Set-Cookie").ShouldBeTrue();
+        response.Headers.CacheControl!.Public.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task An_unchanged_menu_answers_304_and_a_changed_one_doesnt()
     {
         using var first = await _visitor.GetAsync(Menu("chicago"), Ct);

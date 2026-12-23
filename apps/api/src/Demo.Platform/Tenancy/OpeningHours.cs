@@ -63,7 +63,7 @@ public static class OpeningHours
 
     /// <summary>A repeated time is its first pass, and a skipped one is as long after the jump as it is past it.</summary>
     private static DateTime ToUtc(TimeZoneInfo zone, DateTime local) =>
-        local - (zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local));
+        DateTime.SpecifyKind(local - (zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local)), DateTimeKind.Utc);
 
     private static bool RunsPastMidnight(StoreOpeningPeriod period) => period.ClosesAt <= period.OpensAt;
 

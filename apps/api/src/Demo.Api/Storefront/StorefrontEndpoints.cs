@@ -4,6 +4,7 @@ using Demo.Api.Access;
 using Demo.Api.Endpoints;
 using Demo.Api.Errors;
 using Demo.Api.Menus;
+using Demo.Api.OpenApi;
 using Demo.Data;
 using Demo.Features.Menus;
 using Demo.Platform.Errors;
@@ -20,6 +21,7 @@ namespace Demo.Api.Storefront;
 internal static class StorefrontEndpoints
 {
     private const int MaxAgeSeconds = 10;
+    private const string ETagDescription = "The version to send in If-None-Match when reading it again.";
 
     public static void Map(ApiRouteGroups groups)
     {
@@ -28,12 +30,14 @@ internal static class StorefrontEndpoints
             .WithSummary("The restaurant's stores")
             .WithDescription("The stores that take orders, by name. It has an ETag for If-None-Match.")
             .Produces<StorefrontStoresResponse>()
+            .ReturnsETag(StatusCodes.Status200OK, ETagDescription)
             .Produces(StatusCodes.Status304NotModified);
         groups.Storefront.MapGroup("/menu").WithTags("Menu").MapGet("/", MenuAsync)
             .AllowAnonymousAccess()
             .WithSummary("What a store sells now")
             .WithDescription("Only what the store offers, at its own prices, with what is sold out marked. It has an ETag for If-None-Match.")
             .Produces<StorefrontMenuResponse>()
+            .ReturnsETag(StatusCodes.Status200OK, ETagDescription)
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
@@ -84,7 +88,11 @@ internal static class StorefrontEndpoints
     private static FileContentHttpResult Cached<T>(HttpContext context, IOptions<JsonOptions> json, T response)
     {
         var body = JsonSerializer.SerializeToUtf8Bytes(response, json.Value.SerializerOptions);
-        context.Response.GetTypedHeaders().CacheControl = new CacheControlHeaderValue { Public = true, MaxAge = TimeSpan.FromSeconds(MaxAgeSeconds) };
+        if (context.Response.Headers.SetCookie.Count == 0)
+        {
+            context.Response.GetTypedHeaders().CacheControl = new CacheControlHeaderValue { Public = true, MaxAge = TimeSpan.FromSeconds(MaxAgeSeconds) };
+        }
+
         return TypedResults.Bytes(
             body, "application/json; charset=utf-8", entityTag: new EntityTagHeaderValue($"\"{Convert.ToBase64String(SHA256.HashData(body))}\""));
     }
