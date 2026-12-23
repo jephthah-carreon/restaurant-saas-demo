@@ -71,13 +71,13 @@ public static class TaxPresets
             [new(0.0825m, new(2016, 1, 1), "https://comptroller.texas.gov/taxes/sales/city.php")]),
     ]);
 
-    public static TaxPreset Sydney { get; } = new("sydney", "Sydney", Market.AU, "AUD", "ABN", TaxInvoice,
+    public static TaxPreset Sydney { get; } = new("sydney", "Sydney", Market.AU, "AUD", TaxNumbers.Abn, TaxInvoice,
     [
         new("AU_GST", "GST", _everythingTaxable,
             [new(0.10m, new(2000, 7, 1), "https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/tax-invoices")]),
     ]);
 
-    public static TaxPreset NewZealand { get; } = new("new-zealand", "New Zealand", Market.AU, "NZD", "GST number", TaxInvoice,
+    public static TaxPreset NewZealand { get; } = new("new-zealand", "New Zealand", Market.AU, "NZD", TaxNumbers.NewZealandGst, TaxInvoice,
     [
         new("NZ_GST", "GST", _everythingTaxable, [new(0.15m, new(2010, 10, 1), "https://www.ird.govt.nz/gst")]),
     ]);

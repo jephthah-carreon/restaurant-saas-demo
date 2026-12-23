@@ -116,6 +116,7 @@ public sealed class OrderSnapshotTests
             new StorePaymentSettings { TipsEnabled = true, DeliveryFeeMinor = 499 },
             new Dictionary<Guid, TaxCategoryKind> { [_food] = TaxCategoryKind.PreparedFood, [_softDrink] = TaxCategoryKind.SoftDrink },
             TaxComponent.InForce(taxes.ComponentsFor(_store.Id), new DateOnly(2026, 12, 24)),
+            taxes.ProfileFor(_store.Id),
             pricesIncludeTax,
             currency);
         var cart = new Cart(OrderSource.Web, type, [new CartLine(_meal.Id, 2, [_cola.Id])], new CartTip(10, null));

@@ -19,6 +19,8 @@ test('the Owner schedules a new tax rate and cancels it', async ({ page }) => {
   await page.getByRole('button', { name: 'Harbor Grill Austin' }).click();
   const tax = page.getByRole('listitem', { name: 'Texas sales tax' });
   await expect(tax.getByText('8.25%')).toBeVisible();
+  // Every visitor sees this restaurant, so what is typed on its receipts is fixed.
+  await expect(page.getByRole('region', { name: 'Receipts' })).toContainText('Other visitors');
   const cancel = tax.getByRole('button', { name: /^Cancel Texas sales tax change from / });
 
   try {
@@ -54,6 +56,7 @@ test('a Manager sees the taxes, and the page fits the screen', async ({ page }) 
   await expect(page.getByRole('listitem', { name: 'Illinois sales tax' })).toBeVisible();
   await expect(page.getByText(/Your role can.t change taxes/)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Change / })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Receipts' })).toContainText('Receipt');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );

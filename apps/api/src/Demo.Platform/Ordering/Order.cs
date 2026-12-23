@@ -119,6 +119,15 @@ public sealed class Order : IHasStandardColumns, ITenantOwned, IStoreOwned
     /// <summary>Whether the tax is inside the amounts, not on top of them.</summary>
     public required bool PricesIncludeTax { get; init; }
 
+    /// <summary>What the store called its receipts when it was sold, such as Tax invoice; <see langword="null"/> when it had no tax settings.</summary>
+    public string? ReceiptTitle { get; init; }
+
+    /// <summary>What the store's tax number is called; <see langword="null"/> when its receipts show none.</summary>
+    public string? TaxIdLabel { get; init; }
+
+    /// <summary>The store's tax number when it was sold.</summary>
+    public string? TaxId { get; init; }
+
     /// <summary>What was sold, before charges, discounts, tax and tip.</summary>
     public required long SubtotalMinor { get; init; }
 

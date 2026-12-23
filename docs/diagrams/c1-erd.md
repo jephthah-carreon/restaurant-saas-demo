@@ -245,6 +245,7 @@ erDiagram
         datetime2 PickupAtUtc "null"
         datetime2 PlacedAtUtc
         bit PricesIncludeTax
+        nvarchar ReceiptTitle "null"
         bigint RefundedMinor
         rowversion RowVersion
         varchar Source
@@ -252,6 +253,8 @@ erDiagram
         uniqueidentifier StoreId FK
         bigint SubtotalMinor
         nvarchar TableNumber "null"
+        nvarchar TaxId "null"
+        nvarchar TaxIdLabel "null"
         bigint TaxMinor
         uniqueidentifier TenantId FK
         bigint TipMinor

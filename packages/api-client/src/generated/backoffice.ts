@@ -3394,6 +3394,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/stores/{storeId}/taxes/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change what a store's receipts say
+         * @description Needs settings.write and If-Match with the ETag read. Sets the title and the tax number. Orders placed before keep the text they were sold with.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetReceiptRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreTaxesResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backoffice/stores/{storeId}/taxes/rates/{taxComponentId}": {
         parameters: {
             query?: never;
@@ -6538,6 +6651,19 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        /** @description What a store's receipts say. */
+        ReceiptTextResponse: {
+            /** @description Their title, such as Tax invoice. */
+            title: string;
+            /** @description What the tax number is called there; null where receipts show none. */
+            taxIdLabel: null | string;
+            /** @description The tax number; null until it is entered. */
+            taxId: null | string;
+            /** @description Whether you can change it. */
+            canChange: boolean;
+            /** @description Why you can't; null when you can. */
+            readOnlyReason: null | string;
+        };
         /** @description Recovery codes, shown only this once; each works once in place of a second factor. */
         RecoveryCodesResponse: {
             /** @description The codes; empty when the account kept the ones it had. */
@@ -6600,6 +6726,13 @@ export interface components {
             expiresAt: unknown;
             /** @description Whether it is the session making this request. */
             isCurrent: boolean;
+        };
+        /** @description What a store's receipts say. */
+        SetReceiptRequest: {
+            /** @description Their title, up to 40 characters on one line. Required. */
+            title: null | string;
+            /** @description The tax number, with or without spaces; null or blank for none. */
+            taxId?: null | string;
         };
         /** @description A tax's rate from a date on. */
         SetTaxRateRequest: {
@@ -6932,6 +7065,7 @@ export interface components {
             taxes: components["schemas"]["StoreTaxResponse"][];
             /** @description The presets for its market and currency. */
             presets: components["schemas"]["TaxPresetResponse"][];
+            receipt: null | components["schemas"]["ReceiptTextResponse"];
             /** @description Whether you can change these. */
             canChange: boolean;
             /** @description Why you can't, to show beside them; null when you can. */

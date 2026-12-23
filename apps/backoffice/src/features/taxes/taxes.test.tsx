@@ -37,6 +37,14 @@ const change = {
   sourceUrl: null,
   checkedOn: null,
 };
+const receipt = (extra: Record<string, unknown> = {}) => ({
+  title: 'Tax invoice',
+  taxIdLabel: 'ABN' as string | null,
+  taxId: null as string | null,
+  canChange: true,
+  readOnlyReason: null as string | null,
+  ...extra,
+});
 const taxes = (extra: Record<string, unknown> = {}) =>
   Response.json({
     storeId: chicago.id,
@@ -49,6 +57,7 @@ const taxes = (extra: Record<string, unknown> = {}) =>
       { key: 'chicago', name: 'Chicago, downtown' },
       { key: 'austin', name: 'Austin' },
     ],
+    receipt: receipt(),
     canChange: true,
     readOnlyReason: null,
     etag: '"t-1"',
@@ -218,7 +227,11 @@ test('a store no preset fits says so', async () => {
 test('someone who cannot change taxes sees them with the reason', async () => {
   serve({
     ...me,
-    [`GET ${path}`]: taxes({ canChange: false, readOnlyReason: "Your role can't change taxes." }),
+    [`GET ${path}`]: taxes({
+      canChange: false,
+      receipt: receipt({ canChange: false, readOnlyReason: "Your role can't change taxes." }),
+      readOnlyReason: "Your role can't change taxes.",
+    }),
   });
   open('/manage/settings/taxes');
 
@@ -232,4 +245,102 @@ test('a store whose prices hold the tax says so', async () => {
   open('/manage/settings/taxes');
 
   expect(await screen.findByText(/Menu prices already include tax/, {}, wait)).toBeVisible();
+});
+
+test('the Owner enters the tax number receipts show', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: [
+      taxes(),
+      taxes({ receipt: receipt({ taxId: '12 345 678 901' }), etag: '"t-2"' }),
+    ],
+    [`PUT ${path}/receipt`]: (request) =>
+      request.headers.get('If-Match') === '"t-1"' ? taxes() : new Response(null, { status: 500 }),
+  });
+  open('/manage/settings/taxes');
+
+  const section = within(await screen.findByRole('region', { name: 'Receipts' }, wait));
+  expect(section.getByText('ABN').nextSibling).toHaveTextContent('Not entered');
+  await user.click(section.getByRole('button', { name: 'Change receipts' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Receipts at Chicago' }));
+  expect(dialog.getByLabelText('Title')).toHaveValue('Tax invoice');
+  await user.type(dialog.getByLabelText('ABN'), '12345678901');
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+
+  expect(await screen.findByText('Receipts saved.')).toHaveFocus();
+  expect(section.getByText('ABN').nextSibling).toHaveTextContent('12 345 678 901');
+  expect(sent.find(({ method }) => method === 'PUT')?.body).toEqual({
+    title: 'Tax invoice',
+    taxId: '12345678901',
+  });
+});
+
+test('receipts someone else changed offer a reload', async () => {
+  const user = userEvent.setup();
+  const ifMatches: (string | null)[] = [];
+  serve({
+    ...me,
+    [`GET ${path}`]: [
+      taxes(),
+      taxes({ receipt: receipt({ taxId: '12 345 678 901' }), etag: '"t-9"' }),
+    ],
+    [`PUT ${path}/receipt`]: (request) => {
+      ifMatches.push(request.headers.get('If-Match'));
+      return ifMatches.length === 1 ? problem(412, 'request.precondition_failed') : taxes();
+    },
+  });
+  open('/manage/settings/taxes');
+
+  await user.click(await screen.findByRole('button', { name: 'Change receipts' }, wait));
+  await user.click(await screen.findByRole('button', { name: 'Save' }));
+  await user.click(await screen.findByRole('button', { name: 'Reload' }));
+
+  await waitFor(() => expect(screen.getByLabelText('ABN')).toHaveValue('12 345 678 901'));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Receipts saved.')).toBeVisible();
+  expect(ifMatches).toEqual(['"t-1"', '"t-9"']);
+});
+
+test('a number the server refuses is named on its field', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: taxes(),
+    [`PUT ${path}/receipt`]: Response.json(
+      { errors: { TaxId: ['Enter 11 digits, such as 12 345 678 901.'] } },
+      { status: 400 },
+    ),
+  });
+  open('/manage/settings/taxes');
+
+  await user.click(await screen.findByRole('button', { name: 'Change receipts' }, wait));
+  const dialog = within(await screen.findByRole('dialog'));
+  await user.type(dialog.getByLabelText('ABN'), '1');
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(dialog.getByLabelText('ABN')).toBeInvalid());
+  expect(dialog.getByText('Enter 11 digits, such as 12 345 678 901.')).toBeVisible();
+});
+
+test('a store whose receipts show no number has no field for it, and a shared one says why it is fixed', async () => {
+  serve({
+    ...me,
+    [`GET ${path}`]: taxes({
+      receipt: receipt({
+        title: 'Receipt',
+        taxIdLabel: null,
+        canChange: false,
+        readOnlyReason: 'Other visitors see this restaurant.',
+      }),
+    }),
+  });
+  open('/manage/settings/taxes');
+
+  const section = within(await screen.findByRole('region', { name: 'Receipts' }, wait));
+  expect(section.getByText('Title').nextSibling).toHaveTextContent('Receipt');
+  expect(section.queryByText('ABN')).toBeNull();
+  expect(section.getByText('Other visitors see this restaurant.')).toBeVisible();
+  expect(section.queryByRole('button')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Change Illinois sales tax' })).toBeVisible();
 });

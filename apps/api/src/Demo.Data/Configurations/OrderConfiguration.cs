@@ -4,6 +4,7 @@ using Demo.Platform.Devices;
 using Demo.Platform.Menus;
 using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
+using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -48,6 +49,9 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(order => order.AddressLongitude).HasPrecision(9, 6);
         builder.Property(order => order.TrackingTokenHash).HasMaxLength(SHA256.HashSizeInBytes).IsFixedLength();
         builder.Property(order => order.EmailTokenHash).HasMaxLength(SHA256.HashSizeInBytes).IsFixedLength();
+        builder.Property(order => order.ReceiptTitle).HasMaxLength(TaxProfile.MaxReceiptTitleLength);
+        builder.Property(order => order.TaxIdLabel).HasMaxLength(TaxProfile.MaxTaxIdLabelLength);
+        builder.Property(order => order.TaxId).HasMaxLength(TaxProfile.MaxTaxIdLength);
         builder.Property(order => order.Instructions).HasMaxLength(Order.MaxInstructionsLength);
 
         builder.HasIndex(order => new { order.TenantId, order.StoreId, order.BusinessDate, order.Number }).IsUnique();

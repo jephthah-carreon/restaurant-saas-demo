@@ -3564,6 +3564,135 @@
         }
       }
     },
+    "/api/backoffice/stores/{storeId}/taxes/receipt": {
+      "put": {
+        "tags": [
+          "Store taxes"
+        ],
+        "summary": "Change what a store's receipts say",
+        "description": "Needs settings.write and If-Match with the ETag read. Sets the title and the tax number. Orders placed before keep the text they were sold with.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetReceiptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreTaxesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/backoffice/stores/{storeId}/taxes/rates/{taxComponentId}": {
       "delete": {
         "tags": [
@@ -8220,6 +8349,49 @@
         },
         "additionalProperties": false
       },
+      "ReceiptTextResponse": {
+        "required": [
+          "title",
+          "taxIdLabel",
+          "taxId",
+          "canChange",
+          "readOnlyReason"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Their title, such as Tax invoice."
+          },
+          "taxIdLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the tax number is called there; null where receipts show none."
+          },
+          "taxId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax number; null until it is entered."
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "Whether you can change it."
+          },
+          "readOnlyReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why you can't; null when you can."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a store's receipts say."
+      },
       "RecoveryCodesResponse": {
         "required": [
           "recoveryCodes"
@@ -8374,6 +8546,33 @@
         },
         "additionalProperties": false,
         "description": "One of your sessions."
+      },
+      "SetReceiptRequest": {
+        "required": [
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "maxLength": 40,
+            "pattern": "[^\\x00-\\x1F\\x7F-\\x9F]*",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their title, up to 40 characters on one line. Required."
+          },
+          "taxId": {
+            "maxLength": 30,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The tax number, with or without spaces; null or blank for none."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a store's receipts say."
       },
       "SetTaxRateRequest": {
         "type": "object",
@@ -9164,6 +9363,7 @@
           "notice",
           "taxes",
           "presets",
+          "receipt",
           "canChange",
           "readOnlyReason",
           "etag"
@@ -9205,6 +9405,17 @@
               "$ref": "#/components/schemas/TaxPresetResponse"
             },
             "description": "The presets for its market and currency."
+          },
+          "receipt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What its receipts say; null until it starts from a preset.",
+                "$ref": "#/components/schemas/ReceiptTextResponse"
+              }
+            ]
           },
           "canChange": {
             "type": "boolean",

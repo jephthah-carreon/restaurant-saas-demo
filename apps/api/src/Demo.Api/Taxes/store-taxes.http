@@ -5,7 +5,7 @@
 @taxComponentId = 00000000-0000-0000-0000-000000000000
 @etag = "AAAAAAAAAAA="
 
-### Read: 200 { storeId, storeName, pricesIncludeTax, today, notice, taxes[], presets[], canChange, readOnlyReason, etag }
+### Read: 200 { storeId, storeName, pricesIncludeTax, today, notice, taxes[], presets[], receipt, canChange, readOnlyReason, etag }
 GET {{baseUrl}}/api/backoffice/stores/{{storeId}}/taxes
 
 ### Put the store on a preset from today: 200 + ETag; 412 when stale; 400 for another market's preset
@@ -21,6 +21,13 @@ Content-Type: application/json
 If-Match: {{etag}}
 
 { "code": "IL_SALES", "percent": 10.75, "from": "2027-07-01", "appliesTo": ["preparedFood", "softDrink", "surcharge"] }
+
+### Change what receipts say: 200 + ETag; 400 for a number of the wrong length; 403 in a shared demo restaurant
+PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/taxes/receipt
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "title": "Tax invoice", "taxId": "12 345 678 901" }
 
 ### Cancel a scheduled rate: 200 + ETag; 409 once it has started
 DELETE {{baseUrl}}/api/backoffice/stores/{{storeId}}/taxes/rates/{{taxComponentId}}

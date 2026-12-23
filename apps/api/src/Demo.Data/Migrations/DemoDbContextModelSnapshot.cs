@@ -1827,6 +1827,10 @@ namespace Demo.Data.Migrations
                     b.Property<bool>("PricesIncludeTax")
                         .HasColumnType("bit");
 
+                    b.Property<string>("ReceiptTitle")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<long>("RefundedMinor")
                         .HasColumnType("bigint");
 
@@ -1855,6 +1859,14 @@ namespace Demo.Data.Migrations
                         .HasColumnType("bigint");
 
                     b.Property<string>("TableNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TaxId")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("TaxIdLabel")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 

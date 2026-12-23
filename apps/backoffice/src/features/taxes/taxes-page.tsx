@@ -7,8 +7,16 @@ import { ConfirmButton } from '../../shared/confirm-button';
 import { shortDay } from '../../shared/dates';
 import { StorePage } from '../../shared/store-page';
 import { useChanges } from '../../shared/use-changes';
+import { ReceiptForm } from './receipt-form';
 import { TaxRateForm } from './tax-rate-form';
-import { taxesQuery, taxKinds, type StoreTax, type StoreTaxes, type TaxRate } from './taxes-query';
+import {
+  taxesQuery,
+  taxKinds,
+  type ReceiptText,
+  type StoreTax,
+  type StoreTaxes,
+  type TaxRate,
+} from './taxes-query';
 
 /** What the store picked in the store switcher charges in tax, and the changes waiting for their date. */
 export function TaxesPage() {
@@ -25,9 +33,9 @@ export function TaxesPage() {
 
 function TaxEditor({ taxes }: { taxes: StoreTaxes }) {
   const { storeId, storeName, canChange, etag } = taxes;
-  const { opened, open, announce, done, change, busy, feedback, dialog } = useChanges<StoreTax>(
-    taxesQuery(storeId).queryKey,
-  );
+  const { opened, open, announce, done, change, busy, feedback, dialog } = useChanges<
+    StoreTax | 'receipts'
+  >(taxesQuery(storeId).queryKey);
   const header = { 'If-Match': etag };
 
   async function applyPreset(key: string, name: string) {
@@ -90,6 +98,14 @@ function TaxEditor({ taxes }: { taxes: StoreTaxes }) {
           ))}
         </ul>
       )}
+      {taxes.receipt ? (
+        <Receipts
+          receipt={taxes.receipt}
+          pageReason={taxes.readOnlyReason}
+          busy={busy}
+          onChange={() => open('receipts')}
+        />
+      ) : null}
       {canChange && taxes.presets.length > 0 ? (
         <PresetPicker
           presets={taxes.presets}
@@ -99,7 +115,9 @@ function TaxEditor({ taxes }: { taxes: StoreTaxes }) {
         />
       ) : null}
       {dialog(
-        opened ? (
+        opened === 'receipts' ? (
+          <ReceiptForm taxes={taxes} onSaved={() => done('Receipts saved.')} />
+        ) : opened ? (
           <TaxRateForm taxes={taxes} tax={opened} onSaved={() => done(`${opened.name} saved.`)} />
         ) : null,
       )}
@@ -164,6 +182,45 @@ function TaxRow({
         </div>
       ))}
     </li>
+  );
+}
+
+/** What receipts say. `pageReason` is already shown for the whole page. */
+function Receipts({
+  receipt: { title, taxIdLabel, taxId, canChange, readOnlyReason },
+  pageReason,
+  busy,
+  onChange,
+}: {
+  receipt: ReceiptText;
+  pageReason: string | null;
+  busy: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <section aria-labelledby="receipts" className="flex flex-col items-start gap-3">
+      <h2 id="receipts" className="text-xl font-semibold">
+        Receipts
+      </h2>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+        <dt className="text-muted-foreground">Title</dt>
+        <dd className="min-w-0 wrap-break-word">{title}</dd>
+        {taxIdLabel === null ? null : (
+          <>
+            <dt className="text-muted-foreground">{taxIdLabel}</dt>
+            <dd className="tabular-nums">{taxId ?? 'Not entered'}</dd>
+          </>
+        )}
+      </dl>
+      {readOnlyReason !== null && readOnlyReason !== pageReason ? (
+        <Banner.Info>{readOnlyReason}</Banner.Info>
+      ) : null}
+      {canChange ? (
+        <Button variant="secondary" disabled={busy} onClick={onChange}>
+          Change receipts
+        </Button>
+      ) : null}
+    </section>
   );
 }
 

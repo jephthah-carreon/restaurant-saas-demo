@@ -1,8 +1,10 @@
+using System.ComponentModel.DataAnnotations;
 using Demo.Api.Access;
 using Demo.Api.Concurrency;
 using Demo.Api.Errors;
 using Demo.Api.OpenApi;
 using Demo.Api.Support;
+using Demo.Api.Text;
 using Demo.Data;
 using Demo.Data.Menus;
 using Demo.Platform.Access;
@@ -25,6 +27,7 @@ internal static class StoreTaxEndpoints
     private const string Notice = "Demo rates, not tax advice.";
     private const string NoPermissionReason = "Your role can't change taxes.";
     private const string SupportReason = "This support session can only look.";
+    private const string SharedReason = "Other visitors see this shared demo restaurant, so its receipt text can't change.";
     private const decimal MaxPercent = 50;
     private const int PercentDecimals = 4;
     private const decimal PercentStep = 0.0001m;
@@ -46,6 +49,9 @@ internal static class StoreTaxEndpoints
         Change(taxes.MapPut("/rates", SetRateAsync))
             .WithSummary("Change a tax from a date on")
             .WithDescription("Needs settings.write and If-Match with the ETag read. Sets the rate and what it taxes from today or a later date; the same date again replaces that change.");
+        Change(taxes.MapPut("/receipt", SetReceiptAsync))
+            .WithSummary("Change what a store's receipts say")
+            .WithDescription("Needs settings.write and If-Match with the ETag read. Sets the title and the tax number. Orders placed before keep the text they were sold with.");
         Change(taxes.MapDelete("/rates/{taxComponentId:guid}", CancelAsync))
             .WithSummary("Cancel a scheduled tax change")
             .WithDescription("Needs settings.write and If-Match with the ETag read. Only a change that hasn't started can be cancelled.");
@@ -92,8 +98,9 @@ internal static class StoreTaxEndpoints
             {
                 taxes.Profile = db.TaxProfiles.Add(wanted).Entity;
             }
-            else if (profile.TaxIdLabel != wanted.TaxIdLabel || profile.ReceiptTitle != wanted.ReceiptTitle)
+            else if (profile.TaxIdLabel != wanted.TaxIdLabel)
             {
+                // Another kind of number: the restaurant's own text belongs to the old place.
                 (profile.TaxIdLabel, profile.TaxId, profile.ReceiptTitle) = (wanted.TaxIdLabel, null, wanted.ReceiptTitle);
                 changed = true;
             }
@@ -122,6 +129,42 @@ internal static class StoreTaxEndpoints
             return new(
                 TaxSchedule.SetRate(taxes.Rates, code, percent / 100, request.AppliesTo!, from),
                 new { code, percent, from, appliesTo = request.AppliesTo!.Select(kind => kind.ToString()) });
+        }, cancellationToken);
+
+    private static Task<Results<Ok<StoreTaxesResponse>, ValidationProblem, ProblemHttpResult>> SetReceiptAsync(
+        Guid storeId,
+        SetReceiptRequest request,
+        DemoDbContext db,
+        ITenantContext tenant,
+        IMemberAccessProvider members,
+        IAuditWriter audit,
+        TimeProvider time,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+        ChangeAsync(storeId, db, tenant, members, audit, time, context, taxes =>
+        {
+            if (taxes.IsShared)
+            {
+                return new(Refused: ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SharedReason));
+            }
+
+            if (taxes.Profile is not { } profile)
+            {
+                return new(Refused: ApiProblems.For(ErrorCatalogue.Conflict, "This store has no taxes yet. Start from a preset first."));
+            }
+
+            var (title, taxId) = (request.Title!.Trim(), string.IsNullOrWhiteSpace(request.TaxId) ? null : TaxNumbers.Read(profile.TaxIdLabel, request.TaxId));
+            if (taxId is null && !string.IsNullOrWhiteSpace(request.TaxId))
+            {
+                return new(Errors: new()
+                {
+                    [nameof(request.TaxId)] = [profile.TaxIdLabel is { } label ? $"Enter {TaxNumbers.Format(label)}." : "This store's receipts show no tax number."],
+                });
+            }
+
+            var changed = (profile.ReceiptTitle, profile.TaxId) != (title, taxId);
+            (profile.ReceiptTitle, profile.TaxId) = (title, taxId);
+            return new(changed, new { receiptTitle = title, taxId });
         }, cancellationToken);
 
     private static Task<Results<Ok<StoreTaxesResponse>, ValidationProblem, ProblemHttpResult>> CancelAsync(
@@ -264,6 +307,12 @@ internal static class StoreTaxEndpoints
             Notice,
             [.. taxes.Active().Select(tax => new StoreTaxResponse(tax.Code, tax.Name, tax.Current is null ? null : Rate(tax.Current), [.. tax.Scheduled.Select(Rate)]))],
             [.. taxes.Presets.Select(preset => new TaxPresetResponse(preset.Key, preset.Name))],
+            taxes.Profile is not { } profile ? null : new(
+                profile.ReceiptTitle,
+                profile.TaxIdLabel,
+                profile.TaxId,
+                readOnlyReason is null && !taxes.IsShared,
+                readOnlyReason ?? (taxes.IsShared ? SharedReason : null)),
             readOnlyReason is null,
             readOnlyReason,
             ETags.For(taxes.Version));
@@ -288,6 +337,7 @@ internal static class StoreTaxEndpoints
 /// <param name="Notice">What to say beside the rates: they are the demo's.</param>
 /// <param name="Taxes">Each tax it charges now or will charge; empty until it starts from a preset.</param>
 /// <param name="Presets">The presets for its market and currency.</param>
+/// <param name="Receipt">What its receipts say; null until it starts from a preset.</param>
 /// <param name="CanChange">Whether you can change these.</param>
 /// <param name="ReadOnlyReason">Why you can't, to show beside them; null when you can.</param>
 /// <param name="Etag">The version to send in If-Match when changing them.</param>
@@ -299,6 +349,7 @@ public sealed record StoreTaxesResponse(
     string Notice,
     IReadOnlyList<StoreTaxResponse> Taxes,
     IReadOnlyList<TaxPresetResponse> Presets,
+    ReceiptTextResponse? Receipt,
     bool CanChange,
     string? ReadOnlyReason,
     string Etag);
@@ -324,6 +375,26 @@ public sealed record TaxRateResponse(
 /// <param name="Key">What to send to apply it.</param>
 /// <param name="Name">The place.</param>
 public sealed record TaxPresetResponse(string Key, string Name);
+
+/// <summary>What a store's receipts say.</summary>
+/// <param name="Title">Their title, such as Tax invoice.</param>
+/// <param name="TaxIdLabel">What the tax number is called there; null where receipts show none.</param>
+/// <param name="TaxId">The tax number; null until it is entered.</param>
+/// <param name="CanChange">Whether you can change it.</param>
+/// <param name="ReadOnlyReason">Why you can't; null when you can.</param>
+public sealed record ReceiptTextResponse(string Title, string? TaxIdLabel, string? TaxId, bool CanChange, string? ReadOnlyReason);
+
+/// <summary>What a store's receipts say.</summary>
+public sealed record SetReceiptRequest
+{
+    /// <summary>Their title, up to 40 characters on one line. Required.</summary>
+    [Required, MaxLength(TaxProfile.MaxReceiptTitleLength), RegularExpression(TextRules.OneLine, ErrorMessage = TextRules.OneLineError)]
+    public string? Title { get; init; }
+
+    /// <summary>The tax number, with or without spaces; null or blank for none.</summary>
+    [MaxLength(TaxProfile.MaxTaxIdLength)]
+    public string? TaxId { get; init; }
+}
 
 /// <summary>The preset to put a store on.</summary>
 public sealed record ApplyTaxPresetRequest

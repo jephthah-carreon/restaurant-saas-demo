@@ -228,6 +228,7 @@ public sealed class OrderPricerTests
                 _payments,
                 new Dictionary<Guid, TaxCategoryKind> { [_food] = TaxCategoryKind.PreparedFood, [_softDrink] = TaxCategoryKind.SoftDrink, [_untaxed] = TaxCategoryKind.NonTaxable },
                 TaxComponent.InForce(_preset.ComponentsFor(Guid.NewGuid()), _today),
+                TaxProfile: null,
                 _preset.Market == Platform.Tenancy.Market.AU,
                 _preset.Currency),
             new Cart(OrderSource.Web, type, lines, tip),

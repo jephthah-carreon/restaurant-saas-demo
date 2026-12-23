@@ -263,6 +263,63 @@ public sealed class StoreTaxTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_receipt_text_of_a_store_changes_and_is_audited()
+    {
+        await InAustraliaAsync();
+        (await PresetAsync(_chicago, "sydney")).Dispose();
+
+        using var changed = await ReceiptAsync(_chicago, new { title = " Tax invoice / Docket ", taxId = "12-345 678901" });
+
+        changed.StatusCode.ShouldBe(HttpStatusCode.OK, await changed.Content.ReadAsStringAsync(Ct));
+        var receipt = (await BodyAsync(changed)).GetProperty("receipt");
+        (Text(receipt, "title"), Text(receipt, "taxIdLabel"), Text(receipt, "taxId")).ShouldBe(("Tax invoice / Docket", "ABN", "12 345 678 901"));
+        receipt.GetProperty("canChange").GetBoolean().ShouldBeTrue();
+        var entries = await InTenantAsync(db => db.AuditLog.Where(entry => entry.Action == "taxes.settings_changed").ToListAsync(Ct));
+        entries.ShouldContain(entry => JsonSerializer.Serialize(entry, JsonSerializerOptions.Web).Contains("12 345 678 901"));
+
+        using var again = await PresetAsync(_chicago, "sydney");
+        Text((await BodyAsync(again)).GetProperty("receipt"), "taxId").ShouldBe("12 345 678 901", "the same preset keeps what the restaurant entered");
+        using var cleared = await ReceiptAsync(_chicago, new { title = "Tax invoice", taxId = " " });
+        (await BodyAsync(cleared)).GetProperty("receipt").GetProperty("taxId").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task Wrong_receipt_text_is_named_and_a_store_without_taxes_has_none()
+    {
+        using var early = await ReceiptAsync(_austin, new { title = "Receipt" });
+        (await PresetAsync(_austin, "austin")).Dispose();
+        using var empty = await ReceiptAsync(_austin, new { title = " " });
+        using var longTitle = await ReceiptAsync(_austin, new { title = new string('x', 41) });
+        using var lines = await ReceiptAsync(_austin, new { title = "a\nb" });
+        using var number = await ReceiptAsync(_austin, new { title = "Receipt", taxId = "12 345 678 901" });
+        await InAustraliaAsync();
+        (await PresetAsync(_chicago, "sydney")).Dispose();
+        using var shortNumber = await ReceiptAsync(_chicago, new { title = "Tax invoice", taxId = "1234" });
+
+        await ShouldBeProblemAsync(early, HttpStatusCode.Conflict, ErrorCatalogue.Conflict);
+        (await ErrorFieldsAsync(empty)).ShouldBe(["Title"]);
+        (await ErrorFieldsAsync(longTitle)).ShouldBe(["Title"]);
+        (await ErrorFieldsAsync(lines)).ShouldBe(["Title"]);
+        (await ErrorFieldsAsync(number)).ShouldBe(["TaxId"]);
+        (await ErrorFieldsAsync(shortNumber)).ShouldBe(["TaxId"]);
+    }
+
+    [Fact]
+    public async Task A_shared_demo_restaurant_keeps_its_receipt_text()
+    {
+        (await PresetAsync(_austin, "austin")).Dispose();
+        await TenantRows.MarkSeededAsync(sql, _tenant);
+
+        using var refused = await ReceiptAsync(_austin, new { title = "Mine" });
+
+        await ShouldBeProblemAsync(refused, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked);
+        var receipt = (await TaxesAsync(_austin)).GetProperty("receipt");
+        receipt.GetProperty("canChange").GetBoolean().ShouldBeFalse();
+        Text(receipt, "readOnlyReason")!.ShouldContain("shared demo restaurant");
+        Text(receipt, "title").ShouldBe("Receipt");
+    }
+
+    [Fact]
     public async Task A_one_store_member_changes_only_their_own_store()
     {
         var (member, own, other) = await OneStoreMemberAsync(Permissions.Settings.Read, Permissions.Settings.Write);
@@ -287,6 +344,24 @@ public sealed class StoreTaxTests(SqlServerFixture sql) : IAsyncLifetime
         seen.GetProperty("canChange").GetBoolean().ShouldBeFalse();
         seen.GetProperty("readOnlyReason").GetString().ShouldBe("Your role can't change taxes.");
         await ShouldBeProblemAsync(refused, HttpStatusCode.Forbidden, ErrorCatalogue.PermissionDenied);
+    }
+
+    private static string? Text(JsonElement of, string property) => of.GetProperty(property).GetString();
+
+    private Task<HttpResponseMessage> ReceiptAsync(Guid store, object body) => SendAsync(HttpMethod.Put, store, "receipt", body);
+
+    /// <summary>Moves the restaurant, which has sold nothing yet, to Australia.</summary>
+    private async Task InAustraliaAsync()
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        await db.Tenants.Where(row => row.Id == _tenant).ExecuteUpdateAsync(set => set.SetProperty(row => row.Currency, "AUD"), Ct);
+        await InTenantAsync(async own =>
+        {
+            (await own.Stores.AsTracking().SingleAsync(row => row.Id == _chicago, Ct)).TaxMarket = Market.AU;
+            return await own.SaveChangesAsync(Ct);
+        });
     }
 
     private static string Path(Guid store) => $"/api/backoffice/stores/{store}/taxes";

@@ -53,6 +53,11 @@ const paid = {
   pricesIncludeTax: false,
   tip: usd(0),
   total: usd(1299),
+  receipt: {
+    title: 'Receipt',
+    taxIdLabel: null as string | null,
+    taxId: null as string | null,
+  } as object | null,
 };
 
 let answer: () => Response;
@@ -102,6 +107,38 @@ test('the link shows the order, its steps on the store’s clock and what it cos
     'href',
     '/chicago',
   );
+});
+
+test('a paid order is a receipt with the store’s tax number, and it prints', async () => {
+  const user = userEvent.setup();
+  const print = vi.fn();
+  vi.stubGlobal('print', print);
+  answer = () =>
+    Response.json({
+      ...paid,
+      steps: [{ status: 'awaitingPayment', at: '2027-01-05T03:00:00+00:00' }, step('paid', 1)],
+      taxes: [{ name: 'GST', amount: usd(109) }],
+      pricesIncludeTax: true,
+      receipt: { title: 'Tax invoice', taxIdLabel: 'ABN', taxId: '12 345 678 901' },
+    });
+  open();
+
+  const receipt = within(await screen.findByRole('region', { name: 'Tax invoice' }, wait));
+  expect(receipt.getByText('ABN').nextSibling).toHaveTextContent('12 345 678 901');
+  expect(receipt.getByText('Order').nextSibling).toHaveTextContent('7');
+  // 3 AM in London is still the day before at the store.
+  expect(receipt.getByText('Date').nextSibling).toHaveTextContent('January 4, 2027');
+  expect(receipt.getByText('Includes GST').nextSibling).toHaveTextContent('$1.09');
+  await user.click(receipt.getByRole('button', { name: 'Print' }));
+  expect(print).toHaveBeenCalledOnce();
+});
+
+test('an order that isn’t paid is no receipt', async () => {
+  answer = () => Response.json({ ...paid, status: 'awaitingPayment', receipt: null });
+  open();
+
+  await screen.findByRole('region', { name: 'Your order' }, wait);
+  expect(screen.queryByRole('button', { name: 'Print' })).toBeNull();
 });
 
 test('it changes as the store works on it, and stops asking once it is done', async () => {

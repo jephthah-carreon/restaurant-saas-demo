@@ -1,17 +1,19 @@
 import { Banner } from '@demo/ui/banner';
+import { Button } from '@demo/ui/button';
 import { formatMoney } from '@demo/ui/money';
 import {
   CartTotals,
   CheckoutSection,
   OrderLines,
   OrderSteps,
+  ReceiptDetails,
   StorefrontMessage,
   StorefrontPage,
   StorefrontTitle,
 } from '@demo/ui/storefront';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { clock } from '../../shared/clock';
+import { clock, longDay } from '../../shared/clock';
 import { LoadProblem, Loading } from '../../shared/load-problem';
 import { focusAfterMove } from '../../shared/title-focus';
 import { isFinished, orderQuery, type OrderStatus, type TrackedOrder } from './order-query';
@@ -49,7 +51,7 @@ export function NoOrder() {
 }
 
 function OrderDetails({ order, isStale }: { order: TrackedOrder; isStale: boolean }) {
-  const { restaurantName, store, status, type } = order;
+  const { restaurantName, store, status, type, receipt } = order;
   const { title, text } = about(order);
   const fees = order.lines.filter(({ kind }) => kind === 'deliveryFee' || kind === 'surcharge');
   const items = order.lines.filter(({ kind }) => kind === 'item' || kind === 'combo');
@@ -73,7 +75,7 @@ function OrderDetails({ order, isStale }: { order: TrackedOrder; isStale: boolea
           This may be out of date. Check your connection; the page keeps trying.
         </Banner.Warning>
       ) : null}
-      <div>
+      <div className="print:hidden">
         {/* The title says it too, but only a status is read out when it changes. */}
         <p role="status">
           <span className="sr-only">{`${title}. `}</span>
@@ -89,7 +91,20 @@ function OrderDetails({ order, isStale }: { order: TrackedOrder; isStale: boolea
           time: clock(String(step.at), store.timeZone),
         }))}
       />
-      <CheckoutSection title="Your order">
+      <CheckoutSection title={receipt?.title ?? 'Your order'}>
+        {receipt ? (
+          <ReceiptDetails
+            rows={[
+              { label: 'Order', value: String(order.number) },
+              ...order.steps
+                .slice(0, 1)
+                .map(({ at }) => ({ label: 'Date', value: longDay(String(at), store.timeZone) })),
+              ...(receipt.taxIdLabel !== null && receipt.taxId !== null
+                ? [{ label: receipt.taxIdLabel, value: receipt.taxId }]
+                : []),
+            ]}
+          />
+        ) : null}
         <OrderLines
           lines={items.map(({ id, name, quantity, options, total }) => ({
             id,
@@ -125,6 +140,13 @@ function OrderDetails({ order, isStale }: { order: TrackedOrder; isStale: boolea
           total={formatMoney(order.total)}
           note={status === 'expired' ? 'Not paid.' : ''}
         />
+        {receipt ? (
+          <div className="print:hidden">
+            <Button variant="secondary" onClick={() => window.print()}>
+              Print
+            </Button>
+          </div>
+        ) : null}
       </CheckoutSection>
     </StorefrontPage>
   );

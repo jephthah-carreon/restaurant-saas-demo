@@ -14,6 +14,9 @@ internal sealed class StoreTaxes
 
     public required DateOnly Today { get; init; }
 
+    /// <summary>Whether every visitor of the demo sees what is typed here.</summary>
+    public required bool IsShared { get; init; }
+
     /// <summary><see langword="null"/> until the store starts from a preset.</summary>
     public required TaxProfile? Profile { get; set; }
 
@@ -32,14 +35,15 @@ internal sealed class StoreTaxes
             return null;
         }
 
-        var currency = await db.Tenants.Where(row => row.Id == store.TenantId).Select(row => row.Currency).SingleAsync(cancellationToken);
+        var tenant = await db.Tenants.Where(row => row.Id == store.TenantId).Select(row => new { row.Currency, row.IsSeeded }).SingleAsync(cancellationToken);
         return new StoreTaxes
         {
             Store = store,
+            IsShared = tenant.IsSeeded,
             Today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(time.GetUtcNow().UtcDateTime, TimeZoneInfo.FindSystemTimeZoneById(store.TimeZone))),
             Profile = await db.TaxProfiles.AsTracking().SingleOrDefaultAsync(row => row.StoreId == storeId, cancellationToken),
             Rates = await db.TaxComponents.AsTracking().Where(row => row.StoreId == storeId).ToListAsync(cancellationToken),
-            Presets = [.. TaxPresets.All.Where(preset => preset.Market == store.TaxMarket && preset.Currency == currency)],
+            Presets = [.. TaxPresets.All.Where(preset => preset.Market == store.TaxMarket && preset.Currency == tenant.Currency)],
         };
     }
 
