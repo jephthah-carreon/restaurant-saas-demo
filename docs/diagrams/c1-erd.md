@@ -622,6 +622,14 @@ erDiagram
         nvarchar Name PK
         nvarchar Value "null"
     }
+    IdempotencyKey {
+        uniqueidentifier TenantId PK,FK
+        uniqueidentifier Key PK
+        uniqueidentifier ClaimId
+        datetime2 CreatedAtUtc
+        binary RequestHash
+        varbinary Response "null"
+    }
     JobRun {
         uniqueidentifier Id PK
         datetime2 EndedAtUtc "null"
@@ -871,6 +879,7 @@ erDiagram
     Tenant ||--o{ Customer : "TenantId"
     Tenant ||--o{ DeliveryJob : "TenantId"
     Tenant ||--o{ Device : "TenantId"
+    Tenant ||--o{ IdempotencyKey : "TenantId"
     Tenant ||--o{ Invite : "TenantId"
     Tenant ||--o{ Membership : "TenantId"
     Tenant ||--o{ MembershipStore : "TenantId"
@@ -919,7 +928,7 @@ erDiagram
     class Category,CategoryItem,Customer,DeliveryJob,Device,Invite,Membership,MembershipStore,Menu,MenuImage,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Order,OrderDiscount,OrderLine,OrderLineOption,OrderLineTax,OrderStatusChange,OrderTax,Payment,Refund,RefundLine,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StoreOpeningPeriod,StoreOrderingSettings,StorePaymentSettings,StoreSoldOut,TaxCategory,TaxComponent,TaxProfile,TenantSettings app
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
-    class JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops
+    class IdempotencyKey,JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops
     class PaymentAccount,Plan,PlatformUser,PlatformUserPasskey,PlatformUserToken,SupportSession,Tenant,TenantHost,TenantNotice,TenantPlacement platform
 ```
 

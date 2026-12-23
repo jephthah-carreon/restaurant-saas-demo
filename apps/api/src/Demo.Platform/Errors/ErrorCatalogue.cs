@@ -35,6 +35,15 @@ public static class ErrorCatalogue
     /// <summary>The record changed since the client read it: its <c>If-Match</c> no longer matches (D5.2).</summary>
     public static ErrorDefinition PreconditionFailed { get; } = new("request.precondition_failed", "Changed by someone else", 412);
 
+    /// <summary>The request needs an <c>Idempotency-Key</c> header holding a UUID, and has none (D15.1).</summary>
+    public static ErrorDefinition IdempotencyKeyRequired { get; } = new("idempotency.key_required", "Send an idempotency key", 400);
+
+    /// <summary>The key was already used for a different request (D15.1).</summary>
+    public static ErrorDefinition IdempotencyKeyReused { get; } = new("idempotency.key_reused", "Key already used for another request", 409);
+
+    /// <summary>The same request is still being worked on; <c>Retry-After</c> says when to ask again.</summary>
+    public static ErrorDefinition IdempotencyInProgress { get; } = new("idempotency.in_progress", "Still working on this request", 409);
+
     /// <summary>
     /// The request was refused for a reason with no code of its own: a value that couldn't be bound, an unsupported method
     /// or media type. Sent with the status that fits, not always 400.
@@ -154,6 +163,7 @@ public static class ErrorCatalogue
     [
         MalformedJson, ValidationFailed, Unauthenticated, Forbidden, NotFound, Conflict, RateLimited, Rejected, ServerError,
         PreconditionRequired, PreconditionFailed,
+        IdempotencyKeyRequired, IdempotencyKeyReused, IdempotencyInProgress,
         PermissionDenied, AllStoresRequired,
         SignInFailed, SecondFactorFailed, MfaSetupRequired, StepUpRequired,
         DemoPersona, MfaDemoPersona, MfaAuthenticatorOn, MfaCodeInvalid, MfaOff, MfaRequiredByTenant, MfaPasskeyLimit, MfaPasskeyInvalid,

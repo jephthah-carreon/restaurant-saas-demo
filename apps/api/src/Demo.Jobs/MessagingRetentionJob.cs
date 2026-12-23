@@ -1,5 +1,6 @@
 using Demo.Data;
 using Demo.Platform.Email;
+using Demo.Platform.Idempotency;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -8,7 +9,7 @@ namespace Demo.Jobs;
 /// <summary>
 /// Deletes outbox messages handled a week ago or given up on a month ago, emails queued a week ago that are no longer
 /// pending (their bodies hold links and personal data), password-reset links a day after they expire, and webhook records
-/// past every provider's redelivery window.
+/// past every provider's redelivery window, and idempotency keys whose answer is no longer given.
 /// </summary>
 public sealed partial class MessagingRetentionJob(DemoDbContext db, TimeProvider timeProvider, ILogger<MessagingRetentionJob> logger) : IJob
 {
@@ -42,9 +43,14 @@ public sealed partial class MessagingRetentionJob(DemoDbContext db, TimeProvider
             .Where(webhook => webhook.ReceivedAtUtc < now - WebhooksKept)
             .ExecuteDeleteAsync(cancellationToken);
 
-        LogDeleted(logger, messages, emails, resets, webhooks);
+        var keys = await db.IdempotencyKeys
+            .IgnoreTenantFilter()
+            .Where(key => key.CreatedAtUtc < now - IdempotencyKey.Kept)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        LogDeleted(logger, messages, emails, resets, webhooks, keys);
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Deleted {Messages} handled or dead outbox messages, {Emails} finished emails, {Resets} expired reset links and {Webhooks} webhook records")]
-    private static partial void LogDeleted(ILogger logger, int messages, int emails, int resets, int webhooks);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Deleted {Messages} handled or dead outbox messages, {Emails} finished emails, {Resets} expired reset links, {Webhooks} webhook records and {Keys} idempotency keys")]
+    private static partial void LogDeleted(ILogger logger, int messages, int emails, int resets, int webhooks, int keys);
 }

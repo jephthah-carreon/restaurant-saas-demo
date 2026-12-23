@@ -1,8 +1,10 @@
 using Demo.Api.Access;
 using Demo.Api.Endpoints;
+using Demo.Api.Idempotency;
 using Demo.Api.PlatformAuth;
 using Demo.Api.Security;
 using Demo.Data;
+using Demo.IntegrationTests.Idempotency;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Tenancy;
@@ -41,6 +43,9 @@ internal static class TestEndpoints
             group.MapMethods("/probe", ["POST", "PUT", "PATCH", "DELETE"], NoContent () => TypedResults.NoContent())
                 .AllowAnonymousAccess();
         }
+
+        groups.Restaurant.MapPost("/test/once/{name}", OnceProbes.RunAsync).AllowAnonymousAccess().RequiresIdempotencyKey();
+        groups.Backoffice.MapPost("/test/once/{name}", OnceProbes.RunAsync).RequireSignedIn().RequiresIdempotencyKey();
 
         foreach (var group in new[] { groups.Backoffice, groups.Platform })
         {
