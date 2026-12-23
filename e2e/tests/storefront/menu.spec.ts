@@ -48,19 +48,17 @@ test('a customer chooses extras and sees the price change', async ({ page }) => 
 
   // The option with focus is never behind the total.
   await dish.getByRole('radio', { name: 'Side salad' }).focus();
-  const last = dish.getByRole('checkbox').last();
-  for (let presses = 0; presses < 20; presses++) {
-    if (await last.evaluate((option) => option === document.activeElement)) {
-      break;
-    }
-
+  const total = dish.getByRole('status');
+  const focused = dish.locator('input:focus');
+  let options = 0;
+  for (; (await focused.count()) > 0; options++) {
+    const option = await focused.boundingBox();
+    const limit = await total.boundingBox();
+    expect((option?.y ?? 0) + (option?.height ?? 0)).toBeLessThanOrEqual(limit?.y ?? 0);
     await page.keyboard.press('Tab');
   }
 
-  await expect(last).toBeFocused();
-  const option = await last.boundingBox();
-  const total = await dish.getByRole('status').boundingBox();
-  expect((option?.y ?? 0) + (option?.height ?? 0)).toBeLessThanOrEqual(total?.y ?? 0);
+  expect(options).toBeGreaterThan(5);
 
   await page.goBack();
   await expect(dish).toHaveCount(0);
