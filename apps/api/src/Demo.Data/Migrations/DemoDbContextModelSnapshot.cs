@@ -1509,6 +1509,89 @@ namespace Demo.Data.Migrations
                     b.ToTable("ProcessedWebhook", "ops");
                 });
 
+            modelBuilder.Entity("Demo.Platform.Ordering.StoreOrderingSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("KioskDineIn")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("KioskPickup")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("OrdersPerSlot")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("PosDineIn")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("PosPickup")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("PrepMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SlotMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("WebDelivery")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("WebPickup")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("WebScheduledPickup")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("WebTable")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "StoreId")
+                        .IsUnique();
+
+                    b.ToTable("StoreOrderingSettings", "app", t =>
+                        {
+                            t.HasCheckConstraint("CK_StoreOrderingSettings_OrdersPerSlot", "[OrdersPerSlot] BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("CK_StoreOrderingSettings_PrepMinutes", "[PrepMinutes] BETWEEN 5 AND 120");
+
+                            t.HasCheckConstraint("CK_StoreOrderingSettings_SlotMinutes", "[SlotMinutes] IN (10, 15, 20, 30, 60)");
+
+                            t.HasCheckConstraint("CK_StoreOrderingSettings_WebScheduledPickup", "[WebScheduledPickup] = 0 OR [WebPickup] = 1");
+                        });
+                });
+
             modelBuilder.Entity("Demo.Platform.Payments.PaymentAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2840,6 +2923,22 @@ namespace Demo.Data.Migrations
                         .HasForeignKey("TenantId", "SetByMembershipId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Demo.Platform.Tenancy.Store", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StoreId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Demo.Platform.Ordering.StoreOrderingSettings", b =>
+                {
+                    b.HasOne("Demo.Platform.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
 
                     b.HasOne("Demo.Platform.Tenancy.Store", null)
                         .WithMany()

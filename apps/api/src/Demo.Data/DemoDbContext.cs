@@ -7,6 +7,7 @@ using Demo.Platform.Identity;
 using Demo.Platform.Jobs;
 using Demo.Platform.Menus;
 using Demo.Platform.Messaging;
+using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
 using Demo.Platform.Support;
 using Demo.Platform.Taxes;
@@ -72,6 +73,8 @@ public sealed class DemoDbContext(
     public DbSet<PaymentAccount> PaymentAccounts => Set<PaymentAccount>();
 
     public DbSet<StorePaymentSettings> StorePaymentSettings => Set<StorePaymentSettings>();
+
+    public DbSet<StoreOrderingSettings> StoreOrderingSettings => Set<StoreOrderingSettings>();
 
     public DbSet<TaxCategory> TaxCategories => Set<TaxCategory>();
 

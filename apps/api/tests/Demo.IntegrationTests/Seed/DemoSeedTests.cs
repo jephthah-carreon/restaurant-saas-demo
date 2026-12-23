@@ -86,7 +86,7 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Tips_are_on_in_the_us_stores_only_and_a_rerun_keeps_a_change()
+    public async Task Us_stores_offer_tips_every_store_charges_for_delivery_and_a_rerun_keeps_a_change()
     {
         await SeedAsync();
         await using var connection = await sql.OpenAsync(DbLogin.Migrator);
@@ -102,7 +102,27 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
             SELECT STRING_AGG(CONCAT(s.Slug, ' ', p.TipsEnabled, ' ', p.DeliveryFeeMinor), ', ') WITHIN GROUP (ORDER BY s.Slug)
             FROM app.StorePaymentSettings AS p JOIN app.Store AS s ON s.TenantId = p.TenantId AND s.Id = p.StoreId
             """, connection);
-        (await command.ExecuteScalarAsync(Ct)).ShouldBe("austin 1 750, chicago 1 0, sydney 0 0");
+        (await command.ExecuteScalarAsync(Ct)).ShouldBe("austin 1 750, chicago 1 499, sydney 0 700");
+    }
+
+    [Fact]
+    public async Task Every_store_delivers_and_takes_table_orders_and_a_rerun_keeps_a_change()
+    {
+        await SeedAsync();
+        await using var connection = await sql.OpenAsync(DbLogin.Migrator);
+        await using var change = new Microsoft.Data.SqlClient.SqlCommand("""
+            UPDATE o SET WebDelivery = 0 FROM app.StoreOrderingSettings AS o
+            JOIN app.Store AS s ON s.TenantId = o.TenantId AND s.Id = o.StoreId WHERE s.Slug = 'austin'
+            """, connection);
+        await change.ExecuteNonQueryAsync(Ct);
+
+        await SeedAsync();
+
+        await using var command = new Microsoft.Data.SqlClient.SqlCommand("""
+            SELECT STRING_AGG(CONCAT(s.Slug, ' ', o.WebPickup, ' ', o.WebDelivery, ' ', o.WebTable), ', ') WITHIN GROUP (ORDER BY s.Slug)
+            FROM app.StoreOrderingSettings AS o JOIN app.Store AS s ON s.TenantId = o.TenantId AND s.Id = o.StoreId
+            """, connection);
+        (await command.ExecuteScalarAsync(Ct)).ShouldBe("austin 1 0 1, chicago 1 1 1, sydney 1 1 1");
     }
 
     [Fact]

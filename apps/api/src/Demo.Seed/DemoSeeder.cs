@@ -7,6 +7,7 @@ using Demo.Platform.Audit;
 using Demo.Platform.Devices;
 using Demo.Platform.Identity;
 using Demo.Platform.Menus;
+using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -89,6 +90,7 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
         await AddHoursAsync(db, seed, cancellationToken);
         await AddTaxesAsync(db, seed, cancellationToken);
         await AddPaymentSettingsAsync(db, seed, cancellationToken);
+        await AddOrderingSettingsAsync(db, cancellationToken);
         await AddDevicesAsync(db, cancellationToken);
         await db.ProvisionRolesAsync(cancellationToken);
         await db.ProvisionMenuAsync(cancellationToken);
@@ -152,6 +154,24 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>Demo stores take every kind of order, so each can be tried.</summary>
+    private static async Task AddOrderingSettingsAsync(DemoDbContext db, CancellationToken cancellationToken)
+    {
+        var bare = await db.Stores
+            .Where(store => !db.StoreOrderingSettings.Any(settings => settings.StoreId == store.Id))
+            .Select(store => store.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var storeId in bare)
+        {
+            var settings = StoreOrderingSettings.Default(storeId);
+            settings.WebDelivery = true;
+            settings.WebTable = true;
+            db.StoreOrderingSettings.Add(settings);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>The payment settings of each store that has none: tips are on where guests expect to leave one (D1.7c).</summary>
     private static async Task AddPaymentSettingsAsync(DemoDbContext db, SeedTenant seed, CancellationToken cancellationToken)
     {
@@ -163,6 +183,7 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
         {
             var settings = StorePaymentSettings.Default(storeId);
             settings.TipsEnabled = seed.Market == Market.US;
+            settings.DeliveryFeeMinor = seed.Market == Market.US ? 499 : 700;
             db.StorePaymentSettings.Add(settings);
         }
 

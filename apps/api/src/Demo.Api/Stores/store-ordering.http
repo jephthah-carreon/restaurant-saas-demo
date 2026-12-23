@@ -1,0 +1,30 @@
+# Which orders a store takes and how fast it makes them. Sign in first with auth.http on the tenant host. Reading needs
+# stores.read; changes need stores.hours.write, in a store you work in (404 request.not_found for any other).
+@baseUrl = https://demo-tenant.demo.localhost
+@storeId = 00000000-0000-0000-0000-000000000000
+@etag = "AAAAAAAAAAA="
+
+### Read: 200 with the settings, canChange, readOnlyReason and etag; a store nobody has set up answers the defaults
+GET {{baseUrl}}/api/backoffice/stores/{{storeId}}/ordering
+
+### Replace them: 200 + ETag; 412 when stale
+PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/ordering
+Content-Type: application/json
+If-Match: {{etag}}
+
+{
+  "webPickup": true, "webScheduledPickup": true, "webDelivery": true, "webTable": true,
+  "posDineIn": true, "posPickup": true, "kioskDineIn": true, "kioskPickup": true,
+  "prepMinutes": 20, "slotMinutes": 15, "ordersPerSlot": 10
+}
+
+### Pickup times without pickup, and a slot of 25 minutes: 400 by field
+PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/ordering
+Content-Type: application/json
+If-Match: {{etag}}
+
+{
+  "webPickup": false, "webScheduledPickup": true, "webDelivery": true, "webTable": true,
+  "posDineIn": true, "posPickup": true, "kioskDineIn": true, "kioskPickup": true,
+  "prepMinutes": 20, "slotMinutes": 25, "ordersPerSlot": 10
+}
