@@ -11,6 +11,13 @@ export function shortDateTime(value: unknown) {
   return dateTime.format(instant(value));
 }
 
+const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+
+/** The time of an API date-time, in the reader's own language and time zone. */
+export function shortTime(value: unknown) {
+  return time.format(typeof value === 'number' ? value : instant(value));
+}
+
 const zoned = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
   month: 'short',
@@ -23,6 +30,17 @@ const zoned = new Intl.DateTimeFormat(undefined, {
 /** As `shortDateTime`, naming the reader's time zone, for something that happens on a store's own clock. */
 export function zonedDateTime(value: unknown) {
   return zoned.format(instant(value));
+}
+
+const zonedClock = new Intl.DateTimeFormat(undefined, {
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+});
+
+/** As `zonedDateTime`, without the day. */
+export function zonedTime(value: unknown) {
+  return zonedClock.format(instant(value));
 }
 
 /** The day of an API date-time, in the reader's own language and time zone. */

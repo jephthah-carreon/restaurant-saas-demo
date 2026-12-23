@@ -18,6 +18,9 @@ internal static class TestPaymentEndpoints
 {
     private const string SecretEnd = "_secret";
 
+    /// <summary>How often it tries when another payment changes the same customer at the same moment.</summary>
+    private const int Tries = 5;
+
     public static void Map(RouteGroupBuilder storefront) =>
         storefront.MapGroup("/test-payments").WithTags("Checkout").MapPost("/", PayAsync)
             .AllowAnonymousAccess()
@@ -61,16 +64,26 @@ internal static class TestPaymentEndpoints
                         $"test_evt_paid_{payment.Id:N}", payment.ProviderId, payment.TenantId, payment.OrderId, payment.Amount, payment.Currency, time.GetUtcNow().UtcDateTime),
                 ]
                 : [new PaymentDeclined($"test_evt_declined_{Guid.NewGuid():N}", payment.ProviderId, payment.TenantId, payment.OrderId)];
-            try
+            for (var attempt = 1; ; attempt++)
             {
-                foreach (var one in happened)
+                try
                 {
-                    await events.HandleAsync(PaymentProviders.Test, PaymentProviders.Test, one, ReadOnlyMemory<byte>.Empty, cancellationToken);
+                    // An event that was handled in an earlier try is skipped.
+                    foreach (var one in happened)
+                    {
+                        await events.HandleAsync(PaymentProviders.Test, PaymentProviders.Test, one, ReadOnlyMemory<byte>.Empty, cancellationToken);
+                    }
+
+                    break;
                 }
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                return ApiProblems.For(ErrorCatalogue.Conflict, "The order was changed by another request. Try again.");
+                catch (DbUpdateConcurrencyException) when (attempt < Tries)
+                {
+                    db.ChangeTracker.Clear();
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    return ApiProblems.For(ErrorCatalogue.Conflict, "The order was changed by another request. Try again.");
+                }
             }
         }
 

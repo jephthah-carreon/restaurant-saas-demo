@@ -59,6 +59,21 @@ public sealed class TestPaymentTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Orders_of_one_customer_that_are_paid_at_the_same_moment_are_all_paid()
+    {
+        var secrets = new List<string>();
+        for (var order = 0; order < 4; order++)
+        {
+            secrets.Add(await PlaceAsync());
+        }
+
+        var states = await Task.WhenAll(secrets.Select(secret => PayAsync(secret, approve: true)));
+
+        states.ShouldAllBe(state => state == "succeeded");
+        (await InTenantAsync(db => db.Customers.SingleAsync(Ct))).OrderCount.ShouldBe(4);
+    }
+
+    [Fact]
     public async Task A_cancelled_order_cant_be_paid()
     {
         var secret = await PlaceAsync();

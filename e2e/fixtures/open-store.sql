@@ -1,4 +1,5 @@
--- Keeps Harbor Grill Austin open day and night, so tests/storefront/checkout.spec.ts can order whatever the time is.
+-- Keeps Harbor Grill Austin open day and night, so tests/storefront/checkout.spec.ts and
+-- tests/backoffice/live-board.spec.ts can order whatever the time is.
 -- Safe to run again. Run as sa against a seeded Demo database; docs/agent-checks.md has the command.
 
 SET NOCOUNT ON;
