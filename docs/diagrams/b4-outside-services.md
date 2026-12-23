@@ -15,7 +15,7 @@ flowchart TB
     subgraph ifaces[Interfaces in Demo.Platform]
         mail[IEmailSender<br/>demo: in-app outbox<br/>local and CI: Mailpit over SMTP<br/>production: Resend]:::iface
         keys[ISigningKeyProvider<br/>configured keys: env or file]:::iface
-        pay[IPaymentGateway<br/>fake in PR tests,<br/>Stripe test mode]:::later
+        pay[IPaymentGateway<br/>test provider locally, in CI<br/>and in the demo; Stripe]:::iface
         blob[IBlobStore<br/>folder locally,<br/>Cloudflare R2]:::iface
         human[IHumanVerifier<br/>Turnstile]:::later
         img[IImageProcessor<br/>SkiaSharp]:::iface
@@ -41,4 +41,6 @@ flowchart TB
 - **Signing keys:** `ISigningKeyProvider` is implemented by `ConfiguredSigningKeys` in Demo.Platform itself, reading keys from configuration ([ADR-0017](../adr/0017-vendors-behind-capability-interfaces.md)). Key Vault on Azure stays a later option.
 - **Menu photos (M3):** `IImageProcessor` is SkiaSharp and `IBlobStore` is a folder, both in [`Demo.Integrations/Media`](../../apps/api/src/Demo.Integrations/Media). The folder store calls no outside service, but it sits there so the Cloudflare R2 store can replace it at M6 without touching the hosts: the same exception as for email.
 - **Text other visitors see (M4):** `ITextFilter` is patterns plus a local profanity library in [`Demo.Integrations/Text`](../../apps/api/src/Demo.Integrations/Text). It names the problem; the endpoint refuses the text. Nothing is sent to an outside service.
-- The dashed interfaces arrive with the milestones that need them (payments at M4), and the shared contract suite arrives with the first vendor that has a fake and a real implementation.
+- **Payments (M4):** [`IPaymentGateway`](../../apps/api/src/Demo.Platform/Payments/IPaymentGateway.cs) has a test provider and a Stripe adapter, both in [`Demo.Integrations/Payments`](../../apps/api/src/Demo.Integrations/Payments). `Payments:Provider` picks one, and a host refuses to start with the test provider outside development, tests and demo mode. Keys are read from configuration by the names the `PaymentAccount` row holds.
+- **Contract suite (M4):** [`PaymentGatewayContractTests`](../../apps/api/tests/Demo.UnitTests/Payments/PaymentGatewayContractTests.cs) runs against the test provider and against the Stripe adapter with recorded answers. A run against Stripe's own test mode waits for the test accounts.
+- The dashed interfaces arrive with the milestones that need them.

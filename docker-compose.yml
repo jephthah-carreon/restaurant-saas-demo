@@ -90,6 +90,12 @@ services:
       App__BaseDomain: ${APP_BASE_DOMAIN:-demo.localhost}
       App__TrustedProxyNetwork: ${EDGE_SUBNET:-172.29.10.0/24}
       Demo__Enabled: ${DEMO_ENABLED:-true}
+      # Test takes no money and works only in demo mode; Stripe needs the keys of both accounts.
+      Payments__Provider: ${PAYMENTS_PROVIDER:-Test}
+      Payments__Stripe__US__SecretKey: ${STRIPE_US_SECRET_KEY:-}
+      Payments__Stripe__US__PublishableKey: ${STRIPE_US_PUBLISHABLE_KEY:-}
+      Payments__Stripe__AU__SecretKey: ${STRIPE_AU_SECRET_KEY:-}
+      Payments__Stripe__AU__PublishableKey: ${STRIPE_AU_PUBLISHABLE_KEY:-}
       # Local profile: 10x the D21.2 rate limits (the code defaults), so repeated E2E runs from one address don't trip them.
       RateLimits__PerIpPerMinute: 3000
       RateLimits__SignInPerIpPerMinute: 100

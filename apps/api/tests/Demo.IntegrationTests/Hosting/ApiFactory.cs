@@ -38,6 +38,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("App:BaseDomain", "demo.localhost");
         builder.UseSetting("App:TrustedProxyNetwork", TrustedProxyNetwork);
+        builder.UseSetting("Payments:Provider", "Test");
         builder.UseSetting("Media:Folder", MediaFolder);
         builder.UseSetting("ConnectionStrings:Demo", _connectionString);
         builder.UseSetting("ConnectionStrings:DemoPlatform", _platformConnectionString);

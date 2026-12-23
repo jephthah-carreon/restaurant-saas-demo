@@ -35,6 +35,7 @@ using Demo.Features.Menus;
 using Demo.Features.Ordering;
 using Demo.Features.Taxes;
 using Demo.Integrations.Media;
+using Demo.Integrations.Payments;
 using Demo.Integrations.Text;
 using Demo.Platform.Json;
 
@@ -55,6 +56,7 @@ builder.Services.AddOutboxDispatcher();
 builder.Services.AddBlobStore(builder.Configuration);
 builder.Services.AddImageProcessor();
 builder.Services.AddTextFilter();
+builder.Services.AddPaymentGateway(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton<MediaUrls>();
 builder.Services.AddScoped<MenuResolver>();
 builder.Services.AddScoped<StoreTermsReader>();
