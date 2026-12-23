@@ -53,6 +53,15 @@ test('a choice that sold out since it was made no longer counts', () => {
   expect(missingFrom([extras], { g: ['bacon'] })).toEqual([extras]);
 });
 
+test('more choices than a lowered maximum count as none, and are asked for again', () => {
+  const extras = group({ minSelections: 1, maxSelections: 2 });
+  const three = { g: ['cheddar', 'bacon', 'avocado'] };
+
+  expect(chosenIn(extras, three)).toEqual([]);
+  expect(missingFrom([extras], three)).toEqual([extras]);
+  expect(chosenIn(extras, { g: ['cheddar', 'bacon'] })).toHaveLength(2);
+});
+
 test('a dish starts with its default choices', () => {
   const side = group({ options: [option('fries', 0, { isDefault: true }), option('salad', 150)] });
 
@@ -76,6 +85,7 @@ test.each([
   [2, null, 0, 'Required, choose at least 2'],
   [0, null, 2, 'Optional. 2 are free'],
   [0, 4, 1, 'Optional, choose up to 4. 1 is free'],
+  [0, 1, 3, 'Optional, choose 1. 1 is free'],
 ])(
   'limits of %s to %s with %s free read as "%s"',
   (minSelections, maxSelections, freeSelections, text) => {

@@ -9,8 +9,8 @@ import {
   StorefrontTitle,
 } from '@demo/ui/storefront';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { useEffect } from 'react';
+import { Link, useRouter } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
 import { LoadProblem, Loading, NoStore } from '../../shared/load-problem';
 import { focusAfterMove } from '../../shared/title-focus';
 import { ItemDetails } from '../item/item-details';
@@ -39,9 +39,9 @@ export function MenuPage({
 
 function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string | undefined }) {
   const { restaurantName, store, categories, items, pricesIncludeTax } = menu;
-  const navigate = useNavigate();
   const { data: stores } = useQuery(storesQuery);
-  const { hash } = useRouter().history.location;
+  const router = useRouter();
+  const { hash } = router.history.location;
 
   useEffect(() => {
     // The router looked for the category before the menu was there.
@@ -52,6 +52,35 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
   const itemsById = new Map(items.map((item) => [item.id, item]));
 
   const opened = openedId === undefined ? undefined : itemsById.get(openedId);
+
+  const isClosing = useRef(false);
+
+  function close() {
+    if (isClosing.current) {
+      return;
+    }
+
+    isClosing.current = true;
+    if (router.history.location.state.openedFromMenu) {
+      router.history.back();
+    } else {
+      void router.navigate({
+        to: '/$storeSlug',
+        params: { storeSlug: store.slug },
+        replace: true,
+        resetScroll: false,
+      });
+    }
+  }
+
+  const isGone = openedId !== undefined && opened === undefined;
+  useEffect(() => {
+    isClosing.current = false;
+    if (isGone) {
+      close();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- close only reads the address at the moment it runs
+  }, [openedId, isGone]);
 
   return (
     <StorefrontPage
@@ -82,6 +111,7 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
                         params={{ storeSlug: store.slug }}
                         search={{ item: itemId }}
                         resetScroll={false}
+                        state={{ openedFromMenu: true }}
                       >
                         {item.name}
                       </Link>
@@ -102,12 +132,7 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
         open={opened !== undefined}
         onOpenChange={(open) => {
           if (!open) {
-            void navigate({
-              to: '/$storeSlug',
-              params: { storeSlug: store.slug },
-              replace: true,
-              resetScroll: false,
-            });
+            close();
           }
         }}
       >

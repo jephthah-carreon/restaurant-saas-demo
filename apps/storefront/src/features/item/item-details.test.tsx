@@ -113,6 +113,8 @@ test('closing goes back to the menu, with focus on the dish', async () => {
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(history.location.search).toBe('');
+  // Opening a dish and closing it leaves nothing behind for Back.
+  expect(history.location.state.__TSR_index).toBe(0);
   await waitFor(() => expect(screen.getByRole('link', { name: 'Harbor burger' })).toHaveFocus());
 });
 
@@ -152,6 +154,53 @@ test('a choice that sells out while it is open is undone', async () => {
   expect(await screen.findByRole('radio', { name: 'Onion rings Sold out' })).toBeDisabled();
   expect(screen.getByRole('status')).toHaveTextContent('$14.50');
   expect(screen.getByRole('status')).toHaveTextContent('Still to choose: Choose a side');
+});
+
+test('a choice that comes back in stock is not chosen again by itself', async () => {
+  const user = userEvent.setup();
+  const { refresh } = open('/chicago?item=b1');
+  await user.click(await screen.findByRole('radio', { name: 'Onion rings +$2.00' }, wait));
+  const [fries, rings] = side.options;
+  await refresh([
+    { ...burger, modifierGroups: [{ ...side, options: [fries, { ...rings, isSoldOut: true }] }] },
+  ]);
+  await screen.findByRole('radio', { name: 'Onion rings Sold out' });
+
+  await refresh([burger]);
+
+  expect(await screen.findByRole('radio', { name: 'Onion rings +$2.00' })).not.toBeChecked();
+  expect(screen.getByRole('status')).toHaveTextContent('$14.50');
+});
+
+test('a dish that sells out while it is open says so with its price', async () => {
+  const { refresh } = open('/chicago?item=b1');
+  const status = await screen.findByRole('status', {}, wait);
+  expect(status).not.toHaveTextContent('Sold out');
+
+  await refresh([{ ...burger, isSoldOut: true }]);
+
+  await waitFor(() => expect(status).toHaveTextContent('Sold out'));
+});
+
+test('a dish that leaves the menu closes and stays closed', async () => {
+  const { history, refresh } = open('/chicago?item=b1');
+  await screen.findByRole('dialog', {}, wait);
+
+  await refresh([]);
+  await waitFor(() => expect(history.location.search).toBe(''));
+  await refresh([burger]);
+
+  expect(await screen.findByRole('link', { name: 'Harbor burger' })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('a shared link to a dish closes to its menu', async () => {
+  const { history } = open('/chicago?item=b1');
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Close' }, wait));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(history.location.href).toBe('/chicago');
 });
 
 test('Australian prices are marked as including GST', async () => {

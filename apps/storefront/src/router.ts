@@ -16,6 +16,11 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
 }
 
 declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** The menu is the page before this one, so closing a dish goes back to it. */
+    openedFromMenu?: boolean;
+  }
+
   interface Register {
     router: ReturnType<typeof createAppRouter>;
   }

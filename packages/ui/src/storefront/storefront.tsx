@@ -289,7 +289,8 @@ function ChoiceRow({
       <input
         type={type}
         name={name}
-        className="size-5 shrink-0"
+        // Keeps the total from covering the option that has focus.
+        className="size-5 shrink-0 scroll-mb-32"
         checked={checked}
         disabled={choice.disabled}
         onChange={onChange}

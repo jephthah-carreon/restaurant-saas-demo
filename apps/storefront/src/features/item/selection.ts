@@ -12,9 +12,21 @@ export function startingSelection(groups: ModifierGroup[]): Selection {
   );
 }
 
-/** The options chosen in a group that can still be had. */
-export function chosenIn({ id, options }: ModifierGroup, selection: Selection) {
-  return options.filter((option) => !option.isSoldOut && selection[id]?.includes(option.id));
+/** The options chosen in a group that can still be had; none when they are more than a limit that was lowered since. */
+export function chosenIn({ id, options, maxSelections }: ModifierGroup, selection: Selection) {
+  const chosen = options.filter(
+    (option) => !option.isSoldOut && selection[id]?.includes(option.id),
+  );
+  return maxSelections !== null && chosen.length > maxSelections ? [] : chosen;
+}
+
+/** The choices that still stand, or the same selection when all of them do. */
+export function stillStanding(groups: ModifierGroup[], selection: Selection): Selection {
+  const count = (of: Selection) => Object.values(of).reduce((sum, ids) => sum + ids.length, 0);
+  const kept = Object.fromEntries(
+    groups.map((group) => [group.id, chosenIn(group, selection).map((option) => option.id)]),
+  );
+  return count(kept) === count(selection) ? selection : kept;
 }
 
 /** The dish's price with its choices. A group's free choices are its dearest ones, so the order they were made in never matters. */
@@ -40,8 +52,9 @@ export function missingFrom(groups: ModifierGroup[], selection: Selection) {
 export function hintFor({
   minSelections: min,
   maxSelections: max,
-  freeSelections: free,
+  freeSelections,
 }: Pick<ModifierGroup, 'minSelections' | 'maxSelections' | 'freeSelections'>) {
+  const free = Math.min(freeSelections, max ?? freeSelections);
   const count =
     min === 0
       ? max === null

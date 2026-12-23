@@ -46,6 +46,22 @@ test('a customer chooses extras and sees the price change', async ({ page }) => 
   // Playwright only presses what nothing covers.
   await dish.getByRole('button', { name: 'Close' }).click({ trial: true });
 
+  // The option with focus is never behind the total.
+  await dish.getByRole('radio', { name: 'Side salad' }).focus();
+  const last = dish.getByRole('checkbox').last();
+  for (let presses = 0; presses < 20; presses++) {
+    if (await last.evaluate((option) => option === document.activeElement)) {
+      break;
+    }
+
+    await page.keyboard.press('Tab');
+  }
+
+  await expect(last).toBeFocused();
+  const option = await last.boundingBox();
+  const total = await dish.getByRole('status').boundingBox();
+  expect((option?.y ?? 0) + (option?.height ?? 0)).toBeLessThanOrEqual(total?.y ?? 0);
+
   await page.goBack();
   await expect(dish).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Harbor Grill Austin' })).toBeVisible();

@@ -4,7 +4,14 @@ import { formatMoney } from '@demo/ui/money';
 import { ChoiceGroup, DishDetails, DishTotal } from '@demo/ui/storefront';
 import { useState } from 'react';
 import { tagNames, taxNote, type MenuItem } from '../menu/menu-query';
-import { chosenIn, hintFor, missingFrom, priceOf, startingSelection } from './selection';
+import {
+  chosenIn,
+  hintFor,
+  missingFrom,
+  priceOf,
+  startingSelection,
+  stillStanding,
+} from './selection';
 
 /** One dish with its choices, and what it costs with them. */
 export function ItemDetails({
@@ -15,7 +22,12 @@ export function ItemDetails({
   pricesIncludeTax: boolean;
 }) {
   const { name, description, dietaryTags, image, isSoldOut, modifierGroups } = item;
-  const [selection, setSelection] = useState(() => startingSelection(modifierGroups));
+  const [chosen, setSelection] = useState(() => startingSelection(modifierGroups));
+  const selection = stillStanding(modifierGroups, chosen);
+  if (selection !== chosen) {
+    setSelection(selection);
+  }
+
   const missing = missingFrom(modifierGroups, selection);
 
   return (
@@ -57,9 +69,11 @@ export function ItemDetails({
         price={formatMoney(priceOf(item, selection))}
         note={taxNote(pricesIncludeTax)}
         status={
-          isSoldOut || missing.length === 0
-            ? null
-            : `Still to choose: ${missing.map((group) => group.name).join(', ')}`
+          isSoldOut
+            ? 'Sold out'
+            : missing.length > 0
+              ? `Still to choose: ${missing.map((group) => group.name).join(', ')}`
+              : null
         }
       >
         <Dialog.Close render={<Button variant="secondary" />}>Close</Dialog.Close>
