@@ -1,0 +1,156 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Demo.Data;
+using Demo.IntegrationTests.Auth;
+using Demo.IntegrationTests.Hosting;
+using Demo.IntegrationTests.Sql;
+using Demo.Platform.Menus;
+using Demo.Platform.Taxes;
+using Demo.Platform.Tenancy;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Demo.IntegrationTests.Storefront;
+
+/// <summary>What anyone sees of a restaurant without signing in (D9.3): its stores and what each sells.</summary>
+[Collection(SqlServerCollectionDefinition.Name)]
+public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
+{
+    private readonly string _host = $"f-{Guid.NewGuid():N}.demo.localhost";
+    private Guid _tenant;
+    private HttpClient _visitor = null!;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        await sql.ResetAsync();
+        _tenant = await TenantRows.AddPlacedTenantAsync(sql, "storefront");
+        await TenantRows.AddHostAsync(sql, _tenant, _host);
+        await TenantRows.AddStoreAsync(sql, _tenant, "chicago");
+        await TenantRows.AddStoreAsync(sql, _tenant, "austin");
+        await TenantRows.ProvisionMenuAsync(sql, _tenant);
+        _visitor = SignInRows.Browser(sql.Api, _host);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _visitor.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public async Task The_list_has_the_stores_that_take_orders_and_when_they_open()
+    {
+        await TenantRows.AddStoreAsync(sql, _tenant, "boston");
+        await TenantRows.AddStoreAsync(sql, _tenant, "closed-down");
+        await InTenantAsync(async db =>
+        {
+            var stores = await db.Stores.AsTracking().ToDictionaryAsync(store => store.Slug, Ct);
+            stores["boston"].Status = StoreStatus.Inactive;
+            stores["closed-down"].ArchivedAtUtc = DateTime.UtcNow;
+            db.StoreOpeningPeriods.AddRange(Enum.GetValues<DayOfWeek>().Select(day =>
+                new StoreOpeningPeriod { StoreId = stores["austin"].Id, Day = day, OpensAt = new(0, 0), ClosesAt = new(0, 0) }));
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        var list = await _visitor.GetFromJsonAsync<JsonElement>("/api/storefront/stores", Ct);
+
+        list.GetProperty("restaurantName").GetString().ShouldNotBeNullOrEmpty();
+        list.GetProperty("stores").EnumerateArray().Select(store => (store.GetProperty("slug").GetString(), store.GetProperty("isOpen").GetBoolean()))
+            .ShouldBe([("austin", true), ("chicago", false)]);
+        list.GetProperty("stores")[1].GetProperty("opensAt").ValueKind.ShouldBe(JsonValueKind.Null);
+        foreach (var slug in new[] { "boston", "closed-down", "nowhere" })
+        {
+            using var response = await _visitor.GetAsync(Menu(slug), Ct);
+            await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.NotFound, "request.not_found");
+        }
+    }
+
+    [Fact]
+    public async Task Hidden_and_archived_rows_never_leave_the_api()
+    {
+        await InTenantAsync(async db =>
+        {
+            var food = await db.TaxCategories.Where(category => category.Kind == TaxCategoryKind.PreparedFood).Select(category => category.Id).SingleAsync(Ct);
+            var menu = await db.Menus.Select(row => row.Id).SingleAsync(Ct);
+            var chicago = await db.Stores.Where(store => store.Slug == "chicago").Select(store => store.Id).SingleAsync(Ct);
+            var shown = db.Categories.Add(new Category { MenuId = menu, Name = "Mains" }).Entity;
+            var gone = db.Categories.Add(new Category { MenuId = menu, Name = "Secret category", ArchivedAtUtc = DateTime.UtcNow }).Entity;
+            var burger = Item("Burger", shown);
+            Item("Secret archived", shown).ArchivedAtUtc = DateTime.UtcNow;
+            Item("Secret in archived category", gone);
+            db.StoreMenuItems.Add(new StoreMenuItem { StoreId = chicago, MenuItemId = Item("Hidden item", shown).Id, IsHidden = true });
+            db.StoreMenuItems.Add(new StoreMenuItem { StoreId = chicago, MenuItemId = burger.Id, Price = 15.95m });
+            var side = db.ModifierGroups.Add(new ModifierGroup { Name = "Choose a side", KitchenName = "Secret kitchen name", MinSelections = 1 }).Entity;
+            db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = burger.Id, ModifierGroupId = side.Id });
+            db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = side.Id, Name = "Fries", IsDefault = true });
+            db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = side.Id, Name = "Secret option", SortOrder = 1, ArchivedAtUtc = DateTime.UtcNow });
+            var rings = db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = side.Id, Name = "Hidden rings", SortOrder = 2 }).Entity;
+            db.StoreModifierOptions.Add(new StoreModifierOption { StoreId = chicago, ModifierOptionId = rings.Id, IsHidden = true });
+            return await db.SaveChangesAsync(Ct);
+
+            MenuItem Item(string name, Category category)
+            {
+                var item = db.MenuItems.Add(new MenuItem { Name = name, BasePrice = 14.50m, TaxCategoryId = food }).Entity;
+                db.CategoryItems.Add(new CategoryItem { CategoryId = category.Id, MenuItemId = item.Id });
+                return item;
+            }
+        });
+
+        var chicago = await _visitor.GetStringAsync(Menu("chicago"), Ct);
+        var austin = await _visitor.GetStringAsync(Menu("austin"), Ct);
+
+        chicago.ShouldNotContain("Secret");
+        chicago.ShouldNotContain("Hidden");
+        austin.ShouldNotContain("Secret");
+        austin.ShouldContain("Hidden item");
+        var menu = JsonSerializer.Deserialize<JsonElement>(chicago);
+        menu.GetProperty("currency").GetString().ShouldBe("USD");
+        menu.GetProperty("pricesIncludeTax").GetBoolean().ShouldBeFalse();
+        var burger = menu.GetProperty("items").EnumerateArray().ShouldHaveSingleItem();
+        menu.GetProperty("categories")[0].GetProperty("itemIds")[0].GetGuid().ShouldBe(burger.GetProperty("id").GetGuid());
+        burger.GetProperty("price").GetProperty("amount").GetInt64().ShouldBe(1595);
+        burger.GetProperty("isSoldOut").GetBoolean().ShouldBeFalse();
+        burger.GetProperty("modifierGroups")[0].GetProperty("options").EnumerateArray().ShouldHaveSingleItem()
+            .GetProperty("isDefault").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task An_unchanged_menu_answers_304_and_a_changed_one_doesnt()
+    {
+        using var first = await _visitor.GetAsync(Menu("chicago"), Ct);
+        using var unchanged = await GetAsync(first.Headers.ETag!.ToString());
+        await InTenantAsync(async db =>
+        {
+            var store = await db.Stores.AsTracking().SingleAsync(row => row.Slug == "chicago", Ct);
+            store.Name = "Chicago Loop";
+            return await db.SaveChangesAsync(Ct);
+        });
+        using var changed = await GetAsync(first.Headers.ETag!.ToString());
+
+        first.StatusCode.ShouldBe(HttpStatusCode.OK);
+        first.Headers.CacheControl!.ToString().ShouldBe("public, max-age=10");
+        unchanged.StatusCode.ShouldBe(HttpStatusCode.NotModified);
+        changed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await changed.Content.ReadAsStringAsync(Ct)).ShouldContain("Chicago Loop");
+
+        async Task<HttpResponseMessage> GetAsync(string etag)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, Menu("chicago"));
+            request.Headers.TryAddWithoutValidation("If-None-Match", etag);
+            return await _visitor.SendAsync(request, Ct);
+        }
+    }
+
+    private static string Menu(string slug) => $"/api/storefront/{slug}/menu";
+
+    private async Task InTenantAsync(Func<DemoDbContext, Task<int>> work)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
+        await work(scope.ServiceProvider.GetRequiredService<DemoDbContext>());
+    }
+}

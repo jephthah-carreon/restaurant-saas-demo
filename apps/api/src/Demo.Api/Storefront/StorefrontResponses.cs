@@ -1,0 +1,118 @@
+using Demo.Api.Menus;
+using Demo.Features.Menus;
+using Demo.Platform.Menus;
+using Demo.Platform.Monetary;
+using Demo.Platform.Tenancy;
+
+namespace Demo.Api.Storefront;
+
+/// <summary>A restaurant and the stores that take orders.</summary>
+/// <param name="RestaurantName">What the restaurant is called.</param>
+/// <param name="Stores">Its stores, by name.</param>
+public sealed record StorefrontStoresResponse(string RestaurantName, IReadOnlyList<StorefrontStoreResponse> Stores);
+
+/// <summary>A store, and whether it is open.</summary>
+/// <param name="Slug">Its address on this host.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="TimeZone">The IANA time zone its hours are in.</param>
+/// <param name="IsOpen">Whether it is open now.</param>
+/// <param name="OpensAt">When a closed store opens next; null when it is open or has no hours.</param>
+public sealed record StorefrontStoreResponse(string Slug, string Name, string TimeZone, bool IsOpen, DateTimeOffset? OpensAt);
+
+/// <summary>What a store sells now.</summary>
+/// <param name="RestaurantName">What the restaurant is called.</param>
+/// <param name="Store">The store.</param>
+/// <param name="Currency">The currency of every price on it.</param>
+/// <param name="PricesIncludeTax">Whether the prices already hold the tax.</param>
+/// <param name="Categories">The categories that have something in them, in menu order.</param>
+/// <param name="Items">Every item in a category, once.</param>
+public sealed record StorefrontMenuResponse(
+    string RestaurantName,
+    StorefrontStoreResponse Store,
+    string Currency,
+    bool PricesIncludeTax,
+    IReadOnlyList<StorefrontCategoryResponse> Categories,
+    IReadOnlyList<StorefrontItemResponse> Items)
+{
+    internal static StorefrontMenuResponse From(string restaurantName, string currency, Store store, ResolvedMenu menu, MediaUrls media) => new(
+        restaurantName,
+        new StorefrontStoreResponse(store.Slug, store.Name, store.TimeZone, menu.IsOpen, menu.OpensAtUtc),
+        currency,
+        store.TaxMarket.PricesIncludeTax(),
+        [.. menu.Categories.Select(row => new StorefrontCategoryResponse(row.Category.Id, row.Category.Name, [.. row.Items.Select(item => item.Item.Id)]))],
+        [
+            .. menu.Categories.SelectMany(category => category.Items).DistinctBy(item => item.Item.Id)
+                .Select(item => StorefrontItemResponse.From(item, media)),
+        ]);
+}
+
+/// <summary>A section of the menu.</summary>
+/// <param name="Id">The category's id.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="ItemIds">The items in it, in order.</param>
+public sealed record StorefrontCategoryResponse(Guid Id, string Name, IReadOnlyList<Guid> ItemIds);
+
+/// <summary>Something the store sells.</summary>
+/// <param name="Id">The item's id.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Description">What it is; null for none.</param>
+/// <param name="Price">The store's price before modifiers.</param>
+/// <param name="DietaryTags">What it suits or warns about.</param>
+/// <param name="Image">What it looks like; null for none.</param>
+/// <param name="IsSoldOut">Whether it can't be ordered now, also when a choice it requires has too few options left.</param>
+/// <param name="ModifierGroups">The choices it offers, in order.</param>
+public sealed record StorefrontItemResponse(
+    Guid Id,
+    string Name,
+    string? Description,
+    Money Price,
+    IReadOnlyList<DietaryTag> DietaryTags,
+    StorefrontImageResponse? Image,
+    bool IsSoldOut,
+    IReadOnlyList<StorefrontModifierGroupResponse> ModifierGroups)
+{
+    internal static StorefrontItemResponse From(ResolvedItem row, MediaUrls media) => new(
+        row.Item.Id,
+        row.Item.Name,
+        row.Item.Description,
+        row.Price,
+        row.Item.DietaryTags,
+        media.Of(row.Item, row.Image) is { } image ? new StorefrontImageResponse(image.Small, image.Large) : null,
+        row.IsSoldOut,
+        [.. row.Groups.Select(StorefrontModifierGroupResponse.From)]);
+}
+
+/// <summary>An item's picture in two sizes.</summary>
+/// <param name="Small">The one for lists.</param>
+/// <param name="Large">The one to look at.</param>
+public sealed record StorefrontImageResponse(ImageFileResponse Small, ImageFileResponse Large);
+
+/// <summary>A choice to make on an item.</summary>
+/// <param name="Id">The group's id. Items can share a group, with other limits.</param>
+/// <param name="Name">What to call it.</param>
+/// <param name="MinSelections">The fewest options to choose on this item.</param>
+/// <param name="MaxSelections">The most options to choose on this item; null for any number.</param>
+/// <param name="FreeSelections">How many choices are free before options add their price.</param>
+/// <param name="Options">The options, in order.</param>
+public sealed record StorefrontModifierGroupResponse(
+    Guid Id, string Name, int MinSelections, int? MaxSelections, int FreeSelections, IReadOnlyList<StorefrontModifierOptionResponse> Options)
+{
+    internal static StorefrontModifierGroupResponse From(ResolvedGroup row) => new(
+        row.Group.Id,
+        row.Group.Name,
+        row.MinSelections,
+        row.MaxSelections,
+        row.Group.FreeSelections,
+        [
+            .. row.Options.Select(option => new StorefrontModifierOptionResponse(
+                option.Option.Id, option.Option.Name, option.PriceDelta, option.Option.IsDefault && !option.IsSoldOut, option.IsSoldOut)),
+        ]);
+}
+
+/// <summary>One thing to choose.</summary>
+/// <param name="Id">The option's id.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="PriceDelta">What it adds to the item's price at this store.</param>
+/// <param name="IsDefault">Whether it starts chosen; never when it is sold out.</param>
+/// <param name="IsSoldOut">Whether it can't be chosen now.</param>
+public sealed record StorefrontModifierOptionResponse(Guid Id, string Name, Money PriceDelta, bool IsDefault, bool IsSoldOut);

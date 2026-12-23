@@ -19,6 +19,23 @@ public static class OpeningHours
             && utc < ToUtc(zone, date.AddDays(RunsPastMidnight(period) ? 1 : 0).ToDateTime(period.ClosesAt));
     }
 
+    /// <summary>When a store that is closed at <paramref name="utc"/> opens next; <see langword="null"/> when it is open or has no hours.</summary>
+    public static DateTime? NextOpening(IReadOnlyList<StoreOpeningPeriod> periods, string timeZone, DateTime utc)
+    {
+        if (periods.Count == 0 || IsOpenAt(periods, timeZone, utc))
+        {
+            return null;
+        }
+
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, zone));
+        return Enumerable.Range(0, 8)
+            .Select(today.AddDays)
+            .SelectMany(date => periods.Where(period => period.Day == date.DayOfWeek).Select(period => ToUtc(zone, date.ToDateTime(period.OpensAt))))
+            .Where(opens => opens > utc)
+            .Min();
+    }
+
     /// <summary>The positions of the periods that start while another is still running, in order.</summary>
     public static IReadOnlyList<int> Overlapping(IReadOnlyList<StoreOpeningPeriod> periods)
     {

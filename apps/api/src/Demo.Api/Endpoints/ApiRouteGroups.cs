@@ -7,7 +7,14 @@ using Demo.Platform.Tenancy;
 namespace Demo.Api.Endpoints;
 
 /// <summary>The route groups every API endpoint is mapped into, each tied to the kind of host it answers on.</summary>
+/// <param name="Restaurant">What customers see of the restaurant as a whole.</param>
+/// <param name="Storefront">What customers see of one store.</param>
+/// <param name="Backoffice">What staff use.</param>
+/// <param name="Auth">Signing in and out of a restaurant.</param>
+/// <param name="Platform">What platform staff use.</param>
+/// <param name="Webhooks">What outside services call.</param>
 internal sealed record ApiRouteGroups(
+    RouteGroupBuilder Restaurant,
     RouteGroupBuilder Storefront,
     RouteGroupBuilder Backoffice,
     RouteGroupBuilder Auth,
@@ -15,6 +22,7 @@ internal sealed record ApiRouteGroups(
     RouteGroupBuilder Webhooks)
 {
     public static ApiRouteGroups Map(IEndpointRouteBuilder endpoints) => new(
+        Restaurant: endpoints.MapGroup("/api/storefront").WithGroupName(ApiDocuments.Storefront).RequireTenantHost().EnforceEndpointAccess(),
         Storefront: endpoints.MapGroup("/api/storefront/{storeSlug}").WithGroupName(ApiDocuments.Storefront).RequireTenantHost().EnforceEndpointAccess(),
         Backoffice: endpoints.MapGroup("/api/backoffice").WithGroupName(ApiDocuments.Backoffice).RequireTenantHost().EnforceEndpointAccess(),
         Auth: endpoints.MapGroup("/api/auth").WithGroupName(ApiGroupNames.Auth).RequireTenantHost().EnforceEndpointAccess(),

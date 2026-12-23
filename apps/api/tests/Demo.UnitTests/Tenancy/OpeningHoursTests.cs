@@ -62,6 +62,24 @@ public sealed class OpeningHoursTests
     public void A_store_that_closes_at_a_skipped_hour_closes_when_the_clock_jumps(string at, bool open) =>
         OpeningHours.IsOpenAt([Period(DayOfWeek.Saturday, "18:00", "02:00")], "America/Chicago", Utc(at)).ShouldBe(open);
 
+    [Theory]
+    [InlineData("2026-12-22T09:00:00", "2026-12-22T11:30:00")]
+    [InlineData("2026-12-22T11:30:00", null)]
+    [InlineData("2026-12-22T15:00:00", "2026-12-22T17:00:00")]
+    [InlineData("2026-12-22T22:00:00", "2026-12-26T18:00:00")]
+    [InlineData("2026-12-28T00:00:00", "2026-12-29T11:30:00")]
+    public void A_closed_store_opens_at_its_next_start(string local, string? opens) =>
+        OpeningHours.NextOpening(_week, "UTC", Utc(local + "Z")).ShouldBe(opens is null ? null : Utc(opens + "Z"));
+
+    [Fact]
+    public void A_store_open_once_a_week_opens_again_a_week_later()
+    {
+        StoreOpeningPeriod[] monday = [Period(DayOfWeek.Monday, "09:00", "10:00")];
+
+        OpeningHours.NextOpening(monday, "UTC", Utc("2026-12-21T12:00:00Z")).ShouldBe(Utc("2026-12-28T09:00:00Z"));
+        OpeningHours.NextOpening([], "UTC", Utc("2026-12-21T12:00:00Z")).ShouldBeNull();
+    }
+
     [Fact]
     public void Hours_that_only_touch_do_not_overlap() => OpeningHours.Overlapping(
     [
