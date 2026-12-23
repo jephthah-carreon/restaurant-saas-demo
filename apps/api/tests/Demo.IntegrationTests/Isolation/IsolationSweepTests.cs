@@ -95,6 +95,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         "PUT /api/backoffice/menu/modifier-groups/{modifierGroupId:guid}",
         "PUT /api/backoffice/menu/category-order",
         "PUT /api/backoffice/menu/categories/{categoryId:guid}/item-order",
+        "POST /api/storefront/{storeSlug}/quote/",
         "POST /api/auth/invites/lookup",
         "POST /api/auth/invites/accept",
     };
@@ -306,6 +307,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         }
 
         await SweepMenuBodiesAsync(swept);
+        await SweepQuoteAsync(swept);
 
         var emailsBefore = await InviteRows.QueuedEmailCountAsync(sql);
         using var anonymous = SignInRows.Browser(sql.Api, _hostB);
@@ -348,6 +350,28 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             }
 
             return await browser.SendAsync(request, Ct);
+        }
+    }
+
+    /// <summary>A quote answers 200 and names what it can't sell, so its whole answer is compared.</summary>
+    private async Task SweepQuoteAsync(HashSet<string> swept)
+    {
+        var a = await AddMenuAsync(_tenantA);
+        var b = await AddMenuAsync(_tenantB);
+        using var visitor = SignInRows.Browser(sql.Api, _hostB);
+
+        (await AnswerAsync(b.Item, Guid.NewGuid())).ShouldContain("choiceNotOffered");
+        (await AnswerAsync(a.Item, b.Option)).ShouldBe(await AnswerAsync(Guid.NewGuid(), b.Option));
+        (await AnswerAsync(a.Item, b.Option)).ShouldContain("notOnMenu");
+        (await AnswerAsync(b.Item, a.Option)).ShouldBe(await AnswerAsync(b.Item, Guid.NewGuid()));
+
+        async Task<string> AnswerAsync(Guid item, Guid option)
+        {
+            var cart = new { orderType = "pickup", lines = new[] { new { menuItemId = item, quantity = 1, optionIds = new[] { option } } } };
+            using var response = await visitor.PostAsJsonAsync("/api/storefront/main-b/quote", cart, Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            swept.Add($"POST {response.Headers.GetValues(TestEndpointsStartupFilter.MatchedRouteHeader).Single()}");
+            return (await response.Content.ReadAsStringAsync(Ct)).Replace(item.ToString(), "item", StringComparison.Ordinal);
         }
     }
 
@@ -564,6 +588,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         var item = db.MenuItems.Add(new MenuItem { Name = "Sweep", BasePrice = 1m, TaxCategoryId = tax }).Entity;
         var group = db.ModifierGroups.Add(new ModifierGroup { Name = "Sweep" }).Entity;
         var option = db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = group.Id, Name = "Sweep" }).Entity;
+        db.CategoryItems.Add(new CategoryItem { CategoryId = category.Id, MenuItemId = item.Id });
         var image = db.MenuImages.Add(new MenuImage { SmallWidth = 1, SmallHeight = 1, LargeWidth = 1, LargeHeight = 1, UnusedSinceUtc = null }).Entity;
         await db.SaveChangesAsync(Ct);
         return (category.Id, item.Id, group.Id, option.Id, tax, image.Id);

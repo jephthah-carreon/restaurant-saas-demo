@@ -1,0 +1,28 @@
+using Demo.Platform.Monetary;
+using Demo.Platform.Ordering;
+
+namespace Demo.Features.Ordering;
+
+/// <summary>What a customer wants to order. Its prices come from the store, never from here.</summary>
+public sealed record Cart(OrderSource Source, OrderType Type, IReadOnlyList<CartLine> Lines, CartTip? Tip)
+{
+    public const int MaxLines = 20;
+
+    /// <summary>The most a cart can hold before delivery, tip and tax (D21.2).</summary>
+    public static Money MaxSubtotal(string currency) => new(currency == "USD" ? 500 : 750, currency);
+}
+
+/// <summary>An item with its choices.</summary>
+public sealed record CartLine(Guid MenuItemId, int Quantity, IReadOnlyList<Guid> OptionIds)
+{
+    public const int MaxQuantity = 50;
+
+    public const int MaxOptions = 100;
+}
+
+/// <summary>One of the store's tip choices, or an amount of the customer's own.</summary>
+public sealed record CartTip(int? Percent, Money? Amount)
+{
+    /// <summary>The highest tip of one's own, in major units.</summary>
+    public const decimal MaxAmount = 100;
+}

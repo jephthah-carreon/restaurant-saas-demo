@@ -1,12 +1,27 @@
-# What anyone can see of a restaurant, without signing in. Both answers carry an ETag; send it in If-None-Match for a 304.
+# What anyone can see of a restaurant, without signing in. The stores and the menu carry an ETag; send it in If-None-Match
+# for a 304.
 @baseUrl = https://harbor-grill.demo.localhost
 @storeSlug = chicago
+@csrfToken = from-the-cookie-that-GET-/api/auth/csrf-token-sets
 
 ### Stores: 200 { restaurantName, stores[] }
 GET {{baseUrl}}/api/storefront/stores
 
 ### Menu: 200 { restaurantName, store, currency, pricesIncludeTax, categories[], items[] }
 GET {{baseUrl}}/api/storefront/{{storeSlug}}/menu
+
+### Price a cart: 200 { lines[], subtotal, deliveryFee, tip, taxes[], tax, total, problems[], canBePlaced }; 400 by field; 60 a minute.
+### Needs Origin and X-XSRF-TOKEN, like every write, but creates nothing
+POST {{baseUrl}}/api/storefront/{{storeSlug}}/quote
+Content-Type: application/json
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+{
+  "orderType": "delivery",
+  "lines": [{ "menuItemId": "00000000-0000-0000-0000-000000000000", "quantity": 2, "optionIds": [] }],
+  "tip": { "percent": 15 }
+}
 
 ### A store that doesn't exist: 404 request.not_found
 GET {{baseUrl}}/api/storefront/nowhere/menu

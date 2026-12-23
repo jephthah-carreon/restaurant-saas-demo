@@ -1,0 +1,76 @@
+using Demo.Features.Taxes;
+using Demo.Platform.Monetary;
+
+namespace Demo.Features.Ordering;
+
+/// <summary>Why a line can't be ordered.</summary>
+public enum LineProblem
+{
+    /// <summary>The store doesn't sell it, or no longer does.</summary>
+    NotOnMenu,
+
+    SoldOut,
+
+    /// <summary>A choice isn't one the item offers, or no longer is.</summary>
+    ChoiceNotOffered,
+
+    ChoiceSoldOut,
+
+    /// <summary>A group has too few or too many choices.</summary>
+    WrongChoices,
+}
+
+/// <summary>Why the order as a whole can't be placed.</summary>
+public enum OrderProblem
+{
+    StoreClosed,
+
+    /// <summary>The store doesn't take this type of order.</summary>
+    OrderTypeOff,
+
+    /// <summary>The items add up to more than one order can have.</summary>
+    CartTooLarge,
+
+    /// <summary>The store takes no tips, or this isn't one of its tip choices.</summary>
+    TipNotOffered,
+}
+
+/// <summary>A cart at the store's prices. Lines with a problem are in it, and not in its amounts.</summary>
+/// <param name="PricesIncludeTax">Whether the tax is inside the amounts, not on top of them.</param>
+/// <param name="Lines">The cart's lines, in order.</param>
+/// <param name="Subtotal">The lines added up.</param>
+/// <param name="DeliveryFee">What the store charges to deliver; <see langword="null"/> for other types of order.</param>
+/// <param name="Tip">The tip, never taxed.</param>
+/// <param name="Tax">Every tax added up.</param>
+/// <param name="Total">What the customer pays.</param>
+/// <param name="Taxes">Each tax by itself.</param>
+/// <param name="Problems">What stops the order as a whole.</param>
+public sealed record PricedOrder(
+    bool PricesIncludeTax,
+    IReadOnlyList<PricedLine> Lines,
+    Money Subtotal,
+    Money? DeliveryFee,
+    Money Tip,
+    Money Tax,
+    Money Total,
+    IReadOnlyList<TaxCharge> Taxes,
+    IReadOnlyList<OrderProblem> Problems)
+{
+    public bool CanBePlaced => Problems.Count == 0 && Lines.All(line => line.Problem is null);
+}
+
+/// <param name="MenuItemId">The item asked for.</param>
+/// <param name="Name">Its name; <see langword="null"/> when it isn't on the menu.</param>
+/// <param name="Quantity">How many.</param>
+/// <param name="Options">The choices the store offers, in menu order.</param>
+/// <param name="UnitPrice">One with its choices; zero when the line has a problem.</param>
+/// <param name="Total">All of them.</param>
+/// <param name="Problem">Why it can't be ordered; <see langword="null"/> when it can.</param>
+public sealed record PricedLine(
+    Guid MenuItemId, string? Name, int Quantity, IReadOnlyList<PricedOption> Options, Money UnitPrice, Money Total, LineProblem? Problem);
+
+/// <param name="ModifierOptionId">The option.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Price">What it adds to one item; zero when it is one of the group's free choices.</param>
+/// <param name="IsSoldOut">Whether it is sold out, which stops the line.</param>
+public sealed record PricedOption(Guid ModifierOptionId, string Name, Money Price, bool IsSoldOut);

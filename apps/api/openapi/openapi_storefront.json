@@ -89,6 +89,77 @@
         }
       }
     },
+    "/api/storefront/{storeSlug}/quote": {
+      "post": {
+        "tags": [
+          "Checkout"
+        ],
+        "summary": "What a cart costs now",
+        "description": "Prices the cart at the store and creates nothing. A line that can't be ordered is named and left out of the amounts.",
+        "parameters": [
+          {
+            "name": "storeSlug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -1258,6 +1329,105 @@
         "additionalProperties": false,
         "description": "A new authenticator secret, inactive until a code from it is confirmed."
       },
+      "CartLineRequest": {
+        "type": "object",
+        "properties": {
+          "menuItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The item. Required.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many, from 1 to 50. Required.",
+            "format": "int32"
+          },
+          "optionIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The options chosen, from all of the item's groups, up to 100."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An item with its choices."
+      },
+      "CartRequest": {
+        "type": "object",
+        "properties": {
+          "orderType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How the customer gets the food. Required.",
+                "$ref": "#/components/schemas/OrderType"
+              }
+            ]
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CartLineRequest"
+            },
+            "description": "1 to 20 lines. Required."
+          },
+          "tip": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "A tip; null for none.",
+                "$ref": "#/components/schemas/CartTipRequest"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a customer wants to order. Prices aren't part of it."
+      },
+      "CartTipRequest": {
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "One of the store's tip percentages.",
+            "format": "int32"
+          },
+          "amount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "An amount of the customer's own, up to 100.00: 10000 in cents.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "A tip: a percentage the store offers, or an amount."
+      },
       "ConfirmAuthenticatorRequest": {
         "required": [
           "code"
@@ -1463,6 +1633,16 @@
         "additionalProperties": false
       },
       "JsonElement": { },
+      "LineProblem": {
+        "enum": [
+          "notOnMenu",
+          "soldOut",
+          "choiceNotOffered",
+          "choiceSoldOut",
+          "wrongChoices",
+          null
+        ]
+      },
       "MfaMethod": {
         "enum": [
           "authenticator",
@@ -1523,6 +1703,23 @@
         },
         "additionalProperties": false,
         "description": "An amount in one currency, exact to the cent. Every rounding of an amount happens here (D9.2)."
+      },
+      "OrderProblem": {
+        "enum": [
+          "storeClosed",
+          "orderTypeOff",
+          "cartTooLarge",
+          "tipNotOffered"
+        ],
+        "description": "Why the order as a whole can't be placed."
+      },
+      "OrderType": {
+        "enum": [
+          "dineIn",
+          "pickup",
+          "delivery",
+          null
+        ]
       },
       "PasskeyAddedResponse": {
         "required": [
@@ -1633,6 +1830,204 @@
           }
         },
         "additionalProperties": false
+      },
+      "QuoteLineResponse": {
+        "required": [
+          "menuItemId",
+          "name",
+          "quantity",
+          "options",
+          "unitPrice",
+          "total",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "menuItemId": {
+            "type": "string",
+            "description": "The item.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name; null when it isn't on the menu."
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "How many.",
+            "format": "int32"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteOptionResponse"
+            },
+            "description": "Its choices, in menu order."
+          },
+          "unitPrice": {
+            "description": "One with its choices; zero when the line has a problem.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "total": {
+            "description": "All of them; zero when the line has a problem.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why it can't be ordered; null when it can.",
+                "$ref": "#/components/schemas/LineProblem"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "A line of the cart at the store's prices."
+      },
+      "QuoteOptionResponse": {
+        "required": [
+          "id",
+          "name",
+          "price",
+          "isSoldOut"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The option.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "price": {
+            "description": "What it adds to one item; zero when it is a free choice.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "isSoldOut": {
+            "type": "boolean",
+            "description": "Whether it is sold out, which stops the line."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A choice on a line."
+      },
+      "QuoteResponse": {
+        "required": [
+          "pricesIncludeTax",
+          "lines",
+          "subtotal",
+          "deliveryFee",
+          "tip",
+          "taxes",
+          "tax",
+          "total",
+          "problems",
+          "canBePlaced",
+          "tipPercentages"
+        ],
+        "type": "object",
+        "properties": {
+          "pricesIncludeTax": {
+            "type": "boolean",
+            "description": "Whether the tax is inside the amounts, not on top of them."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteLineResponse"
+            },
+            "description": "The cart's lines, in order."
+          },
+          "subtotal": {
+            "description": "The lines that can be ordered, added up.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "deliveryFee": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The delivery fee; null for other types of order.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "tip": {
+            "description": "The tip.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "taxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteTaxResponse"
+            },
+            "description": "Each tax that applies."
+          },
+          "tax": {
+            "description": "Every tax added up.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "total": {
+            "description": "What the customer pays.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderProblem"
+            },
+            "description": "What stops the order as a whole; a line's own problem is on the line."
+          },
+          "canBePlaced": {
+            "type": "boolean",
+            "description": "Whether nothing stops the order."
+          },
+          "tipPercentages": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The tips the store offers; empty when it takes none."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a cart costs now."
+      },
+      "QuoteTaxResponse": {
+        "required": [
+          "name",
+          "rate",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What receipts call it."
+          },
+          "rate": {
+            "type": "number",
+            "description": "The rate as a fraction.",
+            "format": "double"
+          },
+          "amount": {
+            "description": "The tax.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One tax on the order."
       },
       "RecoveryCodesResponse": {
         "required": [
@@ -2113,6 +2508,9 @@
     },
     {
       "name": "Menu"
+    },
+    {
+      "name": "Checkout"
     },
     {
       "name": "Auth"

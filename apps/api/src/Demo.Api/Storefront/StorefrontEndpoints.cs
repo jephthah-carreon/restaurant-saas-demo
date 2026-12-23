@@ -2,12 +2,10 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Demo.Api.Access;
 using Demo.Api.Endpoints;
-using Demo.Api.Errors;
 using Demo.Api.Menus;
 using Demo.Api.OpenApi;
 using Demo.Data;
 using Demo.Features.Menus;
-using Demo.Platform.Errors;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http.Json;
@@ -46,7 +44,7 @@ internal static class StorefrontEndpoints
         DemoDbContext db, ITenantContext tenant, TimeProvider time, IOptions<JsonOptions> json, HttpContext context, CancellationToken cancellationToken)
     {
         var name = await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.Name).SingleAsync(cancellationToken);
-        var stores = await SellingStores(db).OrderBy(store => store.Name).ThenBy(store => store.Slug).ToListAsync(cancellationToken);
+        var stores = await db.SellingStores().OrderBy(store => store.Name).ThenBy(store => store.Slug).ToListAsync(cancellationToken);
         var hours = (await db.StoreOpeningPeriods.AsNoTracking().ToListAsync(cancellationToken)).ToLookup(period => period.StoreId);
         var now = time.GetUtcNow().UtcDateTime;
 
@@ -72,17 +70,15 @@ internal static class StorefrontEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        if (await SellingStores(db).SingleOrDefaultAsync(store => store.Slug == storeSlug, cancellationToken) is not { } store)
+        if (await db.SellingStores().SingleOrDefaultAsync(store => store.Slug == storeSlug, cancellationToken) is not { } store)
         {
-            return ApiProblems.For(ErrorCatalogue.NotFound, "The restaurant has no store at this address.");
+            return StorefrontStores.NotFound();
         }
 
         var restaurant = await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => new { row.Name, row.Currency }).SingleAsync(cancellationToken);
         var menu = await resolver.ResolveAsync(store, restaurant.Currency, MenuChannel.Web, time.GetUtcNow().UtcDateTime, cancellationToken);
         return Cached(context, json, StorefrontMenuResponse.From(restaurant.Name, restaurant.Currency, store, menu, media));
     }
-
-    private static IQueryable<Store> SellingStores(DemoDbContext db) => db.Stores.AsNoTracking().Where(store => store.Status == StoreStatus.Active);
 
     /// <summary>The same for everyone, so browsers and proxies keep it for a moment and then ask whether it changed.</summary>
     private static FileContentHttpResult Cached<T>(HttpContext context, IOptions<JsonOptions> json, T response)
