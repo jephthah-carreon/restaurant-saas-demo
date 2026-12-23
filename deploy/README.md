@@ -43,7 +43,7 @@ Caddy serves every app host on `127.0.0.1:443` with a certificate from its own l
 | `https://admin.demo.localhost`                      | Admin                                              |
 | `https://media.demo.localhost`                      | Uploaded photos (`media` volume), preset images    |
 | `https://{tenant}.demo.localhost`                   | Storefront; `/manage` and below is the back office |
-| `/api`, `/hubs` and below, on every host            | The API (`api:8080`)                               |
+| `/api`, `/hubs` and below, on every app host        | The API (`api:8080`)                               |
 | `/health/live`, `/health/ready`, on the base domain | The API's health checks                            |
 
 `APP_BASE_DOMAIN` in `.env` sets the base domain (default `demo.localhost`).
@@ -57,7 +57,7 @@ Caddy serves the four apps in one of two modes, picked by `APP_SERVING`:
 
 The ports are landing 5173, storefront 5174, back office 5175 (served under `/manage/`) and admin 5176. In dev mode an app whose dev server isn't running answers `502`. To go back to dev mode, `docker compose up -d caddy` without the override.
 
-.NET, Node and `.http` clients use Windows name resolution, which doesn't send `*.localhost` here. `deploy\hosts-entries.ps1`, run from an elevated PowerShell, adds the base domain, admin and the tenants you pass with `-Tenants` to the hosts file; `-Remove` takes them out.
+.NET, Node and `.http` clients use Windows name resolution, which doesn't send `*.localhost` here. `deploy\hosts-entries.ps1`, run from an elevated PowerShell, adds the base domain, admin, media and the tenants you pass with `-Tenants` to the hosts file; `-Remove` takes them out.
 
 **Trust the local CA once**, so browsers open the hosts without a warning. With the stack running, from the repo root:
 
@@ -69,4 +69,4 @@ It adds Caddy's root certificate to your Windows user's Trusted Root store; Wind
 
 **SQL Server edition:** `MSSQL_PID` in `.env` picks it: `Developer` (the default, Enterprise features) or `Express` (what production runs). Change it, then `docker compose up -d --wait sql`. Both editions run with the production caps: `MSSQL_MEMORY_LIMIT_MB=2500` and 2 CPUs. The same migrations run on every edition: an index marked `IsCreatedOnline()` is built online on Developer, Enterprise and Azure SQL, and the plain way on Express ([`EditionAwareMigrationsSqlGenerator`](../apps/api/src/Demo.Data/Migrating/EditionAwareMigrationsSqlGenerator.cs)).
 
-**Stop:** `docker compose down` keeps the database volume; `docker compose down -v` deletes it.
+**Stop:** `docker compose down` keeps the database and the uploaded photos; `docker compose down -v` deletes both.

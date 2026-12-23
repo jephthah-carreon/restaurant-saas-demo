@@ -42,6 +42,7 @@ test('a Chicago manager adds hours to a day and takes them away again', async ({
   }
 
   // The refused overlap is the one failed request.
+  expect(errors.filter((error) => error.startsWith('400 '))).toHaveLength(1);
   expect(errors.filter((error) => !error.includes('400'))).toEqual([]);
 });
 

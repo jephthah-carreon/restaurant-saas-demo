@@ -4,7 +4,7 @@ Adds the local app hosts to the Windows hosts file, for tools that don't resolve
 .DESCRIPTION
 Browsers and curl send every *.localhost name to this machine on their own. .http clients, .NET and Node use
 Windows name resolution, which doesn't. This writes one marked block to the hosts file with the base domain,
-admin and each tenant you pass, replacing the block from an earlier run; -Remove deletes it. Entries point at
+admin, media and each tenant you pass, replacing the block from an earlier run; -Remove deletes it. Entries point at
 127.0.0.1 only, because the stack publishes its ports there. Run it from an elevated PowerShell.
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File deploy\hosts-entries.ps1 -Tenants demo-tenant,second-tenant
@@ -59,7 +59,7 @@ if ($Remove) {
     Write-Output "Removed the restaurant-saas-demo entries from $hostsFile"
 }
 else {
-    $names = @($BaseDomain, "admin.$BaseDomain") + @($Tenants | ForEach-Object { "$_.$BaseDomain" })
+    $names = @($BaseDomain, "admin.$BaseDomain", "media.$BaseDomain") + @($Tenants | ForEach-Object { "$_.$BaseDomain" })
     $lines.Add($begin)
     foreach ($name in $names) { $lines.Add("127.0.0.1`t$name") }
     $lines.Add($end)

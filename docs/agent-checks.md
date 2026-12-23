@@ -16,14 +16,15 @@ From the repo root, on the Windows laptop:
 
 ## Hosts
 
-| Host                              | Serves                                                  |
-| --------------------------------- | ------------------------------------------------------- |
-| `https://demo.localhost`          | Landing; `/health/live` and `/health/ready` are the API |
-| `https://admin.demo.localhost`    | Admin                                                   |
-| `https://{tenant}.demo.localhost` | Storefront; `/manage` and below is the back office      |
-| `/api` and `/hubs`, on every host | The API                                                 |
+| Host                                  | Serves                                                  |
+| ------------------------------------- | ------------------------------------------------------- |
+| `https://demo.localhost`              | Landing; `/health/live` and `/health/ready` are the API |
+| `https://admin.demo.localhost`        | Admin                                                   |
+| `https://media.demo.localhost`        | Uploaded photos and preset images                       |
+| `https://{tenant}.demo.localhost`     | Storefront; `/manage` and below is the back office      |
+| `/api` and `/hubs`, on every app host | The API                                                 |
 
-Personas (a signed-in owner, staff member, customer or platform admin) arrive with #46 as `/demo/start?persona=…`. Until then, checks run anonymous.
+`/demo/start?persona=…` signs in as a persona: a restaurant's owner, manager or other staff on its tenant host, or a platform admin on the admin host.
 
 ## API checks
 
@@ -50,7 +51,7 @@ With Claude in Chrome, open each persona the change affects, at desktop width an
 
 ## Playwright
 
-Tests live in `e2e/tests/<area>/<feature>.spec.ts` and run against the stack above, in the `desktop` and `mobile-360` projects. Persona fixtures arrive with #46.
+Tests live in `e2e/tests/<area>/<feature>.spec.ts` and run against the stack above, in the `desktop` and `mobile-360` projects. `support/personas.ts` signs a test in as a persona.
 
 Local runs use the Chrome installed on this machine, so there is nothing to download; only CI installs Playwright's Chromium. From the repo root:
 
@@ -60,7 +61,7 @@ pnpm e2e
 
 `APP_BASE_DOMAIN` changes the hosts. Playwright reads it from the shell, not from `.env`, so export the value Caddy gets from `.env` before `pnpm e2e`. With Caddy in static mode, run `APP_SERVING=static pnpm e2e` to include `tests/serving/`. A failed test keeps its trace and screenshot in `e2e/test-results/`; `e2e/playwright-report/` has the HTML report. Both are gitignored.
 
-For a second stack beside this one (another Compose project with Caddy on another port), set `APP_HTTPS_PORT` to its port, and `E2E_IGNORE_HTTPS_ERRORS=1`: its Caddy has its own root, which Chrome doesn't trust.
+For a second stack beside this one (another Compose project with Caddy on another port), set `APP_HTTPS_PORT` to its port, and `E2E_IGNORE_HTTPS_ERRORS=1`: its Caddy has its own root, which Chrome doesn't trust. The API's own links have no port, so on such a stack photos and the admin app's step into a restaurant still go to port 443.
 
 ### Host, cookie and CSRF smoke
 

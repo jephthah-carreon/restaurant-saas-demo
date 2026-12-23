@@ -8,6 +8,6 @@ Playwright tests that run against the whole local stack, through Caddy on the re
 - `support/favicon.ts`: fetches the page's icon link and expects an SVG, not the SPA fallback.
 - `support/sent-cookies.ts`: Chrome's own record of the cookies and `Sec-Fetch-Site` each request went out with.
 - `fixtures/smoke-tenants.sql`: the two tenants `tests/security/` needs; `docs/agent-checks.md` has the command.
-- `tests/<area>/<feature>.spec.ts`: one file per feature; `tests/smoke/` opens each app's home page, `tests/serving/` checks static mode's cache headers and fallback (it runs only with `APP_SERVING=static`), and `tests/security/` checks that tenant hosts keep their cookies and refuse each other's writes.
+- `tests/<area>/<feature>.spec.ts`: one file per feature; `tests/smoke/` opens each app's home page, `tests/serving/` checks what Caddy serves (images in both modes, cache headers and the fallback only with `APP_SERVING=static`), `tests/security/` checks that tenant hosts keep their cookies and refuse each other's writes, `tests/admin/`, `tests/backoffice/` and `tests/storefront/` cover each app's features, `tests/demo/` the persona handoff and `tests/tour/` a support session across the apps.
 
 CI builds the apps, starts the stack with Caddy in static mode (`deploy/docker-compose.static.yml`), seeds the smoke tenants and runs the suite.

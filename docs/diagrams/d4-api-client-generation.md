@@ -34,7 +34,7 @@ flowchart LR
     end
     Wrappers -->|platform| Admin
     Wrappers -->|backoffice| Backoffice
-    Wrappers -->|"backoffice (demo start)"| Storefront
+    Wrappers -->|"storefront, and backoffice (demo start)"| Storefront
     Problems --> Admin
     Problems --> Backoffice
 
@@ -53,6 +53,6 @@ flowchart LR
     class Stale1,Stale2 ci
 ```
 
-## As built at M2
+## As built at M3
 
-Three documents, served at `/api/openapi/{name}.json` and written to `apps/api/openapi` on build. The storefront app uses only the back-office client so far, for the demo start; the storefront client gets its first callers in M3. A change to an endpoint's shape needs the documents and the generated types committed in the same change, or CI fails. The documents check runs in the .NET job and the client check in the web job, each when its files change.
+Three documents, served at `/api/openapi/{name}.json` and written to `apps/api/openapi` on build. The storefront app calls the storefront client for its stores and menus, and the back-office client for the demo start. A change to an endpoint's shape needs the documents and the generated types committed in the same change, or CI fails. The documents check runs in the .NET job and the client check in the web job, each when its files change.
