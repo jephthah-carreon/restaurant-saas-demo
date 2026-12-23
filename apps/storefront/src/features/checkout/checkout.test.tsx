@@ -95,6 +95,7 @@ let orderTypes: string[];
 let priced: (cart: Cart) => Answer;
 let ordered: (order: Order) => Answer;
 let paid: (sent: { clientSecret: string; approve: boolean | null }) => Answer;
+let found: (token: string) => Answer;
 let orders: (Order & { key: string | null })[];
 let payments: { clientSecret: string; approve: boolean | null }[];
 
@@ -112,6 +113,7 @@ beforeEach(() => {
   priced = quote;
   ordered = () => placed(orders.length);
   paid = ({ approve }) => ({ state: approve ? 'succeeded' : 'pending' });
+  found = (token) => placed(Number(token.slice(-1))).payment;
   document.cookie = '__Host-XSRF-TOKEN=token; Secure; Path=/';
 });
 
@@ -137,6 +139,11 @@ function open(path = '/chicago/checkout', lines: unknown[] = [line]) {
       answer instanceof Response ? answer : Response.json(answer);
     if (pathname.endsWith('/quote')) {
       return respond(priced((await request.json()) as Cart));
+    }
+
+    if (pathname.endsWith('/orders/payment')) {
+      const { token } = (await request.json()) as { token: string };
+      return respond(found(token));
     }
 
     if (pathname.endsWith('/orders')) {
@@ -408,6 +415,27 @@ test('a page opened again finds out that the order was paid', async () => {
   expect(payments).toEqual([{ clientSecret: 'secret-1', approve: null }]);
   expect(cart()).toEqual([]);
 });
+
+test('what pays an order is never stored', async () => {
+  await loseThePayment();
+
+  expect(localStorage.getItem('storefront-order:chicago')).toContain('token-1');
+  expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('secret');
+});
+
+test('an order from before a reload is asked about until what pays it is known', async () => {
+  const order = { number: 7, token: 'token-7', total: usd(1222), state: 'open' };
+  localStorage.setItem('storefront-order:chicago', JSON.stringify(order));
+  found = () => problem(503, 'checkout.payment_unavailable');
+  paid = () => ({ state: 'succeeded' });
+  open();
+  await payButton();
+  expect(payments).toEqual([]);
+
+  found = (token) => ({ provider: 'test', clientSecret: `of-${token}`, publicKey: null });
+  expect(await heading('Order 7 is placed')).toBeVisible();
+  expect(payments).toEqual([{ clientSecret: 'of-token-7', approve: null }]);
+}, 15_000);
 
 test('an order that was paid elsewhere is not paid again', async () => {
   open();

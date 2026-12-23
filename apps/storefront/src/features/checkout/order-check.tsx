@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useEffectEvent } from 'react';
 import { usePayment, type PaymentResult } from '../../lib/payments/payment';
 import { PaymentProvider, type PaymentSetup } from '../../lib/payments/payment-form';
-import type { PlacedOrder } from './placed-order';
+import { secretOf, type PlacedOrder } from './placed-order';
 
 interface Check {
   storeSlug: string;
@@ -26,7 +26,7 @@ function Asking({ storeSlug, order, onResult }: Check) {
   const { state, actions } = usePayment();
   const { data } = useQuery({
     queryKey: ['payment', storeSlug, order.token],
-    queryFn: () => actions.check(order.clientSecret),
+    queryFn: async () => actions.check(await secretOf(storeSlug, order)),
     enabled: state.status === 'ready',
     retry: false,
     staleTime: 0,

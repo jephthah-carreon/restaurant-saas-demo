@@ -5,7 +5,7 @@ import { useRef } from 'react';
 import { storefront } from '../../shared/api';
 import type { Quote } from '../cart/quote-query';
 import { usePayment, type PaymentResult } from '../../lib/payments/payment';
-import { openOrder, saveOrder, type PlacedOrder } from './placed-order';
+import { openOrder, rememberSecret, saveOrder, secretOf, type PlacedOrder } from './placed-order';
 
 type OrderBody = Omit<StorefrontSchemas['PlaceOrderRequest'], 'replaces'>;
 
@@ -76,16 +76,16 @@ export function usePlaceOrder(
         number,
         token,
         total,
-        clientSecret: payment.clientSecret ?? '',
         state: 'open',
       } as const;
+      rememberSecret(order, payment.clientSecret);
       saveOrder(storeSlug, order);
       placed.current = { text, order };
       return order;
     }
 
     if (problemCode(error) === 'checkout.already_paid' && earlier) {
-      const now = await actions.check(earlier.clientSecret);
+      const now = await actions.check(await secretOf(storeSlug, earlier));
       return settle(earlier, now)
         ? null
         : { message: 'Your earlier order is still being paid. Wait a moment, then try again.' };
@@ -108,7 +108,7 @@ export function usePlaceOrder(
     }
 
     try {
-      const result = await actions.pay(order.clientSecret);
+      const result = await actions.pay(await secretOf(storeSlug, order));
       if (settle(order, result)) {
         return null;
       }

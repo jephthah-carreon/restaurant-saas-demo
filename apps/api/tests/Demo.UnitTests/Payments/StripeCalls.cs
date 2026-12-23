@@ -69,6 +69,7 @@ internal sealed class StripeCalls : HttpMessageHandler
         {
             "/v1/payment_intents" => $$"""{"id":"pi_{{id}}","object":"payment_intent","status":"requires_payment_method","client_secret":"pi_{{id}}_secret_x"}""",
             "/v1/refunds" => $$"""{"id":"re_{{id}}","object":"refund","status":"succeeded"}""",
+            var path when call.Method == HttpMethod.Get => $$"""{"id":"{{path.Split('/')[3]}}","object":"payment_intent","status":"requires_payment_method","client_secret":"{{path.Split('/')[3]}}_secret_x"}""",
             _ => $$"""{"id":"{{call.Path.Split('/')[3]}}","object":"payment_intent","status":"canceled"}""",
         };
         using var answer = Answer?.Invoke(call) ?? Json(HttpStatusCode.OK, json);

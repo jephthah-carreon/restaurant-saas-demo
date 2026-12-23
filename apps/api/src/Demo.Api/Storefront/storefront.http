@@ -40,5 +40,13 @@ Idempotency-Key: 00000000-0000-4000-8000-000000000001
   "contact": { "name": "Maya Collins", "email": "maya.collins@example.test", "phone": "(312) 555-0101" }
 }
 
+### What pays an order placed earlier, by its token: 200 { provider, clientSecret, publicKey }; 400 for any other token
+POST {{baseUrl}}/api/storefront/{{storeSlug}}/orders/payment
+Content-Type: application/json
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+{ "token": "the token the order was answered with" }
+
 ### A store that doesn't exist: 404 request.not_found
 GET {{baseUrl}}/api/storefront/nowhere/menu

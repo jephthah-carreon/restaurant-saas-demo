@@ -52,6 +52,14 @@ public sealed class StripePaymentGateway(IHttpClientFactory clients, IConfigurat
         return Read(intent) with { PublicKey = publicKey };
     }
 
+    public async Task<ProviderPayment> FindAsync(PaymentAccount account, string providerPaymentId, CancellationToken cancellationToken)
+    {
+        var publicKey = PublicKeyOf(account);
+        var intent = await CallAsync(
+            account, (stripe, token) => stripe.V1.PaymentIntents.GetAsync(providerPaymentId, cancellationToken: token), cancellationToken);
+        return Read(intent) with { PublicKey = publicKey };
+    }
+
     public async Task<ProviderPayment> CancelAsync(PaymentAccount account, string providerPaymentId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(account);

@@ -10,6 +10,7 @@ using Demo.Features.Menus;
 using Demo.Features.Ordering;
 using Demo.Features.Payments;
 using Demo.Platform.Errors;
+using Demo.Platform.Identity;
 using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
@@ -30,6 +31,13 @@ internal static partial class CheckoutEndpoints
             .WithSummary("What a customer can choose at checkout")
             .WithDescription("The pickup times left today and who takes the payment. A demo also gives made-up details to start with, and a shared demo restaurant takes no others.")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        storefront.MapGroup("/orders").WithTags("Checkout").MapPost("/payment", FindPaymentAsync)
+            .AllowAnonymousAccess()
+            .WithSummary("How to pay an order placed earlier")
+            .WithDescription("Send the order's token. A browser keeps only that one, and asks here again for what the payment form needs.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         storefront.MapGroup("/orders").WithTags("Checkout").MapPost("/", PlaceAsync)
             .AllowAnonymousAccess()
             .RequiresIdempotencyKey()
@@ -130,6 +138,49 @@ internal static partial class CheckoutEndpoints
             result.Quote.Total,
             new(checkout.Provider, placed.Payment.ClientSecret, placed.Payment.PublicKey)));
     }
+
+    private static async Task<Results<Ok<OrderPaymentResponse>, ValidationProblem, ProblemHttpResult>> FindPaymentAsync(
+        string storeSlug,
+        FindOrderPaymentRequest request,
+        DemoDbContext db,
+        IPaymentGateway gateway,
+        ILogger<PlaceOrderRequest> logger,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        if (await db.SellingStores().SingleOrDefaultAsync(store => store.Slug == storeSlug, cancellationToken) is not { } store)
+        {
+            return StorefrontStores.NotFound();
+        }
+
+        var hash = AccountTokens.Hash(request.Token!);
+        var id = await db.Orders
+            .Where(order => order.StoreId == store.Id && order.TrackingTokenHash == hash)
+            .SelectMany(order => order.Payments.Where(payment => payment.Provider == gateway.Provider && payment.ProviderPaymentId != null))
+            .OrderByDescending(payment => payment.CreatedAtUtc)
+            .Select(payment => payment.ProviderPaymentId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (id is null)
+        {
+            return ApiProblems.Validation(nameof(request.Token), ["There's no order to pay with this token."]);
+        }
+
+        var account = await db.PaymentAccountOfAsync(store.TenantId, cancellationToken);
+        try
+        {
+            var payment = await gateway.FindAsync(account, id, cancellationToken);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new OrderPaymentResponse(gateway.Provider, payment.ClientSecret, payment.PublicKey));
+        }
+        catch (PaymentProviderException exception)
+        {
+            LogNotFound(logger, account.Market, exception.Message);
+            return ApiProblems.For(ErrorCatalogue.CheckoutPaymentUnavailable, "The payment couldn't be looked up. Try again in a moment.");
+        }
+    }
+
+    [LoggerMessage(LogLevel.Error, "A payment in {Market} couldn't be looked up: {Reason}")]
+    private static partial void LogNotFound(ILogger logger, Market market, string reason);
 
     private static ProblemHttpResult Refusal(CheckoutResult result, StoreTerms terms) => result.Outcome switch
     {
@@ -270,6 +321,14 @@ public sealed record AddressRequest
 /// <param name="Total">What to pay.</param>
 /// <param name="Payment">How to pay it.</param>
 public sealed record OrderPlacedResponse(int Number, string Token, Money Total, OrderPaymentResponse Payment);
+
+/// <summary>Asks how to pay an order placed earlier.</summary>
+public sealed record FindOrderPaymentRequest
+{
+    /// <summary>The order's token, as placing it was answered with. Required.</summary>
+    [Required, MaxLength(200)]
+    public string? Token { get; init; }
+}
 
 /// <summary>What the payment form needs.</summary>
 /// <param name="Provider">Who takes the payment: <c>stripe</c>, or <c>test</c>, which takes no money.</param>

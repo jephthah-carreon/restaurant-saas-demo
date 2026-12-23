@@ -1,11 +1,11 @@
 import type { Money } from '@demo/ui/money';
+import { read, storefront } from '../../shared/api';
 import { isCart, type CartLine } from '../cart/cart-store';
 
 /** The store's last order from this browser. Its token opens the order, so it stays in this browser. */
 export interface PlacedOrder {
   number: number;
   token: string;
-  clientSecret: string;
   total: Money;
   /** `open` until its payment is known to be made or on its way. */
   state: 'open' | 'paid' | 'processing';
@@ -64,13 +64,36 @@ export function updateOrder(storeSlug: string, order: PlacedOrder) {
   }
 }
 
+/** What pays an order, by its token. Only in memory: with it anyone could finish the payment or read about it. */
+const secrets = new Map<string, string>();
+
+export function rememberSecret({ token }: PlacedOrder, clientSecret: string | null) {
+  secrets.set(token, clientSecret ?? '');
+}
+
+/** What pays the order: from this page, or asked for again after a reload. */
+export async function secretOf(storeSlug: string, { token }: PlacedOrder) {
+  const known = secrets.get(token);
+  if (known !== undefined) {
+    return known;
+  }
+
+  const { clientSecret } = read(
+    await storefront.POST('/api/storefront/{storeSlug}/orders/payment', {
+      params: { path: { storeSlug } },
+      body: { token },
+    }),
+  );
+  secrets.set(token, clientSecret ?? '');
+  return clientSecret ?? '';
+}
+
 function isOrder(value: unknown): value is PlacedOrder {
   const order = value as Partial<PlacedOrder> | null;
   return (
     typeof order === 'object' &&
     typeof order?.number === 'number' &&
     typeof order.token === 'string' &&
-    typeof order.clientSecret === 'string' &&
     typeof order.total?.amount === 'number' &&
     typeof order.total.currency === 'string' &&
     (order.state === 'open' || order.state === 'paid' || order.state === 'processing') &&

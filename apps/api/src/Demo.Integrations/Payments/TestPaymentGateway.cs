@@ -19,11 +19,17 @@ public sealed class TestPaymentGateway : IPaymentGateway
         ArgumentNullException.ThrowIfNull(payment);
         PaymentChecks.Amount(account, payment.Amount);
         var id = $"test_pi_{payment.PaymentId:N}";
-        return Task.FromResult(new ProviderPayment(id, PaymentState.Pending, $"{id}_secret"));
+        return Task.FromResult(new ProviderPayment(id, PaymentState.Pending, SecretOf(id)));
     }
+
+    /// <summary>It keeps nothing, so a payment it is asked about is always one to pay.</summary>
+    public Task<ProviderPayment> FindAsync(PaymentAccount account, string providerPaymentId, CancellationToken cancellationToken) =>
+        Task.FromResult(new ProviderPayment(providerPaymentId, PaymentState.Pending, SecretOf(providerPaymentId)));
 
     public Task<ProviderPayment> CancelAsync(PaymentAccount account, string providerPaymentId, CancellationToken cancellationToken) =>
         Task.FromResult(new ProviderPayment(providerPaymentId, PaymentState.Cancelled));
+
+    private static string SecretOf(string providerPaymentId) => $"{providerPaymentId}_secret";
 
     public Task<ProviderRefund> RefundAsync(PaymentAccount account, NewRefund refund, CancellationToken cancellationToken)
     {

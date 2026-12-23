@@ -98,6 +98,29 @@ public sealed class TestPaymentTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_payment_of_an_order_is_found_again_with_the_orders_token_only()
+    {
+        var placed = await PlaceOrderAsync();
+        var token = placed.GetProperty("token").GetString()!;
+
+        using var again = await FindAsync("austin", token);
+        using var wrong = await FindAsync("austin", token[..^1]);
+        using var empty = await FindAsync("austin", null);
+        await TenantRows.AddStoreAsync(sql, _tenant, "boston");
+        using var otherStore = await FindAsync("boston", token);
+
+        again.StatusCode.ShouldBe(HttpStatusCode.OK, await again.Content.ReadAsStringAsync(Ct));
+        again.Headers.CacheControl!.NoStore.ShouldBeTrue();
+        (await again.Content.ReadFromJsonAsync<JsonElement>(Ct)).ToString().ShouldBe(placed.GetProperty("payment").ToString());
+        await ProblemResponse.ShouldBeAsync(wrong, HttpStatusCode.BadRequest, "request.invalid");
+        await ProblemResponse.ShouldBeAsync(otherStore, HttpStatusCode.BadRequest, "request.invalid");
+        await ProblemResponse.ShouldBeAsync(empty, HttpStatusCode.BadRequest, "request.invalid");
+
+        Task<HttpResponseMessage> FindAsync(string store, string? sent) =>
+            _visitor.PostAsJsonAsync($"/api/storefront/{store}/orders/payment", new { token = sent }, Ct);
+    }
+
+    [Fact]
     public async Task Theres_no_such_thing_where_a_real_provider_takes_the_payments()
     {
         var secret = await PlaceAsync();
@@ -123,7 +146,10 @@ public sealed class TestPaymentTests(SqlServerFixture sql) : IAsyncLifetime
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("state").GetString();
     }
 
-    private async Task<string> PlaceAsync()
+    private async Task<string> PlaceAsync() =>
+        (await PlaceOrderAsync()).GetProperty("payment").GetProperty("clientSecret").GetString()!;
+
+    private async Task<JsonElement> PlaceOrderAsync()
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/storefront/austin/orders")
         {
@@ -137,7 +163,7 @@ public sealed class TestPaymentTests(SqlServerFixture sql) : IAsyncLifetime
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         using var response = await _visitor.SendAsync(request, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
-        return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("payment").GetProperty("clientSecret").GetString()!;
+        return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
     }
 
     private Task<Order> OrderAsync() => InTenantAsync(db => db.Orders.Include(order => order.Payments).SingleAsync(Ct));
