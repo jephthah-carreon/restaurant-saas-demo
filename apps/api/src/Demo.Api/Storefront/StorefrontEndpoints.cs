@@ -19,7 +19,6 @@ namespace Demo.Api.Storefront;
 /// <summary>What anyone can see of a restaurant without signing in: its stores and what each sells (D9.3, D14.1).</summary>
 internal static class StorefrontEndpoints
 {
-    private const int MaxAgeSeconds = 10;
     private const string ETagDescription = "The version to send in If-None-Match when reading it again.";
 
     public static void Map(ApiRouteGroups groups)
@@ -83,13 +82,14 @@ internal static class StorefrontEndpoints
         return Cached(context, json, StorefrontMenuResponse.From(restaurant.Name, restaurant.Currency, store, ordering, menu, media));
     }
 
-    /// <summary>The same for everyone, so browsers and proxies keep it for a moment and then ask whether it changed.</summary>
+    /// <summary>The same for everyone, so browsers and proxies may keep it, but ask each time whether it changed: a
+    /// page that is told of a change reads it again at once (D11.1).</summary>
     private static FileContentHttpResult Cached<T>(HttpContext context, IOptions<JsonOptions> json, T response)
     {
         var body = JsonSerializer.SerializeToUtf8Bytes(response, json.Value.SerializerOptions);
         if (context.Response.Headers.SetCookie.Count == 0)
         {
-            context.Response.GetTypedHeaders().CacheControl = new CacheControlHeaderValue { Public = true, MaxAge = TimeSpan.FromSeconds(MaxAgeSeconds) };
+            context.Response.GetTypedHeaders().CacheControl = new CacheControlHeaderValue { Public = true, NoCache = true };
         }
 
         return TypedResults.Bytes(

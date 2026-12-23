@@ -32,6 +32,9 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
     private const string Sessions = "/api/platform/support-sessions";
     private const string Me = "/api/backoffice/me";
 
+    /// <summary>What a page the admin opens reads.</summary>
+    private const string Page = "/api/backoffice/settings/security/";
+
     private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
     private readonly string _password = SignInRows.NewPassword();
     private readonly string _host = $"support-{Guid.NewGuid():N}.demo.localhost";
@@ -138,9 +141,9 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
         using var browser = await SupportBrowserAsync();
 
         _time.Advance(TimeSpan.FromMinutes(10));
-        (await browser.GetAsync(Me, Token)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await browser.GetAsync(Page, Token)).StatusCode.ShouldBe(HttpStatusCode.OK);
         _time.Advance(TimeSpan.FromMinutes(10));
-        (await browser.GetAsync(Me, Token)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await browser.GetAsync(Page, Token)).StatusCode.ShouldBe(HttpStatusCode.OK);
         _time.Advance(TimeSpan.FromMinutes(15));
         (await browser.GetAsync(Me, Token)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -156,6 +159,21 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
         _time.Advance(TimeSpan.FromMinutes(5));
 
         (await browser.GetAsync(kitchen, Token)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task A_page_that_connects_for_live_changes_does_not_keep_the_session_open()
+    {
+        using var browser = await SupportBrowserAsync();
+
+        _time.Advance(TimeSpan.FromMinutes(10));
+        using var connect = new HttpRequestMessage(HttpMethod.Get, "/hubs/backoffice");
+        connect.Headers.Add("Origin", browser.BaseAddress!.GetLeftPart(UriPartial.Authority));
+        (await browser.SendAsync(connect, Token)).StatusCode.ShouldBe(HttpStatusCode.BadRequest, "let in, but not a web socket");
+        (await browser.GetAsync(Me, Token)).StatusCode.ShouldBe(HttpStatusCode.OK, "the page asks this whenever it connects");
+        _time.Advance(TimeSpan.FromMinutes(5));
+
+        (await browser.GetAsync(Me, Token)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -212,7 +230,7 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
         for (var minutes = 0; minutes < 50; minutes += 10)
         {
             _time.Advance(TimeSpan.FromMinutes(10));
-            await browser.GetAsync(Me, Token);
+            (await browser.GetAsync(Page, Token)).StatusCode.ShouldBe(HttpStatusCode.OK);
         }
 
         _time.Advance(TimeSpan.FromMinutes(10));

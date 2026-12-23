@@ -34,8 +34,8 @@ internal sealed class LiveConnection(Guid tenantId, DateTimeOffset openedAt, Act
 
     public DateTimeOffset LastCallAt { get; private set; } = openedAt;
 
-    /// <summary>The store whose menu a customer has open.</summary>
-    public Guid? StoreId { get; set; }
+    /// <summary>What a customer's page shows: the group of a store's menu, or of the restaurant's stores.</summary>
+    public string? MenuGroup { get; set; }
 
     /// <summary>The order a customer follows, until it is finished.</summary>
     public Guid? OrderId { get; set; }

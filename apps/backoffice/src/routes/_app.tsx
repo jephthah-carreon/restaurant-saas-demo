@@ -19,6 +19,7 @@ import { SessionEndedError } from '../shared/api';
 import { requireSession, sessionKey, sessionQuery, signedOut, type Me } from '../shared/session';
 import { SessionProvider } from '../shared/session-provider';
 import { signOut } from '../shared/sign-out';
+import { useLiveSession } from '../shared/use-live-session';
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: requireSession,
@@ -57,6 +58,8 @@ function AppLayout() {
 }
 
 function Shell({ me }: { me: Me }) {
+  useLiveSession(me.version);
+
   return (
     <SessionProvider me={me}>
       <div className="flex min-h-dvh flex-wrap font-sans">

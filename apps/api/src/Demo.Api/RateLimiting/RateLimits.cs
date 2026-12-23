@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Demo.Api.Errors;
 using Demo.Platform.Errors;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 
 namespace Demo.Api.RateLimiting;
@@ -52,9 +53,10 @@ internal static class RateLimits
             limiter.AddPolicy(Checkout, context => RateLimitPartition.Get(ClientAddress(context), _ => new OwnedChainedLimiter(
                 new FixedWindowRateLimiter(Window(limits.CheckoutPerIpPerMinute, _minute)),
                 new FixedWindowRateLimiter(Window(limits.CheckoutPerIpPerHour, _hour)))));
-            // A connection holds its permit for as long as it is open: its request ends with it.
+            // A connection holds its permit for as long as it is open: its request ends with it. Staff have their own places
+            // next to the guests on the restaurant's network.
             limiter.AddPolicy(LiveConnections, context => RateLimitPartition.GetConcurrencyLimiter(
-                ClientAddress(context), _ => new() { PermitLimit = limits.LiveConnectionsPerIp, QueueLimit = 0 }));
+                (ClientAddress(context), context.GetEndpoint()?.Metadata.GetMetadata<HubMetadata>()?.HubType), _ => new() { PermitLimit = limits.LiveConnectionsPerIp, QueueLimit = 0 }));
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             limiter.OnRejected = RejectAsync;
         });

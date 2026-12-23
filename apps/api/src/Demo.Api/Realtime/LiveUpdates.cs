@@ -3,6 +3,7 @@ using Demo.Api.RateLimiting;
 using Demo.Api.Support;
 using Demo.Data.Messaging;
 using Demo.Platform.Json;
+using Demo.Platform.Menus;
 using Demo.Platform.Ordering;
 using Microsoft.AspNetCore.SignalR;
 
@@ -30,12 +31,13 @@ internal static class LiveUpdates
         services.AddSingleton<LiveConnectionChecks>();
         services.AddHostedService(provider => provider.GetRequiredService<LiveConnectionChecks>());
         services.AddOutboxHandler<OrderChanged, OrderChangedHandler>();
+        services.AddOutboxHandler<MenuChanged, MenuChangedHandler>();
         return services;
     }
 
     public static void Map(RouteGroupBuilder hubs)
     {
-        hubs.MapHub<BackofficeHub>("/backoffice").RequireSignedIn().AllowSupportSession().RequireRateLimiting(RateLimits.LiveConnections);
+        hubs.MapHub<BackofficeHub>("/backoffice").RequireSignedIn().AllowSupportSession().ReadsByItself().RequireRateLimiting(RateLimits.LiveConnections);
         hubs.MapHub<StorefrontHub>("/storefront").AllowAnonymousAccess().AllowSupportSession().RequireRateLimiting(RateLimits.LiveConnections);
     }
 }

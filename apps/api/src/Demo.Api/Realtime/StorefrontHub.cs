@@ -11,6 +11,9 @@ namespace Demo.Api.Realtime;
 public interface IStorefrontClient
 {
     Task OrderChanged(CustomerOrderMessage message);
+
+    /// <summary>What the store, or the list of stores, shows is different.</summary>
+    Task MenuChanged();
 }
 
 /// <summary>The order followed is new or changed.</summary>
@@ -23,11 +26,12 @@ internal sealed class StorefrontHub(DemoDbContext db) : Hub<IStorefrontClient>
     public async Task<bool> WatchStore(string storeSlug)
     {
         var id = await db.SellingStores().Where(store => store.Slug == storeSlug).Select(store => (Guid?)store.Id).SingleOrDefaultAsync(Context.ConnectionAborted);
-        var connection = LiveConnectionFilter.Of(Context);
-        await MoveAsync(connection.StoreId, id, MenuOf);
-        connection.StoreId = id;
+        await ShowAsync(id is { } storeId ? MenuOf(storeId) : null);
         return id is not null;
     }
+
+    /// <summary>Hears of all the restaurant's stores from now on, for the page that lists them.</summary>
+    public Task WatchStores() => ShowAsync(StoresOf(LiveConnectionFilter.Of(Context).TenantId));
 
     /// <summary>
     /// Hears of the order that this private token belongs to (D10.3); <see langword="false"/> when there is none, or it is
@@ -50,6 +54,8 @@ internal sealed class StorefrontHub(DemoDbContext db) : Hub<IStorefrontClient>
         return false;
     }
 
+    public static string StoresOf(Guid tenantId) => $"tenant:{tenantId:N}:stores";
+
     public static string MenuOf(Guid storeId) => $"store:{storeId:N}:menu";
 
     public static string OrderOf(Guid orderId) => $"order:{orderId:N}";
@@ -57,20 +63,27 @@ internal sealed class StorefrontHub(DemoDbContext db) : Hub<IStorefrontClient>
     private async Task FollowAsync(Guid? orderId)
     {
         var connection = LiveConnectionFilter.Of(Context);
-        await MoveAsync(connection.OrderId, orderId, OrderOf);
+        await MoveAsync(connection.OrderId is { } followed ? OrderOf(followed) : null, orderId is { } next ? OrderOf(next) : null);
         connection.OrderId = orderId;
     }
 
-    private async Task MoveAsync(Guid? from, Guid? to, Func<Guid, string> group)
+    private async Task ShowAsync(string? group)
     {
-        if (from is { } old && from != to)
+        var connection = LiveConnectionFilter.Of(Context);
+        await MoveAsync(connection.MenuGroup, group);
+        connection.MenuGroup = group;
+    }
+
+    private async Task MoveAsync(string? from, string? to)
+    {
+        if (from is not null && from != to)
         {
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, group(old), Context.ConnectionAborted);
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, from, Context.ConnectionAborted);
         }
 
-        if (to is { } next)
+        if (to is not null)
         {
-            await Groups.AddToGroupAsync(Context.ConnectionId, group(next), Context.ConnectionAborted);
+            await Groups.AddToGroupAsync(Context.ConnectionId, to, Context.ConnectionAborted);
         }
     }
 }

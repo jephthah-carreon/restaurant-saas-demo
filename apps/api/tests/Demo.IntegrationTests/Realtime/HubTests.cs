@@ -344,6 +344,94 @@ public sealed class HubTests(SqlServerFixture sql) : IAsyncLifetime
         (await customer.Connection.InvokeAsync<bool>("WatchStore", "nowhere", Ct)).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData("the price of an item", true, false)]
+    [InlineData("an item sold out here", false, false)]
+    [InlineData("the price of an item here", false, false)]
+    [InlineData("an opening time", false, true)]
+    [InlineData("the ordering settings", false, false)]
+    [InlineData("the delivery fee", false, false)]
+    [InlineData("the name of the store", false, true)]
+    public async Task A_change_of_what_a_store_sells_is_heard_there_and_where_else_it_counts(string what, bool everywhere, bool listed)
+    {
+        await DeliverAsync();
+        await using var austin = await VisitorAsync(_ours);
+        await using var boston = await VisitorAsync(_ours);
+        await using var stores = await VisitorAsync(_ours);
+        await using var theirs = await VisitorAsync(_theirs);
+        (await austin.Connection.InvokeAsync<bool>("WatchStore", "austin", Ct)).ShouldBeTrue();
+        (await boston.Connection.InvokeAsync<bool>("WatchStore", "boston", Ct)).ShouldBeTrue();
+        await stores.Connection.InvokeAsync("WatchStores", Ct);
+        (await theirs.Connection.InvokeAsync<bool>("WatchStore", "austin", Ct)).ShouldBeTrue();
+
+        await InTenantAsync(_ours.Tenant, async db =>
+        {
+            var item = await db.MenuItems.AsTracking().FirstAsync(Ct);
+            switch (what)
+            {
+                case "the price of an item":
+                    item.BasePrice += 1;
+                    break;
+                case "an item sold out here":
+                    db.StoreSoldOuts.Add(new() { StoreId = _ours.Austin, MenuItemId = item.Id });
+                    break;
+                case "the price of an item here":
+                    (await db.StoreMenuItems.AsTracking().FirstAsync(row => row.StoreId == _ours.Austin, Ct)).Price = 12.34m;
+                    break;
+                case "an opening time":
+                    db.StoreOpeningPeriods.Remove(await db.StoreOpeningPeriods.AsTracking().FirstAsync(row => row.StoreId == _ours.Austin, Ct));
+                    break;
+                case "the delivery fee":
+                    (await db.StorePaymentSettings.AsTracking().SingleAsync(row => row.StoreId == _ours.Austin, Ct)).DeliveryFeeMinor += 100;
+                    break;
+                case "the ordering settings":
+                    db.StoreOrderingSettings.Remove(await db.StoreOrderingSettings.AsTracking().SingleAsync(row => row.StoreId == _ours.Austin, Ct));
+                    break;
+                default:
+                    (await db.Stores.AsTracking().SingleAsync(row => row.Id == _ours.Austin, Ct)).Name = "Austin, by the river";
+                    break;
+            }
+
+            return await db.SaveChangesAsync(Ct);
+        });
+        await DeliverAsync();
+
+        await austin.MenuChangedAsync();
+        if (listed)
+        {
+            await stores.MenuChangedAsync();
+        }
+
+        if (everywhere)
+        {
+            await boston.MenuChangedAsync();
+        }
+
+        await austin.HeardNothingAsync();
+        await boston.HeardNothingAsync();
+        await stores.HeardNothingAsync();
+        await theirs.HeardNothingAsync();
+    }
+
+    [Fact]
+    public async Task A_page_hears_of_the_last_store_it_asked_for_only()
+    {
+        await DeliverAsync();
+        await using var customer = await VisitorAsync(_ours);
+        await customer.Connection.InvokeAsync("WatchStores", Ct);
+        await customer.Connection.InvokeAsync<bool>("WatchStore", "austin", Ct);
+        await customer.Connection.InvokeAsync<bool>("WatchStore", "boston", Ct);
+
+        await InTenantAsync(_ours.Tenant, async db =>
+        {
+            (await db.Stores.AsTracking().SingleAsync(row => row.Id == _ours.Austin, Ct)).Name = "Austin, by the river";
+            return await db.SaveChangesAsync(Ct);
+        });
+        await DeliverAsync();
+
+        await customer.HeardNothingAsync();
+    }
+
     [Fact]
     public async Task A_customers_idle_connection_ends_but_not_while_an_order_is_watched()
     {
@@ -459,6 +547,8 @@ public sealed class HubTests(SqlServerFixture sql) : IAsyncLifetime
         using var refused = await visitor.PostAsync($"{Storefront}/negotiate?negotiateVersion=1", null, Ct);
         refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
         refused.Headers.RetryAfter!.Delta.ShouldBe(TimeSpan.FromSeconds(30), "nobody knows when a place comes free");
+        using var staff = await visitor.PostAsync($"{Backoffice}/negotiate?negotiateVersion=1", null, Ct);
+        staff.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, "guests on the restaurant's network don't take the staff's places");
     }
 
     private async Task<Restaurant> AddRestaurantAsync(string slug)
@@ -623,6 +713,7 @@ public sealed class HubTests(SqlServerFixture sql) : IAsyncLifetime
         {
             (Connection, Browser, Cookies) = (connection, browser, cookies);
             connection.On<JsonElement>("OrderChanged", message => _heard.Writer.TryWrite(message));
+            connection.On("MenuChanged", () => _heard.Writer.TryWrite(default));
             connection.Closed += _ =>
             {
                 _closed.TrySetResult();
@@ -654,6 +745,8 @@ public sealed class HubTests(SqlServerFixture sql) : IAsyncLifetime
         public Task<bool> WatchOrdersAsync(Guid storeId) => Connection.InvokeAsync<bool>("WatchOrders", storeId, Ct);
 
         public async Task<JsonElement> NextAsync() => await _heard.Reader.ReadAsync(Ct).AsTask().WaitAsync(_patience, Ct);
+
+        public async Task MenuChangedAsync() => (await NextAsync()).ValueKind.ShouldBe(JsonValueKind.Undefined);
 
         public Task ClosedAsync() => _closed.Task.WaitAsync(_patience, Ct);
 

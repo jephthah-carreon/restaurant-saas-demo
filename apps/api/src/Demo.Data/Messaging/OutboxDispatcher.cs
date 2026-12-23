@@ -8,7 +8,7 @@ namespace Demo.Data.Messaging;
 
 /// <summary>
 /// Runs in the API (D11.1): processes the outbox when a save signals new messages, and every few seconds otherwise, to
-/// pick up retries and messages committed in a caller's own transaction. An application lock keeps it to one runner if
+/// pick up retries and what another process saved. An application lock keeps it to one runner if
 /// the API ever runs on more than one instance.
 /// </summary>
 public sealed partial class OutboxDispatcher(

@@ -560,6 +560,9 @@ importers:
       '@demo/config':
         specifier: workspace:*
         version: link:../config
+      '@microsoft/signalr':
+        specifier: 10.0.11
+        version: 10.0.11
       '@tanstack/react-table':
         specifier: 9.3.1
         version: 9.3.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
