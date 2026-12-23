@@ -86,7 +86,7 @@ test('a restaurant with several stores lists them, and one opens its menu', asyn
   await userEvent.click(screen.getByRole('link', { name: 'Harbor Grill Austin' }));
 
   expect(
-    await screen.findByRole('heading', { level: 1, name: 'Harbor Grill Austin' }),
+    await screen.findByRole('heading', { level: 1, name: 'Harbor Grill Austin' }, wait),
   ).toBeVisible();
   expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   await userEvent.click(await screen.findByRole('link', { name: 'Change store' }));

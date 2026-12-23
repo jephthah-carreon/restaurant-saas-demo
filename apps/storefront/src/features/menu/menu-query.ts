@@ -5,6 +5,7 @@ import { readOrNull, storefront } from '../../shared/api';
 export type StorefrontStore = StorefrontSchemas['StorefrontStoreResponse'];
 export type StorefrontMenu = StorefrontSchemas['StorefrontMenuResponse'];
 export type MenuItem = StorefrontSchemas['StorefrontItemResponse'];
+export type ModifierGroup = StorefrontSchemas['StorefrontModifierGroupResponse'];
 
 // Stores open and close, and dishes sell out, while a page is open. A page that didn't load waits for its button.
 const refetchInterval = ({ state }: { state: { data: unknown } }) => (state.data ? 60_000 : false);
@@ -27,6 +28,10 @@ export function menuQuery(storeSlug: string) {
     refetchInterval,
   });
 }
+
+/** How a price relates to tax. The market with tax inside its prices is Australia and New Zealand, where it is GST. */
+export const taxNote = (pricesIncludeTax: boolean) =>
+  pricesIncludeTax ? 'including GST' : 'before tax';
 
 export const tagNames: Record<StorefrontSchemas['DietaryTag'], string> = {
   vegetarian: 'Vegetarian',
