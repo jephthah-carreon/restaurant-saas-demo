@@ -13,13 +13,15 @@ namespace Demo.Api.Endpoints;
 /// <param name="Auth">Signing in and out of a restaurant.</param>
 /// <param name="Platform">What platform staff use.</param>
 /// <param name="Webhooks">What outside services call.</param>
+/// <param name="Hubs">Connections that stay open for live changes.</param>
 internal sealed record ApiRouteGroups(
     RouteGroupBuilder Restaurant,
     RouteGroupBuilder Storefront,
     RouteGroupBuilder Backoffice,
     RouteGroupBuilder Auth,
     RouteGroupBuilder Platform,
-    RouteGroupBuilder Webhooks)
+    RouteGroupBuilder Webhooks,
+    RouteGroupBuilder Hubs)
 {
     public static ApiRouteGroups Map(IEndpointRouteBuilder endpoints) => new(
         Restaurant: endpoints.MapGroup("/api/storefront").WithGroupName(ApiDocuments.Storefront).RequireTenantHost().EnforceEndpointAccess(),
@@ -27,5 +29,6 @@ internal sealed record ApiRouteGroups(
         Backoffice: endpoints.MapGroup("/api/backoffice").WithGroupName(ApiDocuments.Backoffice).RequireTenantHost().EnforceEndpointAccess(),
         Auth: endpoints.MapGroup("/api/auth").WithGroupName(ApiGroupNames.Auth).RequireTenantHost().EnforceEndpointAccess(),
         Platform: endpoints.MapGroup("/api/platform").WithGroupName(ApiDocuments.Platform).RequireHost(HostKind.Platform).EnforceEndpointAccess(),
-        Webhooks: endpoints.MapGroup("/api/webhooks").ExcludeFromDescription().RequireHost(HostKind.Landing).DisableCsrfDefences().EnforceEndpointAccess());
+        Webhooks: endpoints.MapGroup("/api/webhooks").ExcludeFromDescription().RequireHost(HostKind.Landing).DisableCsrfDefences().EnforceEndpointAccess(),
+        Hubs: endpoints.MapGroup("/hubs").ExcludeFromDescription().RequireHost(HostKind.Tenant).EnforceEndpointAccess());
 }

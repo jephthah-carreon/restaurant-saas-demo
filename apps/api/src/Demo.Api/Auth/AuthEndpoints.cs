@@ -4,6 +4,7 @@ using System.Text.Json;
 using Demo.Api.Access;
 using Demo.Api.Errors;
 using Demo.Api.RateLimiting;
+using Demo.Api.Realtime;
 using Demo.Api.Security;
 using Demo.Api.Support;
 using Demo.Data;
@@ -208,10 +209,11 @@ internal static class AuthEndpoints
     }
 
     private static async Task<NoContent> SignOutAsync(
-        SignInManager<User> signIn, SessionStore sessions, HttpContext context, CancellationToken cancellationToken)
+        SignInManager<User> signIn, SessionStore sessions, LiveConnections connections, HttpContext context, CancellationToken cancellationToken)
     {
-        if (SupportAuthentication.IsSupport(context.User))
+        if (SupportAuthentication.Caller(context.User) is { } support)
         {
+            connections.CloseSession(support.SessionId);
             // Leaves the session open for the admin to end from the admin app, and any staff session here as it is.
             await context.SignOutAsync(SupportAuthentication.Scheme);
             CsrfDefences.ClearToken(context);
@@ -277,7 +279,7 @@ internal static class AuthEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> SignOutOthersAsync(
-        SignInManager<User> signIn, SessionStore sessions, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
+        SignInManager<User> signIn, SessionStore sessions, ITenantContext tenant, LiveConnections connections, HttpContext context, CancellationToken cancellationToken)
     {
         var current = SignedInSession(context.User, signIn);
         if (IsDemoSession(context.User))
@@ -298,6 +300,7 @@ internal static class AuthEndpoints
 
         await sessions.RevokeOthersAsync(current.SessionId, current.UserId, cancellationToken);
         await IssueCookieAsync(signIn, user, tenant.TenantId!.Value, current.SessionId);
+        connections.CloseUser(tenant.TenantId!.Value, user.Id, current.SessionId);
         return TypedResults.NoContent();
     }
 

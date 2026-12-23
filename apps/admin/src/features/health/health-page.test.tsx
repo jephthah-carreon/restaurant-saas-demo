@@ -40,8 +40,9 @@ const health = {
   rateLimits: {
     countedSince: '2026-12-20T07:00:00Z',
     limits: [
-      { limit: 'app-wide', perMinute: 600, perHour: null, rejected: 0 },
-      { limit: 'demo-admin', perMinute: null, perHour: 10, rejected: 7 },
+      { limit: 'app-wide', perMinute: 600, perHour: null, rejected: 0, atOnce: null },
+      { limit: 'demo-admin', perMinute: null, perHour: 10, rejected: 7, atOnce: null },
+      { limit: 'live-connections', perMinute: null, perHour: null, rejected: 2, atOnce: 20 },
     ],
   },
   backups: 'notSetUp',
@@ -66,7 +67,12 @@ test('the health page shows jobs, outbox, email, migrations, limits and backups'
   expect(region('Outbox').getByText('1 minute')).toBeVisible();
   expect(region('Email').getByText('40')).toBeVisible();
   expect(region('Database migrations').getByText('20270101000000_Next')).toBeVisible();
-  expect(screen.getByRole('row', { name: 'Demo admin accounts No limit 10 7' })).toBeVisible();
+  expect(
+    screen.getByRole('row', { name: 'Demo admin accounts No limit 10 No limit 7' }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('row', { name: 'Live connections No limit No limit 20 2' }),
+  ).toBeVisible();
   expect(region('Backups').getByText('Not set up yet.')).toBeVisible();
   expect(screen.getByRole('link', { name: 'Health' })).toHaveAttribute('aria-current', 'page');
 });

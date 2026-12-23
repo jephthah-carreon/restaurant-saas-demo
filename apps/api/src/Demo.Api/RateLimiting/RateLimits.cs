@@ -20,6 +20,7 @@ internal static class RateLimits
     public const string Uploads = "uploads";
     public const string Quotes = "quotes";
     public const string Checkout = "checkout";
+    public const string LiveConnections = "live-connections";
 
     private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan _hour = TimeSpan.FromHours(1);
@@ -51,6 +52,9 @@ internal static class RateLimits
             limiter.AddPolicy(Checkout, context => RateLimitPartition.Get(ClientAddress(context), _ => new OwnedChainedLimiter(
                 new FixedWindowRateLimiter(Window(limits.CheckoutPerIpPerMinute, _minute)),
                 new FixedWindowRateLimiter(Window(limits.CheckoutPerIpPerHour, _hour)))));
+            // A connection holds its permit for as long as it is open: its request ends with it.
+            limiter.AddPolicy(LiveConnections, context => RateLimitPartition.GetConcurrencyLimiter(
+                ClientAddress(context), _ => new() { PermitLimit = limits.LiveConnectionsPerIp, QueueLimit = 0 }));
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             limiter.OnRejected = RejectAsync;
         });
@@ -73,11 +77,9 @@ internal static class RateLimits
         var context = rejected.HttpContext;
         var policy = MarkingLimiter.Refused(context) ? null : context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
         context.RequestServices.GetRequiredService<RateLimitRejections>().Add(policy ?? AppWide);
-        if (rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-        {
-            context.Response.Headers.RetryAfter =
-                Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
-        }
+        // A limit on what is open at once doesn't know when a place comes free.
+        var wait = rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter) ? retryAfter : TimeSpan.FromSeconds(30);
+        context.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
 
         await ApiProblems.For(ErrorCatalogue.RateLimited, "Too many requests from this address. Try again after the time in Retry-After.")
             .ExecuteAsync(context);

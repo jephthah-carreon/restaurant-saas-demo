@@ -5832,6 +5832,14 @@
             "type": "integer",
             "description": "How many requests it refused.",
             "format": "int64"
+          },
+          "atOnce": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many may be open at the same time, if that is what it limits.",
+            "format": "int32"
           }
         },
         "additionalProperties": false,

@@ -12,7 +12,14 @@ namespace Demo.Api.Tenancy;
 /// </summary>
 internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<AppOptions> options)
 {
+    private static readonly object _tenantKey = new();
+
     private readonly string _baseDomain = options.Value.BaseDomain;
+
+    /// <summary>The tenant whose host the request came to, for code that outlives the request's scope.</summary>
+    public static Guid TenantOf(HttpContext context) => context.Items[_tenantKey] is Guid tenantId
+        ? tenantId
+        : throw new InvalidOperationException("The endpoint must require a tenant's host.");
 
     public async Task InvokeAsync(HttpContext context, ITenantHostLookup lookup, TenantContext tenant, DatabaseLoginContext login)
     {
@@ -44,6 +51,7 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
             }
 
             tenant.Use(tenantId);
+            context.Items[_tenantKey] = tenantId;
         }
 
         await next(context);

@@ -22,6 +22,7 @@ using Demo.Api.PlatformSupport;
 using Demo.Api.PlatformTenants;
 using Demo.Api.PlatformUsers;
 using Demo.Api.RateLimiting;
+using Demo.Api.Realtime;
 using Demo.Api.Security;
 using Demo.Api.Settings;
 using Demo.Api.Storefront;
@@ -56,6 +57,7 @@ builder.Services.AddScoped<DemoStaffCleanup>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDemoData();
 builder.Services.AddOutboxDispatcher();
+builder.Services.AddLiveUpdates();
 builder.Services.AddBlobStore(builder.Configuration);
 builder.Services.AddImageProcessor();
 builder.Services.AddTextFilter();
@@ -138,6 +140,7 @@ PlatformHealthEndpoints.Map(routeGroups.Platform);
 DemoSignInEndpoints.MapTenant(routeGroups.Auth);
 SupportSignInEndpoints.Map(routeGroups.Auth);
 DemoSignInEndpoints.MapPlatform(routeGroups.Platform);
+LiveUpdates.Map(routeGroups.Hubs);
 
 app.Run();
 

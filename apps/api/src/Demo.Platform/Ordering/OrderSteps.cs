@@ -10,6 +10,10 @@ public static class OrderSteps
     public static IReadOnlyList<OrderStatus> InProgress { get; } =
         [OrderStatus.Paid, OrderStatus.Preparing, OrderStatus.Ready, OrderStatus.OutForDelivery];
 
+    /// <summary>Nothing more happens to the order.</summary>
+    public static bool IsFinished(OrderStatus status) =>
+        status is OrderStatus.Completed or OrderStatus.Delivered or OrderStatus.Cancelled or OrderStatus.Expired;
+
     public static IReadOnlyList<OrderStatus> After(OrderStatus status, OrderType type) => status switch
     {
         OrderStatus.AwaitingPayment => [OrderStatus.Cancelled],

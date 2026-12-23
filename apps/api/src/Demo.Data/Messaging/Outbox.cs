@@ -14,16 +14,18 @@ internal sealed class Outbox(DemoDbContext db, ITenantContext tenant, TimeProvid
         where TMessage : IOutboxMessage
     {
         ArgumentNullException.ThrowIfNull(message);
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        db.OutboxMessages.Add(new OutboxMessage
+        db.OutboxMessages.Add(Message(message, tenant.TenantId, timeProvider.GetUtcNow().UtcDateTime));
+    }
+
+    internal static OutboxMessage Message<TMessage>(TMessage message, Guid? tenantId, DateTime now)
+        where TMessage : IOutboxMessage => new()
         {
             Id = SequentialIds.New(),
-            TenantId = tenant.TenantId,
+            TenantId = tenantId,
             MessageType = TMessage.MessageType,
             Payload = JsonSerializer.Serialize(message, Json),
             CreatedAtUtc = now,
             NextAttemptAtUtc = now,
             TraceId = Activity.Current?.TraceId.ToHexString(),
-        });
-    }
+        };
 }
