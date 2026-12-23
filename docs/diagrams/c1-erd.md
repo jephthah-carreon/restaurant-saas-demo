@@ -220,6 +220,7 @@ erDiagram
         date BusinessDate
         bigint ChannelCommissionMinor "null"
         bigint ChargesMinor
+        uniqueidentifier CheckoutKey "null"
         datetime2 CreatedAtUtc
         uniqueidentifier CreatedBy "null"
         uniqueidentifier CreatedByMembershipId FK "null"

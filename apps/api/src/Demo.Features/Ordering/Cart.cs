@@ -8,6 +8,9 @@ public sealed record Cart(OrderSource Source, OrderType Type, IReadOnlyList<Cart
 {
     public const int MaxLines = 20;
 
+    /// <summary>When it is to be picked up; <see langword="null"/> for as soon as possible.</summary>
+    public DateTime? PickupAtUtc { get; init; }
+
     /// <summary>The most a cart can hold before delivery, tip and tax (D21.2).</summary>
     public static Money MaxSubtotal(string currency) => new(currency == "USD" ? 500 : 750, currency);
 }

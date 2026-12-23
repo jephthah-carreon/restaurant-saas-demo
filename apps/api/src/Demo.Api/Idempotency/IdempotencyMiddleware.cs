@@ -24,6 +24,9 @@ internal sealed partial class IdempotencyMiddleware(RequestDelegate next, ILogge
     /// <summary>Says that the answer is a kept one.</summary>
     public const string ReplayedHeaderName = "Idempotent-Replayed";
 
+    /// <summary>The key of a request that got past here.</summary>
+    public static Guid KeyOf(HttpContext context) => Guid.Parse(context.Request.Headers[HeaderName].ToString());
+
     public async Task InvokeAsync(HttpContext context, IdempotencyKeys keys, AuditContextHolder audit)
     {
         if (context.GetEndpoint()?.Metadata.GetMetadata<IdempotencyKeyRequired>() is null)

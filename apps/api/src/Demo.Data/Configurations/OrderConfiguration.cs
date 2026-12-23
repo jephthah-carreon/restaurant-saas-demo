@@ -55,6 +55,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(order => new { order.TenantId, order.StoreId, order.Status });
         builder.HasIndex(order => new { order.TenantId, order.StoreId, order.PickupAtUtc }).HasFilter("[PickupAtUtc] IS NOT NULL");
         builder.HasIndex(order => new { order.TenantId, order.TrackingTokenHash }).IsUnique().HasFilter("[TrackingTokenHash] IS NOT NULL");
+        builder.HasIndex(order => new { order.TenantId, order.CheckoutKey }).IsUnique().HasFilter("[CheckoutKey] IS NOT NULL");
         builder.BelongsTo<Order, Store>(nameof(Order.StoreId));
         builder.BelongsTo<Order, Menu>(nameof(Order.MenuId));
         builder.BelongsTo<Order, Customer>(nameof(Order.CustomerId));

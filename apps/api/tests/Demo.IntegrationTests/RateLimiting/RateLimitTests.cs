@@ -211,6 +211,21 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("RateLimits:CheckoutPerIpPerMinute", 60)]
+    [InlineData("RateLimits:CheckoutPerIpPerHour", 3600)]
+    public async Task Orders_past_their_limit_are_refused(string setting, int maxRetryAfterSeconds)
+    {
+        var api = Api((setting, "1"));
+        using var client = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), ClientIp);
+
+        using var first = await client.PostAsJsonAsync("/api/storefront/nowhere/orders", new { }, Ct);
+        using var second = await client.PostAsJsonAsync("/api/storefront/nowhere/orders", new { }, Ct);
+
+        first.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
+        await ShouldBeRateLimitedAsync(second, maxRetryAfterSeconds);
+    }
+
+    [Theory]
     [InlineData("PerIpPerMinute")]
     [InlineData("SignInPerIpPerMinute")]
     [InlineData("DemoSignInPerIpPerMinute")]
@@ -218,6 +233,8 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData("DemoAdminPerIpPerHour")]
     [InlineData("UploadsPerIpPerMinute")]
     [InlineData("QuotesPerIpPerMinute")]
+    [InlineData("CheckoutPerIpPerMinute")]
+    [InlineData("CheckoutPerIpPerHour")]
     public void A_limit_below_one_stops_the_api_from_starting(string setting)
     {
         var api = Api(($"RateLimits:{setting}", "0"));

@@ -34,4 +34,12 @@ public sealed class RateLimitOptions
     /// <summary>Carts priced per minute for one client address.</summary>
     [Range(1, int.MaxValue)]
     public int QuotesPerIpPerMinute { get; set; } = 60;
+
+    /// <summary>Orders placed per minute from one client address, refused ones too.</summary>
+    [Range(1, int.MaxValue)]
+    public int CheckoutPerIpPerMinute { get; set; } = 5;
+
+    /// <summary>Orders placed per hour from one client address, refused ones too.</summary>
+    [Range(1, int.MaxValue)]
+    public int CheckoutPerIpPerHour { get; set; } = 30;
 }

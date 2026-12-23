@@ -37,6 +37,7 @@ public static class OrderSnapshot
             PlacedAtUtc = utc,
             Source = cart.Source,
             Type = cart.Type,
+            PickupAtUtc = cart.PickupAtUtc,
             MenuId = terms.Menu.Categories[0].Category.MenuId,
             Currency = terms.Currency,
             PricesIncludeTax = priced.PricesIncludeTax,

@@ -163,7 +163,7 @@ public sealed class PlatformHealthTests(SqlServerFixture sql) : IAsyncLifetime
         migrations.GetProperty("pending").GetArrayLength().ShouldBe(0);
         var limits = health.GetProperty("rateLimits").GetProperty("limits").EnumerateArray()
             .ToDictionary(limit => limit.GetProperty("limit").GetString()!);
-        limits.Keys.ShouldBe(["app-wide", "sign-in", "demo-sign-in", "demo-admin", "uploads", "quotes"]);
+        limits.Keys.ShouldBe(["app-wide", "sign-in", "demo-sign-in", "demo-admin", "uploads", "quotes", "checkout"]);
         limits["sign-in"].GetProperty("perMinute").GetInt32().ShouldBe(2);
         limits["sign-in"].GetProperty("rejected").GetInt32().ShouldBeGreaterThanOrEqualTo(2);
         limits["app-wide"].GetProperty("rejected").GetInt32().ShouldBe(0);

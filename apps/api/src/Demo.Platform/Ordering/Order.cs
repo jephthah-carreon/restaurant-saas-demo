@@ -1,4 +1,5 @@
 using Demo.Platform.Access;
+using Demo.Platform.Audit;
 using Demo.Platform.Data;
 using Demo.Platform.Payments;
 using Demo.Platform.Tenancy;
@@ -35,6 +36,12 @@ public sealed class Order : IHasStandardColumns, ITenantOwned, IStoreOwned
     public Guid TenantId { get; init; }
 
     public Guid StoreId { get; init; }
+
+    /// <summary>
+    /// The key of the checkout request that placed it, until it is cancelled: one request can't leave two orders, however
+    /// often it is sent. <see langword="null"/> when it came from elsewhere.
+    /// </summary>
+    public Guid? CheckoutKey { get; set; }
 
     /// <summary>The number people call it by, counted from 1 for each store and trading day.</summary>
     public required int Number { get; init; }
@@ -178,4 +185,22 @@ public sealed class Order : IHasStandardColumns, ITenantOwned, IStoreOwned
     public List<Refund> Refunds { get; } = [];
 
     public List<DeliveryJob> DeliveryJobs { get; } = [];
+
+    /// <summary>Cancels an order nobody has paid for, with the payments started for it; what it held is free again.</summary>
+    /// <remarks>Its <see cref="Payments"/> must be loaded, and cancelled at the provider first.</remarks>
+    public void CancelUnpaid(DateTime utc, ActorType actor)
+    {
+        if (Status != OrderStatus.AwaitingPayment)
+        {
+            throw new InvalidOperationException($"Only an order awaiting payment can be cancelled this way; this one is {Status}.");
+        }
+
+        History.Add(new() { From = Status, To = OrderStatus.Cancelled, AtUtc = utc, ActorType = actor });
+        Status = OrderStatus.Cancelled;
+        CheckoutKey = null;
+        foreach (var payment in Payments)
+        {
+            payment.Status = PaymentState.Cancelled;
+        }
+    }
 }
