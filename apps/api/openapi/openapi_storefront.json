@@ -166,7 +166,7 @@
           "Checkout"
         ],
         "summary": "What a customer can choose at checkout",
-        "description": "The pickup times left today. A shared demo restaurant also gives the made-up details to order with, and takes no others.",
+        "description": "The pickup times left today and who takes the payment. A demo also gives made-up details to start with, and a shared demo restaurant takes no others.",
         "parameters": [
           {
             "name": "storeSlug",
@@ -301,6 +301,77 @@
           },
           "503": {
             "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/storefront/{storeSlug}/test-payments": {
+      "post": {
+        "tags": [
+          "Checkout"
+        ],
+        "summary": "Pay with the test provider",
+        "description": "Takes no money: a card that is approved marks the order paid, as a real provider's webhook does. 404 where a real provider takes the payments.",
+        "parameters": [
+          {
+            "name": "storeSlug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestPaymentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestPaymentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1695,7 +1766,9 @@
         "required": [
           "pickupTimes",
           "sample",
-          "instructions"
+          "instructions",
+          "takesOwnDetails",
+          "payment"
         ],
         "type": "object",
         "properties": {
@@ -1709,7 +1782,7 @@
                 "type": "null"
               },
               {
-                "description": "The made-up details to order with; null when customers enter their own.",
+                "description": "Made-up details to start with; null outside a demo.",
                 "$ref": "#/components/schemas/CheckoutSampleResponse"
               }
             ]
@@ -1723,10 +1796,47 @@
               "type": "string"
             },
             "description": "The notes to choose from; null when customers write their own."
+          },
+          "takesOwnDetails": {
+            "type": "boolean",
+            "description": "Whether customers may enter their own details. If not, only the sample's are taken."
+          },
+          "payment": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who takes the payment; null when none can be taken now.",
+                "$ref": "#/components/schemas/CheckoutPaymentResponse"
+              }
+            ]
           }
         },
         "additionalProperties": false,
         "description": "What a customer can choose at checkout."
+      },
+      "CheckoutPaymentResponse": {
+        "required": [
+          "provider",
+          "publicKey"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "Who takes the payment: `stripe`, or `test`, which takes no money."
+          },
+          "publicKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The provider's key for browsers; null when it needs none."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What the payment form needs before there is an order."
       },
       "CheckoutSampleResponse": {
         "required": [
@@ -2217,6 +2327,16 @@
           }
         },
         "additionalProperties": false
+      },
+      "PaymentState": {
+        "enum": [
+          "pending",
+          "processing",
+          "succeeded",
+          "cancelled",
+          "mismatched"
+        ],
+        "description": "Where a payment is at the provider."
       },
       "PlaceOrderRequest": {
         "required": [
@@ -3008,6 +3128,45 @@
         },
         "additionalProperties": false,
         "description": "The code from the admin app's link."
+      },
+      "TestPaymentRequest": {
+        "required": [
+          "clientSecret"
+        ],
+        "type": "object",
+        "properties": {
+          "clientSecret": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The payment's client secret, as the order was answered with. Required."
+          },
+          "approve": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the made-up card is approved or declined; null only asks where the payment is."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What the test provider should do with a payment."
+      },
+      "TestPaymentResponse": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "`succeeded`, `pending` after a decline, or `cancelled`.",
+            "$ref": "#/components/schemas/PaymentState"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Where a test payment is."
       }
     }
   },

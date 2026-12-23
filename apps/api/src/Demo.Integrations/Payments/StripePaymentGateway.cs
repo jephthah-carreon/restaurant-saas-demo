@@ -23,12 +23,18 @@ public sealed class StripePaymentGateway(IHttpClientFactory clients, IConfigurat
 
     public string Provider => PaymentProviders.Stripe;
 
+    public string? PublicKeyOf(PaymentAccount account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        return KeyFor(account, $"Payments:Stripe:{account.Market}:PublishableKey", "pk");
+    }
+
     public async Task<ProviderPayment> StartAsync(PaymentAccount account, NewPayment payment, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(payment);
         PaymentChecks.Amount(account, payment.Amount);
-        var publicKey = KeyFor(account, $"Payments:Stripe:{account.Market}:PublishableKey", "pk");
+        var publicKey = PublicKeyOf(account);
         var options = new PaymentIntentCreateOptions
         {
             Amount = payment.Amount.Minor,

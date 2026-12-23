@@ -17,6 +17,8 @@ internal sealed class ScriptedGateway : IPaymentGateway
 
     public string Provider { get; init; } = PaymentProviders.Test;
 
+    public string? PublicKeyOf(PaymentAccount account) => "public";
+
     public async Task<ProviderPayment> StartAsync(PaymentAccount account, NewPayment payment, CancellationToken cancellationToken)
     {
         if (WhileStarting is { } work)

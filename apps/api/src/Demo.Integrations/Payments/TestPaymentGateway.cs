@@ -11,6 +11,8 @@ public sealed class TestPaymentGateway : IPaymentGateway
 {
     public string Provider => PaymentProviders.Test;
 
+    public string? PublicKeyOf(PaymentAccount account) => null;
+
     public Task<ProviderPayment> StartAsync(PaymentAccount account, NewPayment payment, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(account);

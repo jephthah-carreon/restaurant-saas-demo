@@ -1,0 +1,150 @@
+import { problemCode } from '@demo/api-client/errors';
+import { fieldErrors, problemMessage, unreachableMessage } from '@demo/api-client/problems';
+import type { StorefrontSchemas } from '@demo/api-client/storefront';
+import { useRef } from 'react';
+import { storefront } from '../../shared/api';
+import type { Quote } from '../cart/quote-query';
+import { usePayment, type PaymentResult } from '../../lib/payments/payment';
+import { openOrder, saveOrder, type PlacedOrder } from './placed-order';
+
+type OrderBody = Omit<StorefrontSchemas['PlaceOrderRequest'], 'replaces'>;
+
+/** Why nothing was paid, or not yet. */
+export interface Refusal {
+  message: string;
+  fields?: Record<string, string>;
+  /** The cart's price now, when the server answered with it. */
+  quote?: Quote;
+  reason?: 'totalChanged' | 'notOrderable' | 'pickupTimeGone';
+}
+
+const lostWhilePaying =
+  'The connection was lost while you paid. This page keeps checking whether you did. You can also pay again: you are never charged twice for this order.';
+
+/**
+ * Orders and pays. An order that isn't paid yet is paid again as it is, and one the customer changed takes its place,
+ * so there is never more than one to pay.
+ */
+export function usePlaceOrder(
+  storeSlug: string,
+  {
+    onResult,
+    onUnsure,
+  }: {
+    /** The provider said where the order's payment is. */
+    onResult: (order: PlacedOrder, result: PaymentResult) => void;
+    /** The answer was lost, so the order may be paid. */
+    onUnsure: (order: PlacedOrder) => void;
+  },
+) {
+  const { actions } = usePayment();
+  /** What was last sent, so that a request whose answer was lost is sent again as the same one. */
+  const sent = useRef<{ text: string; key: string }>(null);
+  const placed = useRef<{ text: string; order: PlacedOrder }>(null);
+
+  /** Whether the payment is made or on its way. */
+  function settle(order: PlacedOrder, result: PaymentResult) {
+    onResult(order, result);
+    if (result.state === 'cancelled') {
+      placed.current = null;
+      sent.current = null;
+    }
+
+    return result.state === 'paid' || result.state === 'processing';
+  }
+
+  async function place(body: OrderBody): Promise<PlacedOrder | Refusal | null> {
+    const text = JSON.stringify(body);
+    if (placed.current?.text === text) {
+      return placed.current.order;
+    }
+
+    const earlier = openOrder(storeSlug);
+    const request = { ...body, replaces: earlier?.token ?? null };
+    const requestText = JSON.stringify(request);
+    if (sent.current?.text !== requestText) {
+      sent.current = { text: requestText, key: crypto.randomUUID() };
+    }
+
+    const { data, error, response } = await storefront.POST('/api/storefront/{storeSlug}/orders', {
+      params: { path: { storeSlug }, header: { 'Idempotency-Key': sent.current.key } },
+      body: request,
+    });
+    if (data) {
+      const { number, token, total, payment } = data;
+      const order = {
+        number,
+        token,
+        total,
+        clientSecret: payment.clientSecret ?? '',
+        state: 'open',
+      } as const;
+      saveOrder(storeSlug, order);
+      placed.current = { text, order };
+      return order;
+    }
+
+    if (problemCode(error) === 'checkout.already_paid' && earlier) {
+      const now = await actions.check(earlier.clientSecret);
+      return settle(earlier, now)
+        ? null
+        : { message: 'Your earlier order is still being paid. Wait a moment, then try again.' };
+    }
+
+    return refusalOf(response, error);
+  }
+
+  /** Answers why the order isn't paid; null once it is, or is on its way. */
+  async function payFor(body: OrderBody): Promise<Refusal | null> {
+    let order;
+    try {
+      order = await place(body);
+    } catch {
+      return { message: unreachableMessage };
+    }
+
+    if (order === null || 'message' in order) {
+      return order;
+    }
+
+    try {
+      const result = await actions.pay(order.clientSecret);
+      if (settle(order, result)) {
+        return null;
+      }
+
+      return {
+        message:
+          result.state === 'cancelled'
+            ? 'The time to pay ran out, and nothing was charged. Pay again to order anew.'
+            : `${result.message ?? 'Your card was declined.'} Nothing was charged. Try again or pay another way.`,
+      };
+    } catch {
+      onUnsure(order);
+      return { message: lostWhilePaying };
+    }
+  }
+
+  return { payFor };
+}
+
+function refusalOf(response: Response, error: unknown): Refusal {
+  const quote = quoteOf(error);
+  const message = problemMessage(response, error, 'Couldn’t place the order. Try again.');
+  switch (problemCode(error)) {
+    case 'checkout.total_changed':
+      return { message, reason: 'totalChanged', ...quote };
+    case 'checkout.not_orderable':
+      return { message: 'Nothing was charged.', reason: 'notOrderable', ...quote };
+    case 'checkout.pickup_time_gone':
+      return { message, reason: 'pickupTimeGone' };
+    default:
+      return { message, fields: fieldErrors(error) };
+  }
+}
+
+function quoteOf(error: unknown) {
+  return typeof error === 'object' && error !== null && 'quote' in error
+    ? { quote: error.quote as Quote }
+    : {};
+}

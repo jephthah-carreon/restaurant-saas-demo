@@ -251,13 +251,15 @@ jobs:
       - name: Start the stack, serving the built apps
         run: docker compose -f docker-compose.yml -f deploy/docker-compose.static.yml up -d --wait caddy
 
-      - name: Seed the smoke tenants
+      - name: Seed the smoke tenants and keep a store open
         env:
           SQLCMDPASSWORD: ${{ env.MSSQL_SA_PASSWORD }}
         run: |
           docker compose exec -T -e SQLCMDPASSWORD sql \
             /opt/mssql-tools18/bin/sqlcmd -C -I -S localhost -U sa -d Demo -b -v APP_BASE_DOMAIN="${APP_BASE_DOMAIN:-demo.localhost}" \
             -i /dev/stdin < e2e/fixtures/smoke-tenants.sql
+          docker compose exec -T -e SQLCMDPASSWORD sql \
+            /opt/mssql-tools18/bin/sqlcmd -C -I -S localhost -U sa -d Demo -b -i /dev/stdin < e2e/fixtures/open-store.sql
 
       - name: Playwright
         run: pnpm e2e

@@ -104,6 +104,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     /// <summary>What to send where an empty body is refused before the route is looked at.</summary>
     private static readonly Dictionary<string, object> _bodies = new(StringComparer.Ordinal)
     {
+        ["POST /api/storefront/{storeSlug}/test-payments/"] = new { clientSecret = "none", approve = true },
         ["POST /api/storefront/{storeSlug}/orders/"] =
             new { cart = new { }, total = new { amount = 1, currency = "USD" }, contact = new { name = "A", email = "a@example.test", phone = "1" } },
     };

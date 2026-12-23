@@ -189,7 +189,7 @@ export interface paths {
         };
         /**
          * What a customer can choose at checkout
-         * @description The pickup times left today. A shared demo restaurant also gives the made-up details to order with, and takes no others.
+         * @description The pickup times left today and who takes the payment. A demo also gives made-up details to start with, and a shared demo restaurant takes no others.
          */
         get: {
             parameters: {
@@ -317,6 +317,78 @@ export interface paths {
                 };
                 /** @description Service Unavailable */
                 503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/storefront/{storeSlug}/test-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay with the test provider
+         * @description Takes no money: a card that is approved marks the order paid, as a real provider's webhook does. 404 where a real provider takes the payments.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    storeSlug: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TestPaymentRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TestPaymentResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1851,6 +1923,16 @@ export interface components {
             sample: null | components["schemas"]["CheckoutSampleResponse"];
             /** @description The notes to choose from; null when customers write their own. */
             instructions: null | string[];
+            /** @description Whether customers may enter their own details. If not, only the sample's are taken. */
+            takesOwnDetails: boolean;
+            payment: null | components["schemas"]["CheckoutPaymentResponse"];
+        };
+        /** @description What the payment form needs before there is an order. */
+        CheckoutPaymentResponse: {
+            /** @description Who takes the payment: `stripe`, or `test`, which takes no money. */
+            provider: string;
+            /** @description The provider's key for browsers; null when it needs none. */
+            publicKey: null | string;
         };
         /** @description A made-up customer. */
         CheckoutSampleResponse: {
@@ -2069,6 +2151,11 @@ export interface components {
         PasswordResetRequest: {
             email: string;
         };
+        /**
+         * @description Where a payment is at the provider.
+         * @enum {unknown}
+         */
+        PaymentState: "pending" | "processing" | "succeeded" | "cancelled" | "mismatched";
         /** @description An order to place. The server works out what it costs. */
         PlaceOrderRequest: {
             cart: null | components["schemas"]["CartRequest"];
@@ -2361,6 +2448,18 @@ export interface components {
         SupportSignInRequest: {
             /** @description The `code` from the link's fragment. */
             code: string;
+        };
+        /** @description What the test provider should do with a payment. */
+        TestPaymentRequest: {
+            /** @description The payment's client secret, as the order was answered with. Required. */
+            clientSecret: null | string;
+            /** @description Whether the made-up card is approved or declined; null only asks where the payment is. */
+            approve?: null | boolean;
+        };
+        /** @description Where a test payment is. */
+        TestPaymentResponse: {
+            /** @description `succeeded`, `pending` after a decline, or `cancelled`. */
+            state: components["schemas"]["PaymentState"];
         };
     };
     responses: never;

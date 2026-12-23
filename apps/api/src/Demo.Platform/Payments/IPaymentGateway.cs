@@ -54,6 +54,9 @@ public interface IPaymentGateway
     /// <summary>One of <see cref="PaymentProviders"/>, as payments record it.</summary>
     string Provider { get; }
 
+    /// <summary>The account's key for the provider's script in a browser; <see langword="null"/> when it needs none.</summary>
+    string? PublicKeyOf(PaymentAccount account);
+
     Task<ProviderPayment> StartAsync(PaymentAccount account, NewPayment payment, CancellationToken cancellationToken);
 
     /// <summary>

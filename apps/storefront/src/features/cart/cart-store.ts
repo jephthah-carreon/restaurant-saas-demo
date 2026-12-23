@@ -83,6 +83,21 @@ export function removeLine(storeSlug: string, key: string) {
   );
 }
 
+/** Empties the cart once its order is placed. */
+export function clearCart(storeSlug: string) {
+  write(storeSlug, []);
+}
+
+/** Gives back the cart of an order that wasn't paid after all, unless the customer has started another. */
+export function restoreCart(storeSlug: string, lines: CartLine[]) {
+  if (read(storeSlug).length === 0) {
+    write(storeSlug, lines);
+  }
+}
+
+export const isCart = (value: unknown): value is CartLine[] =>
+  Array.isArray(value) && value.length <= maxLines && value.every(isLine);
+
 const within = (quantity: number) => Math.min(Math.max(quantity, 1), maxQuantity);
 
 function lineOf(item: CartItem, quantity: number): CartLine {
