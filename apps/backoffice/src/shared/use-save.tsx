@@ -14,6 +14,9 @@ import { sessionKey, signedOut } from './session';
 /** Marks a form being saved, so its dialog can wait for the answer. */
 export const savingKey = ['save'] as const;
 
+/** The server can have saved a change whose answer never arrived. */
+const maybeSaved = 'Your change may have been saved, so check before you send it again.';
+
 interface Result<T> {
   data?: T | undefined;
   error?: unknown;
@@ -59,7 +62,8 @@ export function useSave<TValues extends FieldValues, TOutput>(
     try {
       result = await write();
     } catch {
-      form.setError('root', { message: unreachableMessage });
+      form.setError('root', { message: `${unreachableMessage} ${maybeSaved}` });
+      void queryClient.invalidateQueries({ queryKey: refreshes });
       return;
     }
 
@@ -109,7 +113,11 @@ export function useSave<TValues extends FieldValues, TOutput>(
   ) {
     form.clearErrors('root');
     try {
-      const fresh = await queryClient.fetchQuery({ ...source, staleTime: 0 });
+      const fresh = await queryClient.fetchQuery({
+        ...source,
+        staleTime: 0,
+        networkMode: 'always',
+      });
       if (show(fresh)) {
         setStale(false);
       } else {

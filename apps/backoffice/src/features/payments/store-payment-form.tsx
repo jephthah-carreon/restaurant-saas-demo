@@ -1,5 +1,3 @@
-import { fieldErrors, problemMessage, unreachableMessage } from '@demo/api-client/problems';
-import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Field } from '@demo/ui/field';
 import { majorUnits, parseMinorUnits } from '@demo/ui/money';
@@ -9,8 +7,8 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { backoffice } from '../../shared/api';
-import { sessionKey, signedOut } from '../../shared/session';
-import { paymentsQuery, type StorePaymentSettings } from './payments-query';
+import { FormProblem, StaleBanner, useSave } from '../../shared/use-save';
+import { paymentsQuery, type PaymentSettings, type StorePaymentSettings } from './payments-query';
 
 const tipsMessage = 'Enter one to 3 different tips, each a whole percent from 1 to 50.';
 
@@ -65,6 +63,9 @@ const serverFields = {
   deliveryFeeMinor: 'deliveryFee',
 } as const satisfies Record<string, keyof Values>;
 
+const formField = (field: string) =>
+  Object.entries(serverFields).find(([serverField]) => serverField === field)?.[1];
+
 function valuesOf(store: StorePaymentSettings): Values {
   return {
     webCard: store.webCard,
@@ -87,9 +88,6 @@ const methods = [
   ['kioskCard', 'Kiosk: cards on a reader'],
 ] as const;
 
-/** Focuses the element once, when it mounts: a stable ref, so later renders leave focus where the user put it. */
-const focusOnMount = (node: HTMLElement | null) => node?.focus();
-
 /** One store's payment methods by order source, tips, card surcharge and delivery fee. */
 export function StorePaymentForm({
   store,
@@ -105,7 +103,6 @@ export function StorePaymentForm({
   const queryClient = useQueryClient();
   const [etag, setEtag] = useState(store.etag);
   const [saved, setSaved] = useState(store.saved);
-  const [stale, setStale] = useState(false);
   const form = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: valuesOf(store),
@@ -117,73 +114,50 @@ export function StorePaymentForm({
     form.reset(valuesOf(fresh), { keepFieldsRef: true });
   }
 
-  async function reload() {
-    form.clearErrors('root');
-    const page = await queryClient.fetchQuery({ ...paymentsQuery(), staleTime: 0 });
-    const found = page.stores.find((row) => row.storeId === store.storeId);
-    setStale(false);
-    if (found) {
-      show(found);
-      form.setFocus('webCard');
-    } else {
-      form.setError('root', {
-        message: 'This store is no longer one of yours. Refresh the page to see your stores.',
-      });
+  function showReloaded({ stores }: PaymentSettings) {
+    const found = stores.find((row) => row.storeId === store.storeId);
+    if (!found) {
+      return false;
     }
+
+    show(found);
+    form.setFocus('webCard');
+    return true;
   }
+
+  const { save, stale, reload } = useSave(form, {
+    formField,
+    fallback: "Couldn't save the payment settings. Try again.",
+    refreshes: paymentsQuery().queryKey,
+  });
   const { errors, isSubmitting } = form.formState;
   const headingId = `payments-${store.storeId}`;
 
-  const submit = form.handleSubmit(async (values) => {
-    const { data, error, response } = await backoffice.PUT(
-      '/api/backoffice/payments/stores/{storeId}',
-      {
-        params: { path: { storeId: store.storeId }, header: { 'If-Match': etag } },
-        body: {
-          webCard: values.webCard,
-          webWallets: values.webWallets,
-          posCash: values.posCash,
-          posCard: values.posCard,
-          kioskCard: values.kioskCard,
-          tipsEnabled: values.tipsEnabled,
-          tipPercentages: values.tipPercentages,
-          surchargeBasisPoints: values.surchargePercent,
-          deliveryFeeMinor: values.deliveryFee,
-        },
+  const submit = form.handleSubmit((values) =>
+    save(
+      () =>
+        backoffice.PUT('/api/backoffice/payments/stores/{storeId}', {
+          params: { path: { storeId: store.storeId }, header: { 'If-Match': etag } },
+          body: {
+            webCard: values.webCard,
+            webWallets: values.webWallets,
+            posCash: values.posCash,
+            posCard: values.posCard,
+            kioskCard: values.kioskCard,
+            tipsEnabled: values.tipsEnabled,
+            tipPercentages: values.tipPercentages,
+            surchargeBasisPoints: values.surchargePercent,
+            deliveryFeeMinor: values.deliveryFee,
+          },
+        }),
+      (fresh) => {
+        show(fresh);
+        void queryClient.invalidateQueries({ queryKey: paymentsQuery().queryKey });
+        onSaved(`${fresh.storeName} payment settings saved.`);
+        return Promise.resolve();
       },
-    );
-    if (data) {
-      show(data);
-      void queryClient.invalidateQueries({ queryKey: paymentsQuery().queryKey });
-      onSaved(`${data.storeName} payment settings saved.`);
-      return;
-    }
-
-    if (response.status === 401) {
-      queryClient.setQueryData(sessionKey, signedOut);
-      return;
-    }
-
-    if (response.status === 412) {
-      setStale(true);
-      return;
-    }
-
-    const byField = fieldErrors(error);
-    const failed = Object.entries(serverFields).filter(([serverField]) => byField[serverField]);
-    for (const [serverField, field] of failed) {
-      form.setError(field, { message: byField[serverField] });
-    }
-
-    if (failed[0]) {
-      form.setFocus(failed[0][1]);
-    } else {
-      form.setError('root', {
-        message: problemMessage(response, error, "Couldn't save the payment settings. Try again."),
-      });
-      void queryClient.invalidateQueries({ queryKey: paymentsQuery().queryKey });
-    }
-  });
+    ),
+  );
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4 rounded-md border p-4">
@@ -195,31 +169,21 @@ export function StorePaymentForm({
           Nobody has changed these yet; they are the defaults.
         </p>
       ) : null}
-      <form
-        noValidate
-        onSubmit={(event) =>
-          void submit(event).catch(() => form.setError('root', { message: unreachableMessage }))
-        }
-      >
+      <form noValidate onSubmit={(event) => void submit(event)}>
         <fieldset disabled={!canChange} className="flex flex-col gap-4">
           {stale ? (
-            <Banner.Warning>
-              <span>
-                Someone changed these settings since you opened them. Reload to see their change,
-                then make yours again.
-              </span>{' '}
-              <Button
-                variant="secondary"
-                ref={focusOnMount}
-                onClick={() =>
-                  void reload().catch(() => form.setError('root', { message: unreachableMessage }))
-                }
-              >
-                Reload
-              </Button>
-            </Banner.Warning>
+            <StaleBanner
+              thing="store"
+              onReload={() =>
+                void reload(
+                  paymentsQuery(),
+                  showReloaded,
+                  'This store is no longer one of yours. Refresh the page to see your stores.',
+                )
+              }
+            />
           ) : null}
-          {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
+          <FormProblem message={errors.root?.message} />
           <fieldset
             className="flex flex-col gap-2"
             aria-describedby={errors.webCard?.message ? `${headingId}-methods` : undefined}

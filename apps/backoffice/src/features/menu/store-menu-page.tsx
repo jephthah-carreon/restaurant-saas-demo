@@ -3,7 +3,7 @@ import { Button } from '@demo/ui/button';
 import { formatMoney } from '@demo/ui/money';
 import type { ReactNode } from 'react';
 import { backoffice } from '../../shared/api';
-import { shortDateTime } from '../../shared/dates';
+import { zonedDateTime } from '../../shared/dates';
 import { StorePage } from '../../shared/store-page';
 import { SoldOutForm } from './sold-out-form';
 import { StorePriceForm } from './store-price-form';
@@ -161,7 +161,7 @@ function EntryRow({ entry, children }: { entry: StoreMenuEntry; children: ReactN
         {isHidden ? <p className="text-sm">Hidden here</p> : null}
         {soldOut ? (
           <p className="text-sm">
-            {`Sold out${soldOut.until ? ` until ${shortDateTime(soldOut.until)}` : ''}, marked by ${soldOut.setBy ?? 'platform support'}`}
+            {`Sold out${soldOut.until ? ` until ${zonedDateTime(soldOut.until)}` : ''}, marked by ${soldOut.setBy ?? 'platform support'}`}
           </p>
         ) : null}
       </div>

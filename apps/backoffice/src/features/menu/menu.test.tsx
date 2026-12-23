@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -532,7 +533,9 @@ test('a photo that is too large or refused says why and keeps the old one', asyn
   expect(sent.some(({ method }) => method === 'POST')).toBe(false);
 
   await user.upload(upload, new File(['x'], 'damaged.jpg', { type: 'image/jpeg' }));
-  expect(await within(dialog).findByText('This photo is damaged. Choose another.')).toBeVisible();
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'This photo is damaged. Choose another.',
+  );
   expect(upload).toHaveAttribute('aria-invalid', 'true');
   expect(shown(dialog)).toBe('https://media.test/p1-400.webp');
   expect(within(dialog).getByRole('button', { name: 'Save item' })).toBeEnabled();
@@ -822,4 +825,112 @@ test('a preset dish someone else just added gives way to the next one', async ()
     presetKey: 'pie',
     basePrice: usd(800),
   });
+});
+
+test('a preset dish added without an answer is named before the next one is offered', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: menu({ textLocked: true }),
+    [`GET ${path}/preset-dishes`]: [
+      Response.json([dish('tacos', 'Fish tacos', 1550), dish('pie', 'Apple pie', 800)]),
+      Response.json([dish('tacos', 'Fish tacos', 1550, true), dish('pie', 'Apple pie', 800)]),
+    ],
+    [`POST ${path}/items/from-preset`]: () => Promise.reject(new TypeError('connection lost')),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Add a preset dish' }, wait));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(await within(dialog).findByRole('button', { name: 'Add dish' }));
+
+  expect(await within(dialog).findByText('Fish tacos is on the menu already.')).toBeVisible();
+  expect(within(dialog).getByLabelText('Dish')).toHaveDisplayValue('Apple pie');
+});
+
+test('a preset dish that was added is never called already on the menu', async () => {
+  const user = userEvent.setup();
+  let showMenu: () => void = () => undefined;
+  const tacos = item('i5', 'Fish tacos', []);
+  serve({
+    ...me,
+    [`GET ${path}`]: [
+      menu({ textLocked: true }),
+      () =>
+        new Promise<Response>((resolve) => {
+          showMenu = () => resolve(menu({ textLocked: true, items: [tacos] }));
+        }),
+    ],
+    [`GET ${path}/preset-dishes`]: [
+      Response.json([dish('tacos', 'Fish tacos', 1550), dish('pie', 'Apple pie', 800)]),
+      Response.json([dish('tacos', 'Fish tacos', 1550, true), dish('pie', 'Apple pie', 800)]),
+    ],
+    [`POST ${path}/items/from-preset`]: Response.json(tacos, { status: 201 }),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Add a preset dish' }, wait));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(await within(dialog).findByRole('button', { name: 'Add dish' }));
+  await waitFor(() =>
+    expect(within(dialog).queryByRole('option', { name: 'Fish tacos' })).toBeNull(),
+  );
+
+  expect(within(dialog).queryByRole('alert')).toBeNull();
+  showMenu();
+  expect(await screen.findByText('Fish tacos added.')).toHaveFocus();
+});
+
+test('a click beside a form keeps what was typed', async () => {
+  const user = userEvent.setup();
+  serve({ ...me, [`GET ${path}`]: menu() });
+  open('/manage/menu');
+
+  await user.click(within(await section('Mains')).getByRole('button', { name: 'Edit Burger' }));
+  await user.type(await screen.findByLabelText('Name'), ' deluxe');
+  await user.click(document.querySelector('.fixed.inset-0')!);
+
+  expect(screen.getByLabelText('Name')).toHaveValue('Burger deluxe');
+});
+
+test('an add whose answer is lost says it may be saved and reads the menu again', async () => {
+  const user = userEvent.setup();
+  const cola = item('i4', 'Cola', []);
+  serve({
+    ...me,
+    [`GET ${path}`]: [menu(), menu({ items: [burger, pie, soup, cola] })],
+    [`POST ${path}/items`]: () => Promise.reject(new TypeError('connection lost')),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Add an item' }, wait));
+  const dialog = within(await screen.findByRole('dialog'));
+  await user.type(dialog.getByLabelText('Name'), 'Cola');
+  await user.type(dialog.getByLabelText('Price (USD)'), '3');
+  await user.click(dialog.getByRole('button', { name: 'Add item' }));
+
+  expect(await dialog.findByText(/may have been saved/)).toBeVisible();
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+  expect(await screen.findByRole('button', { name: 'Edit Cola' })).toBeVisible();
+});
+
+test('a reload without a connection says so', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: [menu(), () => Promise.reject(new TypeError('offline'))],
+    [`PUT ${path}/items/i1`]: problem(412, 'request.precondition_failed'),
+  });
+  open('/manage/menu');
+  await user.click(within(await section('Mains')).getByRole('button', { name: 'Edit Burger' }));
+  await user.click(await screen.findByRole('button', { name: 'Save item' }));
+  const reload = await screen.findByRole('button', { name: 'Reload' });
+
+  onlineManager.setOnline(false);
+  try {
+    await user.click(reload);
+    expect(await screen.findByText(/Couldn't reach the server/)).toBeVisible();
+  } finally {
+    onlineManager.setOnline(true);
+  }
 });
