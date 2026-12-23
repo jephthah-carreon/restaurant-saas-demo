@@ -71,7 +71,7 @@ internal static class SecuritySettingsEndpoints
             case ChangeAccess.SomeStores:
                 return AccessProblems.AllStoresRequired();
             case ChangeAccess.SharedTenant:
-                return ApiProblems.For(ErrorCatalogue.SettingsSharedTenant, SharedTenantReason);
+                return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SharedTenantReason);
         }
 
         var settings = await db.TenantSettings.SingleOrDefaultAsync(cancellationToken);

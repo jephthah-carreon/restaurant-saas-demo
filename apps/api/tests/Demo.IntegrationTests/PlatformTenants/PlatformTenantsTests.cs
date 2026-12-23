@@ -272,9 +272,9 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
         using var delete = await DeleteAsync(tenant);
         using var rename = await SendAsync(HttpMethod.Put, $"{Tenants}/{id}", etag, new { name = "Harbor Renamed", market = "US", currency = "USD", timeZone = "America/Chicago" });
 
-        await ProblemResponse.ShouldBeAsync(market, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
-        await ProblemResponse.ShouldBeAsync(suspend, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
-        await ProblemResponse.ShouldBeAsync(delete, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
+        await ProblemResponse.ShouldBeAsync(market, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
+        await ProblemResponse.ShouldBeAsync(suspend, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
+        await ProblemResponse.ShouldBeAsync(delete, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
         rename.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await BodyAsync(rename)).GetProperty("name").GetString().ShouldBe("Harbor Renamed");
     }

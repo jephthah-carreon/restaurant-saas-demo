@@ -46,7 +46,7 @@ internal static class MenuImageEndpoints
     {
         if (await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.IsSeeded).SingleAsync(cancellationToken))
         {
-            return ApiProblems.For(ErrorCatalogue.TenantSeeded, SharedReason);
+            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SharedReason);
         }
 
         if (await FullAsync(db, cancellationToken) is { } full)

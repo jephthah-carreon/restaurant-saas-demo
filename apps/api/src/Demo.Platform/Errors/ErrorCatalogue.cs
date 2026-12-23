@@ -92,9 +92,6 @@ public static class ErrorCatalogue
     /// <summary>The CSRF token is missing or doesn't match the session (D5.7); fetch a fresh one and retry.</summary>
     public static ErrorDefinition CsrfTokenInvalid { get; } = new("csrf.token_invalid", "Request refused", 403);
 
-    /// <summary>The restaurant is a shared demo, so its settings can't be changed.</summary>
-    public static ErrorDefinition SettingsSharedTenant { get; } = new("settings.shared_tenant", "Shared demo restaurant", 409);
-
     /// <summary>The invite link is wrong, used, revoked or expired; every case gets this answer.</summary>
     public static ErrorDefinition InviteInvalid { get; } = new("invite.invalid", "Invite not valid", 400);
 
@@ -107,17 +104,11 @@ public static class ErrorCatalogue
     /// <summary>The email already has an open invite to this restaurant.</summary>
     public static ErrorDefinition InvitePending { get; } = new("invite.pending", "Invite already sent", 409);
 
-    /// <summary>The restaurant is a shared demo, so it can't invite people (D7.4 (6)).</summary>
-    public static ErrorDefinition InviteSharedTenant { get; } = new("invite.shared_tenant", "Shared demo restaurant", 409);
-
     /// <summary>The grant ceiling refused the role or stores the invite would give (D1.3d, D6.4); <c>missing</c> lists the keys.</summary>
     public static ErrorDefinition GrantRefused { get; } = new("permission.grant_refused", "Can't give that access", 403);
 
-    /// <summary>Not available while signed in as a demo account (D21.1 (7)).</summary>
+    /// <summary>The demo doesn't allow it: a demo account asked, or it would change a restaurant all visitors share (D21.1 (7)).</summary>
     public static ErrorDefinition DemoActionBlocked { get; } = new("demo.action_blocked", "Not available in the demo", 403);
-
-    /// <summary>One of the demo's own tenants: it can't be suspended or deleted, or change market or currency (D1.2m).</summary>
-    public static ErrorDefinition TenantSeeded { get; } = new("tenant.seeded", "Shared demo restaurant", 409);
 
     /// <summary>Another tenant already has this slug; slugs stay taken after a tenant is deleted.</summary>
     public static ErrorDefinition TenantSlugTaken { get; } = new("tenant.slug_taken", "Slug taken", 409);
@@ -167,10 +158,9 @@ public static class ErrorCatalogue
         SignInFailed, SecondFactorFailed, MfaSetupRequired, StepUpRequired,
         DemoPersona, MfaDemoPersona, MfaAuthenticatorOn, MfaCodeInvalid, MfaOff, MfaRequiredByTenant, MfaPasskeyLimit, MfaPasskeyInvalid,
         CsrfOriginRefused, CsrfTokenInvalid,
-        SettingsSharedTenant,
-        InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, InviteSharedTenant, GrantRefused,
+        InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, GrantRefused,
         PasswordResetInvalid,
-        DemoActionBlocked, TenantSeeded, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, SupportReadOnly, SupportHandoffInvalid, PlanLimitReached, FeatureOff,
+        DemoActionBlocked, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, SupportReadOnly, SupportHandoffInvalid, PlanLimitReached, FeatureOff,
         MemberLastOwner, MemberOwnershipRefused,
         MenuLimitReached, TenantCurrencyInUse,
     ];

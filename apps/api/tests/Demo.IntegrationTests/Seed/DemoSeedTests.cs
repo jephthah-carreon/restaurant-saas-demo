@@ -86,6 +86,26 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Tips_are_on_in_the_us_stores_only_and_a_rerun_keeps_a_change()
+    {
+        await SeedAsync();
+        await using var connection = await sql.OpenAsync(DbLogin.Migrator);
+        await using var change = new Microsoft.Data.SqlClient.SqlCommand("""
+            UPDATE p SET DeliveryFeeMinor = 750 FROM app.StorePaymentSettings AS p
+            JOIN app.Store AS s ON s.TenantId = p.TenantId AND s.Id = p.StoreId WHERE s.Slug = 'austin'
+            """, connection);
+        await change.ExecuteNonQueryAsync(Ct);
+
+        await SeedAsync();
+
+        await using var command = new Microsoft.Data.SqlClient.SqlCommand("""
+            SELECT STRING_AGG(CONCAT(s.Slug, ' ', p.TipsEnabled, ' ', p.DeliveryFeeMinor), ', ') WITHIN GROUP (ORDER BY s.Slug)
+            FROM app.StorePaymentSettings AS p JOIN app.Store AS s ON s.TenantId = p.TenantId AND s.Id = p.StoreId
+            """, connection);
+        (await command.ExecuteScalarAsync(Ct)).ShouldBe("austin 1 750, chicago 1 0, sydney 0 0");
+    }
+
+    [Fact]
     public async Task The_us_manager_works_only_in_chicago_and_everyone_else_in_every_store()
     {
         await SeedAsync();

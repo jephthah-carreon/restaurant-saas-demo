@@ -268,7 +268,7 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
         after.GetProperty("canChange").GetBoolean().ShouldBeTrue();
         after.GetProperty("readOnlyReason").ValueKind.ShouldBe(JsonValueKind.Null);
         added.StatusCode.ShouldBe(HttpStatusCode.Created);
-        await ProblemResponse.ShouldBeAsync(staff, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
+        await ProblemResponse.ShouldBeAsync(staff, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
     }
 
     private async Task<Guid> StartAsync(Guid tenant)

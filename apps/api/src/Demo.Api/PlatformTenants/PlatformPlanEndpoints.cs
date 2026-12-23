@@ -44,7 +44,7 @@ internal static class PlatformPlanEndpoints
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
     }
@@ -82,7 +82,7 @@ internal static class PlatformPlanEndpoints
 
         if (tenant.IsSeeded)
         {
-            return ApiProblems.For(ErrorCatalogue.TenantSeeded, "This is one of the demo's shared restaurants, so its plan and features can't change.");
+            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, "This is one of the demo's shared restaurants, so its plan and features can't change.");
         }
 
         var (kind, version) = ETags.ReadIfMatch(context.Request);

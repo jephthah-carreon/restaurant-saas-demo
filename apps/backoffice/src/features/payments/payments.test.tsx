@@ -184,7 +184,7 @@ test('a refusal that is not about a field shows above the form and reloads the p
   const sent = serve({
     ...me,
     [`GET ${path}`]: page([settings(chicago)]),
-    [`PUT ${path}/stores/${chicago.id}`]: problem(409, 'tenant.seeded', { detail: reason }),
+    [`PUT ${path}/stores/${chicago.id}`]: problem(403, 'demo.action_blocked', { detail: reason }),
   });
   open('/manage/settings/payments');
 

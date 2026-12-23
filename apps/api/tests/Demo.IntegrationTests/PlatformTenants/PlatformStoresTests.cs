@@ -199,7 +199,7 @@ public sealed class PlatformStoresTests(SqlServerFixture sql) : IAsyncLifetime
 
         foreach (var response in (HttpResponseMessage[])[add, update, deactivate, reactivate])
         {
-            await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
+            await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
         }
     }
 

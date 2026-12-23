@@ -489,7 +489,7 @@ internal static class PlatformTenantEndpoints
 
     private static ProblemHttpResult NotFound() => ApiProblems.For(ErrorCatalogue.NotFound, "No tenant has this id.");
 
-    private static ProblemHttpResult Seeded() => ApiProblems.For(ErrorCatalogue.TenantSeeded, SeededReason);
+    private static ProblemHttpResult Seeded() => ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SeededReason);
 
     private static ProblemHttpResult SlugTaken(string slug) =>
         ApiProblems.For(ErrorCatalogue.TenantSlugTaken, $"Another tenant has the slug {slug}. Slugs stay taken after a tenant is deleted.");

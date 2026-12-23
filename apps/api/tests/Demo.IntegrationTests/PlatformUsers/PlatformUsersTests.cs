@@ -355,9 +355,9 @@ public sealed class PlatformUsersTests(SqlServerFixture sql) : IAsyncLifetime
         using var transfer = await TransferAsync(tenant.Id, owner, manager);
         using var remove = await _admin.DeleteAsync($"{OwnersPath(tenant.Id)}/{owner}", Token);
 
-        await ProblemResponse.ShouldBeAsync(invite, HttpStatusCode.Conflict, ErrorCatalogue.InviteSharedTenant.Code);
-        await ProblemResponse.ShouldBeAsync(transfer, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
-        await ProblemResponse.ShouldBeAsync(remove, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
+        await ProblemResponse.ShouldBeAsync(invite, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
+        await ProblemResponse.ShouldBeAsync(transfer, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
+        await ProblemResponse.ShouldBeAsync(remove, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
     }
 
     [Fact]

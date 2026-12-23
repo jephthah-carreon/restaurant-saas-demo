@@ -22,6 +22,7 @@ const mine = {
   id: 'x1',
   tenantId: 't1',
   tenantName: 'Olive Kitchen',
+  isTenantSeeded: false,
   adminName: 'Avery Staff',
   isYours: true,
   reason: 'Ticket 1042',
@@ -348,4 +349,42 @@ test('cancelling Allow changes opened from the list returns focus to its button'
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
 
   await waitFor(() => expect(allow).toHaveFocus());
+});
+
+test('a shared demo restaurant takes a short reason and shows why the server refused one', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...page,
+    'GET /api/platform/tenants/t1': Response.json({ ...tenant, isSeeded: true }),
+    [`POST ${sessions}`]: problem(400, 'request.invalid', {
+      errors: { Reason: ['Other visitors can read this, so leave out links.'] },
+    }),
+  });
+  open('/tenants/t1');
+
+  await user.click(await screen.findByRole('button', { name: 'Start support session' }, wait));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText(/Other visitors can read it/)).toBeVisible();
+  await user.type(dialog.getByLabelText('Reason'), 'x'.repeat(41));
+  await user.click(dialog.getByRole('button', { name: 'Start session' }));
+  expect(await dialog.findByText('Keep the reason to 40 characters.')).toBeVisible();
+  await user.clear(dialog.getByLabelText('Reason'));
+  await user.type(dialog.getByLabelText('Reason'), 'See spam.example');
+  await user.click(dialog.getByRole('button', { name: 'Start session' }));
+
+  expect(
+    await screen.findByText('Other visitors can read this, so leave out links.'),
+  ).toBeVisible();
+});
+
+test('allowing changes in a shared demo restaurant takes a short reason', async () => {
+  const user = userEvent.setup();
+  serve({ ...session, [`GET ${sessions}`]: open1({ ...mine, isTenantSeeded: true }) });
+  open('/support?session=x1&ask=allow');
+
+  const dialog = within(await screen.findByRole('dialog', {}, wait));
+  await user.type(dialog.getByLabelText('Reason for changes'), 'x'.repeat(41));
+  await user.click(dialog.getByRole('button', { name: 'Allow changes' }));
+
+  expect(await dialog.findByText('Keep the reason to 40 characters.')).toBeVisible();
 });

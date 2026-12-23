@@ -305,7 +305,7 @@ internal static class PlatformStoreEndpoints
         return await FindTenantAsync(db, tenantId, cancellationToken) switch
         {
             null => NoTenant(),
-            { IsSeeded: true } => ApiProblems.For(ErrorCatalogue.TenantSeeded, "This is one of the demo's shared restaurants, so its stores can't change."),
+            { IsSeeded: true } => ApiProblems.For(ErrorCatalogue.DemoActionBlocked, "This is one of the demo's shared restaurants, so its stores can't change."),
             _ => null,
         };
     }

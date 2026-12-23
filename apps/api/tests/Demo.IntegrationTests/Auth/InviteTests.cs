@@ -183,7 +183,7 @@ public sealed class InviteTests(SqlServerFixture sql) : IAsyncLifetime
         await TenantRows.MarkSeededAsync(sql, _tenant);
         using var owner = await SignedInAsync(_owner);
 
-        await ShouldBeProblemAsync(await InviteAsync(owner, NewAddress("demo"), _cookRole), HttpStatusCode.Conflict, "invite.shared_tenant");
+        await ShouldBeProblemAsync(await InviteAsync(owner, NewAddress("demo"), _cookRole), HttpStatusCode.Forbidden, "demo.action_blocked");
         (await InviteRows.QueuedEmailCountAsync(sql)).ShouldBe(0);
     }
 

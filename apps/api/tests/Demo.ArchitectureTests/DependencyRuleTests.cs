@@ -37,7 +37,7 @@ public sealed class DependencyRuleTests
 
     private static readonly string[] _featureModules = ["Storefront", "Backoffice", "Platform"];
 
-    public static TheoryData<string> VendorNamespaces => ["Stripe", "Resend", "Amazon", "MailKit", "MimeKit", "Sentry", "SkiaSharp"];
+    public static TheoryData<string> VendorNamespaces => ["Stripe", "Resend", "Amazon", "MailKit", "MimeKit", "Sentry", "SkiaSharp", "ComputerysProfanityFilter"];
 
     public static TheoryData<string, string> ModulePairs =>
         [.. _featureModules.SelectMany(module => _featureModules

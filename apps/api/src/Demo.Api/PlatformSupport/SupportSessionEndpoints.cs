@@ -1,12 +1,14 @@
 using Demo.Api.Auth;
 using Demo.Api.Errors;
 using Demo.Api.PlatformAuth;
+using Demo.Api.Text;
 using Demo.Data;
 using Demo.Data.Support;
 using Demo.Platform.Errors;
 using Demo.Platform.Identity;
 using Demo.Platform.Support;
 using Demo.Platform.Tenancy;
+using Demo.Platform.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
@@ -101,6 +103,7 @@ internal static class SupportSessionEndpoints
         DemoDbContext db,
         SupportSessions support,
         SignInManager<PlatformUser> signIn,
+        ITextFilter filter,
         HttpContext context,
         CancellationToken cancellationToken)
     {
@@ -112,25 +115,31 @@ internal static class SupportSessionEndpoints
         var reason = request.Reason?.Trim() ?? "";
         if (reason.Length is 0 or > SupportSession.MaxReasonLength)
         {
-            return ApiProblems.Validation(new Dictionary<string, string[]>
-            {
-                [nameof(request.Reason)] = [$"Enter a reason of up to {SupportSession.MaxReasonLength} characters."],
-            });
+            return ReasonProblem($"Enter a reason of up to {SupportSession.MaxReasonLength} characters.");
         }
 
-        var tenantId = await support.Open()
+        var tenant = await support.Open()
             .Where(row => row.Id == id && row.PlatformUserId == me.Id)
-            .Select(row => (Guid?)row.TenantId)
+            .Join(db.Tenants, row => row.TenantId, row => row.Id, (_, row) => new { row.Id, row.IsSeeded })
             .SingleOrDefaultAsync(cancellationToken);
-        if (tenantId is null)
+        if (tenant is null)
         {
             return NoOpenSession();
+        }
+
+        if (tenant.IsSeeded)
+        {
+            (reason, var error) = SharedText.Check(filter, reason, "a reason");
+            if (error is not null)
+            {
+                return ReasonProblem(error);
+            }
         }
 
         // Two "allow changes" at once take turns on the tenant's support lock, so the second finds it done and records
         // nothing. Ending the session takes no part in this: an end that wins makes this save fail on EndedAtUtc.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await support.LockTenantAsync(tenantId.Value, cancellationToken);
+        await support.LockTenantAsync(tenant.Id, cancellationToken);
         var session = await support.Open().SingleOrDefaultAsync(row => row.Id == id && row.PlatformUserId == me.Id, cancellationToken);
         if (session is null)
         {
@@ -153,6 +162,9 @@ internal static class SupportSessionEndpoints
         return TypedResults.NoContent();
     }
 
+    private static ValidationProblem ReasonProblem(string message) =>
+        ApiProblems.Validation(new Dictionary<string, string[]> { [nameof(StartSupportSessionRequest.Reason)] = [message] });
+
     private static ProblemHttpResult NoOpenSession() =>
         ApiProblems.For(ErrorCatalogue.NotFound, "You have no open support session with that id.");
 
@@ -171,7 +183,7 @@ internal static class SupportSessionEndpoints
             join tenant in db.Tenants on session.TenantId equals tenant.Id
             join admin in db.Set<PlatformUser>() on session.PlatformUserId equals admin.Id
             orderby session.StartedAtUtc, session.Id
-            select new { Session = session, Tenant = tenant.Name, Admin = admin.DisplayName })
+            select new { Session = session, Tenant = tenant, Admin = admin.DisplayName })
             .ToListAsync(cancellationToken);
         return TypedResults.Ok(new SupportSessionListResponse([.. rows.Select(row => Respond(row.Session, row.Tenant, row.Admin, me))]));
     }
@@ -181,6 +193,7 @@ internal static class SupportSessionEndpoints
         DemoDbContext db,
         SupportSessions support,
         SignInManager<PlatformUser> signIn,
+        ITextFilter filter,
         HttpContext context,
         CancellationToken cancellationToken)
     {
@@ -193,10 +206,7 @@ internal static class SupportSessionEndpoints
         var reason = request.Reason?.Trim() ?? "";
         if (reason.Length is 0 or > SupportSession.MaxReasonLength)
         {
-            return ApiProblems.Validation(new Dictionary<string, string[]>
-            {
-                [nameof(request.Reason)] = [$"Enter a reason of up to {SupportSession.MaxReasonLength} characters."],
-            });
+            return ReasonProblem($"Enter a reason of up to {SupportSession.MaxReasonLength} characters.");
         }
 
         var tenant = await db.Tenants.AsNoTracking()
@@ -210,6 +220,15 @@ internal static class SupportSessionEndpoints
         {
             return ApiProblems.For(
                 ErrorCatalogue.DemoActionBlocked, "Demo admins can start support sessions only in the demo's shared restaurants.");
+        }
+
+        if (tenant.IsSeeded)
+        {
+            (reason, var error) = SharedText.Check(filter, reason, "a reason");
+            if (error is not null)
+            {
+                return ReasonProblem(error);
+            }
         }
 
         if (tenant.Status != TenantStatus.Active)
@@ -255,7 +274,7 @@ internal static class SupportSessionEndpoints
             return AlreadyOpen();
         }
 
-        return TypedResults.Created((string?)null, Respond(started, tenant.Name, me.DisplayName, me.Id));
+        return TypedResults.Created((string?)null, Respond(started, tenant, me.DisplayName, me.Id));
     }
 
     private static async Task<Results<NoContent, UnauthorizedHttpResult, ProblemHttpResult>> EndAsync(
@@ -302,10 +321,11 @@ internal static class SupportSessionEndpoints
     private static ProblemHttpResult Changed() =>
         ApiProblems.For(ErrorCatalogue.Conflict, "Your account changed at the same time. Try again.");
 
-    private static SupportSessionResponse Respond(SupportSession session, string tenantName, string adminName, Guid me) => new(
+    private static SupportSessionResponse Respond(SupportSession session, Tenant tenant, string adminName, Guid me) => new(
         session.Id,
         session.TenantId,
-        tenantName,
+        tenant.Name,
+        tenant.IsSeeded,
         adminName,
         session.PlatformUserId == me,
         session.Reason,
@@ -320,14 +340,14 @@ public sealed record StartSupportSessionRequest
     /// <summary>The tenant to help.</summary>
     public required Guid TenantId { get; init; }
 
-    /// <summary>Why, such as a ticket number: up to 500 characters. The tenant sees it.</summary>
+    /// <summary>Why, such as a ticket number: up to 500 characters. The tenant sees it. In a shared demo restaurant, where other visitors see it too: up to 40, without links, contact details, markup or bad language.</summary>
     public required string Reason { get; init; }
 }
 
 /// <summary>Why a support session needs to make changes.</summary>
 public sealed record AllowSupportChangesRequest
 {
-    /// <summary>Up to 500 characters. The tenant sees it.</summary>
+    /// <summary>The same rule as for starting a session. The tenant sees it.</summary>
     public required string Reason { get; init; }
 }
 
@@ -343,6 +363,7 @@ public sealed record SupportSessionListResponse(IReadOnlyList<SupportSessionResp
 /// <param name="Id">The session.</param>
 /// <param name="TenantId">The tenant it is in.</param>
 /// <param name="TenantName">The tenant's name.</param>
+/// <param name="IsTenantSeeded">Whether it is one of the demo's shared restaurants, where a reason is short and filtered.</param>
 /// <param name="AdminName">Who started it.</param>
 /// <param name="IsYours">Whether the signed-in person started it.</param>
 /// <param name="Reason">Why, in their words.</param>
@@ -353,6 +374,7 @@ public sealed record SupportSessionResponse(
     Guid Id,
     Guid TenantId,
     string TenantName,
+    bool IsTenantSeeded,
     string AdminName,
     bool IsYours,
     string Reason,

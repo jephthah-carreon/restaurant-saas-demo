@@ -399,7 +399,7 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         menu.GetProperty("textLocked").GetBoolean().ShouldBeTrue();
         foreach (var response in refused)
         {
-            await ShouldBeProblemAsync(response, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded);
+            await ShouldBeProblemAsync(response, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked);
             response.Dispose();
         }
 
@@ -440,8 +440,8 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         changing.GetProperty("canChange").GetBoolean().ShouldBeTrue();
         changing.GetProperty("textLocked").GetBoolean().ShouldBeTrue();
         price.StatusCode.ShouldBe(HttpStatusCode.OK);
-        await ShouldBeProblemAsync(renamed, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded);
-        await ShouldBeProblemAsync(added, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded);
+        await ShouldBeProblemAsync(renamed, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked);
+        await ShouldBeProblemAsync(added, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked);
     }
 
     [Fact]

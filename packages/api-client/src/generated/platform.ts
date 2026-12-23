@@ -3359,15 +3359,6 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Conflict */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
                 /** @description Precondition Failed */
                 412: {
                     headers: {
@@ -4868,7 +4859,7 @@ export interface components {
         };
         /** @description Why a support session needs to make changes. */
         AllowSupportChangesRequest: {
-            /** @description Up to 500 characters. The tenant sees it. */
+            /** @description The same rule as for starting a session. The tenant sees it. */
             reason: string;
         };
         /** @description A broken audit chain. */
@@ -5088,16 +5079,13 @@ export interface components {
          *     - `mfa.passkey_invalid` (400): Passkey not added
          *     - `csrf.origin_refused` (403): Request refused
          *     - `csrf.token_invalid` (403): Request refused
-         *     - `settings.shared_tenant` (409): Shared demo restaurant
          *     - `invite.invalid` (400): Invite not valid
          *     - `invite.wrong_account` (403): Invite is for another account
          *     - `invite.already_member` (409): Already a member
          *     - `invite.pending` (409): Invite already sent
-         *     - `invite.shared_tenant` (409): Shared demo restaurant
          *     - `permission.grant_refused` (403): Can't give that access
          *     - `password.reset_invalid` (400): Reset link not valid
          *     - `demo.action_blocked` (403): Not available in the demo
-         *     - `tenant.seeded` (409): Shared demo restaurant
          *     - `tenant.slug_taken` (409): Slug taken
          *     - `store.slug_taken` (409): Slug taken
          *     - `staff.own_account` (409): Not on your own account
@@ -5112,7 +5100,7 @@ export interface components {
          *     - `tenant.currency_in_use` (409): Currency in use
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "settings.shared_tenant" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "invite.shared_tenant" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.seeded" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use";
         /** @description A feature and whether the tenant has it. */
         FeatureResponse: {
             /** @description The feature's key, such as `devices`. */
@@ -5578,7 +5566,7 @@ export interface components {
              * @description The tenant to help.
              */
             tenantId: string;
-            /** @description Why, such as a ticket number: up to 500 characters. The tenant sees it. */
+            /** @description Why, such as a ticket number: up to 500 characters. The tenant sees it. In a shared demo restaurant, where other visitors see it too: up to 40, without links, contact details, markup or bad language. */
             reason: string;
         };
         /** @description A tenant's stores, by name. */
@@ -5667,6 +5655,8 @@ export interface components {
             tenantId: string;
             /** @description The tenant's name. */
             tenantName: string;
+            /** @description Whether it is one of the demo's shared restaurants, where a reason is short and filtered. */
+            isTenantSeeded: boolean;
             /** @description Who started it. */
             adminName: string;
             /** @description Whether the signed-in person started it. */

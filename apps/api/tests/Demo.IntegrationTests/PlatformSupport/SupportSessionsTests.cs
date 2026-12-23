@@ -287,6 +287,38 @@ public sealed class SupportSessionsTests(SqlServerFixture sql) : IAsyncLifetime
         (await EndAsync(demo, theirs)).ShouldBe(HttpStatusCode.NoContent);
     }
 
+    [Theory]
+    [InlineData("Ticket 1042: the menu page is empty again", "up to 40 characters")]
+    [InlineData("see spam.example", "links")]
+    [InlineData("call 0491 570 006", "contact details")]
+    [InlineData("<b>menu</b>", "plain text")]
+    [InlineData("the menu is bullshit", "language")]
+    [InlineData("\u200B", "up to 40 characters")]
+    public async Task In_a_shared_restaurant_other_visitors_read_the_reason_so_it_is_short_and_clean(string reason, string says)
+    {
+        await TenantRows.MarkSeededAsync(sql, _tenant);
+
+        using var refused = await StartAsync(_me.Browser, _tenant, reason);
+        var id = await StartedAsync(_me.Browser, _tenant);
+        using var notAllowed = await _me.Browser.PostAsJsonAsync($"{Sessions}/{id}/allow-changes", new { reason }, Token);
+
+        foreach (var response in new[] { refused, notAllowed })
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            (await response.ReadProblemAsync()).GetProperty("errors").GetProperty("Reason")[0].GetString().ShouldNotBeNull().ShouldContain(says);
+        }
+    }
+
+    [Fact]
+    public async Task A_private_restaurants_support_reason_can_be_long_and_name_a_page()
+    {
+        var reason = $"The owner wrote from owner@olive.example about https://olive.example/menu {new string('x', 400)}";
+
+        using var response = await StartAsync(_me.Browser, _tenant, reason);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
     [Fact]
     public async Task The_tenant_login_sees_only_its_own_tenants_sessions()
     {

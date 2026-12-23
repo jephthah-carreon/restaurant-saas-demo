@@ -80,7 +80,7 @@ internal static class PlatformDeviceEndpoints
             case null:
                 return NoTenant();
             case { IsSeeded: true }:
-                return ApiProblems.For(ErrorCatalogue.TenantSeeded, "This is one of the demo's shared restaurants, so its devices can't change.");
+                return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, "This is one of the demo's shared restaurants, so its devices can't change.");
         }
 
         var result = await scopes.RunAsync<(ProblemHttpResult? Problem, DeviceResponse? Device)>(tenantId, async services =>

@@ -1,4 +1,9 @@
-import { isProblem, problemMessage, unreachableMessage } from '@demo/api-client/problems';
+import {
+  fieldErrors,
+  isProblem,
+  problemMessage,
+  unreachableMessage,
+} from '@demo/api-client/problems';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { platformSessionKey } from '../../shared/session';
@@ -37,7 +42,7 @@ export function useSupportWrite() {
 
       await queryClient.invalidateQueries({ queryKey: supportSessionsQuery().queryKey });
       if (!response.ok) {
-        setMessage(problemMessage(response, error, fallback));
+        setMessage(fieldErrors(error).reason ?? problemMessage(response, error, fallback));
         return false;
       }
 
