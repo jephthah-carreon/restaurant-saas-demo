@@ -1804,8 +1804,11 @@ export interface components {
          * @enum {unknown}
          */
         OrderProblem: "storeClosed" | "orderTypeOff" | "cartTooLarge" | "tipNotOffered";
-        /** @enum {unknown} */
-        OrderType: "dineIn" | "pickup" | "delivery" | null;
+        /**
+         * @description How the customer gets the food.
+         * @enum {unknown}
+         */
+        OrderType: "dineIn" | "pickup" | "delivery";
         /** @description A passkey just added. */
         PasskeyAddedResponse: {
             /** @description The passkey. */
@@ -2028,6 +2031,8 @@ export interface components {
             restaurantName: string;
             /** @description The store. */
             store: components["schemas"]["StorefrontStoreResponse"];
+            /** @description The orders it takes online; empty when it only shows its menu. */
+            orderTypes: components["schemas"]["OrderType"][];
             /** @description The currency of every price on it. */
             currency: string;
             /** @description Whether the prices already hold the tax. */

@@ -6,6 +6,7 @@ using Demo.Api.Menus;
 using Demo.Api.OpenApi;
 using Demo.Data;
 using Demo.Features.Menus;
+using Demo.Platform.Ordering;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http.Json;
@@ -77,7 +78,9 @@ internal static class StorefrontEndpoints
 
         var restaurant = await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => new { row.Name, row.Currency }).SingleAsync(cancellationToken);
         var menu = await resolver.ResolveAsync(store, restaurant.Currency, MenuChannel.Web, time.GetUtcNow().UtcDateTime, cancellationToken);
-        return Cached(context, json, StorefrontMenuResponse.From(restaurant.Name, restaurant.Currency, store, menu, media));
+        var ordering = await db.StoreOrderingSettings.AsNoTracking().SingleOrDefaultAsync(row => row.StoreId == store.Id, cancellationToken)
+            ?? StoreOrderingSettings.Default(store.Id);
+        return Cached(context, json, StorefrontMenuResponse.From(restaurant.Name, restaurant.Currency, store, ordering, menu, media));
     }
 
     /// <summary>The same for everyone, so browsers and proxies keep it for a moment and then ask whether it changed.</summary>

@@ -1,4 +1,5 @@
 import { useId, type ReactNode, type Ref } from 'react';
+import { Button } from '../button/button';
 import { DishImage } from '../dish-image/dish-image';
 
 /** A customer page: the restaurant's name on top, an optional `aside` beside it, and the page under it. */
@@ -148,7 +149,7 @@ export function MenuCard({
   return (
     <li className="border-border has-[a]:hover:bg-muted has-focus-visible:outline-ring relative flex items-start justify-between gap-4 rounded-lg border p-4 has-focus-visible:outline-2 has-focus-visible:outline-offset-2">
       <div className="flex min-w-0 flex-col gap-1">
-        <h3 className="font-medium wrap-break-word [&_a]:outline-none [&_a]:after:absolute [&_a]:after:inset-0">
+        <h3 className="font-medium wrap-break-word [&_a]:outline-none [&_a]:scroll-mb-24 [&_a]:after:absolute [&_a]:after:inset-0">
           {name}
         </h3>
         {description ? (
@@ -290,7 +291,7 @@ function ChoiceRow({
         type={type}
         name={name}
         // Keeps the total from covering the option that has focus.
-        className="size-5 shrink-0 scroll-mb-32"
+        className="size-5 shrink-0 scroll-mb-44"
         checked={checked}
         disabled={choice.disabled}
         onChange={onChange}
@@ -314,7 +315,7 @@ export function DishTotal({
   children: ReactNode;
 }) {
   return (
-    <div className="bg-background border-border sticky -bottom-6 -mx-6 -mb-6 flex items-center justify-between gap-4 border-t px-6 py-4">
+    <div className="bg-background border-border sticky -bottom-6 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-6 py-4">
       <div role="status" className="min-w-0">
         <p>
           <span className="text-lg font-semibold tabular-nums">{price}</span>{' '}
@@ -322,7 +323,154 @@ export function DishTotal({
         </p>
         {status ? <p className="text-sm wrap-break-word">{status}</p> : null}
       </div>
+      <div className="ml-auto flex gap-2">{children}</div>
+    </div>
+  );
+}
+
+/** The way to the cart, always on screen at the end of the menu. */
+export function CartBar({ children }: { children: ReactNode }) {
+  return (
+    <div className="[&_a]:bg-primary [&_a]:text-primary-foreground [&_a]:focus-visible:outline-ring bg-background border-border sticky bottom-0 z-10 -mx-4 -mb-6 border-t px-4 py-3 [&_a]:flex [&_a]:min-h-11 [&_a]:items-center [&_a]:justify-center [&_a]:rounded-md [&_a]:px-4 [&_a]:font-medium [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2">
       {children}
     </div>
+  );
+}
+
+export function CartList({ children }: { children: ReactNode }) {
+  return (
+    <ul className="divide-border border-border flex flex-col divide-y border-y">{children}</ul>
+  );
+}
+
+/** One line of the cart. Its prices are null while they are asked for, or when it can't be ordered. */
+export function CartLineCard({
+  name,
+  options,
+  unitPrice,
+  total,
+  notes,
+  quantity,
+  maxQuantity,
+  onQuantity,
+  onChange,
+  onRemove,
+}: {
+  name: string;
+  options: string[];
+  unitPrice: string | null;
+  total: string | null;
+  notes: string[];
+  quantity: number;
+  maxQuantity: number;
+  onQuantity: (quantity: number) => void;
+  /** Left out when the dish has no choices to change. */
+  onChange?: (() => void) | undefined;
+  onRemove: () => void;
+}) {
+  return (
+    <li
+      tabIndex={-1}
+      className="focus-visible:outline-ring flex flex-col gap-2 py-4 focus-visible:outline-2"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="font-medium wrap-break-word">{name}</h2>
+          {options.length > 0 ? (
+            <p className="text-muted-foreground text-sm wrap-break-word">{options.join(', ')}</p>
+          ) : null}
+          {unitPrice ? (
+            <p className="text-muted-foreground text-sm tabular-nums">{`${unitPrice} each`}</p>
+          ) : null}
+        </div>
+        <p className="font-medium tabular-nums">{total}</p>
+      </div>
+      {notes.map((note) => (
+        <p
+          key={note}
+          className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+        >
+          {note}
+        </p>
+      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="secondary"
+          className="w-10 px-0"
+          aria-label={`One fewer ${name}`}
+          disabled={quantity <= 1}
+          focusableWhenDisabled
+          onClick={() => onQuantity(quantity - 1)}
+        >
+          −
+        </Button>
+        <span className="min-w-8 text-center tabular-nums">
+          <span className="sr-only">Quantity </span>
+          {quantity}
+        </span>
+        <Button
+          variant="secondary"
+          className="w-10 px-0"
+          aria-label={`One more ${name}`}
+          disabled={quantity >= maxQuantity}
+          focusableWhenDisabled
+          onClick={() => onQuantity(quantity + 1)}
+        >
+          +
+        </Button>
+        {onChange ? (
+          <Button variant="ghost" aria-label={`Change choices of ${name}`} onClick={onChange}>
+            Change choices
+          </Button>
+        ) : null}
+        <Button
+          variant="ghost"
+          aria-label={`Remove ${name}`}
+          onClick={({ currentTarget }) => {
+            // The button goes away with its line, so the focus moves to the next one.
+            const line = currentTarget.closest('li');
+            const next = line?.nextElementSibling ?? line?.previousElementSibling;
+            if (next instanceof HTMLElement) {
+              next.focus();
+            }
+
+            onRemove();
+          }}
+        >
+          Remove
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+/** What the cart costs. It fades while newer prices are on their way. */
+export function CartTotals({
+  rows,
+  total,
+  note,
+  isUpdating,
+}: {
+  rows: { label: string; amount: string }[];
+  total: string;
+  note: string;
+  isUpdating: boolean;
+}) {
+  return (
+    <section aria-label="Totals" aria-busy={isUpdating} className="flex flex-col gap-2">
+      <dl className={`flex flex-col gap-1 tabular-nums ${isUpdating ? 'opacity-50' : ''}`}>
+        {rows.map(({ label, amount }) => (
+          <div key={label} className="flex justify-between gap-4">
+            <dt className="min-w-0 wrap-break-word">{label}</dt>
+            <dd>{amount}</dd>
+          </div>
+        ))}
+        <div className="flex justify-between gap-4 text-lg font-semibold">
+          <dt>Total</dt>
+          <dd aria-live="polite">{total}</dd>
+        </div>
+      </dl>
+      <p className="text-muted-foreground text-sm">{isUpdating ? 'Updating prices…' : note}</p>
+    </section>
   );
 }

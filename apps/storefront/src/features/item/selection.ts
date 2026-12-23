@@ -12,6 +12,16 @@ export function startingSelection(groups: ModifierGroup[]): Selection {
   );
 }
 
+/** The choices a dish in the cart was given. */
+export function selectionOf(groups: ModifierGroup[], optionIds: string[]): Selection {
+  return Object.fromEntries(
+    groups.map(({ id, options }) => [
+      id,
+      options.map((option) => option.id).filter((option) => optionIds.includes(option)),
+    ]),
+  );
+}
+
 /** The options chosen in a group that can still be had; none when they are more than a limit that was lowered since. */
 export function chosenIn({ id, options, maxSelections }: ModifierGroup, selection: Selection) {
   const chosen = options.filter(

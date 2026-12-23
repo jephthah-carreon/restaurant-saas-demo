@@ -6,6 +6,7 @@ using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Menus;
+using Demo.Platform.Ordering;
 using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -66,6 +67,23 @@ public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
             using var response = await _visitor.GetAsync(Menu(slug), Ct);
             await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.NotFound, "request.not_found");
         }
+    }
+
+    [Fact]
+    public async Task The_menu_says_which_orders_the_store_takes_online()
+    {
+        await InTenantAsync(async db =>
+        {
+            var austin = await db.Stores.Where(store => store.Slug == "austin").Select(store => store.Id).SingleAsync(Ct);
+            db.StoreOrderingSettings.Add(new StoreOrderingSettings { StoreId = austin, WebPickup = false, WebScheduledPickup = false, WebDelivery = true, WebTable = true });
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        (await OrderTypesAsync("chicago")).ShouldBe(["pickup"]);
+        (await OrderTypesAsync("austin")).ShouldBe(["delivery", "dineIn"], ignoreOrder: true);
+
+        async Task<List<string?>> OrderTypesAsync(string slug) =>
+            [.. (await _visitor.GetFromJsonAsync<JsonElement>(Menu(slug), Ct)).GetProperty("orderTypes").EnumerateArray().Select(type => type.GetString())];
     }
 
     [Fact]

@@ -7,7 +7,7 @@
 ### Stores: 200 { restaurantName, stores[] }
 GET {{baseUrl}}/api/storefront/stores
 
-### Menu: 200 { restaurantName, store, currency, pricesIncludeTax, categories[], items[] }
+### Menu: 200 { restaurantName, store, orderTypes[], currency, pricesIncludeTax, categories[], items[] }
 GET {{baseUrl}}/api/storefront/{{storeSlug}}/menu
 
 ### Price a cart: 200 { lines[], subtotal, deliveryFee, tip, taxes[], tax, total, problems[], canBePlaced }; 400 by field; 60 a minute.

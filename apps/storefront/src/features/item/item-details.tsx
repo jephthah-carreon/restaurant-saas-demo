@@ -9,26 +9,42 @@ import {
   hintFor,
   missingFrom,
   priceOf,
+  selectionOf,
   startingSelection,
   stillStanding,
 } from './selection';
 
-/** One dish with its choices, and what it costs with them. */
+/** What can be done with a dish once its choices are made. */
+export interface ItemAction {
+  label: string;
+  /** Answers why it can't be done, or null when it was. */
+  run: (optionIds: string[], price: MenuItem['price']) => string | null;
+}
+
+/** One dish with its choices, and what it costs with them. It starts from `optionIds`, or from the defaults. */
 export function ItemDetails({
   item,
   pricesIncludeTax,
+  optionIds,
+  action,
 }: {
   item: MenuItem;
   pricesIncludeTax: boolean;
+  optionIds?: string[];
+  action?: ItemAction | undefined;
 }) {
   const { name, description, dietaryTags, image, isSoldOut, modifierGroups } = item;
-  const [chosen, setSelection] = useState(() => startingSelection(modifierGroups));
+  const [chosen, setSelection] = useState(() =>
+    optionIds ? selectionOf(modifierGroups, optionIds) : startingSelection(modifierGroups),
+  );
+  const [refusal, setRefusal] = useState<string | null>(null);
   const selection = stillStanding(modifierGroups, chosen);
   if (selection !== chosen) {
     setSelection(selection);
   }
 
   const missing = missingFrom(modifierGroups, selection);
+  const price = priceOf(item, selection);
 
   return (
     <>
@@ -66,17 +82,25 @@ export function ItemDetails({
         );
       })}
       <DishTotal
-        price={formatMoney(priceOf(item, selection))}
+        price={formatMoney(price)}
         note={taxNote(pricesIncludeTax)}
         status={
           isSoldOut
             ? 'Sold out'
             : missing.length > 0
               ? `Still to choose: ${missing.map((group) => group.name).join(', ')}`
-              : null
+              : refusal
         }
       >
         <Dialog.Close render={<Button variant="secondary" />}>Close</Dialog.Close>
+        {action ? (
+          <Button
+            disabled={isSoldOut || missing.length > 0}
+            onClick={() => setRefusal(action.run(Object.values(selection).flat(), price))}
+          >
+            {action.label}
+          </Button>
+        ) : null}
       </DishTotal>
     </>
   );

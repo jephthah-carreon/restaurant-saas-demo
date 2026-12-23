@@ -2,6 +2,7 @@ import { Banner } from '@demo/ui/banner';
 import { Dialog } from '@demo/ui/dialog';
 import { formatMoney } from '@demo/ui/money';
 import {
+  CartBar,
   MenuCard,
   MenuNav,
   MenuSection,
@@ -10,11 +11,19 @@ import {
 } from '@demo/ui/storefront';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LoadProblem, Loading, NoStore } from '../../shared/load-problem';
 import { focusAfterMove } from '../../shared/title-focus';
+import { addToCart, limitText, useCart } from '../cart/cart-store';
 import { ItemDetails } from '../item/item-details';
-import { menuQuery, storesQuery, tagNames, type StorefrontMenu } from './menu-query';
+import {
+  menuQuery,
+  storesQuery,
+  tagNames,
+  typesOffered,
+  type MenuItem,
+  type StorefrontMenu,
+} from './menu-query';
 import { openingText } from './opening';
 
 /** What one store sells, by category. `itemId` is the dish whose details are open. */
@@ -41,6 +50,10 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
   const { restaurantName, store, categories, items, pricesIncludeTax } = menu;
   const { data: stores } = useQuery(storesQuery);
   const router = useRouter();
+  const cart = useCart(store.slug);
+  const inCart = cart.reduce((count, { quantity }) => count + quantity, 0);
+  const takesOrders = typesOffered(menu).length > 0;
+  const [added, setAdded] = useState('');
   const { hash } = router.history.location;
 
   useEffect(() => {
@@ -73,6 +86,22 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
     }
   }
 
+  function add(optionIds: string[], price: MenuItem['price']) {
+    if (!opened) {
+      return null;
+    }
+
+    const { id: menuItemId, name } = opened;
+    const limit = addToCart(store.slug, { menuItemId, name, optionIds, price });
+    if (limit) {
+      return limitText[limit];
+    }
+
+    setAdded(`${name} is in your cart. Items in it: ${inCart + 1}.`);
+    close();
+    return null;
+  }
+
   const isGone = openedId !== undefined && opened === undefined;
   useEffect(() => {
     isClosing.current = false;
@@ -92,6 +121,9 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
         {store.isOpen ? <p>{openingText(store)}</p> : null}
         <p>{pricesIncludeTax ? 'Prices include GST.' : 'Prices are before tax.'}</p>
       </StorefrontTitle>
+      <p aria-live="polite" className="sr-only">
+        {added}
+      </p>
       {store.isOpen ? null : <Banner.Warning>{openingText(store)}</Banner.Warning>}
       {categories.length === 0 ? (
         <p>There&rsquo;s nothing on this menu yet.</p>
@@ -128,6 +160,13 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
           ))}
         </>
       )}
+      {takesOrders && inCart > 0 ? (
+        <CartBar>
+          <Link to="/$storeSlug/cart" params={{ storeSlug: store.slug }}>
+            {`View cart, ${inCart} ${inCart === 1 ? 'item' : 'items'}`}
+          </Link>
+        </CartBar>
+      ) : null}
       <Dialog.Root
         open={opened !== undefined}
         onOpenChange={(open) => {
@@ -138,7 +177,12 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
       >
         <Dialog.Popup>
           {opened ? (
-            <ItemDetails key={opened.id} item={opened} pricesIncludeTax={pricesIncludeTax} />
+            <ItemDetails
+              key={opened.id}
+              item={opened}
+              pricesIncludeTax={pricesIncludeTax}
+              action={takesOrders ? { label: 'Add to cart', run: add } : undefined}
+            />
           ) : null}
         </Dialog.Popup>
       </Dialog.Root>
