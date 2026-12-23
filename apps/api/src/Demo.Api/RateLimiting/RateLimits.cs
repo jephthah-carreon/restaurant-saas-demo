@@ -8,8 +8,8 @@ using Microsoft.Extensions.Options;
 namespace Demo.Api.RateLimiting;
 
 /// <summary>
-/// In-memory rate limits keyed by client address (D21.2): a coarse limit on every request, and tighter ones that sign-in
-/// and upload endpoints opt into. A refused request gets 429, <c>Retry-After</c> and <c>request.rate_limited</c>.
+/// In-memory rate limits keyed by client address (D21.2): a coarse limit on every request, and tighter ones that some
+/// endpoints opt into. A refused request gets 429, <c>Retry-After</c> and <c>request.rate_limited</c>.
 /// </summary>
 internal static class RateLimits
 {
@@ -18,6 +18,7 @@ internal static class RateLimits
     public const string DemoSignIn = "demo-sign-in";
     public const string DemoAdmin = "demo-admin";
     public const string Uploads = "uploads";
+    public const string Quotes = "quotes";
 
     private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan _hour = TimeSpan.FromHours(1);
@@ -44,6 +45,8 @@ internal static class RateLimits
                 ClientAddress(context), _ => Window(limits.DemoAdminPerIpPerHour, _hour)));
             limiter.AddPolicy(Uploads, context => RateLimitPartition.GetFixedWindowLimiter(
                 ClientAddress(context), _ => Window(limits.UploadsPerIpPerMinute, _minute)));
+            limiter.AddPolicy(Quotes, context => RateLimitPartition.GetFixedWindowLimiter(
+                ClientAddress(context), _ => Window(limits.QuotesPerIpPerMinute, _minute)));
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             limiter.OnRejected = RejectAsync;
         });

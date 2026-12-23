@@ -30,4 +30,8 @@ public sealed class RateLimitOptions
     /// <summary>Files uploaded per minute from one client address. Each is held in memory while it is read.</summary>
     [Range(1, int.MaxValue)]
     public int UploadsPerIpPerMinute { get; set; } = 20;
+
+    /// <summary>Carts priced per minute for one client address.</summary>
+    [Range(1, int.MaxValue)]
+    public int QuotesPerIpPerMinute { get; set; } = 60;
 }

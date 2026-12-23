@@ -108,6 +108,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/storefront/{storeSlug}/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a cart costs now
+         * @description Prices the cart at the store and creates nothing. A line that can't be ordered is named and left out of the amounts.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    storeSlug: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CartRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -1562,6 +1634,37 @@ export interface components {
             /** @description The same secret as an otpauth:// link, for a QR code. */
             authenticatorUri: string;
         };
+        /** @description An item with its choices. */
+        CartLineRequest: {
+            /**
+             * Format: uuid
+             * @description The item. Required.
+             */
+            menuItemId?: null | string;
+            /**
+             * Format: int32
+             * @description How many, from 1 to 50. Required.
+             */
+            quantity?: null | number;
+            /** @description The options chosen, from all of the item's groups, up to 100. */
+            optionIds?: null | string[];
+        };
+        /** @description What a customer wants to order. Prices aren't part of it. */
+        CartRequest: {
+            orderType?: null | components["schemas"]["OrderType"];
+            /** @description 1 to 20 lines. Required. */
+            lines?: null | components["schemas"]["CartLineRequest"][];
+            tip?: null | components["schemas"]["CartTipRequest"];
+        };
+        /** @description A tip: a percentage the store offers, or an amount. */
+        CartTipRequest: {
+            /**
+             * Format: int32
+             * @description One of the store's tip percentages.
+             */
+            percent?: null | number;
+            amount?: null | components["schemas"]["Money"];
+        };
         /** @description A code from the authenticator app being set up. */
         ConfirmAuthenticatorRequest: {
             /** @description The 6-digit code the app shows now. */
@@ -1665,6 +1768,8 @@ export interface components {
             token: string;
         };
         JsonElement: unknown;
+        /** @enum {unknown} */
+        LineProblem: "notOnMenu" | "soldOut" | "choiceNotOffered" | "choiceSoldOut" | "wrongChoices" | null;
         /**
          * @description A way to give the second factor.
          * @enum {unknown}
@@ -1694,6 +1799,13 @@ export interface components {
             /** @description The ISO 4217 code of the currency. */
             currency: string;
         };
+        /**
+         * @description Why the order as a whole can't be placed.
+         * @enum {unknown}
+         */
+        OrderProblem: "storeClosed" | "orderTypeOff" | "cartTooLarge" | "tipNotOffered";
+        /** @enum {unknown} */
+        OrderType: "dineIn" | "pickup" | "delivery" | null;
         /** @description A passkey just added. */
         PasskeyAddedResponse: {
             /** @description The passkey. */
@@ -1728,6 +1840,78 @@ export interface components {
             status?: null | number;
             detail?: null | string;
             instance?: null | string;
+        };
+        /** @description A line of the cart at the store's prices. */
+        QuoteLineResponse: {
+            /**
+             * Format: uuid
+             * @description The item.
+             */
+            menuItemId: string;
+            /** @description Its name; null when it isn't on the menu. */
+            name: null | string;
+            /**
+             * Format: int32
+             * @description How many.
+             */
+            quantity: number;
+            /** @description Its choices, in menu order. */
+            options: components["schemas"]["QuoteOptionResponse"][];
+            /** @description One with its choices; zero when the line has a problem. */
+            unitPrice: components["schemas"]["Money"];
+            /** @description All of them; zero when the line has a problem. */
+            total: components["schemas"]["Money"];
+            problem: null | components["schemas"]["LineProblem"];
+        };
+        /** @description A choice on a line. */
+        QuoteOptionResponse: {
+            /**
+             * Format: uuid
+             * @description The option.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description What it adds to one item; zero when it is a free choice. */
+            price: components["schemas"]["Money"];
+            /** @description Whether it is sold out, which stops the line. */
+            isSoldOut: boolean;
+        };
+        /** @description What a cart costs now. */
+        QuoteResponse: {
+            /** @description Whether the tax is inside the amounts, not on top of them. */
+            pricesIncludeTax: boolean;
+            /** @description The cart's lines, in order. */
+            lines: components["schemas"]["QuoteLineResponse"][];
+            /** @description The lines that can be ordered, added up. */
+            subtotal: components["schemas"]["Money"];
+            deliveryFee: null | components["schemas"]["Money"];
+            /** @description The tip. */
+            tip: components["schemas"]["Money"];
+            /** @description Each tax that applies. */
+            taxes: components["schemas"]["QuoteTaxResponse"][];
+            /** @description Every tax added up. */
+            tax: components["schemas"]["Money"];
+            /** @description What the customer pays. */
+            total: components["schemas"]["Money"];
+            /** @description What stops the order as a whole; a line's own problem is on the line. */
+            problems: components["schemas"]["OrderProblem"][];
+            /** @description Whether nothing stops the order. */
+            canBePlaced: boolean;
+            /** @description The tips the store offers; empty when it takes none. */
+            tipPercentages: number[];
+        };
+        /** @description One tax on the order. */
+        QuoteTaxResponse: {
+            /** @description What receipts call it. */
+            name: string;
+            /**
+             * Format: double
+             * @description The rate as a fraction.
+             */
+            rate: number;
+            /** @description The tax. */
+            amount: components["schemas"]["Money"];
         };
         /** @description Recovery codes, shown only this once; each works once in place of a second factor. */
         RecoveryCodesResponse: {

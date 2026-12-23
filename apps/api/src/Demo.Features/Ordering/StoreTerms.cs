@@ -1,0 +1,47 @@
+using Demo.Data;
+using Demo.Features.Menus;
+using Demo.Platform.Ordering;
+using Demo.Platform.Payments;
+using Demo.Platform.Taxes;
+using Demo.Platform.Tenancy;
+using Microsoft.EntityFrameworkCore;
+
+namespace Demo.Features.Ordering;
+
+/// <summary>Everything a store's prices follow from at one moment.</summary>
+/// <param name="Menu">What it sells.</param>
+/// <param name="Ordering">Which orders it takes.</param>
+/// <param name="Payments">Its delivery fee and tips.</param>
+/// <param name="TaxKinds">The kind of each of the restaurant's tax categories.</param>
+/// <param name="Taxes">The taxes in force on the store's calendar.</param>
+/// <param name="PricesIncludeTax">Whether its prices already hold the tax.</param>
+/// <param name="Currency">The restaurant's currency.</param>
+public sealed record StoreTerms(
+    ResolvedMenu Menu,
+    StoreOrderingSettings Ordering,
+    StorePaymentSettings Payments,
+    IReadOnlyDictionary<Guid, TaxCategoryKind> TaxKinds,
+    IReadOnlyList<TaxComponent> Taxes,
+    bool PricesIncludeTax,
+    string Currency);
+
+/// <summary>Reads a store's terms.</summary>
+public sealed class StoreTermsReader(DemoDbContext db, MenuResolver menus)
+{
+    public async Task<StoreTerms> ReadAsync(Store store, MenuChannel channel, DateTime utc, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZoneInfo.FindSystemTimeZoneById(store.TimeZone)));
+        var currency = await db.Tenants.Where(tenant => tenant.Id == store.TenantId).Select(tenant => tenant.Currency).SingleAsync(cancellationToken);
+        return new(
+            await menus.ResolveAsync(store, currency, channel, utc, cancellationToken),
+            await db.StoreOrderingSettings.AsNoTracking().SingleOrDefaultAsync(row => row.StoreId == store.Id, cancellationToken)
+                ?? StoreOrderingSettings.Default(store.Id),
+            await db.StorePaymentSettings.AsNoTracking().SingleOrDefaultAsync(row => row.StoreId == store.Id, cancellationToken)
+                ?? StorePaymentSettings.Default(store.Id),
+            await db.TaxCategories.AsNoTracking().ToDictionaryAsync(category => category.Id, category => category.Kind, cancellationToken),
+            TaxComponent.InForce(await db.TaxComponents.AsNoTracking().Where(row => row.StoreId == store.Id).ToListAsync(cancellationToken), today),
+            store.TaxMarket.PricesIncludeTax(),
+            currency);
+    }
+}
