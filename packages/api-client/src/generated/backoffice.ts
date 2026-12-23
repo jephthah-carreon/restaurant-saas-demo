@@ -2944,6 +2944,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/stores/{storeId}/ordering": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A store's ordering settings
+         * @description Which orders the store takes from the storefront, the POS and kiosks, how long one takes to make, and its pickup slots.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreOrderingResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change a store's ordering settings
+         * @description Replaces all of them. Needs If-Match with the ETag read. Orders already placed aren't affected.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StoreOrderingRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreOrderingResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backoffice/stores/{storeId}/taxes": {
         parameters: {
             query?: never;
@@ -5894,6 +6050,87 @@ export interface components {
             isHidden: boolean;
             soldOut: null | components["schemas"]["SoldOutResponse"];
             /** @description The version to send in If-Match when changing the price or hiding. */
+            etag: string;
+        };
+        /** @description All of a store's ordering settings; every one is required. */
+        StoreOrderingRequest: {
+            /** @description The storefront takes pickup orders for as soon as possible. */
+            webPickup?: null | boolean;
+            /** @description Storefront customers can choose a pickup time. Only while bool? StoreOrderingRequest.WebPickup is on. */
+            webScheduledPickup?: null | boolean;
+            /** @description The storefront takes delivery orders. */
+            webDelivery?: null | boolean;
+            /** @description Guests can order from their table with its QR code. */
+            webTable?: null | boolean;
+            /** @description The POS takes dine-in orders. */
+            posDineIn?: null | boolean;
+            /** @description The POS takes takeaway orders. */
+            posPickup?: null | boolean;
+            /** @description Kiosks take dine-in orders. */
+            kioskDineIn?: null | boolean;
+            /** @description Kiosks take takeaway orders. */
+            kioskPickup?: null | boolean;
+            /**
+             * Format: int32
+             * @description How long an order takes to make, from 5 to 120 minutes.
+             */
+            prepMinutes?: null | number;
+            /**
+             * Format: int32
+             * @description The length of a pickup slot: 10, 15, 20, 30 or 60 minutes.
+             */
+            slotMinutes?: null | number;
+            /**
+             * Format: int32
+             * @description How many scheduled orders one slot takes, from 1 to 100.
+             */
+            ordersPerSlot?: null | number;
+        };
+        /** @description Which orders a store takes, and how fast it makes them. */
+        StoreOrderingResponse: {
+            /**
+             * Format: uuid
+             * @description The store.
+             */
+            storeId: string;
+            /** @description Its name. */
+            storeName: string;
+            /** @description The storefront takes pickup orders for as soon as possible. */
+            webPickup: boolean;
+            /** @description Storefront customers can choose a pickup time. */
+            webScheduledPickup: boolean;
+            /** @description The storefront takes delivery orders. */
+            webDelivery: boolean;
+            /** @description Guests can order from their table with its QR code. */
+            webTable: boolean;
+            /** @description The POS takes dine-in orders. */
+            posDineIn: boolean;
+            /** @description The POS takes takeaway orders. */
+            posPickup: boolean;
+            /** @description Kiosks take dine-in orders. */
+            kioskDineIn: boolean;
+            /** @description Kiosks take takeaway orders. */
+            kioskPickup: boolean;
+            /**
+             * Format: int32
+             * @description How long an order takes to make.
+             */
+            prepMinutes: number;
+            /**
+             * Format: int32
+             * @description The length of a pickup slot.
+             */
+            slotMinutes: number;
+            /**
+             * Format: int32
+             * @description How many scheduled orders one slot takes.
+             */
+            ordersPerSlot: number;
+            /** @description Whether you can change these. */
+            canChange: boolean;
+            /** @description Why you can't, to show beside them; null when you can. */
+            readOnlyReason: null | string;
+            /** @description The version to send in If-Match when changing them. */
             etag: string;
         };
         /** @description How one store takes payment. */

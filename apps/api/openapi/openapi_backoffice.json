@@ -3065,6 +3065,185 @@
         }
       }
     },
+    "/api/backoffice/stores/{storeId}/ordering": {
+      "get": {
+        "tags": [
+          "Store ordering"
+        ],
+        "summary": "A store's ordering settings",
+        "description": "Which orders the store takes from the storefront, the POS and kiosks, how long one takes to make, and its pickup slots.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOrderingResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Store ordering"
+        ],
+        "summary": "Change a store's ordering settings",
+        "description": "Replaces all of them. Needs If-Match with the ETag read. Orders already placed aren't affected.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreOrderingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOrderingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/backoffice/stores/{storeId}/taxes": {
       "get": {
         "tags": [
@@ -7359,6 +7538,189 @@
         "additionalProperties": false,
         "description": "A modifier option at one store."
       },
+      "StoreOrderingRequest": {
+        "type": "object",
+        "properties": {
+          "webPickup": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "The storefront takes pickup orders for as soon as possible."
+          },
+          "webScheduledPickup": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Storefront customers can choose a pickup time. Only while bool? StoreOrderingRequest.WebPickup is on."
+          },
+          "webDelivery": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "The storefront takes delivery orders."
+          },
+          "webTable": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Guests can order from their table with its QR code."
+          },
+          "posDineIn": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "The POS takes dine-in orders."
+          },
+          "posPickup": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "The POS takes takeaway orders."
+          },
+          "kioskDineIn": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Kiosks take dine-in orders."
+          },
+          "kioskPickup": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Kiosks take takeaway orders."
+          },
+          "prepMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How long an order takes to make, from 5 to 120 minutes.",
+            "format": "int32"
+          },
+          "slotMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The length of a pickup slot: 10, 15, 20, 30 or 60 minutes.",
+            "format": "int32"
+          },
+          "ordersPerSlot": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many scheduled orders one slot takes, from 1 to 100.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "All of a store's ordering settings; every one is required."
+      },
+      "StoreOrderingResponse": {
+        "required": [
+          "storeId",
+          "storeName",
+          "webPickup",
+          "webScheduledPickup",
+          "webDelivery",
+          "webTable",
+          "posDineIn",
+          "posPickup",
+          "kioskDineIn",
+          "kioskPickup",
+          "prepMinutes",
+          "slotMinutes",
+          "ordersPerSlot",
+          "canChange",
+          "readOnlyReason",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "The store.",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "webPickup": {
+            "type": "boolean",
+            "description": "The storefront takes pickup orders for as soon as possible."
+          },
+          "webScheduledPickup": {
+            "type": "boolean",
+            "description": "Storefront customers can choose a pickup time."
+          },
+          "webDelivery": {
+            "type": "boolean",
+            "description": "The storefront takes delivery orders."
+          },
+          "webTable": {
+            "type": "boolean",
+            "description": "Guests can order from their table with its QR code."
+          },
+          "posDineIn": {
+            "type": "boolean",
+            "description": "The POS takes dine-in orders."
+          },
+          "posPickup": {
+            "type": "boolean",
+            "description": "The POS takes takeaway orders."
+          },
+          "kioskDineIn": {
+            "type": "boolean",
+            "description": "Kiosks take dine-in orders."
+          },
+          "kioskPickup": {
+            "type": "boolean",
+            "description": "Kiosks take takeaway orders."
+          },
+          "prepMinutes": {
+            "type": "integer",
+            "description": "How long an order takes to make.",
+            "format": "int32"
+          },
+          "slotMinutes": {
+            "type": "integer",
+            "description": "The length of a pickup slot.",
+            "format": "int32"
+          },
+          "ordersPerSlot": {
+            "type": "integer",
+            "description": "How many scheduled orders one slot takes.",
+            "format": "int32"
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "Whether you can change these."
+          },
+          "readOnlyReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why you can't, to show beside them; null when you can."
+          },
+          "etag": {
+            "type": "string",
+            "description": "The version to send in If-Match when changing them."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Which orders a store takes, and how fast it makes them."
+      },
       "StorePaymentSettingsResponse": {
         "required": [
           "storeId",
@@ -7859,6 +8221,9 @@
     },
     {
       "name": "Store hours"
+    },
+    {
+      "name": "Store ordering"
     },
     {
       "name": "Store taxes"

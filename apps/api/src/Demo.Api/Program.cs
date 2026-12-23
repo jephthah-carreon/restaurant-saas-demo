@@ -101,6 +101,7 @@ PaymentSettingsEndpoints.Map(routeGroups.Backoffice);
 MenuEndpoints.Map(routeGroups.Backoffice);
 StoreMenuEndpoints.Map(routeGroups.Backoffice);
 StoreHoursEndpoints.Map(routeGroups.Backoffice);
+StoreOrderingEndpoints.Map(routeGroups.Backoffice);
 StoreTaxEndpoints.Map(routeGroups.Backoffice);
 PlatformAuthEndpoints.Map(routeGroups.Platform);
 PlatformTenantEndpoints.Map(routeGroups.Platform);

@@ -247,6 +247,27 @@ erDiagram
         datetime2 UpdatedAtUtc
         uniqueidentifier UpdatedBy "null"
     }
+    StoreOrderingSettings {
+        uniqueidentifier Id PK
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        bit KioskDineIn
+        bit KioskPickup
+        int OrdersPerSlot
+        bit PosDineIn
+        bit PosPickup
+        int PrepMinutes
+        rowversion RowVersion
+        int SlotMinutes
+        uniqueidentifier StoreId FK
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+        bit WebDelivery
+        bit WebPickup
+        bit WebScheduledPickup
+        bit WebTable
+    }
     StorePaymentSettings {
         uniqueidentifier Id PK
         datetime2 CreatedAtUtc
@@ -618,6 +639,7 @@ erDiagram
     Store ||--o{ StoreMenuItem : "TenantId, StoreId"
     Store ||--o{ StoreModifierOption : "TenantId, StoreId"
     Store ||--o{ StoreOpeningPeriod : "TenantId, StoreId"
+    Store ||--o| StoreOrderingSettings : "TenantId, StoreId"
     Store ||--o| StorePaymentSettings : "TenantId, StoreId"
     Store ||--o{ StoreSoldOut : "TenantId, StoreId"
     Store ||--o| TaxProfile : "TenantId, StoreId"
@@ -644,6 +666,7 @@ erDiagram
     Tenant ||--o{ StoreMenuItem : "TenantId"
     Tenant ||--o{ StoreModifierOption : "TenantId"
     Tenant ||--o{ StoreOpeningPeriod : "TenantId"
+    Tenant ||--o{ StoreOrderingSettings : "TenantId"
     Tenant ||--o{ StorePaymentSettings : "TenantId"
     Tenant ||--o{ StoreSoldOut : "TenantId"
     Tenant ||--o{ SupportSession : "TenantId"
@@ -661,7 +684,7 @@ erDiagram
     User ||--o{ UserLogin : "UserId"
     User ||--o{ UserPasskey : "UserId"
     User ||--o{ UserToken : "UserId"
-    class Category,CategoryItem,Device,Invite,Membership,MembershipStore,Menu,MenuImage,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StoreOpeningPeriod,StorePaymentSettings,StoreSoldOut,TaxCategory,TaxComponent,TaxProfile,TenantSettings app
+    class Category,CategoryItem,Device,Invite,Membership,MembershipStore,Menu,MenuImage,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StoreOpeningPeriod,StoreOrderingSettings,StorePaymentSettings,StoreSoldOut,TaxCategory,TaxComponent,TaxProfile,TenantSettings app
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops
