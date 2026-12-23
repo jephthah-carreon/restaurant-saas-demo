@@ -89,6 +89,18 @@ public sealed class TaxScheduleTests
     }
 
     [Fact]
+    public void Applying_the_preset_brings_back_the_source_of_a_rate_typed_in_by_hand()
+    {
+        Use(TaxPresets.Austin);
+        Set("TX_SALES", 0.09m, _today);
+        Set("TX_SALES", 0.0825m, _today);
+
+        TaxSchedule.Apply(_rates, TaxPresets.Austin, _store, _today).ShouldBeTrue();
+
+        TaxComponent.InForce(_rates, _today).ShouldHaveSingleItem().CheckedOn.ShouldNotBeNull();
+    }
+
+    [Fact]
     public void A_preset_brings_back_a_tax_that_had_ended()
     {
         Use(TaxPresets.Chicago);

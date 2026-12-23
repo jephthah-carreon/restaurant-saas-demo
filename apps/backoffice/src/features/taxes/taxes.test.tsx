@@ -142,6 +142,7 @@ test('a rate out of range, a past date and no kinds are said at their fields', a
 
 test('taxes someone else changed offer a reload', async () => {
   const user = userEvent.setup();
+  const ifMatches: (string | null)[] = [];
   serve({
     ...me,
     [`GET ${path}`]: [
@@ -151,7 +152,10 @@ test('taxes someone else changed offer a reload', async () => {
         etag: '"t-9"',
       }),
     ],
-    [`PUT ${path}/rates`]: problem(412, 'request.precondition_failed'),
+    [`PUT ${path}/rates`]: (request) => {
+      ifMatches.push(request.headers.get('If-Match'));
+      return ifMatches.length === 1 ? problem(412, 'request.precondition_failed') : taxes();
+    },
   });
   open('/manage/settings/taxes');
 
@@ -160,6 +164,9 @@ test('taxes someone else changed offer a reload', async () => {
   await user.click(await screen.findByRole('button', { name: 'Reload' }));
 
   await waitFor(() => expect(screen.getByLabelText('Rate (%)')).toHaveValue('9'));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Illinois sales tax saved.')).toBeVisible();
+  expect(ifMatches).toEqual(['"t-1"', '"t-9"']);
 });
 
 test('a scheduled change is cancelled', async () => {
@@ -198,6 +205,14 @@ test('a store without taxes starts from a preset, after a confirmation', async (
   expect(await screen.findByText('Chicago now uses the Austin preset.')).toHaveFocus();
   expect(sent.find(({ method }) => method === 'PUT')?.body).toEqual({ preset: 'austin' });
   expect(await screen.findByRole('listitem', { name: 'Illinois sales tax' })).toBeVisible();
+});
+
+test('a store no preset fits says so', async () => {
+  serve({ ...me, [`GET ${path}`]: taxes({ taxes: [], presets: [] }) });
+  open('/manage/settings/taxes');
+
+  expect(await screen.findByText(/No preset fits this store/, {}, wait)).toBeVisible();
+  expect(screen.queryByLabelText('Preset')).toBeNull();
 });
 
 test('someone who cannot change taxes sees them with the reason', async () => {

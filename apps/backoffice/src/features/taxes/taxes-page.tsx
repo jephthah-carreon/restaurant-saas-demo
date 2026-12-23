@@ -68,7 +68,14 @@ function TaxEditor({ taxes }: { taxes: StoreTaxes }) {
       {taxes.readOnlyReason ? <Banner.Info>{taxes.readOnlyReason}</Banner.Info> : null}
       {feedback}
       {taxes.taxes.length === 0 ? (
-        <p>This store charges no tax yet.{canChange ? ' Start from a preset below.' : ''}</p>
+        <p>
+          This store charges no tax yet.
+          {canChange
+            ? taxes.presets.length > 0
+              ? ' Start from a preset below.'
+              : " No preset fits this store's market and currency."
+            : ''}
+        </p>
       ) : (
         <ul className="border-border divide-border flex flex-col divide-y rounded-md border">
           {taxes.taxes.map((tax) => (

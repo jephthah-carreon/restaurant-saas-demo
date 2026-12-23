@@ -103,7 +103,8 @@ public static class TaxSchedule
             : upcoming.Exists(next => next.Code == row.Code && next.EffectiveFrom == row.EffectiveFrom && IsSame(row, next));
 
     private static bool IsSame(TaxComponent row, TaxComponent wanted) =>
-        row.Rate == wanted.Rate && row.Name == wanted.Name && SameKinds(row.AppliesTo, wanted.AppliesTo);
+        row.Rate == wanted.Rate && row.Name == wanted.Name && SameKinds(row.AppliesTo, wanted.AppliesTo)
+        && row.SourceUrl == wanted.SourceUrl && row.CheckedOn == wanted.CheckedOn;
 
     private static bool SameKinds(IEnumerable<TaxCategoryKind> one, IEnumerable<TaxCategoryKind> other) => one.ToHashSet().SetEquals(other);
 

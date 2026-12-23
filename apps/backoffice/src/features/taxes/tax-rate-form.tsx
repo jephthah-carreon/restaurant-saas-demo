@@ -120,9 +120,7 @@ export function TaxRateForm({
       <Field.Root error={errors.from?.message}>
         <Field.Label>Starts on</Field.Label>
         <Field.Control type="date" min={today} {...form.register('from')} />
-        <Field.Hint>
-          The store&rsquo;s own date. Sales before it keep today&rsquo;s rate.
-        </Field.Hint>
+        <Field.Hint>The store&rsquo;s own date. Earlier sales keep the rate they had.</Field.Hint>
         <Field.Error />
       </Field.Root>
       <Choices
