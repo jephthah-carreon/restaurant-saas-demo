@@ -1,6 +1,6 @@
 using Demo.Api.Storefront;
 using Demo.Data;
-using Demo.Platform.Identity;
+using Demo.Features.Ordering;
 using Demo.Platform.Ordering;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -39,8 +39,7 @@ internal sealed class StorefrontHub(DemoDbContext db) : Hub<IStorefrontClient>
     /// </summary>
     public async Task<bool> WatchOrder(string token)
     {
-        var hash = AccountTokens.Hash(token);
-        var orders = db.Orders.Where(row => row.TrackingTokenHash == hash);
+        var orders = db.Orders.WithToken(token);
         await FollowAsync(await orders.Select(row => (Guid?)row.Id).SingleOrDefaultAsync(Context.ConnectionAborted));
 
         // Read after joining: an order that finishes in between is either seen here or stops being followed by its message.

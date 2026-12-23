@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Demo.Data;
+using Demo.Features.Ordering;
 using Demo.Features.Payments;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Checkout;
@@ -237,7 +238,7 @@ public sealed class ExpiredOrderTests(SqlServerFixture sql) : IAsyncLifetime
 
     private async Task HappenedAsync(PaymentEvent happened)
     {
-        await using var services = sql.CreateServices(TimeProvider.System, services => services.AddLogging().AddScoped<PaymentEvents>());
+        await using var services = sql.CreateServices(TimeProvider.System, services => services.AddLogging().AddScoped<OrderEmails>().AddScoped<PaymentEvents>());
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
         await scope.ServiceProvider.GetRequiredService<PaymentEvents>()

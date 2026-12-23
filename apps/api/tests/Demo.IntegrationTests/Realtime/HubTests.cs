@@ -294,8 +294,11 @@ public sealed class HubTests(SqlServerFixture sql) : IAsyncLifetime
         await using var customer = await VisitorAsync(_ours);
         await using var nosy = await VisitorAsync(_ours);
         await using var elsewhere = await VisitorAsync(_theirs);
-        var order = await AddPaidOrderAsync(_ours, order => order.TrackingTokenHash = AccountTokens.Hash(Token));
+        var order = await AddPaidOrderAsync(_ours, order =>
+            (order.TrackingTokenHash, order.EmailTokenHash) = (AccountTokens.Hash(Token), AccountTokens.Hash("the-token-in-the-email")));
         await AddPaidOrderAsync(_ours, number: 2);
+        await using var fromEmail = await VisitorAsync(_ours);
+        (await fromEmail.Connection.InvokeAsync<bool>("WatchOrder", "the-token-in-the-email", Ct)).ShouldBeTrue();
 
         (await customer.Connection.InvokeAsync<bool>("WatchOrder", Token, Ct)).ShouldBeTrue();
         (await nosy.Connection.InvokeAsync<bool>("WatchOrder", order.Id.ToString(), Ct)).ShouldBeFalse();

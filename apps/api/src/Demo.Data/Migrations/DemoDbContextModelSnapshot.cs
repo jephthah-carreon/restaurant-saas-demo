@@ -1784,6 +1784,11 @@ namespace Demo.Data.Migrations
                     b.Property<long>("DiscountMinor")
                         .HasColumnType("bigint");
 
+                    b.Property<byte[]>("EmailTokenHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
                     b.Property<string>("ExternalId")
                         .HasMaxLength(200)
                         .IsUnicode(false)
@@ -1894,6 +1899,10 @@ namespace Demo.Data.Migrations
                     b.HasIndex("TenantId", "CustomerId");
 
                     b.HasIndex("TenantId", "DeviceId");
+
+                    b.HasIndex("TenantId", "EmailTokenHash")
+                        .IsUnique()
+                        .HasFilter("[EmailTokenHash] IS NOT NULL");
 
                     b.HasIndex("TenantId", "MenuId");
 

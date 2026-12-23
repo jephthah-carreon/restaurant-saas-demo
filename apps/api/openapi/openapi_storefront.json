@@ -37,6 +37,47 @@
         }
       }
     },
+    "/api/storefront/orders/tracking": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Where an order is",
+        "description": "Send the token from the order's private link. It goes in the body, so it never stands in a log of addresses. The answer has no personal details: people pass links on.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackedOrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/storefront/{storeSlug}/menu": {
       "get": {
         "tags": [
@@ -2270,6 +2311,16 @@
         "additionalProperties": false,
         "description": "An amount in one currency, exact to the cent. Every rounding of an amount happens here (D9.2)."
       },
+      "OrderLineKind": {
+        "enum": [
+          "item",
+          "combo",
+          "comboPart",
+          "deliveryFee",
+          "surcharge"
+        ],
+        "description": "What a line of an order is for. Charges are lines too, so one way of taxing covers everything (D9.4 (2))."
+      },
       "OrderPaymentResponse": {
         "required": [
           "provider",
@@ -2338,6 +2389,20 @@
           "tipNotOffered"
         ],
         "description": "Why the order as a whole can't be placed."
+      },
+      "OrderStatus": {
+        "enum": [
+          "awaitingPayment",
+          "paid",
+          "preparing",
+          "ready",
+          "completed",
+          "outForDelivery",
+          "delivered",
+          "cancelled",
+          "expired"
+        ],
+        "description": "Where an order is on its way to the customer. The payment has a status of its own (D9.4 (5))."
       },
       "OrderType": {
         "enum": [
@@ -3259,12 +3324,236 @@
         },
         "additionalProperties": false,
         "description": "Where a test payment is."
+      },
+      "TrackedLineResponse": {
+        "required": [
+          "id",
+          "kind",
+          "parentLineId",
+          "name",
+          "quantity",
+          "options",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The line.",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "What it is for.",
+            "$ref": "#/components/schemas/OrderLineKind"
+          },
+          "parentLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The combo a part belongs to.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name when it was sold."
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "How many.",
+            "format": "int32"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The choices made for it."
+          },
+          "total": {
+            "description": "The price of all of them.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A line of an order, as it was sold."
+      },
+      "TrackedOrderResponse": {
+        "required": [
+          "restaurantName",
+          "store",
+          "number",
+          "type",
+          "status",
+          "pickupAt",
+          "steps",
+          "lines",
+          "subtotal",
+          "discount",
+          "taxes",
+          "pricesIncludeTax",
+          "tip",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "restaurantName": {
+            "type": "string",
+            "description": "The restaurant."
+          },
+          "store": {
+            "description": "The store that makes it.",
+            "$ref": "#/components/schemas/TrackedStoreResponse"
+          },
+          "number": {
+            "type": "integer",
+            "description": "What people call it by.",
+            "format": "int32"
+          },
+          "type": {
+            "description": "How the customer gets it.",
+            "$ref": "#/components/schemas/OrderType"
+          },
+          "status": {
+            "description": "Where it is.",
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "pickupAt": {
+            "description": "When the customer wants to pick it up; null for as soon as possible.",
+            "format": "date-time"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackedStepResponse"
+            },
+            "description": "Every status it had, in order."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackedLineResponse"
+            },
+            "description": "What was sold, charges such as the delivery fee included."
+          },
+          "subtotal": {
+            "description": "The items, before charges, discounts, tax and tip.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "discount": {
+            "description": "All discounts together.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "taxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackedTaxResponse"
+            },
+            "description": "Each tax on the whole order."
+          },
+          "pricesIncludeTax": {
+            "type": "boolean",
+            "description": "Whether the taxes are inside the amounts, not on top."
+          },
+          "tip": {
+            "description": "The tip.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "total": {
+            "description": "What the customer pays.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "An order as anyone with its link sees it."
+      },
+      "TrackedStepResponse": {
+        "required": [
+          "status",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "The status it got.",
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "at": {
+            "description": "When.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A step in an order's life."
+      },
+      "TrackedStoreResponse": {
+        "required": [
+          "slug",
+          "name",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its address on the storefront; null when it no longer sells there."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name now."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The IANA time zone of its clock."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The store that makes an order."
+      },
+      "TrackedTaxResponse": {
+        "required": [
+          "name",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name on the receipt."
+          },
+          "amount": {
+            "description": "The tax.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A tax on the whole order."
+      },
+      "TrackOrderRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The token from the order's link. A wrong or missing one is answered with 404."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Asks where an order is."
       }
     }
   },
   "tags": [
     {
       "name": "Stores"
+    },
+    {
+      "name": "Orders"
     },
     {
       "name": "Menu"

@@ -42,6 +42,7 @@ using Demo.Integrations.Media;
 using Demo.Integrations.Payments;
 using Demo.Integrations.Text;
 using Demo.Platform.Json;
+using Microsoft.Extensions.Options;
 
 if (HealthProbe.IsRequested(args))
 {
@@ -70,6 +71,8 @@ builder.Services.AddSingleton<ITaxCalculator, TaxCalculator>();
 builder.Services.AddSingleton<OrderPricer>();
 builder.Services.AddScoped<Checkout>();
 builder.Services.AddScoped<OrderDesk>();
+builder.Services.AddScoped<OrderEmails>();
+builder.Services.AddOptions<OrderEmailOptions>().Configure<IOptions<DemoOptions>>((emails, demo) => emails.StayInApp = demo.Value.Enabled);
 builder.Services.AddScoped<PaymentEvents>();
 builder.Services.ConfigureHttpJsonOptions(options => JsonDefaults.Apply(options.SerializerOptions));
 builder.Services.AddApiProblemDetails();
@@ -107,6 +110,7 @@ var routeGroups = ApiRouteGroups.Map(app);
 StorefrontEndpoints.Map(routeGroups);
 QuoteEndpoints.Map(routeGroups.Storefront);
 CheckoutEndpoints.Map(routeGroups.Storefront);
+TrackingEndpoints.Map(routeGroups.Restaurant);
 TestPaymentEndpoints.Map(routeGroups.Storefront);
 PaymentWebhookEndpoints.Map(routeGroups.Webhooks);
 AuthEndpoints.Map(routeGroups.Auth);

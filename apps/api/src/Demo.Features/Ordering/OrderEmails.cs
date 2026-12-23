@@ -1,0 +1,69 @@
+using System.Globalization;
+using System.Text;
+using Demo.Data;
+using Demo.Platform.Email;
+using Demo.Platform.Identity;
+using Demo.Platform.Monetary;
+using Demo.Platform.Ordering;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace Demo.Features.Ordering;
+
+/// <summary>How a customer's emails are sent.</summary>
+public sealed class OrderEmailOptions
+{
+    /// <summary>Whether they never leave the app, whatever the address: so in a demo (D7.4 (6)).</summary>
+    public bool StayInApp { get; set; }
+}
+
+/// <summary>The emails a customer gets about an order. Each is saved with the change that causes it (D7.4 (1)).</summary>
+public sealed class OrderEmails(DemoDbContext db, IEmailOutbox outbox, IOptions<OrderEmailOptions> options)
+{
+    /// <summary>Confirms a tracked order that was just paid, with a private link to follow it; saved with the caller's next save.</summary>
+    public async Task ConfirmAsync(Order order, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        if (order.CustomerEmail is not { } email || EmailSenders.PlainAddress(email) is null)
+        {
+            return;
+        }
+
+        // The store as it is, also when it was archived between the order and its payment.
+        var store = await db.Stores.IncludeArchived().Where(row => row.Id == order.StoreId)
+            .Select(row => new { row.Name, row.TimeZone })
+            .SingleAsync(cancellationToken);
+        var tenant = await db.Tenants.Where(row => row.Id == order.TenantId)
+            .Select(row => new { row.Name, row.IsSeeded })
+            .SingleAsync(cancellationToken);
+        var host = await db.TenantHosts.Where(row => row.TenantId == order.TenantId)
+            .OrderByDescending(row => row.IsPrimary).ThenBy(row => row.CreatedAtUtc)
+            .Select(row => row.Host)
+            .FirstAsync(cancellationToken);
+        var lines = await db.Set<OrderLine>().Where(line => line.OrderId == order.Id && (line.Kind == OrderLineKind.Item || line.Kind == OrderLineKind.Combo))
+            .OrderBy(line => line.SortOrder)
+            .Select(line => new { line.Name, line.Quantity })
+            .ToListAsync(cancellationToken);
+
+        var (token, hash) = AccountTokens.New();
+        order.EmailTokenHash = hash;
+
+        var body = new StringBuilder()
+            .Append(CultureInfo.InvariantCulture, $"Thank you for your order at {tenant.Name}.\n\n")
+            .Append(CultureInfo.InvariantCulture, $"Order {order.Number} at {store.Name}\n");
+        lines.ForEach(line => body.Append(CultureInfo.InvariantCulture, $"{line.Quantity} x {line.Name}\n"));
+        var total = Money.FromMinor(order.TotalMinor, order.Currency);
+        body.Append(CultureInfo.InvariantCulture, $"Total paid: {total.Amount:0.00} {total.Currency}\n\n");
+        if (order.PickupAtUtc is { } pickup)
+        {
+            var local = TimeZoneInfo.ConvertTimeFromUtc(pickup, TimeZoneInfo.FindSystemTimeZoneById(store.TimeZone));
+            body.Append(CultureInfo.InvariantCulture, $"Pick it up at {local:h:mm tt}.\n\n");
+        }
+
+        // After the #, so the token never reaches a server's log.
+        body.Append(CultureInfo.InvariantCulture, $"Follow your order: https://{host}/orders#token={token}\n\n")
+            .Append("Anyone with this link can see the order, so keep it to yourself.");
+        // Only the number: a name can be too long for a subject, and nothing here may stop the payment from being saved.
+        outbox.Enqueue(new(email, $"Order {order.Number} is confirmed", body.ToString(), Demo: options.Value.StayInApp || tenant.IsSeeded));
+    }
+}

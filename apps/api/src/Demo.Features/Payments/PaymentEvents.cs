@@ -1,5 +1,6 @@
 using Demo.Data;
 using Demo.Data.Messaging;
+using Demo.Features.Ordering;
 using Demo.Platform.Audit;
 using Demo.Platform.Messaging;
 using Demo.Platform.Ordering;
@@ -13,7 +14,8 @@ namespace Demo.Features.Payments;
 public sealed record PaymentOwner(Guid TenantId, Guid OrderId);
 
 /// <summary>Brings a payment and its order up to date with what the provider says happened (D10.3 (4)).</summary>
-public sealed partial class PaymentEvents(DemoDbContext db, IWebhookInbox inbox, TimeProvider time, ILogger<PaymentEvents> logger)
+public sealed partial class PaymentEvents(
+    DemoDbContext db, IWebhookInbox inbox, OrderEmails emails, TimeProvider time, ILogger<PaymentEvents> logger)
 {
     /// <summary>Which restaurant's payment it is, by our own row. Needs a login that reads across tenants.</summary>
     public static Task<PaymentOwner?> OwnerAsync(
@@ -106,6 +108,8 @@ public sealed partial class PaymentEvents(DemoDbContext db, IWebhookInbox inbox,
             var customer = await db.Customers.AsTracking().SingleAsync(row => row.Id == customerId, cancellationToken);
             customer.Ordered(order);
         }
+
+        await emails.ConfirmAsync(order, cancellationToken);
     }
 
     [LoggerMessage(LogLevel.Error, "Order {OrderId} was paid {Received} {ReceivedCurrency} where {Expected} {Currency} was asked, so it isn't going to the kitchen")]

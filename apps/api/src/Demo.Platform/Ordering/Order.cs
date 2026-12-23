@@ -161,6 +161,13 @@ public sealed class Order : IHasStandardColumns, ITenantOwned, IStoreOwned
     [PersonalData]
     public byte[]? TrackingTokenHash { get; set; }
 
+    /// <summary>
+    /// The SHA-256 of the token in the link of the confirmation email. It has its own, since the browser's can't be read
+    /// back when the email is written.
+    /// </summary>
+    [PersonalData]
+    public byte[]? EmailTokenHash { get; set; }
+
     public DateTime CreatedAtUtc { get; private set; }
 
     public Guid? CreatedBy { get; private set; }

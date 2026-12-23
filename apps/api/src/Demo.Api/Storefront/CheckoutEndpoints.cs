@@ -9,6 +9,7 @@ using Demo.Data;
 using Demo.Data.Payments;
 using Demo.Features.Menus;
 using Demo.Features.Ordering;
+using Demo.Platform.Email;
 using Demo.Platform.Errors;
 using Demo.Platform.Identity;
 using Demo.Platform.Monetary;
@@ -242,6 +243,11 @@ public sealed record PlaceOrderRequest
         if (Total!.Currency != currency)
         {
             errors[nameof(Total)] = [$"Send the total in {currency}."];
+        }
+
+        if (EmailSenders.PlainAddress(Contact!.Email!.Trim()) is null)
+        {
+            errors[$"{nameof(Contact)}.{nameof(ContactRequest.Email)}"] = ["Enter one email address, such as name@example.com."];
         }
 
         if (cart is { Type: OrderType.Delivery } && Address is null)

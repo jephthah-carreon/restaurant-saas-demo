@@ -234,6 +234,7 @@ erDiagram
         datetime2 DetailsErasedAtUtc "null"
         uniqueidentifier DeviceId FK "null"
         bigint DiscountMinor
+        binary EmailTokenHash "null"
         varchar ExternalId "null"
         varchar ExternalSource "null"
         nvarchar Instructions "null"

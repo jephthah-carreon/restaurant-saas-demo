@@ -49,6 +49,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     private static readonly Dictionary<string, string> _noTenantIds = new(StringComparer.Ordinal)
     {
         ["GET /api/storefront/stores/"] = "lists the host's tenant's stores",
+        ["POST /api/storefront/orders/tracking"] = "finds an order by its private token; OrderTrackingTests tries another restaurant's",
         ["GET /api/backoffice/me"] = "reads the signed-in member",
         ["GET /api/backoffice/settings/security/"] = "reads the host's tenant",
         ["GET /api/backoffice/notices/"] = "reads the host's tenant",

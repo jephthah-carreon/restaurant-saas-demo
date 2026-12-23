@@ -3,7 +3,7 @@ import { Button } from '@demo/ui/button';
 import { formatMoney } from '@demo/ui/money';
 import { StorefrontPage, StorefrontTitle } from '@demo/ui/storefront';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, Navigate } from '@tanstack/react-router';
 import { useState, type ComponentProps } from 'react';
 import type { PaymentResult } from '../../lib/payments/payment';
 import { LoadProblem, Loading, NoStore } from '../../shared/load-problem';
@@ -94,11 +94,15 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
       />
     ) : null;
 
-  if (lines.length === 0 && order && order.state !== 'open') {
+  if (lines.length === 0 && order?.state === 'paid') {
+    return <Navigate to="/orders" hash={`token=${order.token}`} replace />;
+  }
+
+  if (lines.length === 0 && order?.state === 'processing') {
     return (
       <>
         {check}
-        <OrderSettled menu={menu} order={order} isPaid={order.state === 'paid'} />
+        <OrderProcessing menu={menu} order={order} />
       </>
     );
   }
@@ -279,18 +283,14 @@ function Blocked({
   );
 }
 
-function OrderSettled({
+function OrderProcessing({
   menu: { store, restaurantName },
   order: { number, total },
-  isPaid,
 }: {
   menu: StorefrontMenu;
   order: PlacedOrder;
-  isPaid: boolean;
 }) {
-  const title = isPaid
-    ? `Order ${number} is placed`
-    : `Order ${number} is waiting for your payment`;
+  const title = `Order ${number} is waiting for your payment`;
   return (
     <StorefrontPage
       restaurant={restaurantName}
@@ -305,9 +305,7 @@ function OrderSettled({
         <p>{store.name}</p>
       </StorefrontTitle>
       <p>
-        {isPaid
-          ? `You paid ${formatMoney(total)}. Give your order number when you get your food.`
-          : `Your payment of ${formatMoney(total)} is still being processed. The store starts when it arrives. You don’t need to pay again.`}
+        {`Your payment of ${formatMoney(total)} is still being processed. The store starts when it arrives. You don’t need to pay again.`}
       </p>
     </StorefrontPage>
   );

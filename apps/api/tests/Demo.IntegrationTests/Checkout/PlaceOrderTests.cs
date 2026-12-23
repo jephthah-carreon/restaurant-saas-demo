@@ -380,6 +380,7 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
             .ShouldBe(["Cart.OrderType", "Cart.Lines"], ignoreOrder: true);
         (await ErrorFieldsAsync(Order(contact: new { name = " ", email = "not-an-email", phone = longText }, instructions: longText)))
             .ShouldBe(["Contact.Name", "Contact.Email", "Contact.Phone", "Instructions"], ignoreOrder: true);
+        (await ErrorFieldsAsync(Order(contact: new { name = "Ana", email = "Ana <ana@example.test>", phone = "1" }))).ShouldBe(["Contact.Email"]);
         (await ErrorFieldsAsync(Order("delivery"))).ShouldBe(["Address"]);
         (await ErrorFieldsAsync(Order("delivery", address: new { line1 = longText, line2 = longText, city = "", region = longText, postalCode = longText })))
             .ShouldBe(["Address.Line1", "Address.Line2", "Address.City", "Address.Region", "Address.PostalCode"], ignoreOrder: true);
