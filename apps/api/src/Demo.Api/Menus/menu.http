@@ -1,7 +1,7 @@
 # The menu every store shares, in the back office. Sign in first with auth.http on the tenant host. Reading needs
 # menus.read; every change needs menus.write in every store (403 permission.all_stores_required otherwise). PUT and
 # DELETE need If-Match: 428 without it, 412 when stale. Prices are in minor units.
-# The demo's shared restaurants answer 409 tenant.seeded when a name or description would change, and when a category,
+# The demo's shared restaurants answer 403 demo.action_blocked when a name or description would change, and when a category,
 # item, modifier group or option would be added.
 @baseUrl = https://demo-tenant.demo.localhost
 
@@ -66,7 +66,7 @@ If-Match: {{etag}}
   "taxCategoryId": "{{taxCategoryId}}", "dietaryTags": [], "categoryIds": [], "modifierGroups": []
 }
 
-### Upload a photo: 201 with its id and two sizes; 409 tenant.seeded in a shared demo restaurant. Save an item with "imageId" to show it
+### Upload a photo: 201 with its id and two sizes; 403 demo.action_blocked in a shared demo restaurant. Save an item with "imageId" to show it
 POST {{baseUrl}}/api/backoffice/menu/images
 Content-Type: application/octet-stream
 

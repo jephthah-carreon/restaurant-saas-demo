@@ -1,5 +1,5 @@
 # Back-office payment settings. Sign in first with auth.http on the tenant host as the Owner (payments.settings.write).
-# A Manager reads them (settings.read) but gets 403 on a change; the shared demo restaurants answer 409 tenant.seeded.
+# A Manager reads them (settings.read) but gets 403 on a change; the shared demo restaurants answer 403 demo.action_blocked.
 @host = https://demo-tenant.demo.localhost
 @storeId = 00000000-0000-0000-0000-000000000000
 @etag = "AAAAAAAAAAA="

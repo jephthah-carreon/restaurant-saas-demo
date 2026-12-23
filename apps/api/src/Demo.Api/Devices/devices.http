@@ -1,6 +1,6 @@
 # POS terminals and kiosks in the back office. Sign in first with auth.http on the tenant host as a member with
 # devices.manage. A store-scoped member sees and changes only their stores' devices; the plan counts every store.
-# The demo's shared restaurants answer 409 tenant.seeded to every change.
+# The demo's shared restaurants answer 403 demo.action_blocked to every change.
 @baseUrl = https://demo-tenant.demo.localhost
 
 ### List: 200 { devices[], allowance { inUse, max }, canChange, readOnlyReason }; 403 without devices.manage
@@ -26,7 +26,7 @@ POST {{baseUrl}}/api/backoffice/devices/{{deviceId}}/disable
 ### disabled device would go over the plan
 POST {{baseUrl}}/api/backoffice/devices/{{deviceId}}/pair
 
-### Admin app: a tenant's devices, and disable one (403 demo.action_blocked for the demo admin; 409 for shared tenants)
+### Admin app: a tenant's devices, and disable one (403 demo.action_blocked for the demo admin and for shared tenants)
 GET https://admin.demo.localhost/api/platform/tenants/{{tenantId}}/devices
 
 ###

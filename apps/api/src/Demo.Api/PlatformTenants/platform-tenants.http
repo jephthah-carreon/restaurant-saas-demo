@@ -1,7 +1,7 @@
 # Tenants in the admin app. Sign in first with platform-auth.http (same private environment file), then set tenantId to
 # an id from the list and etag to the "etag" of the tenant you read. Every write needs Origin and X-XSRF-TOKEN.
 # Suspend and delete need MFA in the last 5 minutes (403 auth.step_up_required: step up in platform-auth.http).
-# Seeded demo tenants answer 409 tenant.seeded to suspend, delete and market or currency changes. Demo admins can't create
+# Seeded demo tenants answer 403 demo.action_blocked to suspend, delete and market or currency changes. Demo admins can't create
 # tenants (403 demo.action_blocked).
 @baseUrl = https://admin.demo.localhost
 

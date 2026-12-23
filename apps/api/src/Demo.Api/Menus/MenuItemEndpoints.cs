@@ -44,7 +44,6 @@ internal static class MenuItemEndpoints
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         items.MapDelete("/{menuItemId:guid}", ArchiveAsync)

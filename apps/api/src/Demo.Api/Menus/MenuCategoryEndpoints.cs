@@ -31,7 +31,6 @@ internal static class MenuCategoryEndpoints
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         categories.MapDelete("/{categoryId:guid}", ArchiveAsync)
@@ -39,7 +38,6 @@ internal static class MenuCategoryEndpoints
             .WithDescription("Takes the category off the menu; its items stay, in their other categories or in none. Needs If-Match with the category's ETag. Refused in a shared demo restaurant.")
             .RequiresIfMatch()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         categories.MapPut("/{categoryId:guid}/item-order", OrderItemsAsync)

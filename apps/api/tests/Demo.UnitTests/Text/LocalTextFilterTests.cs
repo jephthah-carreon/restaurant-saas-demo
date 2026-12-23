@@ -16,6 +16,14 @@ public sealed class LocalTextFilterTests
     [InlineData("Virgin mojito and crack pepper steak")]
     [InlineData("Scunthorpe store, e.g. table 5")]
     [InlineData("Meet @ 5, temp < 60 or > 80")]
+    [InlineData("Table A5 late, then A55 and P155")]
+    [InlineData("Late on 2026-12-23 19:30")]
+    [InlineData("Closed 12/23/2026 5pm")]
+    [InlineData("Tables 12 14 15 16 18")]
+    [InlineData("2 burgers @12.50 each, pickup @7pm")]
+    [InlineData("Guest left.Comped the Dr.Pepper")]
+    [InlineData("Don`t void order 12")]
+    [InlineData("Great pizza 🍕, 1½ hours late")]
     [InlineData("Table 455 waited as 5 orders were late")]
     [InlineData("SUMMER10")]
     [InlineData("Crème brûlée")]
@@ -25,11 +33,15 @@ public sealed class LocalTextFilterTests
     [InlineData("see https://spam.example", TextProblem.Link)]
     [InlineData("see www.spam", TextProblem.Link)]
     [InlineData("go to SPAM.com now", TextProblem.Link)]
-    [InlineData("spam.example/menu", TextProblem.Link)]
+    [InlineData("spam.pizza/menu", TextProblem.Link)]
+    [InlineData("spam.com.au", TextProblem.Link)]
     [InlineData("write to me@spam.example", TextProblem.ContactDetails)]
     [InlineData("follow @spammer", TextProblem.ContactDetails)]
     [InlineData("call +1 (312) 555-0142", TextProblem.ContactDetails)]
     [InlineData("call 0491 570 006", TextProblem.ContactDetails)]
+    [InlineData("call 312–555–0142", TextProblem.ContactDetails)]
+    [InlineData("call 312,555_0142", TextProblem.ContactDetails)]
+    [InlineData("on 2026-12-23 call 3125550142", TextProblem.ContactDetails)]
     [InlineData("<b>hello</b>", TextProblem.Markup)]
     [InlineData("<!-- hello", TextProblem.Markup)]
     [InlineData("[hello](there)", TextProblem.Markup)]
@@ -46,7 +58,8 @@ public sealed class LocalTextFilterTests
     [Theory]
     [InlineData("  Late  \r\n order ", "Late order")]
     [InlineData("La\u200Bte\u202E order", "Late order")]
-    [InlineData("\uFF2C\uFF41\uFF54\uFF45", "Late")]
+    [InlineData("Late\uFFFE order", "Late order")]
+    [InlineData("Cafe\u0301", "Caf\u00E9")]
     public void The_text_to_store_has_one_form_and_nothing_invisible(string text, string stored) =>
         _filter.Check(text).ShouldBe(new TextCheck(stored, null));
 
@@ -56,6 +69,12 @@ public sealed class LocalTextFilterTests
     public void Hiding_a_problem_in_unusual_characters_does_not_help(string text, TextProblem problem) =>
         _filter.Check(text).Problem.ShouldBe(problem);
 
+    [Theory]
+    [InlineData(" \u200B\u2060 ")]
+    [InlineData("\u3164")]
+    [InlineData("\u2800")]
+    public void Text_that_looks_blank_comes_out_empty(string text) => _filter.Check(text).ShouldBe(new TextCheck("", null));
+
     [Fact]
-    public void Text_of_only_invisible_characters_comes_out_empty() => _filter.Check(" \u200B\u2060 ").ShouldBe(new TextCheck("", null));
+    public void Half_a_character_does_not_break_the_check() => _filter.Check("a\uD83C b").Problem.ShouldBeNull();
 }

@@ -5,7 +5,7 @@
 ### Read the settings: 200 { requireStaffMfa, canChange, readOnlyReason }; any signed-in member; 401 when signed out
 GET {{baseUrl}}/api/backoffice/settings/security
 
-### Require MFA for all staff: 200; 403 permission.denied unless Owner; 409 settings.shared_tenant in a shared demo restaurant
+### Require MFA for all staff: 200; 403 permission.denied unless Owner; 403 demo.action_blocked in a shared demo restaurant
 PUT {{baseUrl}}/api/backoffice/settings/security
 Origin: {{baseUrl}}
 X-XSRF-TOKEN: {{xsrfToken}}
