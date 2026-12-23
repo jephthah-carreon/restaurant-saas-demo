@@ -65,7 +65,7 @@ function Shell({ me }: { me: Me }) {
       <div className="flex min-h-dvh flex-wrap font-sans">
         <nav
           aria-label="Back office"
-          className="flex w-full flex-col gap-6 bg-zinc-900 p-4 text-zinc-100 md:min-h-dvh md:w-60"
+          className="flex w-full flex-col gap-6 bg-zinc-900 p-4 text-zinc-100 print:hidden md:min-h-dvh md:w-60"
         >
           <p className="px-2 text-lg font-semibold">{me.restaurant}</p>
           <StoreSwitcher />
@@ -82,6 +82,7 @@ function Shell({ me }: { me: Me }) {
             <Can permission="stores.read">
               <NavItem to="/hours">Opening hours</NavItem>
               <NavItem to="/ordering">Ordering</NavItem>
+              <NavItem to="/tables">Tables</NavItem>
             </Can>
             <NavItem to="/settings/security">Security</NavItem>
             <Can permission="settings.read">
@@ -105,9 +106,11 @@ function Shell({ me }: { me: Me }) {
           </div>
         </nav>
         <main className="flex min-w-0 flex-[999_1_560px] flex-col gap-6 p-6 md:p-10">
-          <SupportBanner />
-          <PersonaBanner />
-          <Breadcrumbs />
+          <div className="contents print:hidden">
+            <SupportBanner />
+            <PersonaBanner />
+            <Breadcrumbs />
+          </div>
           <Outlet />
         </main>
       </div>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Demo.Data;
 using Demo.Data.Access;
 using Demo.Data.Connections;
@@ -88,6 +89,7 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
             .Select(store => new Store { Slug = store.Slug, Name = store.Name, TimeZone = store.TimeZone, TaxMarket = seed.Market }));
         await db.SaveChangesAsync(cancellationToken);
         await AddHoursAsync(db, seed, cancellationToken);
+        await AddTablesAsync(db, seed, cancellationToken);
         await AddTaxesAsync(db, seed, cancellationToken);
         await AddPaymentSettingsAsync(db, seed, cancellationToken);
         await AddOrderingSettingsAsync(db, cancellationToken);
@@ -130,6 +132,21 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
                 select new StoreOpeningPeriod { StoreId = store.Id, Day = day, OpensAt = hours.OpensAt, ClosesAt = hours.ClosesAt });
         }
 
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>A few tables for each store that has never had any: the tour scans one's code.</summary>
+    private static async Task AddTablesAsync(DemoDbContext db, SeedTenant seed, CancellationToken cancellationToken)
+    {
+        var slugs = seed.Stores.Select(store => store.Slug).ToList();
+        var bare = await db.Stores
+            .Where(store => slugs.Contains(store.Slug) && !db.StoreTables.IncludeArchived().Any(table => table.StoreId == store.Id))
+            .Select(store => store.Id)
+            .ToListAsync(cancellationToken);
+        db.StoreTables.AddRange(
+            from storeId in bare
+            from number in Enumerable.Range(1, DemoSeedData.TablesPerStore)
+            select new StoreTable { StoreId = storeId, Name = number.ToString(CultureInfo.InvariantCulture) });
         await db.SaveChangesAsync(cancellationToken);
     }
 
