@@ -40,6 +40,6 @@ flowchart LR
 
 ## As built at M1
 
-- Each endpoint's handler is a static method in its endpoint class in Demo.Api, for example [`InviteEndpoints.cs`](../../apps/api/src/Demo.Api/Auth/InviteEndpoints.cs). A handler moves to its own class in Demo.Features when a caller other than HTTP needs it ([ADR-0003](../adr/0003-concrete-handlers.md)).
+- Each endpoint's handler is a static method in its endpoint class in Demo.Api, for example [`InviteEndpoints.cs`](../../apps/api/src/Demo.Api/Auth/InviteEndpoints.cs). A handler moves to its own class in Demo.Features when a caller other than HTTP needs it ([ADR-0003](../adr/0003-concrete-handlers.md)). The first is [`MenuResolver`](../../apps/api/src/Demo.Features/Menus/MenuResolver.cs) (M3): the storefront reads it now, and orders will.
 - Jobs live in Demo.Jobs and work on the context directly, as a System actor under the jobs login. [`EmailDeliveryJob`](../../apps/api/src/Demo.Jobs/EmailDeliveryJob.cs) sets each email's tenant before it sends through `IEmailSender`; the cleanup jobs read across tenants with `IgnoreTenantFilter()`.
 - Later: Stripe webhooks through a wrapper that sets the tenant and a `System: stripe` actor (M4), and Demo.Features slices with their own handler classes.

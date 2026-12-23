@@ -18,12 +18,14 @@ The levels follow the [C4 model](https://c4model.com/): level 1 is the system an
 | [C1 Data model (ERD)](c1-erd.md)                                  | Every table, generated from the EF Core model and checked by a test                               |
 | [C2 Data access path](c2-data-access-path.md)                     | Connection factory, the four logins, the session context and RLS                                  |
 | [C3 Migrations](c3-migrations.md)                                 | The EF bundle, the Compose migrate service, the tenant catalog and the edition-aware index builds |
+| [C4 Menu tables](c4-menu-tables.md)                               | The shared menu, what each store changes, and how they combine                                    |
 | [D1 SPA structure](d1-spa-structure.md)                           | Routes, Query, providers, shared packages and the API client                                      |
 | [D2 Request contract](d2-request-contract.md)                     | What an edit sends and how each refusal is answered                                               |
 | [D4 API client generation](d4-api-client-generation.md)           | OpenAPI documents per route group, generated types, the clients and the CI checks                 |
 | [E1 Sign-in](e1-sign-in.md)                                       | Password with an optional second step, passkeys, and the demo handoff                             |
 | [E2 Invites and password reset](e2-invites-and-password-reset.md) | Inviting staff, accepting, and resetting a password                                               |
 | [E3 Support session](e3-support-session.md)                       | Start, handoff, read-only, allow changes, end, and the Owner notice                               |
+| [E5 Order lifecycle](e5-order-lifecycle.md)                       | The states of an order and of its payment, and who moves them (built in M4)                       |
 
 ## How diagrams get here
 

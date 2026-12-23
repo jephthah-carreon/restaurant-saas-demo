@@ -69,4 +69,4 @@ sequenceDiagram
 
 ## As built at M2
 
-All of the above. The demo admin may start sessions only in the shared demo restaurants, and there a session with changes allowed may change devices (the public tour does this); the change stays until the planned nightly reset job restores them ([ADR-0020](../adr/0020-jobs-in-a-worker.md)). Off-limits to support even with changes allowed: refunds, payment settings, performance runs, POS-only permissions, roles and staff changes, the audit log and the staff's own account pages ([ADR-0018](../adr/0018-support-access.md)).
+All of the above. The demo admin may start sessions only in the shared demo restaurants, and there a session with changes allowed may change devices and menu prices, but not the text of a menu (the public tour corrects a price); a change stays until the planned nightly reset job restores them ([ADR-0020](../adr/0020-jobs-in-a-worker.md)). Off-limits to support even with changes allowed: refunds, payment settings, performance runs, POS-only permissions, roles and staff changes, the audit log and the staff's own account pages ([ADR-0018](../adr/0018-support-access.md)).
