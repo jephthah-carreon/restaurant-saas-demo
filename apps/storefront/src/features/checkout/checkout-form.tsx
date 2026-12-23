@@ -19,6 +19,7 @@ import { typesOffered, type StorefrontMenu } from '../menu/menu-query';
 import { checkoutQuery, type CheckoutOptions } from './checkout-query';
 import { usePayment } from '../../lib/payments/payment';
 import { PaymentForm } from '../../lib/payments/payment-form';
+import { clock } from '../../shared/clock';
 import { usePlaceOrder } from './use-place-order';
 
 interface Values {
@@ -320,11 +321,6 @@ export function CheckoutForm({
 }
 
 const choice = (id: string, name: string) => ({ id, name, note: '', disabled: false });
-
-const clock = (time: string, timeZone: string) =>
-  new Intl.DateTimeFormat(undefined, { timeZone, hour: 'numeric', minute: '2-digit' }).format(
-    new Date(time),
-  );
 
 function TipChoice({
   percentages,

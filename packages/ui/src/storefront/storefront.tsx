@@ -487,3 +487,42 @@ export function CartTotals({
     </section>
   );
 }
+
+/** What happened to an order so far, with the time of each step. */
+export function OrderSteps({ steps }: { steps: { name: string; time: string }[] }) {
+  return (
+    <ol aria-label="Steps" className="flex flex-col gap-1 tabular-nums">
+      {steps.map(({ name, time }, index) => (
+        <li key={index} className="flex max-w-sm justify-between gap-4 last:font-medium">
+          <span>{name}</span>
+          <span>{time}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** What was ordered, which can't be changed here. */
+export function OrderLines({
+  lines,
+}: {
+  lines: { id: string; name: string; details: string[]; total: string }[];
+}) {
+  return (
+    <CartList>
+      {lines.map(({ id, name, details, total }) => (
+        <li key={id} className="flex items-start justify-between gap-4 py-3">
+          <div className="min-w-0 wrap-break-word">
+            <p className="font-medium">{name}</p>
+            {details.map((detail) => (
+              <p key={detail} className="text-muted-foreground text-sm">
+                {detail}
+              </p>
+            ))}
+          </div>
+          <p className="tabular-nums">{total}</p>
+        </li>
+      ))}
+    </CartList>
+  );
+}

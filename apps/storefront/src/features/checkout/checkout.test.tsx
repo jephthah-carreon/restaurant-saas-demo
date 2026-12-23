@@ -141,6 +141,26 @@ function open(path = '/chicago/checkout', lines: unknown[] = [line]) {
       return respond(priced((await request.json()) as Cart));
     }
 
+    if (pathname.endsWith('/orders/tracking')) {
+      const { token } = (await request.json()) as { token: string };
+      return Response.json({
+        restaurantName: 'Harbor Grill',
+        store: { slug: 'chicago', name: 'Harbor Grill Chicago', timeZone: 'America/Chicago' },
+        number: Number(token.slice(-1)),
+        type: 'pickup',
+        status: 'paid',
+        pickupAt: null,
+        steps: [],
+        lines: [],
+        subtotal: usd(1200),
+        discount: usd(0),
+        taxes: [],
+        pricesIncludeTax: false,
+        tip: usd(0),
+        total: usd(1222),
+      });
+    }
+
     if (pathname.endsWith('/orders/payment')) {
       const { token } = (await request.json()) as { token: string };
       return respond(found(token));

@@ -1,6 +1,7 @@
 import type { LiveConnection, LiveConnectionOptions } from '@demo/ui/lib/realtime/live-connection';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { watchMenu, whenUsed } from './live-menu';
+import { watchMenu } from './live-menu';
+import { whenUsed } from './when-used';
 
 interface Fake {
   options: LiveConnectionOptions | undefined;

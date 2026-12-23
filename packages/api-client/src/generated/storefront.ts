@@ -49,6 +49,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/storefront/orders/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Where an order is
+         * @description Send the token from the order's private link. It goes in the body, so it never stands in a log of addresses. The answer has no personal details: people pass links on.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TrackOrderRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TrackedOrderResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/storefront/{storeSlug}/menu": {
         parameters: {
             query?: never;
@@ -2171,6 +2223,11 @@ export interface components {
             /** @description The ISO 4217 code of the currency. */
             currency: string;
         };
+        /**
+         * @description What a line of an order is for. Charges are lines too, so one way of taxing covers everything (D9.4 (2)).
+         * @enum {unknown}
+         */
+        OrderLineKind: "item" | "combo" | "comboPart" | "deliveryFee" | "surcharge";
         /** @description What the payment form needs. */
         OrderPaymentResponse: {
             /** @description Who takes the payment: `stripe`, or `test`, which takes no money. */
@@ -2199,6 +2256,11 @@ export interface components {
          * @enum {unknown}
          */
         OrderProblem: "storeClosed" | "orderTypeOff" | "cartTooLarge" | "tipNotOffered";
+        /**
+         * @description Where an order is on its way to the customer. The payment has a status of its own (D9.4 (5)).
+         * @enum {unknown}
+         */
+        OrderStatus: "awaitingPayment" | "paid" | "preparing" | "ready" | "completed" | "outForDelivery" | "delivered" | "cancelled" | "expired";
         /**
          * @description How the customer gets the food.
          * @enum {unknown}
@@ -2540,6 +2602,100 @@ export interface components {
         TestPaymentResponse: {
             /** @description `succeeded`, `pending` after a decline, or `cancelled`. */
             state: components["schemas"]["PaymentState"];
+        };
+        /** @description A line of an order, as it was sold. */
+        TrackedLineResponse: {
+            /**
+             * Format: uuid
+             * @description The line.
+             */
+            id: string;
+            /** @description What it is for. */
+            kind: components["schemas"]["OrderLineKind"];
+            /**
+             * Format: uuid
+             * @description The combo a part belongs to.
+             */
+            parentLineId: null | string;
+            /** @description Its name when it was sold. */
+            name: string;
+            /**
+             * Format: int32
+             * @description How many.
+             */
+            quantity: number;
+            /** @description The choices made for it. */
+            options: string[];
+            /** @description The price of all of them. */
+            total: components["schemas"]["Money"];
+        };
+        /** @description An order as anyone with its link sees it. */
+        TrackedOrderResponse: {
+            /** @description The restaurant. */
+            restaurantName: string;
+            /** @description The store that makes it. */
+            store: components["schemas"]["TrackedStoreResponse"];
+            /**
+             * Format: int32
+             * @description What people call it by.
+             */
+            number: number;
+            /** @description How the customer gets it. */
+            type: components["schemas"]["OrderType"];
+            /** @description Where it is. */
+            status: components["schemas"]["OrderStatus"];
+            /**
+             * Format: date-time
+             * @description When the customer wants to pick it up; null for as soon as possible.
+             */
+            pickupAt: unknown;
+            /** @description Every status it had, in order. */
+            steps: components["schemas"]["TrackedStepResponse"][];
+            /** @description What was sold, charges such as the delivery fee included. */
+            lines: components["schemas"]["TrackedLineResponse"][];
+            /** @description The items, before charges, discounts, tax and tip. */
+            subtotal: components["schemas"]["Money"];
+            /** @description All discounts together. */
+            discount: components["schemas"]["Money"];
+            /** @description Each tax on the whole order. */
+            taxes: components["schemas"]["TrackedTaxResponse"][];
+            /** @description Whether the taxes are inside the amounts, not on top. */
+            pricesIncludeTax: boolean;
+            /** @description The tip. */
+            tip: components["schemas"]["Money"];
+            /** @description What the customer pays. */
+            total: components["schemas"]["Money"];
+        };
+        /** @description A step in an order's life. */
+        TrackedStepResponse: {
+            /** @description The status it got. */
+            status: components["schemas"]["OrderStatus"];
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            at: unknown;
+        };
+        /** @description The store that makes an order. */
+        TrackedStoreResponse: {
+            /** @description Its address on the storefront; null when it no longer sells there. */
+            slug: null | string;
+            /** @description Its name now. */
+            name: string;
+            /** @description The IANA time zone of its clock. */
+            timeZone: string;
+        };
+        /** @description A tax on the whole order. */
+        TrackedTaxResponse: {
+            /** @description Its name on the receipt. */
+            name: string;
+            /** @description The tax. */
+            amount: components["schemas"]["Money"];
+        };
+        /** @description Asks where an order is. */
+        TrackOrderRequest: {
+            /** @description The token from the order's link. A wrong or missing one is answered with 404. */
+            token?: null | string;
         };
     };
     responses: never;

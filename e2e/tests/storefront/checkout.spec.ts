@@ -44,6 +44,7 @@ test('a customer orders from the menu, is declined once and pays', async ({ page
     page.getByRole('heading', { level: 1, name: /^Order \d+ is placed$/ }),
   ).toBeFocused();
   expect(orders).toHaveLength(1);
+  await expect(page).toHaveURL(/\/orders#token=[\w-]{43}$/);
   await page.reload();
   await expect(
     page.getByRole('heading', { level: 1, name: /^Order \d+ is placed$/ }),
