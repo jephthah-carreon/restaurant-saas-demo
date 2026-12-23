@@ -52,6 +52,8 @@ public sealed class ExpiredOrderTests(SqlServerFixture sql) : IAsyncLifetime
         (step.From, step.ActorType, step.AtUtc).ShouldBe((OrderStatus.AwaitingPayment, ActorType.System, _now.UtcDateTime));
         (await OrderAsync(young)).Status.ShouldBe(OrderStatus.AwaitingPayment);
         _gateway.Calls.ShouldBe(["cancel pi_old"]);
+        (await InTenantAsync(_tenant, db => db.OutboxMessages.CountAsync(message => message.TenantId == _tenant
+            && message.MessageType == OrderChanged.MessageType && message.Payload.Contains(old.ToString()), Ct))).ShouldBe(2, "open pages hear of it: once new, once expired");
     }
 
     [Fact]

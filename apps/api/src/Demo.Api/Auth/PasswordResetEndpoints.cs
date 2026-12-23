@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Demo.Api.Access;
 using Demo.Api.Errors;
 using Demo.Api.RateLimiting;
+using Demo.Api.Realtime;
 using Demo.Data;
 using Demo.Platform.Email;
 using Demo.Platform.Errors;
@@ -88,6 +89,7 @@ internal static class PasswordResetEndpoints
         UserManager<User> users,
         SessionStore sessions,
         PasswordResets resets,
+        LiveConnections connections,
         ITenantContext tenant,
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
@@ -132,6 +134,7 @@ internal static class PasswordResetEndpoints
         await resets.ForgetOthersAsync(user.Id, now, cancellationToken);
         await sessions.RevokeOthersAsync(Guid.Empty, user.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        connections.CloseUser(reset.TenantId, user.Id);
         return TypedResults.NoContent();
     }
 

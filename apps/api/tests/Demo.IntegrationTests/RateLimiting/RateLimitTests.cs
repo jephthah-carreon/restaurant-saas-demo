@@ -235,6 +235,8 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData("QuotesPerIpPerMinute")]
     [InlineData("CheckoutPerIpPerMinute")]
     [InlineData("CheckoutPerIpPerHour")]
+    [InlineData("LiveConnectionsPerIp")]
+    [InlineData("LiveConnections")]
     public void A_limit_below_one_stops_the_api_from_starting(string setting)
     {
         var api = Api(($"RateLimits:{setting}", "0"));

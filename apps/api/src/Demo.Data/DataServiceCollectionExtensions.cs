@@ -52,6 +52,7 @@ public static class DataServiceCollectionExtensions
         services.TryAddScoped<IWebhookInbox, WebhookInbox>();
         services.TryAddScoped<IEmailOutbox, EmailOutbox>();
         services.TryAddSingleton<OutboxSignal>();
+        services.TryAddSingleton<OrderChangedInterceptor>();
         services.TryAddScoped<OutboxSignalInterceptor>();
         services.Configure<IdentityOptions>(options => DemoDbContextOptions.ConfigureIdentityStore(options.Stores));
 
@@ -61,6 +62,7 @@ public static class DataServiceCollectionExtensions
                 provider.GetRequiredService<TenantStampingInterceptor>(),
                 provider.GetRequiredService<StoreScopeInterceptor>(),
                 provider.GetRequiredService<StandardColumnsInterceptor>(),
+                provider.GetRequiredService<OrderChangedInterceptor>(),
                 provider.GetRequiredService<AuditInterceptor>(),
                 provider.GetRequiredService<AuditChainInterceptor>(),
                 // After the chain interceptor: it commits its own transaction first, so the signal sees the save committed.

@@ -1,6 +1,7 @@
 using Demo.Api.Errors;
 using Demo.Platform.Errors;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Net.Http.Headers;
 
 namespace Demo.Api.Security;
@@ -8,13 +9,22 @@ namespace Demo.Api.Security;
 /// <summary>
 /// Refuses a write unless the browser says it came from this origin (<c>Sec-Fetch-Site</c>, or <c>Origin</c> where a
 /// browser sends no fetch metadata) and it carries the signed-in user's antiforgery token. A request with neither header
-/// is refused: every caller is a browser app, and webhooks opt out.
+/// is refused: every caller is a browser app, and webhooks opt out. A connection to a hub must come from this origin too,
+/// whatever its method.
 /// </summary>
 internal sealed partial class CsrfDefencesMiddleware(RequestDelegate next, ILogger<CsrfDefencesMiddleware> logger)
 {
     public async Task InvokeAsync(HttpContext context, IAntiforgery antiforgery)
     {
         var request = context.Request;
+        // A web socket opens with a GET, sends the visitor's cookies from any site, and no browser asks the server first.
+        if (context.GetEndpoint()?.Metadata.GetMetadata<HubMetadata>() is not null && OriginRefusal(request) is { } refusal)
+        {
+            LogRefused(logger, request.Method, request.Path, refusal);
+            await RefuseAsync(context, ErrorCatalogue.CsrfOriginRefused, "This request didn't come from this site.");
+            return;
+        }
+
         // Routing answers a wrong method or content type (405, 415) with an endpoint of its own, which runs no app code.
         if (IsSafe(request.Method)
             || context.GetEndpoint() is not RouteEndpoint endpoint

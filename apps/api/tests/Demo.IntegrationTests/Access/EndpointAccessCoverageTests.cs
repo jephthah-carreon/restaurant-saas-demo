@@ -92,7 +92,8 @@ public sealed partial class EndpointAccessCoverageTests(ApiFactory factory)
 
     private IEnumerable<RouteEndpoint> ApiEndpoints() => factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
         .OfType<RouteEndpoint>()
-        .Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith("/api/", StringComparison.Ordinal) == true)
+        .Where(endpoint => endpoint.RoutePattern.RawText is { } route
+            && (route.StartsWith("/api/", StringComparison.Ordinal) || route.StartsWith("/hubs/", StringComparison.Ordinal)))
         .Where(endpoint => !endpoint.RoutePattern.RawText!.StartsWith("/api/openapi", StringComparison.Ordinal))
         .Where(endpoint => !TestRoute().IsMatch(endpoint.RoutePattern.RawText!));
 

@@ -125,6 +125,7 @@ internal static class PlatformHealthEndpoints
         new(RateLimits.Uploads, limits.UploadsPerIpPerMinute, null, rejections.Of(RateLimits.Uploads)),
         new(RateLimits.Quotes, limits.QuotesPerIpPerMinute, null, rejections.Of(RateLimits.Quotes)),
         new(RateLimits.Checkout, limits.CheckoutPerIpPerMinute, limits.CheckoutPerIpPerHour, rejections.Of(RateLimits.Checkout)),
+        new(RateLimits.LiveConnections, null, null, rejections.Of(RateLimits.LiveConnections), limits.LiveConnectionsPerIp),
     ];
 
     private static DateTimeOffset AsInstant(DateTime utc) => new(utc, TimeSpan.Zero);
@@ -203,4 +204,5 @@ public sealed record RateLimitsResponse(DateTimeOffset CountedSince, IReadOnlyLi
 /// <param name="PerMinute">Requests allowed each minute, if it has a limit per minute.</param>
 /// <param name="PerHour">Requests allowed each hour, if it has a limit per hour.</param>
 /// <param name="Rejected">How many requests it refused.</param>
-public sealed record RateLimitResponse(string Limit, int? PerMinute, int? PerHour, long Rejected);
+/// <param name="AtOnce">How many may be open at the same time, if that is what it limits.</param>
+public sealed record RateLimitResponse(string Limit, int? PerMinute, int? PerHour, long Rejected, int? AtOnce = null);

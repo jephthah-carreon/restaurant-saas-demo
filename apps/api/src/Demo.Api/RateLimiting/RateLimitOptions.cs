@@ -42,4 +42,12 @@ public sealed class RateLimitOptions
     /// <summary>Orders placed per hour from one client address, refused ones too.</summary>
     [Range(1, int.MaxValue)]
     public int CheckoutPerIpPerHour { get; set; } = 30;
+
+    /// <summary>Live connections open at once from one client address: a restaurant's screens and its guests can share one.</summary>
+    [Range(1, int.MaxValue)]
+    public int LiveConnectionsPerIp { get; set; } = 20;
+
+    /// <summary>Live connections open at once on this API instance.</summary>
+    [Range(1, int.MaxValue)]
+    public int LiveConnections { get; set; } = 500;
 }

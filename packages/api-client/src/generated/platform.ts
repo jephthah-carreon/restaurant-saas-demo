@@ -5468,6 +5468,11 @@ export interface components {
              * @description How many requests it refused.
              */
             rejected: number;
+            /**
+             * Format: int32
+             * @description How many may be open at the same time, if that is what it limits.
+             */
+            atOnce?: null | number;
         };
         /** @description The rate limits. */
         RateLimitsResponse: {

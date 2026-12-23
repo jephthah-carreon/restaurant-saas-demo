@@ -14,7 +14,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         "Server=tcp:127.0.0.1,1;User Id=sa;Password=unused;Connect Timeout=2;Encrypt=False";
 
     private static readonly string[] _rateLimitSettings =
-        ["PerIpPerMinute", "SignInPerIpPerMinute", "DemoSignInPerIpPerMinute", "DemoSignInPerIpPerHour", "DemoAdminPerIpPerHour", "UploadsPerIpPerMinute", "QuotesPerIpPerMinute", "CheckoutPerIpPerMinute", "CheckoutPerIpPerHour"];
+        ["PerIpPerMinute", "SignInPerIpPerMinute", "DemoSignInPerIpPerMinute", "DemoSignInPerIpPerHour", "DemoAdminPerIpPerHour", "UploadsPerIpPerMinute", "QuotesPerIpPerMinute", "CheckoutPerIpPerMinute", "CheckoutPerIpPerHour", "LiveConnectionsPerIp"];
 
     private readonly string _connectionString;
     private readonly string _platformConnectionString;

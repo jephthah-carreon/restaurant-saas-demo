@@ -1,3 +1,4 @@
+using Demo.Api.Realtime;
 using Demo.Api.Support;
 using Demo.Data.Access;
 using Demo.Platform.Access;
@@ -24,6 +25,10 @@ internal sealed class MemberAccessProvider(
 
     public Task<MemberAccess?> GetAsync(CancellationToken cancellationToken) => _loaded ??= LoadAsync(cancellationToken);
 
+    /// <summary>What a support session can see: every store, with the fixed Platform Support set.</summary>
+    public static MemberAccess Of(SupportCaller support) =>
+        new(Guid.Empty, support.DisplayName, Guid.Empty, SupportAccess.RoleName, SupportAccess.Granted, StoreScope.All);
+
     private async Task<MemberAccess?> LoadAsync(CancellationToken cancellationToken)
     {
         var user = http.HttpContext?.User;
@@ -35,7 +40,7 @@ internal sealed class MemberAccessProvider(
         if (SupportAuthentication.Caller(user) is { } support)
         {
             return support.TenantId == tenant.TenantId
-                ? new MemberAccess(Guid.Empty, support.DisplayName, Guid.Empty, SupportAccess.RoleName, SupportAccess.Granted, StoreScope.All)
+                ? Of(support)
                 : null;
         }
 
@@ -53,7 +58,8 @@ internal static class MemberAccessServiceCollectionExtensions
     public static IServiceCollection AddEndpointAccess(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
-        services.AddSingleton<IMemberAccessCache, MemberAccessCache>();
+        services.AddSingleton<MemberAccessCache>();
+        services.AddSingleton<IMemberAccessCache, ClosingMemberAccessCache>();
         services.AddScoped<IMemberAccessProvider, MemberAccessProvider>();
         return services;
     }

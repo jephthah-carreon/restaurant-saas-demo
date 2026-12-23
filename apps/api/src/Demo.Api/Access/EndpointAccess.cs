@@ -7,6 +7,7 @@ using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 
 namespace Demo.Api.Access;
 
@@ -110,6 +111,13 @@ internal sealed class EndpointAccessMiddleware(RequestDelegate next)
         DemoDbContext db)
     {
         var endpoint = context.GetEndpoint();
+        if (endpoint?.Metadata.GetMetadata<HubMetadata>() is not null && IsOtherTenantsSession(context.User, tenant))
+        {
+            // Endpoint filters don't run for a hub, so the tenant filter wouldn't stop it.
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
         if (endpoint?.Metadata.GetMetadata<EndpointAccessEnforced>() is null || IsOtherTenantsSession(context.User, tenant))
         {
             await next(context);

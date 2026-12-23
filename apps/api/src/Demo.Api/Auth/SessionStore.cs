@@ -1,3 +1,4 @@
+using Demo.Api.Realtime;
 using Demo.Data;
 using Demo.Platform.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ namespace Demo.Api.Auth;
 /// The session rows of the request's tenant. A session is live until it is revoked, goes unused too long or reaches its
 /// absolute end, and only while its membership is active and still linked to the account signed in.
 /// </summary>
-internal sealed class SessionStore(DemoDbContext db, TimeProvider timeProvider)
+internal sealed class SessionStore(DemoDbContext db, TimeProvider timeProvider, LiveConnections connections)
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
@@ -72,11 +73,18 @@ internal sealed class SessionStore(DemoDbContext db, TimeProvider timeProvider)
     public async Task<bool> RevokeAsync(Guid sessionId, Guid userId, CancellationToken cancellationToken)
     {
         var now = Now;
-        return await Live(userId, now)
+        var revoked = await Live(userId, now)
             .Where(session => session.Id == sessionId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.RevokedAtUtc, now), cancellationToken) > 0;
+        if (revoked)
+        {
+            connections.CloseSession(sessionId);
+        }
+
+        return revoked;
     }
 
+    /// <summary>The caller closes their live connections, once this is committed.</summary>
     public async Task RevokeOthersAsync(Guid keptSessionId, Guid userId, CancellationToken cancellationToken)
     {
         var now = Now;
@@ -85,11 +93,17 @@ internal sealed class SessionStore(DemoDbContext db, TimeProvider timeProvider)
             .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.RevokedAtUtc, now), cancellationToken);
     }
 
-    private IQueryable<UserSession> Live(Guid userId, DateTime now) => db.UserSessions
-        .Where(session => session.RevokedAtUtc == null && session.ExpiresAtUtc > now
-            && session.LastSeenAtUtc > now - SessionLifetimes.IdleEnd)
+    /// <summary>Which of these sessions are live.</summary>
+    public async Task<HashSet<Guid>> FindLiveAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken cancellationToken) =>
+        [.. await Live(Now).Where(session => sessionIds.Contains(session.Id)).Select(session => session.Id).ToListAsync(cancellationToken)];
+
+    private IQueryable<UserSession> Live(Guid userId, DateTime now) => Live(now)
         .Where(session => db.Memberships.Any(membership =>
             membership.Id == session.MembershipId && membership.UserId == userId));
+
+    private IQueryable<UserSession> Live(DateTime now) => db.UserSessions
+        .Where(session => session.RevokedAtUtc == null && session.ExpiresAtUtc > now
+            && session.LastSeenAtUtc > now - SessionLifetimes.IdleEnd);
 }
 
 internal sealed record DemoPersonaMember(Guid MembershipId, Guid UserId);
