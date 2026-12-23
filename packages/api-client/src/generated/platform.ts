@@ -5063,6 +5063,9 @@ export interface components {
          *     - `server.error` (500): Something went wrong
          *     - `request.precondition_required` (428): Send the version you changed
          *     - `request.precondition_failed` (412): Changed by someone else
+         *     - `idempotency.key_required` (400): Send an idempotency key
+         *     - `idempotency.key_reused` (409): Key already used for another request
+         *     - `idempotency.in_progress` (409): Still working on this request
          *     - `permission.denied` (403): Permission denied
          *     - `permission.all_stores_required` (403): All stores required
          *     - `auth.sign_in_failed` (401): Sign-in failed
@@ -5100,7 +5103,7 @@ export interface components {
          *     - `tenant.currency_in_use` (409): Currency in use
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use";
         /** @description A feature and whether the tenant has it. */
         FeatureResponse: {
             /** @description The feature's key, such as `devices`. */

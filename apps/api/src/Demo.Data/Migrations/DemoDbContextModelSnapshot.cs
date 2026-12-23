@@ -517,6 +517,35 @@ namespace Demo.Data.Migrations
                     b.ToTable("OutgoingEmail", "ops");
                 });
 
+            modelBuilder.Entity("Demo.Platform.Idempotency.IdempotencyKey", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("Key")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClaimId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
+                    b.Property<byte[]>("Response")
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("TenantId", "Key");
+
+                    b.ToTable("IdempotencyKey", "ops");
+                });
+
             modelBuilder.Entity("Demo.Platform.Identity.PasswordReset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3505,6 +3534,15 @@ namespace Demo.Data.Migrations
                 });
 
             modelBuilder.Entity("Demo.Platform.Email.OutgoingEmail", b =>
+                {
+                    b.HasOne("Demo.Platform.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Demo.Platform.Idempotency.IdempotencyKey", b =>
                 {
                     b.HasOne("Demo.Platform.Tenancy.Tenant", null)
                         .WithMany()

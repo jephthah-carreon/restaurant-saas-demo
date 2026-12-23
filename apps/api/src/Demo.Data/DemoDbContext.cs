@@ -3,6 +3,7 @@ using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Devices;
 using Demo.Platform.Email;
+using Demo.Platform.Idempotency;
 using Demo.Platform.Identity;
 using Demo.Platform.Jobs;
 using Demo.Platform.Menus;
@@ -61,6 +62,8 @@ public sealed class DemoDbContext(
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
 
     public DbSet<ProcessedWebhook> ProcessedWebhooks => Set<ProcessedWebhook>();
 

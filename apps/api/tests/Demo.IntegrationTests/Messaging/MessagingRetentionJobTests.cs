@@ -3,6 +3,7 @@ using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Sql;
 using Demo.Jobs;
 using Demo.Platform.Email;
+using Demo.Platform.Idempotency;
 using Demo.Platform.Identity;
 using Demo.Platform.Messaging;
 using Demo.Platform.Tenancy;
@@ -109,6 +110,34 @@ public sealed class MessagingRetentionJobTests(SqlServerFixture sql) : IAsyncLif
                 .ShouldBe([now.AddHours(-1)]);
         }
     }
+
+    [Fact]
+    public async Task Idempotency_keys_go_once_their_answer_is_no_longer_given()
+    {
+        var tenant = await TenantRows.AddPlacedTenantAsync(sql, "retention-keys");
+        await using var services = sql.CreateServices(_time, login: DbLogin.Jobs);
+        var now = _time.GetUtcNow().UtcDateTime;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenant);
+            var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+            db.IdempotencyKeys.AddRange(Key(now.AddHours(-25)), Key(now.AddHours(-23)));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+            await new MessagingRetentionJob(db, _time, NullLogger<MessagingRetentionJob>.Instance)
+                .RunAsync(TestContext.Current.CancellationToken);
+
+            (await db.IdempotencyKeys.IgnoreTenantFilter().Select(key => key.CreatedAtUtc).ToListAsync(TestContext.Current.CancellationToken))
+                .ShouldBe([now.AddHours(-23)]);
+        }
+    }
+
+    private static IdempotencyKey Key(DateTime at) =>
+        new() { Key = Guid.NewGuid(), ClaimId = Guid.NewGuid(), RequestHash = new byte[32], CreatedAtUtc = at };
 
     private static PasswordReset Reset(Guid userId, Guid tenantId, DateTime expiresAt) => new()
     {
