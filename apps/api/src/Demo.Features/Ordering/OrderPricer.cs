@@ -39,7 +39,7 @@ public sealed class OrderPricer(ITaxCalculator taxes)
             problems.Add(OrderProblem.StoreClosed);
         }
 
-        if (!terms.Ordering.Accepts(cart.Source, cart.Type, isScheduled: false))
+        if (!terms.Ordering.Accepts(cart.Source, cart.Type, isScheduled: cart.PickupAtUtc is not null))
         {
             problems.Add(OrderProblem.OrderTypeOff);
         }

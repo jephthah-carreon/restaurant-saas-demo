@@ -160,6 +160,158 @@
         }
       }
     },
+    "/api/storefront/{storeSlug}/checkout": {
+      "get": {
+        "tags": [
+          "Checkout"
+        ],
+        "summary": "What a customer can choose at checkout",
+        "description": "The pickup times left today. A shared demo restaurant also gives the made-up details to order with, and takes no others.",
+        "parameters": [
+          {
+            "name": "storeSlug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutOptionsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/storefront/{storeSlug}/orders": {
+      "post": {
+        "tags": [
+          "Checkout"
+        ],
+        "summary": "Place an order",
+        "description": "Prices the cart again, holds the pickup time and starts the payment. The order waits for that payment. A 409 checkout.total_changed or checkout.not_orderable has the new price in quote, and nothing was charged.",
+        "parameters": [
+          {
+            "name": "storeSlug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A new UUID for each attempt the person makes; the same one when the app retries that attempt.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPlacedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -1310,6 +1462,64 @@
         "additionalProperties": false,
         "description": "A new passkey, as navigator.credentials.create returned it."
       },
+      "AddressRequest": {
+        "required": [
+          "line1",
+          "city",
+          "region",
+          "postalCode"
+        ],
+        "type": "object",
+        "properties": {
+          "line1": {
+            "maxLength": 200,
+            "pattern": "[^\\x00-\\x1F\\x7F-\\x9F]*",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Street and number. Required."
+          },
+          "line2": {
+            "maxLength": 200,
+            "pattern": "[^\\x00-\\x1F\\x7F-\\x9F]*",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Flat, floor or building."
+          },
+          "city": {
+            "maxLength": 100,
+            "pattern": "[^\\x00-\\x1F\\x7F-\\x9F]*",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "City or suburb. Required."
+          },
+          "region": {
+            "maxLength": 50,
+            "pattern": "[^\\x00-\\x1F\\x7F-\\x9F]*",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "State or region. Required."
+          },
+          "postalCode": {
+            "maxLength": 12,
+            "pattern": "[^\\x00-\\x1F\\x7F-\\x9F]*",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Required."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A delivery address."
+      },
       "AuthenticatorSetupResponse": {
         "required": [
           "sharedKey",
@@ -1428,6 +1638,113 @@
         "additionalProperties": false,
         "description": "A tip: a percentage the store offers, or an amount."
       },
+      "CheckoutAddressResponse": {
+        "required": [
+          "line1",
+          "line2",
+          "city",
+          "region",
+          "postalCode"
+        ],
+        "type": "object",
+        "properties": {
+          "line1": {
+            "type": "string"
+          },
+          "line2": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A delivery address."
+      },
+      "CheckoutContactResponse": {
+        "required": [
+          "name",
+          "email",
+          "phone"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Who orders."
+      },
+      "CheckoutOptionsResponse": {
+        "required": [
+          "pickupTimes",
+          "sample",
+          "instructions"
+        ],
+        "type": "object",
+        "properties": {
+          "pickupTimes": {
+            "type": "array",
+            "description": "The pickup times left today, in order."
+          },
+          "sample": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The made-up details to order with; null when customers enter their own.",
+                "$ref": "#/components/schemas/CheckoutSampleResponse"
+              }
+            ]
+          },
+          "instructions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The notes to choose from; null when customers write their own."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a customer can choose at checkout."
+      },
+      "CheckoutSampleResponse": {
+        "required": [
+          "contact",
+          "address"
+        ],
+        "type": "object",
+        "properties": {
+          "contact": {
+            "$ref": "#/components/schemas/CheckoutContactResponse"
+          },
+          "address": {
+            "$ref": "#/components/schemas/CheckoutAddressResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A made-up customer."
+      },
       "ConfirmAuthenticatorRequest": {
         "required": [
           "code"
@@ -1460,6 +1777,44 @@
           }
         },
         "additionalProperties": false
+      },
+      "ContactRequest": {
+        "required": [
+          "name",
+          "email",
+          "phone"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "pattern": "[^\\x00-\\x1F\\x7F-\\x9F]*",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name to call out. Required."
+          },
+          "email": {
+            "maxLength": 256,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the confirmation goes. Required."
+          },
+          "phone": {
+            "maxLength": 30,
+            "pattern": "[^\\x00-\\x1F\\x7F-\\x9F]*",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Required."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Who orders."
       },
       "DietaryTag": {
         "enum": [
@@ -1521,10 +1876,16 @@
           "member.last_owner",
           "member.ownership_refused",
           "menu.limit_reached",
-          "tenant.currency_in_use"
+          "tenant.currency_in_use",
+          "checkout.total_changed",
+          "checkout.not_orderable",
+          "checkout.pickup_time_gone",
+          "checkout.already_paid",
+          "checkout.total_too_small",
+          "checkout.payment_unavailable"
         ],
         "type": "string",
-        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `idempotency.key_required` (400): Send an idempotency key\n- `idempotency.key_reused` (409): Key already used for another request\n- `idempotency.in_progress` (409): Still working on this request\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `feature.off` (409): Feature switched off\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership\n- `menu.limit_reached` (409): Menu limit reached\n- `tenant.currency_in_use` (409): Currency in use"
+        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `idempotency.key_required` (400): Send an idempotency key\n- `idempotency.key_reused` (409): Key already used for another request\n- `idempotency.in_progress` (409): Still working on this request\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `feature.off` (409): Feature switched off\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership\n- `menu.limit_reached` (409): Menu limit reached\n- `tenant.currency_in_use` (409): Currency in use\n- `checkout.total_changed` (409): Total changed\n- `checkout.not_orderable` (409): Order can't be placed\n- `checkout.pickup_time_gone` (409): Pickup time not available\n- `checkout.already_paid` (409): Already paid\n- `checkout.total_too_small` (409): Total too small\n- `checkout.payment_unavailable` (503): Payments not available"
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -1707,6 +2068,66 @@
         "additionalProperties": false,
         "description": "An amount in one currency, exact to the cent. Every rounding of an amount happens here (D9.2)."
       },
+      "OrderPaymentResponse": {
+        "required": [
+          "provider",
+          "clientSecret",
+          "publicKey"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "Who takes the payment: `stripe`, or `test`, which takes no money."
+          },
+          "clientSecret": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Lets this browser pay this order."
+          },
+          "publicKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The provider's key for browsers; null when it needs none."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What the payment form needs."
+      },
+      "OrderPlacedResponse": {
+        "required": [
+          "number",
+          "token",
+          "total",
+          "payment"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "description": "The number to call it by today.",
+            "format": "int32"
+          },
+          "token": {
+            "type": "string",
+            "description": "Opens the order later, so only the customer should have it."
+          },
+          "total": {
+            "description": "What to pay.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "payment": {
+            "description": "How to pay it.",
+            "$ref": "#/components/schemas/OrderPaymentResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "An order that waits for its payment."
+      },
       "OrderProblem": {
         "enum": [
           "storeClosed",
@@ -1796,6 +2217,83 @@
           }
         },
         "additionalProperties": false
+      },
+      "PlaceOrderRequest": {
+        "required": [
+          "cart",
+          "total",
+          "contact"
+        ],
+        "type": "object",
+        "properties": {
+          "cart": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What to order. Required.",
+                "$ref": "#/components/schemas/CartRequest"
+              }
+            ]
+          },
+          "total": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The total the customer saw. Another one now is refused. Required.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "contact": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who orders. Required.",
+                "$ref": "#/components/schemas/ContactRequest"
+              }
+            ]
+          },
+          "address": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Where it goes. Required for a delivery, and ignored otherwise.",
+                "$ref": "#/components/schemas/AddressRequest"
+              }
+            ]
+          },
+          "pickupAt": {
+            "description": "One of the store's pickup times; null for as soon as possible.",
+            "format": "date-time"
+          },
+          "instructions": {
+            "maxLength": 500,
+            "pattern": "[^\\x00-\\x09\\x0B\\x0C\\x0E-\\x1F\\x7F-\\x9F]*",
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A note for the kitchen or the courier."
+          },
+          "replaces": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The token of an unpaid order that this one takes the place of."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An order to place. The server works out what it costs."
       },
       "ProblemDetails": {
         "type": "object",

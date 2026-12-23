@@ -96,8 +96,16 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         "PUT /api/backoffice/menu/category-order",
         "PUT /api/backoffice/menu/categories/{categoryId:guid}/item-order",
         "POST /api/storefront/{storeSlug}/quote/",
+        "POST /api/storefront/{storeSlug}/orders/",
         "POST /api/auth/invites/lookup",
         "POST /api/auth/invites/accept",
+    };
+
+    /// <summary>What to send where an empty body is refused before the route is looked at.</summary>
+    private static readonly Dictionary<string, object> _bodies = new(StringComparer.Ordinal)
+    {
+        ["POST /api/storefront/{storeSlug}/orders/"] =
+            new { cart = new { }, total = new { amount = 1, currency = "USD" }, contact = new { name = "A", email = "a@example.test", phone = "1" } },
     };
 
     private readonly string _hostA = $"sweep-a-{Guid.NewGuid():N}.demo.localhost";
@@ -199,7 +207,8 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
                 using var request = new HttpRequestMessage(new HttpMethod(endpoint.Method), FillRoute(endpoint));
                 if (endpoint.Method is "POST" or "PUT" or "PATCH")
                 {
-                    request.Content = JsonContent.Create(new { });
+                    request.Content = JsonContent.Create(_bodies.GetValueOrDefault(endpoint.Key, new { }));
+                    request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
                 }
 
                 using var response = await browser.SendAsync(request, Ct);
@@ -253,7 +262,8 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             using var request = new HttpRequestMessage(new HttpMethod(endpoint.Method), FillRoute(endpoint, idsOfB));
             if (endpoint.Method is "POST" or "PUT" or "PATCH")
             {
-                request.Content = JsonContent.Create(new { });
+                request.Content = JsonContent.Create(_bodies.GetValueOrDefault(endpoint.Key, new { }));
+                request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
             }
 
             using var response = await browser.SendAsync(request, Ct);
@@ -353,7 +363,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         }
     }
 
-    /// <summary>A quote answers 200 and names what it can't sell, so its whole answer is compared.</summary>
+    /// <summary>A quote, alone or in a refused order, names what it can't sell, so the whole answer is compared.</summary>
     private async Task SweepQuoteAsync(HashSet<string> swept)
     {
         var a = await AddMenuAsync(_tenantA);
@@ -364,6 +374,29 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         (await AnswerAsync(a.Item, b.Option)).ShouldBe(await AnswerAsync(Guid.NewGuid(), b.Option));
         (await AnswerAsync(a.Item, b.Option)).ShouldContain("notOnMenu");
         (await AnswerAsync(b.Item, a.Option)).ShouldBe(await AnswerAsync(b.Item, Guid.NewGuid()));
+
+        (await RefusalAsync(b.Item, Guid.NewGuid())).ShouldContain("choiceNotOffered");
+        (await RefusalAsync(a.Item, b.Option)).ShouldBe(await RefusalAsync(Guid.NewGuid(), b.Option));
+        (await RefusalAsync(a.Item, b.Option)).ShouldContain("notOnMenu");
+        (await RefusalAsync(b.Item, a.Option)).ShouldBe(await RefusalAsync(b.Item, Guid.NewGuid()));
+
+        async Task<string> RefusalAsync(Guid item, Guid option)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/storefront/main-b/orders")
+            {
+                Content = JsonContent.Create(new
+                {
+                    cart = new { orderType = "pickup", lines = new[] { new { menuItemId = item, quantity = 1, optionIds = new[] { option } } } },
+                    total = new { amount = 1, currency = "USD" },
+                    contact = new { name = "A", email = "a@example.test", phone = "1" },
+                }),
+            };
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            using var response = await visitor.SendAsync(request, Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+            swept.Add($"POST {response.Headers.GetValues(TestEndpointsStartupFilter.MatchedRouteHeader).Single()}");
+            return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("quote").GetRawText().Replace(item.ToString(), "item", StringComparison.Ordinal);
+        }
 
         async Task<string> AnswerAsync(Guid item, Guid option)
         {

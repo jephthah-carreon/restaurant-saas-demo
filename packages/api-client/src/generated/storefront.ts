@@ -180,6 +180,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/storefront/{storeSlug}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a customer can choose at checkout
+         * @description The pickup times left today. A shared demo restaurant also gives the made-up details to order with, and takes no others.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    storeSlug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CheckoutOptionsResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/storefront/{storeSlug}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Place an order
+         * @description Prices the cart again, holds the pickup time and starts the payment. The order waits for that payment. A 409 checkout.total_changed or checkout.not_orderable has the new price in quote, and nothing was charged.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description A new UUID for each attempt the person makes; the same one when the app retries that attempt. */
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    storeSlug: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PlaceOrderRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderPlacedResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -1627,6 +1779,19 @@ export interface components {
             /** @description A name to tell it apart, such as "Work laptop"; "Passkey" when left out. */
             name?: null | string;
         };
+        /** @description A delivery address. */
+        AddressRequest: {
+            /** @description Street and number. Required. */
+            line1: null | string;
+            /** @description Flat, floor or building. */
+            line2?: null | string;
+            /** @description City or suburb. Required. */
+            city: null | string;
+            /** @description State or region. Required. */
+            region: null | string;
+            /** @description Required. */
+            postalCode: null | string;
+        };
         /** @description A new authenticator secret, inactive until a code from it is confirmed. */
         AuthenticatorSetupResponse: {
             /** @description The secret to type into the app, in lowercase groups of 4. */
@@ -1665,6 +1830,33 @@ export interface components {
             percent?: null | number;
             amount?: null | components["schemas"]["Money"];
         };
+        /** @description A delivery address. */
+        CheckoutAddressResponse: {
+            line1: string;
+            line2: null | string;
+            city: string;
+            region: string;
+            postalCode: string;
+        };
+        /** @description Who orders. */
+        CheckoutContactResponse: {
+            name: string;
+            email: string;
+            phone: string;
+        };
+        /** @description What a customer can choose at checkout. */
+        CheckoutOptionsResponse: {
+            /** @description The pickup times left today, in order. */
+            pickupTimes: unknown[];
+            sample: null | components["schemas"]["CheckoutSampleResponse"];
+            /** @description The notes to choose from; null when customers write their own. */
+            instructions: null | string[];
+        };
+        /** @description A made-up customer. */
+        CheckoutSampleResponse: {
+            contact: components["schemas"]["CheckoutContactResponse"];
+            address: components["schemas"]["CheckoutAddressResponse"];
+        };
         /** @description A code from the authenticator app being set up. */
         ConfirmAuthenticatorRequest: {
             /** @description The 6-digit code the app shows now. */
@@ -1673,6 +1865,15 @@ export interface components {
         ConfirmPasswordResetRequest: {
             token: string;
             newPassword: string;
+        };
+        /** @description Who orders. */
+        ContactRequest: {
+            /** @description The name to call out. Required. */
+            name: null | string;
+            /** @description Where the confirmation goes. Required. */
+            email: null | string;
+            /** @description Required. */
+            phone: null | string;
         };
         /**
          * @description What an item suits or warns about.
@@ -1731,9 +1932,15 @@ export interface components {
          *     - `member.ownership_refused` (409): Can't change ownership
          *     - `menu.limit_reached` (409): Menu limit reached
          *     - `tenant.currency_in_use` (409): Currency in use
+         *     - `checkout.total_changed` (409): Total changed
+         *     - `checkout.not_orderable` (409): Order can't be placed
+         *     - `checkout.pickup_time_gone` (409): Pickup time not available
+         *     - `checkout.already_paid` (409): Already paid
+         *     - `checkout.total_too_small` (409): Total too small
+         *     - `checkout.payment_unavailable` (503): Payments not available
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -1802,6 +2009,29 @@ export interface components {
             /** @description The ISO 4217 code of the currency. */
             currency: string;
         };
+        /** @description What the payment form needs. */
+        OrderPaymentResponse: {
+            /** @description Who takes the payment: `stripe`, or `test`, which takes no money. */
+            provider: string;
+            /** @description Lets this browser pay this order. */
+            clientSecret: null | string;
+            /** @description The provider's key for browsers; null when it needs none. */
+            publicKey: null | string;
+        };
+        /** @description An order that waits for its payment. */
+        OrderPlacedResponse: {
+            /**
+             * Format: int32
+             * @description The number to call it by today.
+             */
+            number: number;
+            /** @description Opens the order later, so only the customer should have it. */
+            token: string;
+            /** @description What to pay. */
+            total: components["schemas"]["Money"];
+            /** @description How to pay it. */
+            payment: components["schemas"]["OrderPaymentResponse"];
+        };
         /**
          * @description Why the order as a whole can't be placed.
          * @enum {unknown}
@@ -1838,6 +2068,22 @@ export interface components {
         };
         PasswordResetRequest: {
             email: string;
+        };
+        /** @description An order to place. The server works out what it costs. */
+        PlaceOrderRequest: {
+            cart: null | components["schemas"]["CartRequest"];
+            total: null | components["schemas"]["Money"];
+            contact: null | components["schemas"]["ContactRequest"];
+            address?: null | components["schemas"]["AddressRequest"];
+            /**
+             * Format: date-time
+             * @description One of the store's pickup times; null for as soon as possible.
+             */
+            pickupAt?: unknown;
+            /** @description A note for the kitchen or the courier. */
+            instructions?: null | string;
+            /** @description The token of an unpaid order that this one takes the place of. */
+            replaces?: null | string;
         };
         ProblemDetails: {
             type?: null | string;

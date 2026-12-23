@@ -158,6 +158,24 @@ public static class ErrorCatalogue
     /// <summary>The reset link is wrong, used or expired, or was requested on another restaurant's site.</summary>
     public static ErrorDefinition PasswordResetInvalid { get; } = new("password.reset_invalid", "Reset link not valid", 400);
 
+    /// <summary>The order costs something else than the customer saw; <c>quote</c> has the new price. Nothing was charged.</summary>
+    public static ErrorDefinition CheckoutTotalChanged { get; } = new("checkout.total_changed", "Total changed", 409);
+
+    /// <summary>The store can't take the order now; <c>quote</c> says why.</summary>
+    public static ErrorDefinition CheckoutNotOrderable { get; } = new("checkout.not_orderable", "Order can't be placed", 409);
+
+    /// <summary>The pickup time is full, past or not one the store offers.</summary>
+    public static ErrorDefinition CheckoutPickupTimeGone { get; } = new("checkout.pickup_time_gone", "Pickup time not available", 409);
+
+    /// <summary>The order this one would replace is paid or being paid.</summary>
+    public static ErrorDefinition CheckoutAlreadyPaid { get; } = new("checkout.already_paid", "Already paid", 409);
+
+    /// <summary>The total is under the least a card payment can be.</summary>
+    public static ErrorDefinition CheckoutTotalTooSmall { get; } = new("checkout.total_too_small", "Total too small", 409);
+
+    /// <summary>The payment provider couldn't be used. Nothing was charged.</summary>
+    public static ErrorDefinition CheckoutPaymentUnavailable { get; } = new("checkout.payment_unavailable", "Payments not available", 503);
+
     /// <summary>Every code, in catalogue order.</summary>
     public static IReadOnlyList<ErrorDefinition> All { get; } =
     [
@@ -173,6 +191,7 @@ public static class ErrorCatalogue
         DemoActionBlocked, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, SupportReadOnly, SupportHandoffInvalid, PlanLimitReached, FeatureOff,
         MemberLastOwner, MemberOwnershipRefused,
         MenuLimitReached, TenantCurrencyInUse,
+        CheckoutTotalChanged, CheckoutNotOrderable, CheckoutPickupTimeGone, CheckoutAlreadyPaid, CheckoutTotalTooSmall, CheckoutPaymentUnavailable,
     ];
 
     private static readonly Dictionary<string, ErrorDefinition> _byCode = All.ToDictionary(error => error.Code);

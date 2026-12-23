@@ -1735,6 +1735,9 @@ namespace Demo.Data.Migrations
                     b.Property<long>("ChargesMinor")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("CheckoutKey")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -1881,6 +1884,10 @@ namespace Demo.Data.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CheckoutKey")
+                        .IsUnique()
+                        .HasFilter("[CheckoutKey] IS NOT NULL");
 
                     b.HasIndex("TenantId", "CreatedByMembershipId");
 

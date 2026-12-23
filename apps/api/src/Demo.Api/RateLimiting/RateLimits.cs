@@ -19,6 +19,7 @@ internal static class RateLimits
     public const string DemoAdmin = "demo-admin";
     public const string Uploads = "uploads";
     public const string Quotes = "quotes";
+    public const string Checkout = "checkout";
 
     private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan _hour = TimeSpan.FromHours(1);
@@ -47,6 +48,9 @@ internal static class RateLimits
                 ClientAddress(context), _ => Window(limits.UploadsPerIpPerMinute, _minute)));
             limiter.AddPolicy(Quotes, context => RateLimitPartition.GetFixedWindowLimiter(
                 ClientAddress(context), _ => Window(limits.QuotesPerIpPerMinute, _minute)));
+            limiter.AddPolicy(Checkout, context => RateLimitPartition.Get(ClientAddress(context), _ => new OwnedChainedLimiter(
+                new FixedWindowRateLimiter(Window(limits.CheckoutPerIpPerMinute, _minute)),
+                new FixedWindowRateLimiter(Window(limits.CheckoutPerIpPerHour, _hour)))));
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             limiter.OnRejected = RejectAsync;
         });

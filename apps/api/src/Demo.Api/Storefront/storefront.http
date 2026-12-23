@@ -23,5 +23,22 @@ X-XSRF-TOKEN: {{csrfToken}}
   "tip": { "percent": 15 }
 }
 
+### What to choose at checkout: 200 { pickupTimes[], sample, instructions }. A shared demo restaurant takes only the sample details
+GET {{baseUrl}}/api/storefront/{{storeSlug}}/checkout
+
+### Place an order: 201 { number, token, total, payment }; 409 checkout.total_changed and checkout.not_orderable have the new quote;
+### 5 a minute. The same key sent again gets the same answer, so use a new one for each attempt
+POST {{baseUrl}}/api/storefront/{{storeSlug}}/orders
+Content-Type: application/json
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{csrfToken}}
+Idempotency-Key: 00000000-0000-4000-8000-000000000001
+
+{
+  "cart": { "orderType": "pickup", "lines": [{ "menuItemId": "00000000-0000-0000-0000-000000000000", "quantity": 1, "optionIds": [] }] },
+  "total": { "amount": 1450, "currency": "USD" },
+  "contact": { "name": "Maya Collins", "email": "maya.collins@example.test", "phone": "(312) 555-0101" }
+}
+
 ### A store that doesn't exist: 404 request.not_found
 GET {{baseUrl}}/api/storefront/nowhere/menu
