@@ -82,7 +82,7 @@ public sealed class TaxCalculatorTests
         var result = Calculate(TaxPresets.Austin, (1.00m, PreparedFood), (1.00m, PreparedFood), (1.00m, PreparedFood));
 
         result.Tax.Amount.ShouldBe(0.25m);
-        result.Taxes.Single().ByLine.Select(tax => tax.Amount).ShouldBe([0.09m, 0.08m, 0.08m]);
+        result.Taxes.Single().ByLine.Select(share => share.Tax.Amount).ShouldBe([0.09m, 0.08m, 0.08m]);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class TaxCalculatorTests
         var result = Calculate(TaxPresets.Austin, (10.00m, PreparedFood), (5.00m, NonTaxable));
 
         result.Tax.Amount.ShouldBe(0.83m);
-        result.Taxes.Single().ByLine.Select(tax => tax.Amount).ShouldBe([0.83m, 0m]);
+        result.Taxes.Single().ByLine.Select(share => share.Tax.Amount).ShouldBe([0.83m, 0m]);
     }
 
     [Fact]
@@ -140,8 +140,8 @@ public sealed class TaxCalculatorTests
             foreach (var tax in result.Taxes)
             {
                 tax.ByLine.Count.ShouldBe(lines.Count);
-                tax.ByLine.Sum(share => share.Minor).ShouldBe(tax.Tax.Minor);
-                tax.ByLine.ShouldAllBe(share => share.Minor >= 0);
+                tax.ByLine.Sum(share => share.Tax.Minor).ShouldBe(tax.Tax.Minor);
+                tax.ByLine.ShouldAllBe(share => share.Tax.Minor >= 0);
             }
 
             result.Taxes.Sum(tax => tax.Tax.Minor).ShouldBe(result.Tax.Minor);

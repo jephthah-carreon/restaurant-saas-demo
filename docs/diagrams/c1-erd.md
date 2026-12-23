@@ -35,6 +35,44 @@ erDiagram
         uniqueidentifier MenuItemId PK,FK
         int SortOrder
     }
+    Customer {
+        uniqueidentifier Id PK
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        nvarchar Email "null"
+        binary EmailHash "null"
+        datetime2 ErasedAtUtc "null"
+        datetime2 FirstOrderAtUtc
+        datetime2 LastOrderAtUtc
+        bit MarketingConsent
+        nvarchar Name "null"
+        int OrderCount
+        nvarchar Phone "null"
+        rowversion RowVersion
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    DeliveryJob {
+        uniqueidentifier Id PK
+        bigint ActualFeeMinor "null"
+        nvarchar CourierName "null"
+        nvarchar CourierPhone "null"
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        datetime2 DeliveredAtUtc "null"
+        varchar ExternalId "null"
+        uniqueidentifier OrderId FK
+        datetime2 OutAtUtc "null"
+        varchar Provider
+        bigint QuotedFeeMinor "null"
+        rowversion RowVersion
+        varchar Status
+        uniqueidentifier TenantId FK
+        nvarchar TrackingUrl "null"
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
     Device {
         uniqueidentifier Id PK
         bit AllowCash
@@ -169,6 +207,166 @@ erDiagram
         uniqueidentifier TenantId FK
         datetime2 UpdatedAtUtc
         uniqueidentifier UpdatedBy "null"
+    }
+    Order {
+        uniqueidentifier Id PK
+        nvarchar AddressCity "null"
+        decimal AddressLatitude "null"
+        nvarchar AddressLine1 "null"
+        nvarchar AddressLine2 "null"
+        decimal AddressLongitude "null"
+        nvarchar AddressPostalCode "null"
+        nvarchar AddressRegion "null"
+        date BusinessDate
+        bigint ChannelCommissionMinor "null"
+        bigint ChargesMinor
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        uniqueidentifier CreatedByMembershipId FK "null"
+        char Currency
+        nvarchar CustomerEmail "null"
+        uniqueidentifier CustomerId FK "null"
+        nvarchar CustomerName "null"
+        nvarchar CustomerPhone "null"
+        bigint DeliveryCostMinor "null"
+        uniqueidentifier DemoSessionId "null"
+        datetime2 DetailsErasedAtUtc "null"
+        uniqueidentifier DeviceId FK "null"
+        bigint DiscountMinor
+        varchar ExternalId "null"
+        varchar ExternalSource "null"
+        nvarchar Instructions "null"
+        int LocalHour
+        uniqueidentifier MenuId FK
+        int Number
+        varchar PaymentStatus
+        datetime2 PickupAtUtc "null"
+        datetime2 PlacedAtUtc
+        bit PricesIncludeTax
+        bigint RefundedMinor
+        rowversion RowVersion
+        varchar Source
+        varchar Status
+        uniqueidentifier StoreId FK
+        bigint SubtotalMinor
+        nvarchar TableNumber "null"
+        bigint TaxMinor
+        uniqueidentifier TenantId FK
+        bigint TipMinor
+        bigint TotalMinor
+        binary TrackingTokenHash "null"
+        varchar Type
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    OrderDiscount {
+        uniqueidentifier Id PK
+        bigint AmountMinor
+        nvarchar Code "null"
+        datetime2 CreatedAtUtc
+        varchar Kind
+        uniqueidentifier MembershipId FK "null"
+        uniqueidentifier OrderId FK
+        nvarchar Reason "null"
+        uniqueidentifier TenantId FK
+    }
+    OrderLine {
+        uniqueidentifier Id PK
+        bigint DiscountMinor
+        varchar Kind
+        uniqueidentifier MenuItemId FK "null"
+        nvarchar Name
+        uniqueidentifier OrderId FK
+        uniqueidentifier ParentLineId FK "null"
+        int Quantity
+        int SortOrder
+        uniqueidentifier TenantId FK
+        bigint TotalMinor
+        bigint UnitPriceMinor
+    }
+    OrderLineOption {
+        uniqueidentifier Id PK
+        uniqueidentifier ModifierOptionId FK
+        nvarchar Name
+        uniqueidentifier OrderLineId FK
+        bigint PriceMinor
+        int SortOrder
+        uniqueidentifier TenantId FK
+    }
+    OrderLineTax {
+        uniqueidentifier TenantId PK,FK
+        uniqueidentifier OrderLineId PK,FK
+        uniqueidentifier OrderTaxId PK,FK
+        uniqueidentifier OrderId FK
+        bigint TaxMinor
+        bigint TaxableMinor
+    }
+    OrderStatusChange {
+        uniqueidentifier Id PK
+        uniqueidentifier ActorId "null"
+        varchar ActorType
+        datetime2 AtUtc
+        varchar From "null"
+        uniqueidentifier OrderId FK
+        uniqueidentifier TenantId FK
+        varchar To
+    }
+    OrderTax {
+        uniqueidentifier Id PK
+        varchar Code
+        nvarchar Name
+        uniqueidentifier OrderId FK
+        decimal Rate
+        int SortOrder
+        bigint TaxMinor
+        bigint TaxableMinor
+        uniqueidentifier TenantId FK
+    }
+    Payment {
+        uniqueidentifier Id PK
+        bigint AmountMinor
+        varchar CardBrand "null"
+        char CardLast4 "null"
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        varchar Method "null"
+        uniqueidentifier OrderId FK
+        datetime2 PaidAtUtc "null"
+        varchar Provider
+        varchar ProviderPaymentId "null"
+        rowversion RowVersion
+        varchar Status
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    Refund {
+        uniqueidentifier Id PK
+        bigint AmountMinor
+        date BusinessDate
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        nvarchar Note "null"
+        uniqueidentifier OrderId FK
+        uniqueidentifier PaymentId FK
+        varchar ProviderRefundId "null"
+        varchar Reason
+        rowversion RowVersion
+        varchar Status
+        bigint TaxMinor
+        uniqueidentifier TenantId FK
+        bigint TipMinor
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
+    RefundLine {
+        uniqueidentifier TenantId PK,FK
+        uniqueidentifier RefundId PK,FK
+        uniqueidentifier OrderLineId PK,FK
+        bigint AmountMinor
+        uniqueidentifier OrderId FK
+        int Quantity
+        bigint TaxMinor
     }
     Role {
         uniqueidentifier Id PK
@@ -614,28 +812,50 @@ erDiagram
         uniqueidentifier UpdatedBy "null"
     }
     Category ||--o{ CategoryItem : "TenantId, CategoryId"
+    Customer |o--o{ Order : "TenantId, CustomerId"
+    Device |o--o{ Order : "TenantId, DeviceId"
     Membership ||--o{ Invite : "TenantId, MembershipId"
     Membership ||--o{ MembershipStore : "TenantId, MembershipId"
+    Membership |o--o{ Order : "TenantId, CreatedByMembershipId"
+    Membership |o--o{ OrderDiscount : "TenantId, MembershipId"
     Membership |o--o{ StoreSoldOut : "TenantId, SetByMembershipId"
     Membership ||--o{ UserSession : "TenantId, MembershipId"
     Menu ||--o{ Category : "TenantId, MenuId"
+    Menu ||--o{ Order : "TenantId, MenuId"
     MenuImage |o--o{ MenuItem : "TenantId, ImageId"
     MenuItem ||--o{ CategoryItem : "TenantId, MenuItemId"
     MenuItem ||--o{ MenuItemModifierGroup : "TenantId, MenuItemId"
+    MenuItem |o--o{ OrderLine : "TenantId, MenuItemId"
     MenuItem ||--o{ StoreMenuItem : "TenantId, MenuItemId"
     MenuItem |o--o{ StoreSoldOut : "TenantId, MenuItemId"
     ModifierGroup ||--o{ MenuItemModifierGroup : "TenantId, ModifierGroupId"
     ModifierGroup ||--o{ ModifierOption : "TenantId, ModifierGroupId"
+    ModifierOption ||--o{ OrderLineOption : "TenantId, ModifierOptionId"
     ModifierOption ||--o{ StoreModifierOption : "TenantId, ModifierOptionId"
     ModifierOption |o--o{ StoreSoldOut : "TenantId, ModifierOptionId"
+    Order ||--o{ DeliveryJob : "TenantId, OrderId"
+    Order ||--o{ OrderDiscount : "TenantId, OrderId"
+    Order ||--o{ OrderLine : "TenantId, OrderId"
+    Order ||--o{ OrderStatusChange : "TenantId, OrderId"
+    Order ||--o{ OrderTax : "TenantId, OrderId"
+    Order ||--o{ Payment : "TenantId, OrderId"
+    Order ||--o{ Refund : "TenantId, OrderId"
+    OrderLine |o--o{ OrderLine : "TenantId, OrderId, ParentLineId"
+    OrderLine ||--o{ OrderLineOption : "TenantId, OrderLineId"
+    OrderLine ||--o{ OrderLineTax : "TenantId, OrderId, OrderLineId"
+    OrderLine ||--o{ RefundLine : "TenantId, OrderId, OrderLineId"
+    OrderTax ||--o{ OrderLineTax : "TenantId, OrderId, OrderTaxId"
+    Payment ||--o{ Refund : "TenantId, OrderId, PaymentId"
     Plan ||--o{ Tenant : "PlanKey"
     PlatformUser ||--o{ PlatformUserPasskey : "UserId"
     PlatformUser ||--o{ PlatformUserToken : "UserId"
     PlatformUser ||--o{ SupportSession : "PlatformUserId"
+    Refund ||--o{ RefundLine : "TenantId, OrderId, RefundId"
     Role ||--o{ Membership : "TenantId, RoleId"
     Role ||--o{ RolePermission : "TenantId, RoleId"
     Store ||--o{ Device : "TenantId, StoreId"
     Store ||--o{ MembershipStore : "TenantId, StoreId"
+    Store ||--o{ Order : "TenantId, StoreId"
     Store ||--o{ StoreMenuItem : "TenantId, StoreId"
     Store ||--o{ StoreModifierOption : "TenantId, StoreId"
     Store ||--o{ StoreOpeningPeriod : "TenantId, StoreId"
@@ -648,6 +868,8 @@ erDiagram
     TaxProfile ||--o{ TaxComponent : "TenantId, StoreId"
     Tenant ||--o{ Category : "TenantId"
     Tenant ||--o{ CategoryItem : "TenantId"
+    Tenant ||--o{ Customer : "TenantId"
+    Tenant ||--o{ DeliveryJob : "TenantId"
     Tenant ||--o{ Device : "TenantId"
     Tenant ||--o{ Invite : "TenantId"
     Tenant ||--o{ Membership : "TenantId"
@@ -658,8 +880,18 @@ erDiagram
     Tenant ||--o{ MenuItemModifierGroup : "TenantId"
     Tenant ||--o{ ModifierGroup : "TenantId"
     Tenant ||--o{ ModifierOption : "TenantId"
+    Tenant ||--o{ Order : "TenantId"
+    Tenant ||--o{ OrderDiscount : "TenantId"
+    Tenant ||--o{ OrderLine : "TenantId"
+    Tenant ||--o{ OrderLineOption : "TenantId"
+    Tenant ||--o{ OrderLineTax : "TenantId"
+    Tenant ||--o{ OrderStatusChange : "TenantId"
+    Tenant ||--o{ OrderTax : "TenantId"
     Tenant ||--o{ OutgoingEmail : "TenantId"
     Tenant ||--o{ PasswordReset : "TenantId"
+    Tenant ||--o{ Payment : "TenantId"
+    Tenant ||--o{ Refund : "TenantId"
+    Tenant ||--o{ RefundLine : "TenantId"
     Tenant ||--o{ Role : "TenantId"
     Tenant ||--o{ RolePermission : "TenantId"
     Tenant ||--o{ Store : "TenantId"
@@ -684,7 +916,7 @@ erDiagram
     User ||--o{ UserLogin : "UserId"
     User ||--o{ UserPasskey : "UserId"
     User ||--o{ UserToken : "UserId"
-    class Category,CategoryItem,Device,Invite,Membership,MembershipStore,Menu,MenuImage,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StoreOpeningPeriod,StoreOrderingSettings,StorePaymentSettings,StoreSoldOut,TaxCategory,TaxComponent,TaxProfile,TenantSettings app
+    class Category,CategoryItem,Customer,DeliveryJob,Device,Invite,Membership,MembershipStore,Menu,MenuImage,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Order,OrderDiscount,OrderLine,OrderLineOption,OrderLineTax,OrderStatusChange,OrderTax,Payment,Refund,RefundLine,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StoreOpeningPeriod,StoreOrderingSettings,StorePaymentSettings,StoreSoldOut,TaxCategory,TaxComponent,TaxProfile,TenantSettings app
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops

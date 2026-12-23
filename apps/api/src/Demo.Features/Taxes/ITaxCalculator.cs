@@ -25,7 +25,12 @@ public sealed record TaxRequest(bool PricesIncludeTax, string Currency, IReadOnl
 /// <param name="Taxable">The amounts it applied to, added up.</param>
 /// <param name="Tax">The tax, rounded once for the whole order.</param>
 /// <param name="ByLine">Each line's share, in the order of the lines. The shares add up to <paramref name="Tax"/>.</param>
-public sealed record TaxCharge(string Code, string Name, decimal Rate, Money Taxable, Money Tax, IReadOnlyList<Money> ByLine);
+public sealed record TaxCharge(string Code, string Name, decimal Rate, Money Taxable, Money Tax, IReadOnlyList<TaxShare> ByLine);
+
+/// <summary>One line's share of a tax.</summary>
+/// <param name="Taxable">What the tax applied to; zero when it doesn't apply to the line.</param>
+/// <param name="Tax">The tax on it.</param>
+public sealed record TaxShare(Money Taxable, Money Tax);
 
 /// <param name="PricesIncludeTax">Whether <paramref name="Total"/> is the lines' own sum, with the tax inside it.</param>
 /// <param name="Net">The order without its tax.</param>

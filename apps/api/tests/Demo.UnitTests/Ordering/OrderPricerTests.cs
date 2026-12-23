@@ -188,7 +188,7 @@ public sealed class OrderPricerTests
             order.Lines.ShouldAllBe(row => row.Total.Minor == row.UnitPrice.Minor * row.Quantity);
             order.Subtotal.Minor.ShouldBe(order.Lines.Where(row => row.Problem is null).Sum(row => row.Total.Minor));
             order.Tax.Minor.ShouldBe(order.Taxes.Sum(tax => tax.Tax.Minor));
-            order.Taxes.ShouldAllBe(tax => tax.Tax.Minor == tax.ByLine.Sum(share => share.Minor));
+            order.Taxes.ShouldAllBe(tax => tax.Tax.Minor == tax.ByLine.Sum(share => share.Tax.Minor));
             (order.DeliveryFee is null).ShouldBe(type != OrderType.Delivery);
             order.Total.Minor.ShouldBe(
                 order.Subtotal.Minor + (order.DeliveryFee?.Minor ?? 0) + order.Tip.Minor + (order.PricesIncludeTax ? 0 : order.Tax.Minor));

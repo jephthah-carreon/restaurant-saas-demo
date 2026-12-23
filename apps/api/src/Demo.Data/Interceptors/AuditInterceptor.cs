@@ -13,7 +13,7 @@ namespace Demo.Data.Interceptors;
 
 /// <summary>
 /// Adds one audit entry for every tenant business row (the <c>app</c> schema) a save adds, changes or deletes, with the
-/// changed fields before and after, in the same transaction as the change (D5.3 (1)). A save with such rows and no audit
+/// changed fields before and after, except new <see cref="IWrittenOnce"/> rows, in the same transaction as the change (D5.3 (1)). A save with such rows and no audit
 /// context fails before anything is sent, and a save whose audit entry can't be written fails as a whole. Registered
 /// after the tenant stamping, so added rows already carry their tenant.
 /// </summary>
@@ -78,6 +78,8 @@ public sealed class AuditInterceptor(AuditContextHolder audit, TimeProvider time
         var changed = db.ChangeTracker.Entries()
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted && IsAudited(entry.Metadata))
             .ToList();
+        var ownEntries = changed.FindAll(entry => entry.State != EntityState.Added || entry.Entity is not IWrittenOnce);
+        changed = ownEntries.Count == 0 ? changed : ownEntries;
         if (changed.Count == 0)
         {
             return;
