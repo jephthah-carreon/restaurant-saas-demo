@@ -54,7 +54,13 @@ public interface IPaymentGateway
     /// <summary>One of <see cref="PaymentProviders"/>, as payments record it.</summary>
     string Provider { get; }
 
+    /// <summary>The account's key for the provider's script in a browser; <see langword="null"/> when it needs none.</summary>
+    string? PublicKeyOf(PaymentAccount account);
+
     Task<ProviderPayment> StartAsync(PaymentAccount account, NewPayment payment, CancellationToken cancellationToken);
+
+    /// <summary>Where a payment is now, with what the customer's browser needs to finish it.</summary>
+    Task<ProviderPayment> FindAsync(PaymentAccount account, string providerPaymentId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Stops a payment nobody has finished. When the customer paid first, nothing is stopped and the answer says where the

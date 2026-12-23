@@ -103,6 +103,7 @@ var routeGroups = ApiRouteGroups.Map(app);
 StorefrontEndpoints.Map(routeGroups);
 QuoteEndpoints.Map(routeGroups.Storefront);
 CheckoutEndpoints.Map(routeGroups.Storefront);
+TestPaymentEndpoints.Map(routeGroups.Storefront);
 PaymentWebhookEndpoints.Map(routeGroups.Webhooks);
 AuthEndpoints.Map(routeGroups.Auth);
 MfaEndpoints.Map(routeGroups.Auth);

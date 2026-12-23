@@ -444,6 +444,19 @@ export function CartLineCard({
   );
 }
 
+/** A part of the checkout under its own heading. */
+export function CheckoutSection({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+      <h2 id={headingId} className="text-xl font-semibold">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
 /** What the cart costs. It fades while newer prices are on their way. */
 export function CartTotals({
   rows,

@@ -404,9 +404,13 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task A_shared_restaurant_takes_only_the_made_up_details_it_offers()
     {
-        (await OptionsAsync()).GetProperty("sample").ValueKind.ShouldBe(JsonValueKind.Null);
+        var own = await OptionsAsync();
+        own.GetProperty("sample").ValueKind.ShouldBe(JsonValueKind.Null);
+        own.GetProperty("takesOwnDetails").GetBoolean().ShouldBeTrue();
+        (own.GetProperty("payment").GetProperty("provider").GetString(), own.GetProperty("payment").GetProperty("publicKey").GetString()).ShouldBe(("test", "public"));
         await TenantRows.MarkSeededAsync(sql, _tenant);
         var options = await OptionsAsync();
+        options.GetProperty("takesOwnDetails").GetBoolean().ShouldBeFalse();
         var sample = options.GetProperty("sample");
         var contact = sample.GetProperty("contact");
         var note = options.GetProperty("instructions")[0].GetString();
@@ -423,6 +427,19 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
         }
 
         offered.StatusCode.ShouldBe(HttpStatusCode.Created, await offered.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_demo_offers_made_up_details_to_a_restaurant_that_takes_any()
+    {
+        await using var demo = _api.WithWebHostBuilder(builder => builder.UseSetting("Demo:Enabled", "true"));
+        using var visitor = SignInRows.Browser(demo, _host);
+
+        var options = await visitor.GetFromJsonAsync<JsonElement>("/api/storefront/austin/checkout", Ct);
+
+        options.GetProperty("sample").GetProperty("contact").GetProperty("email").GetString()!.ShouldEndWith("@example.test");
+        options.GetProperty("takesOwnDetails").GetBoolean().ShouldBeTrue();
+        options.GetProperty("instructions").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     private static object Usd(long minor, string currency = "USD") => new { amount = minor, currency };

@@ -55,6 +55,16 @@ public abstract class PaymentGatewayContractTests
     }
 
     [Fact]
+    public async Task A_payment_can_be_looked_up_with_what_the_browser_needs()
+    {
+        var started = await Gateway.StartAsync(StripeCalls.Account(), Payment, Ct);
+
+        var found = await Gateway.FindAsync(StripeCalls.Account(), started.ProviderPaymentId, Ct);
+
+        (found.ProviderPaymentId, found.ClientSecret, found.PublicKey).ShouldBe((started.ProviderPaymentId, started.ClientSecret, started.PublicKey));
+    }
+
+    [Fact]
     public async Task An_unfinished_payment_can_be_cancelled()
     {
         var started = await Gateway.StartAsync(StripeCalls.Account(), Payment, Ct);

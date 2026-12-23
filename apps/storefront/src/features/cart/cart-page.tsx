@@ -3,6 +3,7 @@ import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
 import { formatMoney } from '@demo/ui/money';
 import {
+  CartBar,
   CartLineCard,
   CartList,
   CartTotals,
@@ -159,6 +160,13 @@ function StoreCart({ menu }: { menu: StorefrontMenu }) {
             <p>Getting prices…</p>
           )}
           {data ? <Totals quote={data.quote} isUpdating={isUpdating} /> : null}
+          {data?.quote.canBePlaced ? (
+            <CartBar>
+              <Link to="/$storeSlug/checkout" params={{ storeSlug: store.slug }}>
+                Go to checkout
+              </Link>
+            </CartBar>
+          ) : null}
         </>
       )}
       <Dialog.Root
