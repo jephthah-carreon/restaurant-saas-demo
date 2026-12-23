@@ -3115,6 +3115,454 @@
         }
       }
     },
+    "/api/backoffice/stores/{storeId}/taxes": {
+      "get": {
+        "tags": [
+          "Store taxes"
+        ],
+        "summary": "A store's taxes",
+        "description": "What it charges today, the changes waiting for their date, and the presets for its market. A store without taxes charges none.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreTaxesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/stores/{storeId}/taxes/preset": {
+      "put": {
+        "tags": [
+          "Store taxes"
+        ],
+        "summary": "Put a store on a tax preset from today",
+        "description": "Needs settings.write and If-Match with the ETag read. Scheduled changes go and taxes the preset doesn't have end; past dates keep their rates.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyTaxPresetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreTaxesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/stores/{storeId}/taxes/rates": {
+      "put": {
+        "tags": [
+          "Store taxes"
+        ],
+        "summary": "Change a tax from a date on",
+        "description": "Needs settings.write and If-Match with the ETag read. Sets the rate and what it taxes from today or a later date; the same date again replaces that change.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTaxRateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreTaxesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/stores/{storeId}/taxes/rates/{taxComponentId}": {
+      "delete": {
+        "tags": [
+          "Store taxes"
+        ],
+        "summary": "Cancel a scheduled tax change",
+        "description": "Needs settings.write and If-Match with the ETag read. Only a change that hasn't started can be cancelled.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "taxComponentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreTaxesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -4303,6 +4751,20 @@
         },
         "additionalProperties": false,
         "description": "A new passkey, as navigator.credentials.create returned it."
+      },
+      "ApplyTaxPresetRequest": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The preset's key. Required."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The preset to put a store on."
       },
       "AuditEntryResponse": {
         "required": [
@@ -6484,6 +6946,46 @@
         "additionalProperties": false,
         "description": "One of your sessions."
       },
+      "SetTaxRateRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One of the store's taxes. Required."
+          },
+          "percent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The rate in percent, 0 to 50 with up to 4 decimals. Required.",
+            "format": "double"
+          },
+          "appliesTo": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TaxCategoryKind"
+            },
+            "description": "What it taxes, at least one. Required."
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first date it applies, today at the store or later. Required.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A tax's rate from a date on."
+      },
       "SignInRequest": {
         "required": [
           "email",
@@ -7047,6 +7549,115 @@
         "additionalProperties": false,
         "description": "One stretch of the week when a store is open."
       },
+      "StoreTaxesResponse": {
+        "required": [
+          "storeId",
+          "storeName",
+          "pricesIncludeTax",
+          "today",
+          "notice",
+          "taxes",
+          "presets",
+          "canChange",
+          "readOnlyReason",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "The store.",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "pricesIncludeTax": {
+            "type": "boolean",
+            "description": "Whether its menu prices already hold the tax."
+          },
+          "today": {
+            "type": "string",
+            "description": "Today's date at the store.",
+            "format": "date"
+          },
+          "notice": {
+            "type": "string",
+            "description": "What to say beside the rates: they are the demo's."
+          },
+          "taxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreTaxResponse"
+            },
+            "description": "Each tax it charges now or will charge; empty until it starts from a preset."
+          },
+          "presets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxPresetResponse"
+            },
+            "description": "The presets for its market and currency."
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "Whether you can change these."
+          },
+          "readOnlyReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why you can't, to show beside them; null when you can."
+          },
+          "etag": {
+            "type": "string",
+            "description": "The version to send in If-Match when changing them."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a store charges and when each rate applies."
+      },
+      "StoreTaxResponse": {
+        "required": [
+          "code",
+          "name",
+          "current",
+          "scheduled"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Which tax it is, the same through all its rates."
+          },
+          "name": {
+            "type": "string",
+            "description": "What receipts call it."
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What applies today; null when it hasn't started.",
+                "$ref": "#/components/schemas/TaxRateResponse"
+              }
+            ]
+          },
+          "scheduled": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxRateResponse"
+            },
+            "description": "Changes that haven't started, earliest first."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One tax a store charges and files by itself."
+      },
       "Stream": {
         "type": "string",
         "format": "binary"
@@ -7099,6 +7710,77 @@
         },
         "additionalProperties": false,
         "description": "How something on the menu is taxed."
+      },
+      "TaxPresetResponse": {
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "What to send to apply it."
+          },
+          "name": {
+            "type": "string",
+            "description": "The place."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The taxes of a place, to start from."
+      },
+      "TaxRateResponse": {
+        "required": [
+          "id",
+          "percent",
+          "appliesTo",
+          "from",
+          "sourceUrl",
+          "checkedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id to cancel it by, before it starts.",
+            "format": "uuid"
+          },
+          "percent": {
+            "type": "number",
+            "description": "The rate in percent.",
+            "format": "double"
+          },
+          "appliesTo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxCategoryKind"
+            },
+            "description": "What it taxes."
+          },
+          "from": {
+            "type": "string",
+            "description": "The first date it applies.",
+            "format": "date"
+          },
+          "sourceUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the rate comes from; null when the restaurant entered it."
+          },
+          "checkedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was last compared with its source; null when the restaurant entered it.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A tax's rate from a date on."
       },
       "UpdateDeviceRequest": {
         "type": "object",
@@ -7244,6 +7926,9 @@
     },
     {
       "name": "Store hours"
+    },
+    {
+      "name": "Store taxes"
     },
     {
       "name": "Auth"

@@ -26,6 +26,7 @@ import { Route as AppMenuModifiersRouteImport } from './routes/_app/menu.modifie
 import { Route as AppMenuStoreRouteImport } from './routes/_app/menu.store'
 import { Route as AppSettingsPaymentsRouteImport } from './routes/_app/settings/payments'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app/settings/security'
+import { Route as AppSettingsTaxesRouteImport } from './routes/_app/settings/taxes'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -111,6 +112,11 @@ const AppSettingsSecurityRoute = AppSettingsSecurityRouteImport.update({
   path: '/settings/security',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsTaxesRoute = AppSettingsTaxesRouteImport.update({
+  id: '/settings/taxes',
+  path: '/settings/taxes',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -128,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/menu/store': typeof AppMenuStoreRoute
   '/settings/payments': typeof AppSettingsPaymentsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
+  '/settings/taxes': typeof AppSettingsTaxesRoute
   '/menu/': typeof AppMenuIndexRoute
 }
 export interface FileRoutesByTo {
@@ -145,6 +152,7 @@ export interface FileRoutesByTo {
   '/menu/store': typeof AppMenuStoreRoute
   '/settings/payments': typeof AppSettingsPaymentsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
+  '/settings/taxes': typeof AppSettingsTaxesRoute
   '/menu': typeof AppMenuIndexRoute
 }
 export interface FileRoutesById {
@@ -165,6 +173,7 @@ export interface FileRoutesById {
   '/_app/menu/store': typeof AppMenuStoreRoute
   '/_app/settings/payments': typeof AppSettingsPaymentsRoute
   '/_app/settings/security': typeof AppSettingsSecurityRoute
+  '/_app/settings/taxes': typeof AppSettingsTaxesRoute
   '/_app/menu/': typeof AppMenuIndexRoute
 }
 export interface FileRouteTypes {
@@ -185,6 +194,7 @@ export interface FileRouteTypes {
     | '/menu/store'
     | '/settings/payments'
     | '/settings/security'
+    | '/settings/taxes'
     | '/menu/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/menu/store'
     | '/settings/payments'
     | '/settings/security'
+    | '/settings/taxes'
     | '/menu'
   id:
     | '__root__'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/_app/menu/store'
     | '/_app/settings/payments'
     | '/_app/settings/security'
+    | '/_app/settings/taxes'
     | '/_app/menu/'
   fileRoutesById: FileRoutesById
 }
@@ -352,6 +364,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsSecurityRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/taxes': {
+      id: '/_app/settings/taxes'
+      path: '/settings/taxes'
+      fullPath: '/settings/taxes'
+      preLoaderRoute: typeof AppSettingsTaxesRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -381,6 +400,7 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppSettingsPaymentsRoute: typeof AppSettingsPaymentsRoute
   AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
+  AppSettingsTaxesRoute: typeof AppSettingsTaxesRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -394,6 +414,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppSettingsPaymentsRoute: AppSettingsPaymentsRoute,
   AppSettingsSecurityRoute: AppSettingsSecurityRoute,
+  AppSettingsTaxesRoute: AppSettingsTaxesRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

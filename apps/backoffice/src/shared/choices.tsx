@@ -1,4 +1,4 @@
-import type { Menu } from './menu-query';
+import { useId } from 'react';
 
 /** Checkboxes that together hold a list of ids. */
 export function Choices<T extends string>({
@@ -6,14 +6,17 @@ export function Choices<T extends string>({
   options,
   value,
   onChange,
+  error,
 }: {
   legend: string;
   options: readonly { id: T; name: string }[];
   value: readonly T[];
   onChange: (value: T[]) => void;
+  error?: string | undefined;
 }) {
+  const errorId = useId();
   return (
-    <fieldset className="flex flex-col gap-2">
+    <fieldset className="flex flex-col gap-2" aria-describedby={error ? errorId : undefined}>
       <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         {options.map(({ id, name }) => (
@@ -32,11 +35,11 @@ export function Choices<T extends string>({
           </label>
         ))}
       </div>
+      {error ? (
+        <p id={errorId} role="alert" className="text-destructive text-sm">
+          {error}
+        </p>
+      ) : null}
     </fieldset>
   );
-}
-
-/** The chosen categories the menu still has: one archived meanwhile is no longer shown, so it can't be unticked. */
-export function stillOnMenu(categoryIds: readonly string[], menu: Menu) {
-  return categoryIds.filter((chosen) => menu.categories.some(({ id }) => id === chosen));
 }
