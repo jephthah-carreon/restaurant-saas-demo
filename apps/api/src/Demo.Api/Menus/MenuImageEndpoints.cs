@@ -2,6 +2,7 @@ using Demo.Api.Access;
 using Demo.Api.Errors;
 using Demo.Api.RateLimiting;
 using Demo.Data;
+using Demo.Data.Menus;
 using Demo.Platform.Access;
 using Demo.Platform.Errors;
 using Demo.Platform.Media;
@@ -48,10 +49,9 @@ internal static class MenuImageEndpoints
             return ApiProblems.For(ErrorCatalogue.TenantSeeded, SharedReason);
         }
 
-        if (await db.MenuImages.CountAsync(row => row.UnusedSinceUtc != null, cancellationToken) >= MaxUnused)
+        if (await FullAsync(db, cancellationToken) is { } full)
         {
-            return ApiProblems.For(ErrorCatalogue.MenuLimitReached,
-                $"{MaxUnused} photos are waiting for an item to show them. Photos no item shows are deleted after 7 days.");
+            return full;
         }
 
         if (request.ContentLength > ImageRules.MaxBytes || await ReadAsync(file, cancellationToken) is not { } content)
@@ -78,15 +78,33 @@ internal static class MenuImageEndpoints
             LargeHeight = result.Large.Height,
             UnusedSinceUtc = time.GetUtcNow().UtcDateTime,
         };
-        db.MenuImages.Add(image);
-
         // The row comes first: without its files it is cleaned up in a week, but files without a row would stay for good.
-        await db.SaveChangesAsync(cancellationToken);
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            // Other uploads may have taken the last places while this one was processed.
+            await db.LockUntilCommitAsync(TenantMenus.LockName(tenant.TenantId!.Value), cancellationToken);
+            if (await FullAsync(db, cancellationToken) is { } fullNow)
+            {
+                return fullNow;
+            }
+
+            db.MenuImages.Add(image);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
         await blobs.PutAsync(image.Key(ImageRules.SmallSize), result.Small.Content, cancellationToken);
         await blobs.PutAsync(image.Key(ImageRules.LargeSize), result.Large.Content, cancellationToken);
         var response = media.Of(image);
         return TypedResults.Created(response.Large.Url, response);
     }
+
+    private static async Task<ProblemHttpResult?> FullAsync(DemoDbContext db, CancellationToken cancellationToken) =>
+        await db.MenuImages.CountAsync(row => row.UnusedSinceUtc != null, cancellationToken) >= MaxUnused
+            ? ApiProblems.For(
+                ErrorCatalogue.MenuLimitReached,
+                $"{MaxUnused} photos are waiting for an item to show them. Photos no item shows are deleted after 7 days.")
+            : null;
 
     /// <summary>The whole body, or null when it is larger than an image may be.</summary>
     private static async Task<ReadOnlyMemory<byte>?> ReadAsync(Stream body, CancellationToken cancellationToken)

@@ -96,7 +96,7 @@ internal static class PlatformStoreEndpoints
 
         var slug = request.Slug.Trim();
         var name = request.Name.Trim();
-        var errors = Problems(request.TimeZone, request.TaxMarket);
+        var errors = Problems(request.TimeZone, request.TaxMarket, await CurrencyAsync(db, tenantId, cancellationToken));
         if (StoreRules.SlugProblems(slug) is { Count: > 0 } slugProblems)
         {
             errors[nameof(AddStoreRequest.Slug)] = [.. slugProblems];
@@ -165,7 +165,7 @@ internal static class PlatformStoreEndpoints
             return ApiProblems.For(ErrorCatalogue.PreconditionRequired, "Send the store's ETag in If-Match.");
         }
 
-        var errors = Problems(request.TimeZone, request.TaxMarket);
+        var errors = Problems(request.TimeZone, request.TaxMarket, await CurrencyAsync(db, tenantId, cancellationToken));
         if (errors.Count > 0)
         {
             return ApiProblems.Validation(errors);
@@ -313,7 +313,10 @@ internal static class PlatformStoreEndpoints
     private static Task<Tenant?> FindTenantAsync(DemoDbContext db, Guid tenantId, CancellationToken cancellationToken) =>
         db.Tenants.SingleOrDefaultAsync(tenant => tenant.Id == tenantId && tenant.Status != TenantStatus.Deleted, cancellationToken);
 
-    private static Dictionary<string, string[]> Problems(string timeZone, Market taxMarket)
+    private static Task<string> CurrencyAsync(DemoDbContext db, Guid tenantId, CancellationToken cancellationToken) =>
+        db.Tenants.Where(tenant => tenant.Id == tenantId).Select(tenant => tenant.Currency).SingleAsync(cancellationToken);
+
+    private static Dictionary<string, string[]> Problems(string timeZone, Market taxMarket, string currency)
     {
         var errors = new Dictionary<string, string[]>();
         if (!TenantRules.IsTimeZone(timeZone))
@@ -324,6 +327,10 @@ internal static class PlatformStoreEndpoints
         if (!Enum.IsDefined(taxMarket))
         {
             errors[nameof(AddStoreRequest.TaxMarket)] = ["Choose US or AU."];
+        }
+        else if (!TenantRules.CurrenciesFor(taxMarket).Contains(currency))
+        {
+            errors[nameof(AddStoreRequest.TaxMarket)] = [$"This restaurant's prices are in {currency}, which doesn't fit this tax market."];
         }
 
         return errors;

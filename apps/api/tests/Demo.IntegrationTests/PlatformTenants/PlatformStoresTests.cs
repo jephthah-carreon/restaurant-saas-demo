@@ -50,7 +50,7 @@ public sealed class PlatformStoresTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task An_added_store_is_listed_by_name_and_audited_on_the_tenants_chain()
     {
-        using var second = await AddAsync("uptown", "Uptown", "Australia/Sydney", "AU");
+        using var second = await AddAsync("uptown", "Uptown", "America/Chicago");
         using var first = await AddAsync(" downtown ", " Downtown ");
 
         second.StatusCode.ShouldBe(HttpStatusCode.Created);
@@ -60,8 +60,8 @@ public sealed class PlatformStoresTests(SqlServerFixture sql) : IAsyncLifetime
         var stores = await ListAsync(_tenant);
         stores.Select(store => store.GetProperty("name").GetString()).ShouldBe(["Downtown", "Uptown"]);
         stores.Select(store => store.GetProperty("slug").GetString()).ShouldBe(["downtown", "uptown"]);
-        stores[1].GetProperty("timeZone").GetString().ShouldBe("Australia/Sydney");
-        stores[1].GetProperty("taxMarket").GetString().ShouldBe("au");
+        stores[1].GetProperty("timeZone").GetString().ShouldBe("America/Chicago");
+        stores[1].GetProperty("taxMarket").GetString().ShouldBe("us");
         stores[1].GetProperty("status").GetString().ShouldBe("active");
         stores[1].GetProperty("etag").GetString().ShouldBe(added.GetProperty("etag").GetString());
         var entry = (await EntriesAsync(added)).Single(row => row.Action == "store.created");
@@ -74,6 +74,7 @@ public sealed class PlatformStoresTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData("checkout", "Uptown", "UTC", "US", "slug")]
     [InlineData("uptown", "   ", "UTC", "US", "name")]
     [InlineData("uptown", "Uptown", "Mars/Olympus_Mons", "US", "timeZone")]
+    [InlineData("uptown", "Uptown", "Australia/Sydney", "AU", "taxMarket")]
     public async Task A_store_outside_the_rules_is_refused_by_field(string slug, string name, string timeZone, string market, string field)
     {
         using var response = await AddAsync(slug, name, timeZone, market);
@@ -103,6 +104,7 @@ public sealed class PlatformStoresTests(SqlServerFixture sql) : IAsyncLifetime
     public async Task Changing_time_zone_and_tax_market_needs_the_version_read()
     {
         var store = await BodyAsync(await AddAsync("uptown"));
+        await TenantRows.SetMarketAsync(sql, _tenant, Market.AU, "AUD");
         var etag = store.GetProperty("etag").GetString()!;
 
         using var missing = await UpdateAsync(store, null);
@@ -122,6 +124,18 @@ public sealed class PlatformStoresTests(SqlServerFixture sql) : IAsyncLifetime
         {
             changes.ShouldContain(value);
         }
+    }
+
+    [Fact]
+    public async Task A_stores_tax_market_has_to_fit_the_restaurants_currency()
+    {
+        var store = await BodyAsync(await AddAsync("uptown"));
+
+        using var refused = await UpdateAsync(store, store.GetProperty("etag").GetString());
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await BodyAsync(refused)).GetProperty("errors").EnumerateObject().Select(error => error.Name).ShouldBe(["TaxMarket"]);
+        (await ListAsync(_tenant)).ShouldHaveSingleItem().GetProperty("taxMarket").GetString().ShouldBe("us");
     }
 
     [Fact]
@@ -214,6 +228,7 @@ public sealed class PlatformStoresTests(SqlServerFixture sql) : IAsyncLifetime
     {
         var store = await BodyAsync(await AddAsync("uptown"));
         var other = await TenantRows.AddPlacedTenantAsync(sql, "pier-stores");
+        await TenantRows.SetMarketAsync(sql, other, Market.AU, "AUD");
 
         using var update = await UpdateAsync(store, store.GetProperty("etag").GetString(), tenant: other);
         using var deactivate = await PostAsync(store, "deactivate", tenant: other);

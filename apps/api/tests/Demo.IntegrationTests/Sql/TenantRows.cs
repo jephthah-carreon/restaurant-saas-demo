@@ -62,6 +62,17 @@ internal static class TenantRows
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>Moves a tenant to another market as the platform API login, whatever its stores and menu hold.</summary>
+    public static async Task SetMarketAsync(SqlServerFixture sql, Guid tenantId, Market market, string currency)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var tenant = await db.Tenants.FindAsync([tenantId], TestContext.Current.CancellationToken);
+        (tenant!.Market, tenant.Currency) = (market, currency);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
     /// <summary>Saves a host name for a tenant as the platform API login.</summary>
     public static async Task AddHostAsync(SqlServerFixture sql, Guid tenantId, string host, bool isPrimary = true)
     {

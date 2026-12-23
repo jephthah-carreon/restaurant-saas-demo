@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Demo.Data;
+using Demo.Data.Menus;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
@@ -175,6 +176,36 @@ public sealed class StoreTaxTests(SqlServerFixture sql) : IAsyncLifetime
 
         responses.Select(response => response.StatusCode).Order().ShouldBe([HttpStatusCode.OK, HttpStatusCode.PreconditionFailed]);
         Rates(await TaxesAsync(_chicago)).Count.ShouldBeOneOf(1, 4);
+    }
+
+    [Fact]
+    public async Task A_preset_waits_for_a_change_of_currency_and_then_has_to_fit_it()
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        await db.LockUntilCommitAsync(TenantMenus.LockName(_tenant), Ct);
+        var tenant = (await db.Tenants.FindAsync([_tenant], Ct))!;
+        (tenant.Market, tenant.Currency) = (Market.AU, "AUD");
+
+        var preset = PresetAsync(_chicago, "chicago");
+        await Task.WhenAny(preset, Task.Delay(TimeSpan.FromSeconds(1), Ct));
+        await db.SaveChangesAsync(Ct);
+        await transaction.CommitAsync(Ct);
+
+        using var refused = await preset;
+        (await ErrorFieldsAsync(refused)).ShouldBe(["Preset"]);
+    }
+
+    [Fact]
+    public async Task A_rate_with_zeros_at_the_end_is_the_same_rate()
+    {
+        (await PresetAsync(_austin, "austin")).Dispose();
+
+        using var changed = await RateAsync(_austin, Rate("TX_SALES", 8.5000000m, await TodayAsync(_austin)));
+
+        Rates(await BodyAsync(changed)).ShouldBe(["TX_SALES 8.5"]);
     }
 
     [Fact]

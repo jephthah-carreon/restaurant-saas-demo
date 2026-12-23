@@ -4,6 +4,7 @@ using Demo.Api.Errors;
 using Demo.Api.OpenApi;
 using Demo.Api.Support;
 using Demo.Data;
+using Demo.Data.Menus;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
@@ -26,6 +27,7 @@ internal static class StoreTaxEndpoints
     private const string SupportReason = "This support session can only look.";
     private const decimal MaxPercent = 50;
     private const int PercentDecimals = 4;
+    private const decimal PercentStep = 0.0001m;
     private const int MaxScheduled = 5;
     private const int MaxYearsAhead = 5;
 
@@ -71,12 +73,13 @@ internal static class StoreTaxEndpoints
         Guid storeId,
         ApplyTaxPresetRequest request,
         DemoDbContext db,
+        ITenantContext tenant,
         IMemberAccessProvider members,
         IAuditWriter audit,
         TimeProvider time,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        ChangeAsync(storeId, db, members, audit, time, context, taxes =>
+        ChangeAsync(storeId, db, tenant, members, audit, time, context, taxes =>
         {
             if (taxes.Presets.SingleOrDefault(row => row.Key == request.Preset) is not { } preset)
             {
@@ -102,12 +105,13 @@ internal static class StoreTaxEndpoints
         Guid storeId,
         SetTaxRateRequest request,
         DemoDbContext db,
+        ITenantContext tenant,
         IMemberAccessProvider members,
         IAuditWriter audit,
         TimeProvider time,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        ChangeAsync(storeId, db, members, audit, time, context, taxes =>
+        ChangeAsync(storeId, db, tenant, members, audit, time, context, taxes =>
         {
             if (Problems(request, taxes) is { Count: > 0 } errors)
             {
@@ -124,12 +128,13 @@ internal static class StoreTaxEndpoints
         Guid storeId,
         Guid taxComponentId,
         DemoDbContext db,
+        ITenantContext tenant,
         IMemberAccessProvider members,
         IAuditWriter audit,
         TimeProvider time,
         HttpContext context,
         CancellationToken cancellationToken) =>
-        ChangeAsync(storeId, db, members, audit, time, context, taxes =>
+        ChangeAsync(storeId, db, tenant, members, audit, time, context, taxes =>
         {
             if (taxes.Rates.Find(row => row.Id == taxComponentId) is not { } rate)
             {
@@ -149,6 +154,7 @@ internal static class StoreTaxEndpoints
     private static async Task<Results<Ok<StoreTaxesResponse>, ValidationProblem, ProblemHttpResult>> ChangeAsync(
         Guid storeId,
         DemoDbContext db,
+        ITenantContext tenant,
         IMemberAccessProvider members,
         IAuditWriter audit,
         TimeProvider time,
@@ -157,6 +163,8 @@ internal static class StoreTaxEndpoints
         CancellationToken cancellationToken)
     {
         var member = await members.GetAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.LockUntilCommitAsync(TenantMenus.LockName(tenant.TenantId!.Value), cancellationToken);
         if (await StoreTaxes.FindAsync(db, member, storeId, time, cancellationToken) is not { } taxes)
         {
             return MemberStores.NotFound();
@@ -199,6 +207,7 @@ internal static class StoreTaxEndpoints
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
             catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException || exception.InnerException is SqlException { Number: 2601 or 2627 })
             {
@@ -220,7 +229,7 @@ internal static class StoreTaxEndpoints
             errors[nameof(request.Code)] = ["Choose one of the store's taxes."];
         }
 
-        if (request.Percent is not (>= 0 and <= MaxPercent) || request.Percent.Value.Scale > PercentDecimals)
+        if (request.Percent is not (>= 0 and <= MaxPercent) || request.Percent.Value % PercentStep != 0)
         {
             errors[nameof(request.Percent)] = [$"Enter a rate from 0 to {MaxPercent}%, with up to {PercentDecimals} decimals."];
         }
