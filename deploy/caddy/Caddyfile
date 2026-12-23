@@ -4,6 +4,8 @@
 }
 
 (api) {
+	@public path /api/storefront/*
+	encode @public zstd gzip
 	@api path /api /api/* /hubs /hubs/*
 	handle @api {
 		reverse_proxy api:8080

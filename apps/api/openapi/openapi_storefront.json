@@ -5,6 +5,90 @@
     "version": "v1"
   },
   "paths": {
+    "/api/storefront/stores": {
+      "get": {
+        "tags": [
+          "Stores"
+        ],
+        "summary": "The restaurant's stores",
+        "description": "The stores that take orders, by name. It has an ETag for If-None-Match.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-None-Match when reading it again.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontStoresResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          }
+        }
+      }
+    },
+    "/api/storefront/{storeSlug}/menu": {
+      "get": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "What a store sells now",
+        "description": "Only what the store offers, at its own prices, with what is sold out marked. It has an ETag for If-None-Match.",
+        "parameters": [
+          {
+            "name": "storeSlug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-None-Match when reading it again.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontMenuResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -1207,6 +1291,16 @@
         },
         "additionalProperties": false
       },
+      "DietaryTag": {
+        "enum": [
+          "vegetarian",
+          "vegan",
+          "glutenFree",
+          "containsNuts",
+          "spicy"
+        ],
+        "description": "What an item suits or warns about."
+      },
       "ErrorCode": {
         "enum": [
           "request.malformed_json",
@@ -1308,6 +1402,32 @@
         },
         "additionalProperties": false
       },
+      "ImageFileResponse": {
+        "required": [
+          "url",
+          "width",
+          "height"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Where to get it."
+          },
+          "width": {
+            "type": "integer",
+            "description": "Its width in pixels.",
+            "format": "int32"
+          },
+          "height": {
+            "type": "integer",
+            "description": "Its height in pixels.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One size of an image. The file never changes, so it can be cached for good."
+      },
       "InviteLookupResponse": {
         "required": [
           "email",
@@ -1386,6 +1506,26 @@
         },
         "additionalProperties": false,
         "description": "Your MFA methods."
+      },
+      "Money": {
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "description": "The amount in minor units, such as cents.",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The ISO 4217 code of the currency."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An amount in one currency, exact to the cent. Every rounding of an amount happens here (D9.2)."
       },
       "PasskeyAddedResponse": {
         "required": [
@@ -1655,6 +1795,305 @@
         "additionalProperties": false,
         "description": "The session a sign-in started."
       },
+      "StorefrontCategoryResponse": {
+        "required": [
+          "id",
+          "name",
+          "itemIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The category's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The items in it, in order."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A section of the menu."
+      },
+      "StorefrontImageResponse": {
+        "required": [
+          "small",
+          "large"
+        ],
+        "type": "object",
+        "properties": {
+          "small": {
+            "description": "The one for lists.",
+            "$ref": "#/components/schemas/ImageFileResponse"
+          },
+          "large": {
+            "description": "The one to look at.",
+            "$ref": "#/components/schemas/ImageFileResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "An item's picture in two sizes."
+      },
+      "StorefrontItemResponse": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "price",
+          "dietaryTags",
+          "image",
+          "isSoldOut",
+          "modifierGroups"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The item's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is; null for none."
+          },
+          "price": {
+            "description": "The store's price before modifiers.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "dietaryTags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DietaryTag"
+            },
+            "description": "What it suits or warns about."
+          },
+          "image": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What it looks like; null for none.",
+                "$ref": "#/components/schemas/StorefrontImageResponse"
+              }
+            ]
+          },
+          "isSoldOut": {
+            "type": "boolean",
+            "description": "Whether it can't be ordered now, also when a choice it requires has too few options left."
+          },
+          "modifierGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontModifierGroupResponse"
+            },
+            "description": "The choices it offers, in order."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Something the store sells."
+      },
+      "StorefrontMenuResponse": {
+        "required": [
+          "restaurantName",
+          "store",
+          "currency",
+          "pricesIncludeTax",
+          "categories",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "restaurantName": {
+            "type": "string",
+            "description": "What the restaurant is called."
+          },
+          "store": {
+            "description": "The store.",
+            "$ref": "#/components/schemas/StorefrontStoreResponse"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of every price on it."
+          },
+          "pricesIncludeTax": {
+            "type": "boolean",
+            "description": "Whether the prices already hold the tax."
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontCategoryResponse"
+            },
+            "description": "The categories that have something in them, in menu order."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontItemResponse"
+            },
+            "description": "Every item in a category, once."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a store sells now."
+      },
+      "StorefrontModifierGroupResponse": {
+        "required": [
+          "id",
+          "name",
+          "minSelections",
+          "maxSelections",
+          "freeSelections",
+          "options"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The group's id. Items can share a group, with other limits.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "What to call it."
+          },
+          "minSelections": {
+            "type": "integer",
+            "description": "The fewest options to choose on this item.",
+            "format": "int32"
+          },
+          "maxSelections": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The most options to choose on this item; null for any number.",
+            "format": "int32"
+          },
+          "freeSelections": {
+            "type": "integer",
+            "description": "How many choices are free before options add their price.",
+            "format": "int32"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontModifierOptionResponse"
+            },
+            "description": "The options, in order."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A choice to make on an item."
+      },
+      "StorefrontModifierOptionResponse": {
+        "required": [
+          "id",
+          "name",
+          "priceDelta",
+          "isDefault",
+          "isSoldOut"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The option's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "priceDelta": {
+            "description": "What it adds to the item's price at this store.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Whether it starts chosen; never when it is sold out."
+          },
+          "isSoldOut": {
+            "type": "boolean",
+            "description": "Whether it can't be chosen now."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One thing to choose."
+      },
+      "StorefrontStoreResponse": {
+        "required": [
+          "slug",
+          "name",
+          "timeZone",
+          "isOpen",
+          "opensAt"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Its address on this host."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The IANA time zone its hours are in."
+          },
+          "isOpen": {
+            "type": "boolean",
+            "description": "Whether it is open now."
+          },
+          "opensAt": {
+            "description": "When a closed store opens next; null when it is open or has no hours.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A store, and whether it is open."
+      },
+      "StorefrontStoresResponse": {
+        "required": [
+          "restaurantName",
+          "stores"
+        ],
+        "type": "object",
+        "properties": {
+          "restaurantName": {
+            "type": "string",
+            "description": "What the restaurant is called."
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontStoreResponse"
+            },
+            "description": "Its stores, by name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A restaurant and the stores that take orders."
+      },
       "SupportSignInRequest": {
         "required": [
           "code"
@@ -1672,6 +2111,12 @@
     }
   },
   "tags": [
+    {
+      "name": "Stores"
+    },
+    {
+      "name": "Menu"
+    },
     {
       "name": "Auth"
     },

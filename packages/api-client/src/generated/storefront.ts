@@ -1,6 +1,113 @@
 // Generated from apps/api/openapi by openapi-typescript. Run `pnpm api-client:generate`; don't edit.
 
 export interface paths {
+    "/api/storefront/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The restaurant's stores
+         * @description The stores that take orders, by name. It has an ETag for If-None-Match.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-None-Match when reading it again. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StorefrontStoresResponse"];
+                    };
+                };
+                /** @description Not Modified */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/storefront/{storeSlug}/menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a store sells now
+         * @description Only what the store offers, at its own prices, with what is sold out marked. It has an ETag for If-None-Match.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    storeSlug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-None-Match when reading it again. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StorefrontMenuResponse"];
+                    };
+                };
+                /** @description Not Modified */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -1465,6 +1572,11 @@ export interface components {
             newPassword: string;
         };
         /**
+         * @description What an item suits or warns about.
+         * @enum {unknown}
+         */
+        DietaryTag: "vegetarian" | "vegan" | "glutenFree" | "containsNuts" | "spicy";
+        /**
          * @description The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:
          *
          *     - `request.malformed_json` (400): The request body is not valid JSON for this endpoint.
@@ -1530,6 +1642,21 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        /** @description One size of an image. The file never changes, so it can be cached for good. */
+        ImageFileResponse: {
+            /** @description Where to get it. */
+            url: string;
+            /**
+             * Format: int32
+             * @description Its width in pixels.
+             */
+            width: number;
+            /**
+             * Format: int32
+             * @description Its height in pixels.
+             */
+            height: number;
+        };
         InviteLookupResponse: {
             email: string;
             displayName: string;
@@ -1559,6 +1686,16 @@ export interface components {
             passkeys: components["schemas"]["PasskeyResponse"][];
             /** @description Whether this restaurant requires MFA for all staff. */
             requiredByTenant: boolean;
+        };
+        /** @description An amount in one currency, exact to the cent. Every rounding of an amount happens here (D9.2). */
+        Money: {
+            /**
+             * Format: int64
+             * @description The amount in minor units, such as cents.
+             */
+            amount: number;
+            /** @description The ISO 4217 code of the currency. */
+            currency: string;
         };
         /** @description A passkey just added. */
         PasskeyAddedResponse: {
@@ -1663,6 +1800,127 @@ export interface components {
             expiresAt: unknown;
             /** @description The restaurant requires MFA and the account has none: until it adds a method under /api/auth/mfa, every other endpoint answers 403 `auth.mfa_setup_required`. */
             mfaSetupRequired: boolean;
+        };
+        /** @description A section of the menu. */
+        StorefrontCategoryResponse: {
+            /**
+             * Format: uuid
+             * @description The category's id.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description The items in it, in order. */
+            itemIds: string[];
+        };
+        /** @description An item's picture in two sizes. */
+        StorefrontImageResponse: {
+            /** @description The one for lists. */
+            small: components["schemas"]["ImageFileResponse"];
+            /** @description The one to look at. */
+            large: components["schemas"]["ImageFileResponse"];
+        };
+        /** @description Something the store sells. */
+        StorefrontItemResponse: {
+            /**
+             * Format: uuid
+             * @description The item's id.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description What it is; null for none. */
+            description: null | string;
+            /** @description The store's price before modifiers. */
+            price: components["schemas"]["Money"];
+            /** @description What it suits or warns about. */
+            dietaryTags: components["schemas"]["DietaryTag"][];
+            image: null | components["schemas"]["StorefrontImageResponse"];
+            /** @description Whether it can't be ordered now, also when a choice it requires has too few options left. */
+            isSoldOut: boolean;
+            /** @description The choices it offers, in order. */
+            modifierGroups: components["schemas"]["StorefrontModifierGroupResponse"][];
+        };
+        /** @description What a store sells now. */
+        StorefrontMenuResponse: {
+            /** @description What the restaurant is called. */
+            restaurantName: string;
+            /** @description The store. */
+            store: components["schemas"]["StorefrontStoreResponse"];
+            /** @description The currency of every price on it. */
+            currency: string;
+            /** @description Whether the prices already hold the tax. */
+            pricesIncludeTax: boolean;
+            /** @description The categories that have something in them, in menu order. */
+            categories: components["schemas"]["StorefrontCategoryResponse"][];
+            /** @description Every item in a category, once. */
+            items: components["schemas"]["StorefrontItemResponse"][];
+        };
+        /** @description A choice to make on an item. */
+        StorefrontModifierGroupResponse: {
+            /**
+             * Format: uuid
+             * @description The group's id. Items can share a group, with other limits.
+             */
+            id: string;
+            /** @description What to call it. */
+            name: string;
+            /**
+             * Format: int32
+             * @description The fewest options to choose on this item.
+             */
+            minSelections: number;
+            /**
+             * Format: int32
+             * @description The most options to choose on this item; null for any number.
+             */
+            maxSelections: null | number;
+            /**
+             * Format: int32
+             * @description How many choices are free before options add their price.
+             */
+            freeSelections: number;
+            /** @description The options, in order. */
+            options: components["schemas"]["StorefrontModifierOptionResponse"][];
+        };
+        /** @description One thing to choose. */
+        StorefrontModifierOptionResponse: {
+            /**
+             * Format: uuid
+             * @description The option's id.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description What it adds to the item's price at this store. */
+            priceDelta: components["schemas"]["Money"];
+            /** @description Whether it starts chosen; never when it is sold out. */
+            isDefault: boolean;
+            /** @description Whether it can't be chosen now. */
+            isSoldOut: boolean;
+        };
+        /** @description A store, and whether it is open. */
+        StorefrontStoreResponse: {
+            /** @description Its address on this host. */
+            slug: string;
+            /** @description Its name. */
+            name: string;
+            /** @description The IANA time zone its hours are in. */
+            timeZone: string;
+            /** @description Whether it is open now. */
+            isOpen: boolean;
+            /**
+             * Format: date-time
+             * @description When a closed store opens next; null when it is open or has no hours.
+             */
+            opensAt: unknown;
+        };
+        /** @description A restaurant and the stores that take orders. */
+        StorefrontStoresResponse: {
+            /** @description What the restaurant is called. */
+            restaurantName: string;
+            /** @description Its stores, by name. */
+            stores: components["schemas"]["StorefrontStoreResponse"][];
         };
         /** @description The code from the admin app's link. */
         SupportSignInRequest: {

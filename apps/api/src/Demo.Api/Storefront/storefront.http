@@ -1,0 +1,12 @@
+# What anyone can see of a restaurant, without signing in. Both answers carry an ETag; send it in If-None-Match for a 304.
+@baseUrl = https://harbor-grill.demo.localhost
+@storeSlug = chicago
+
+### Stores: 200 { restaurantName, stores[] }
+GET {{baseUrl}}/api/storefront/stores
+
+### Menu: 200 { restaurantName, store, currency, pricesIncludeTax, categories[], items[] }
+GET {{baseUrl}}/api/storefront/{{storeSlug}}/menu
+
+### A store that doesn't exist: 404 not_found
+GET {{baseUrl}}/api/storefront/nowhere/menu
