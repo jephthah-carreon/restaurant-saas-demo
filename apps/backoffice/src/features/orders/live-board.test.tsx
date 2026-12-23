@@ -3,7 +3,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { OrderChange } from '../../lib/realtime/live-orders';
+import type { OrderChange } from '../../lib/realtime/live-updates';
 import { austin, open, owner, problem, serve } from '../../test/serve';
 
 type Kitchen = BackofficeSchemas['KitchenResponse'];
@@ -17,7 +17,7 @@ interface Live {
 
 const live = vi.hoisted((): Live => ({ change: () => {}, setLive: () => {}, watching: [] }));
 
-vi.mock('../../lib/realtime/live-orders', () => ({
+vi.mock('../../lib/realtime/live-updates', () => ({
   watchOrders: (
     storeId: string,
     handlers: { onChange: (change: OrderChange) => void; onLive: (live: boolean) => void },

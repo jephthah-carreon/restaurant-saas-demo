@@ -25,6 +25,7 @@ internal static class MeEndpoints
                 + "The API decides every request itself; use this to show or hide what you can do. It can lag a role change by "
                 + "up to 30 seconds.")
             .RequireSignedIn()
+            .ReadsByItself()
             .AllowSupportSession()
             .NeverCached()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

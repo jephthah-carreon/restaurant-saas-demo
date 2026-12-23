@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Demo.Platform.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -30,11 +31,12 @@ public sealed class OutboxSignal : IDisposable
 /// <summary>
 /// Signals the dispatcher after a save that added outbox messages has committed. It must be registered after
 /// <see cref="Interceptors.AuditChainInterceptor"/>, whose own transaction is committed by then; a save inside a caller's
-/// transaction doesn't signal, and the dispatcher's poll picks its messages up.
+/// transaction signals when the caller commits.
 /// </summary>
-public sealed class OutboxSignalInterceptor(OutboxSignal signal) : SaveChangesInterceptor
+public sealed class OutboxSignalInterceptor(OutboxSignal signal) : SaveChangesInterceptor, IDbTransactionInterceptor
 {
     private bool _added;
+    private bool _awaitsCommit;
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -62,6 +64,14 @@ public sealed class OutboxSignalInterceptor(OutboxSignal signal) : SaveChangesIn
         return ValueTask.FromResult(result);
     }
 
+    public void TransactionCommitted(DbTransaction transaction, TransactionEndEventData eventData) => Committed();
+
+    public Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Committed();
+        return Task.CompletedTask;
+    }
+
     private static bool HasNew(DbContext? context) =>
         context?.ChangeTracker.Entries<OutboxMessage>().Any(entry => entry.State == EntityState.Added) == true;
 
@@ -71,7 +81,21 @@ public sealed class OutboxSignalInterceptor(OutboxSignal signal) : SaveChangesIn
         {
             signal.Notify();
         }
+        else if (_added)
+        {
+            _awaitsCommit = true;
+        }
 
         _added = false;
+    }
+
+    private void Committed()
+    {
+        if (_awaitsCommit)
+        {
+            signal.Notify();
+        }
+
+        _awaitsCommit = false;
     }
 }

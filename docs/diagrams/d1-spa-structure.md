@@ -57,4 +57,5 @@ flowchart TB
 
 ## As built at M4 (ordering, so far)
 
-- The back office has `src/features/orders`, the live order board. Its connection is not a provider in `packages/ui`, as drawn above, but one function in `apps/backoffice/src/lib/realtime`, the only folder that may import SignalR: the page watches one store, and each message makes TanStack Query read the orders again.
+- The back office has `src/features/orders`, the live order board: each message about the store it watches makes TanStack Query read the orders again.
+- Live changes are not a provider in `packages/ui`, as drawn above. `packages/ui/src/lib/realtime` keeps one connection open, and `src/lib/realtime` in each app says what to listen to; only these folders may import SignalR, and each app loads them after its page. The back office has one connection for the whole app, which `useLiveSession` uses to notice that the member can do something else by now. The storefront watches the store on screen, or the list of stores, and reads it again.

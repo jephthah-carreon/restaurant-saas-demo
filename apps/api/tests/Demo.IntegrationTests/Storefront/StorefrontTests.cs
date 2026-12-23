@@ -202,7 +202,7 @@ public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
         using var changed = await GetAsync(first.Headers.ETag!.ToString());
 
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
-        first.Headers.CacheControl!.ToString().ShouldBe("public, max-age=10");
+        first.Headers.CacheControl!.ToString().ShouldBe("public, no-cache");
         unchanged.StatusCode.ShouldBe(HttpStatusCode.NotModified);
         changed.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await changed.Content.ReadAsStringAsync(Ct)).ShouldContain("Chicago Loop");

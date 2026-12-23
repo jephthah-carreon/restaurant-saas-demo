@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { watchOrders } from '../../lib/realtime/live-orders';
+import { watchOrders } from '../../lib/realtime/live-updates';
 import { kitchenQuery } from './orders-query';
 
 const onBoard = new Set(['paid', 'preparing', 'ready', 'outForDelivery']);

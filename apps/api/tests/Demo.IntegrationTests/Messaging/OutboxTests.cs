@@ -39,9 +39,8 @@ public sealed class OutboxTests(SqlServerFixture sql) : IAsyncLifetime
             return store.Id;
         });
 
-        var message = (await MessagesAsync(services)).ShouldHaveSingleItem();
+        var message = (await MessagesAsync(services)).Where(row => row.MessageType == StoreOpened.MessageType).ShouldHaveSingleItem();
         message.TenantId.ShouldBe(_tenant);
-        message.MessageType.ShouldBe(StoreOpened.MessageType);
         message.Payload.ShouldBe($$"""{"storeId":"{{storeId}}"}""");
         message.NextAttemptAtUtc.ShouldBe(_time.GetUtcNow().UtcDateTime);
     }
@@ -158,7 +157,7 @@ public sealed class OutboxTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_committed_save_with_a_message_wakes_the_dispatcher_but_one_inside_a_callers_transaction_does_not()
+    public async Task A_save_with_a_message_wakes_the_dispatcher_once_it_is_committed_also_by_the_caller()
     {
         await using var services = Services();
         var signal = services.GetRequiredService<OutboxSignal>();
@@ -173,6 +172,7 @@ public sealed class OutboxTests(SqlServerFixture sql) : IAsyncLifetime
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
             (await signal.WaitAsync(TimeSpan.Zero, TestContext.Current.CancellationToken)).ShouldBeFalse("not committed yet");
             await transaction.CommitAsync(TestContext.Current.CancellationToken);
+            (await signal.WaitAsync(TimeSpan.Zero, TestContext.Current.CancellationToken)).ShouldBeTrue();
             return 0;
         });
 
