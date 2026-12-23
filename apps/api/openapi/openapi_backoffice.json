@@ -3692,6 +3692,389 @@
         }
       }
     },
+    "/api/backoffice/stores/{storeId}/orders": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "A store's orders",
+        "description": "Newest first, 50 a page by default, unpaid and expired ones included. Filter by status, type and trading day.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only orders with one of these statuses, separated by commas, such as paid,preparing.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Only orders of these types, separated by commas, such as pickup,delivery.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first trading day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last trading day, itself included.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor of the page before, for the page after it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Orders a page, 1 to 200; 50 when left out.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/stores/{storeId}/orders/kitchen": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "The orders a store has work on",
+        "description": "Paid and not with the customer yet, the first paid first. An order nobody has paid for is never here.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KitchenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/stores/{storeId}/orders/{orderId}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "One order",
+        "description": "What was sold, its payments and every status it had.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/stores/{storeId}/orders/{orderId}/status": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Move an order along",
+        "description": "Send the status it should have and the one it had when you looked. A status it has already answers 200. A 409 order.moved (someone was first), order.step_refused (that status can't follow) or order.payment_started has where the order is now in order. Only an unpaid order can be cancelled here.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -5417,10 +5800,13 @@
           "checkout.pickup_time_gone",
           "checkout.already_paid",
           "checkout.total_too_small",
-          "checkout.payment_unavailable"
+          "checkout.payment_unavailable",
+          "order.moved",
+          "order.step_refused",
+          "order.payment_started"
         ],
         "type": "string",
-        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `idempotency.key_required` (400): Send an idempotency key\n- `idempotency.key_reused` (409): Key already used for another request\n- `idempotency.in_progress` (409): Still working on this request\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `feature.off` (409): Feature switched off\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership\n- `menu.limit_reached` (409): Menu limit reached\n- `tenant.currency_in_use` (409): Currency in use\n- `checkout.total_changed` (409): Total changed\n- `checkout.not_orderable` (409): Order can't be placed\n- `checkout.pickup_time_gone` (409): Pickup time not available\n- `checkout.already_paid` (409): Already paid\n- `checkout.total_too_small` (409): Total too small\n- `checkout.payment_unavailable` (503): Payments not available"
+        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `idempotency.key_required` (400): Send an idempotency key\n- `idempotency.key_reused` (409): Key already used for another request\n- `idempotency.in_progress` (409): Still working on this request\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `feature.off` (409): Feature switched off\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership\n- `menu.limit_reached` (409): Menu limit reached\n- `tenant.currency_in_use` (409): Currency in use\n- `checkout.total_changed` (409): Total changed\n- `checkout.not_orderable` (409): Order can't be placed\n- `checkout.pickup_time_gone` (409): Pickup time not available\n- `checkout.already_paid` (409): Already paid\n- `checkout.total_too_small` (409): Total too small\n- `checkout.payment_unavailable` (503): Payments not available\n- `order.moved` (409): Order already moved\n- `order.step_refused` (409): Order can't get that status\n- `order.payment_started` (409): Order is being paid"
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -5669,6 +6055,201 @@
         "description": "A category's items in their new order."
       },
       "JsonElement": { },
+      "KitchenLineResponse": {
+        "required": [
+          "id",
+          "kind",
+          "parentLineId",
+          "name",
+          "quantity",
+          "options"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The line.",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "Whether it is an item, a combo or a part of one.",
+            "$ref": "#/components/schemas/OrderLineKind"
+          },
+          "parentLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The combo a part belongs to.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name when it was sold."
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "How many.",
+            "format": "int32"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The choices made for it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Something to make."
+      },
+      "KitchenOrderResponse": {
+        "required": [
+          "id",
+          "number",
+          "source",
+          "type",
+          "status",
+          "placedAt",
+          "paidAt",
+          "statusSince",
+          "pickupAt",
+          "customerName",
+          "tableNumber",
+          "instructions",
+          "lines",
+          "nextStatuses",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The order.",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "description": "What people call it by.",
+            "format": "int32"
+          },
+          "source": {
+            "description": "Where it comes from.",
+            "$ref": "#/components/schemas/OrderSource"
+          },
+          "type": {
+            "description": "How the customer gets it.",
+            "$ref": "#/components/schemas/OrderType"
+          },
+          "status": {
+            "description": "Where it is.",
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "placedAt": {
+            "description": "When it was placed.",
+            "format": "date-time"
+          },
+          "paidAt": {
+            "description": "When it was paid, which is when the kitchen got it.",
+            "format": "date-time"
+          },
+          "statusSince": {
+            "description": "When it got its status.",
+            "format": "date-time"
+          },
+          "pickupAt": {
+            "description": "When the customer wants to pick it up; null for as soon as possible.",
+            "format": "date-time"
+          },
+          "customerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who ordered."
+          },
+          "tableNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The table to bring it to."
+          },
+          "instructions": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the customer wants the store to know."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KitchenLineResponse"
+            },
+            "description": "What to make, without its charges."
+          },
+          "nextStatuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderStatus"
+            },
+            "description": "The statuses it can be given next."
+          },
+          "etag": {
+            "type": "string",
+            "description": "Its version."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A paid order to make or hand over."
+      },
+      "KitchenResponse": {
+        "required": [
+          "storeId",
+          "storeName",
+          "canChange",
+          "readOnlyReason",
+          "orders",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "The store.",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "Whether you can move its orders along."
+          },
+          "readOnlyReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why you can't; null when you can."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KitchenOrderResponse"
+            },
+            "description": "The orders, the longest waiting first."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether there are more than these: the ones paid last are left out."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a store still has work on."
+      },
       "Market": {
         "enum": [
           "us",
@@ -6598,6 +7179,700 @@
         "additionalProperties": false,
         "description": "A support session that ended."
       },
+      "OrderAddressResponse": {
+        "required": [
+          "line1",
+          "line2",
+          "city",
+          "region",
+          "postalCode"
+        ],
+        "type": "object",
+        "properties": {
+          "line1": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Street and number."
+          },
+          "line2": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Flat, floor or building."
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The city or suburb."
+          },
+          "region": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The state."
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The postal code."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Where a delivery goes."
+      },
+      "OrderCustomerResponse": {
+        "required": [
+          "name",
+          "email",
+          "phone"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their name."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their email address."
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their phone number."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Who ordered."
+      },
+      "OrderDiscountKind": {
+        "enum": [
+          "promoCode",
+          "comp"
+        ],
+        "description": "Where a discount comes from (D1.10)."
+      },
+      "OrderDiscountResponse": {
+        "required": [
+          "kind",
+          "code",
+          "reason",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "Where it comes from.",
+            "$ref": "#/components/schemas/OrderDiscountKind"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The promo code."
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why a staff member gave it."
+          },
+          "amount": {
+            "description": "The amount off.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A discount on an order."
+      },
+      "OrderLineKind": {
+        "enum": [
+          "item",
+          "combo",
+          "comboPart",
+          "deliveryFee",
+          "surcharge"
+        ],
+        "description": "What a line of an order is for. Charges are lines too, so one way of taxing covers everything (D9.4 (2))."
+      },
+      "OrderLineResponse": {
+        "required": [
+          "id",
+          "kind",
+          "parentLineId",
+          "name",
+          "quantity",
+          "options",
+          "unitPrice",
+          "total",
+          "discount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The line.",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "What it is for.",
+            "$ref": "#/components/schemas/OrderLineKind"
+          },
+          "parentLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The combo a part belongs to.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name when it was sold."
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "How many.",
+            "format": "int32"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The choices made for it."
+          },
+          "unitPrice": {
+            "description": "The price of one, with its choices.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "total": {
+            "description": "The price of all of them, before its discount.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "discount": {
+            "description": "Its share of the order's discounts.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A line of an order, as it was sold."
+      },
+      "OrderPageResponse": {
+        "required": [
+          "storeId",
+          "storeName",
+          "orders",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "The store.",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderSummaryResponse"
+            },
+            "description": "The orders."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last page."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of a store's orders, newest first."
+      },
+      "OrderPaymentResponse": {
+        "required": [
+          "state",
+          "amount",
+          "method",
+          "cardBrand",
+          "cardLast4",
+          "paidAt"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "Where it is.",
+            "$ref": "#/components/schemas/PaymentState"
+          },
+          "amount": {
+            "description": "The amount asked.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "method": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "How it was paid, such as card."
+          },
+          "cardBrand": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The card's brand."
+          },
+          "cardLast4": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The card's last four digits."
+          },
+          "paidAt": {
+            "description": "When the money was taken.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A payment made or started for an order. Never holds a card number."
+      },
+      "OrderResponse": {
+        "required": [
+          "id",
+          "storeId",
+          "storeName",
+          "number",
+          "businessDate",
+          "placedAt",
+          "source",
+          "type",
+          "status",
+          "paymentStatus",
+          "pickupAt",
+          "tableNumber",
+          "customer",
+          "address",
+          "instructions",
+          "detailsErased",
+          "lines",
+          "discounts",
+          "taxes",
+          "pricesIncludeTax",
+          "subtotal",
+          "charges",
+          "discount",
+          "tax",
+          "tip",
+          "total",
+          "refunded",
+          "payments",
+          "history",
+          "nextStatuses",
+          "canChange",
+          "readOnlyReason",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The order.",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "description": "The store.",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "number": {
+            "type": "integer",
+            "description": "What people call it by; it starts again at 1 every trading day.",
+            "format": "int32"
+          },
+          "businessDate": {
+            "type": "string",
+            "description": "The trading day it counts towards.",
+            "format": "date"
+          },
+          "placedAt": {
+            "description": "When it was placed.",
+            "format": "date-time"
+          },
+          "source": {
+            "description": "Where it comes from.",
+            "$ref": "#/components/schemas/OrderSource"
+          },
+          "type": {
+            "description": "How the customer gets it.",
+            "$ref": "#/components/schemas/OrderType"
+          },
+          "status": {
+            "description": "Where it is.",
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "paymentStatus": {
+            "description": "What has been paid, or given back.",
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "pickupAt": {
+            "description": "When the customer wants to pick it up; null for as soon as possible.",
+            "format": "date-time"
+          },
+          "tableNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The table to bring it to."
+          },
+          "customer": {
+            "description": "Who ordered.",
+            "$ref": "#/components/schemas/OrderCustomerResponse"
+          },
+          "address": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Where a delivery goes; null for any other order.",
+                "$ref": "#/components/schemas/OrderAddressResponse"
+              }
+            ]
+          },
+          "instructions": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the customer wants the store or the driver to know."
+          },
+          "detailsErased": {
+            "type": "boolean",
+            "description": "Whether the customer's details were erased."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineResponse"
+            },
+            "description": "What was sold, charges such as the delivery fee included."
+          },
+          "discounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderDiscountResponse"
+            },
+            "description": "What was taken off."
+          },
+          "taxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderTaxResponse"
+            },
+            "description": "Each tax on the whole order."
+          },
+          "pricesIncludeTax": {
+            "type": "boolean",
+            "description": "Whether the taxes are inside the amounts, not on top."
+          },
+          "subtotal": {
+            "description": "The items, before charges, discounts, tax and tip.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "charges": {
+            "description": "What the store charges besides the food.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "discount": {
+            "description": "All discounts together.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "tax": {
+            "description": "All taxes together.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "tip": {
+            "description": "The tip.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "total": {
+            "description": "What the customer pays.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "refunded": {
+            "description": "What was given back, or is on its way back.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderPaymentResponse"
+            },
+            "description": "The payments made or started for it."
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderStepResponse"
+            },
+            "description": "Every status it had, in order."
+          },
+          "nextStatuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderStatus"
+            },
+            "description": "The statuses it can be given next."
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "Whether you can give it one."
+          },
+          "readOnlyReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why you can't; null when you can."
+          },
+          "etag": {
+            "type": "string",
+            "description": "Its version."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Everything about an order. Its customer's details are null once erased."
+      },
+      "OrderSource": {
+        "enum": [
+          "web",
+          "pos",
+          "kiosk",
+          "app",
+          "marketplace"
+        ],
+        "description": "Where an order comes from (D25.2). A table QR code is OrderSource.Web with a table number."
+      },
+      "OrderStatus": {
+        "enum": [
+          "awaitingPayment",
+          "paid",
+          "preparing",
+          "ready",
+          "completed",
+          "outForDelivery",
+          "delivered",
+          "cancelled",
+          "expired"
+        ],
+        "description": "Where an order is on its way to the customer. The payment has a status of its own (D9.4 (5))."
+      },
+      "OrderStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The status it should have.",
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "expectedStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The status it had when you looked. When someone moved it since, the answer is 409 `order.moved`.",
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "The status to give an order."
+      },
+      "OrderStepResponse": {
+        "required": [
+          "to",
+          "at",
+          "actorType",
+          "actorName"
+        ],
+        "type": "object",
+        "properties": {
+          "to": {
+            "description": "The status it got.",
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "at": {
+            "description": "When.",
+            "format": "date-time"
+          },
+          "actorType": {
+            "description": "What kind of actor did it.",
+            "$ref": "#/components/schemas/ActorType"
+          },
+          "actorName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The staff member's name, or Platform Support; null for anyone else."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A step in an order's life."
+      },
+      "OrderSummaryResponse": {
+        "required": [
+          "id",
+          "number",
+          "businessDate",
+          "placedAt",
+          "source",
+          "type",
+          "status",
+          "paymentStatus",
+          "customerName",
+          "tableNumber",
+          "pickupAt",
+          "total",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The order.",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "description": "What people call it by; it starts again at 1 every trading day.",
+            "format": "int32"
+          },
+          "businessDate": {
+            "type": "string",
+            "description": "The trading day it counts towards.",
+            "format": "date"
+          },
+          "placedAt": {
+            "description": "When it was placed.",
+            "format": "date-time"
+          },
+          "source": {
+            "description": "Where it comes from.",
+            "$ref": "#/components/schemas/OrderSource"
+          },
+          "type": {
+            "description": "How the customer gets it.",
+            "$ref": "#/components/schemas/OrderType"
+          },
+          "status": {
+            "description": "Where it is.",
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "paymentStatus": {
+            "description": "What has been paid, or given back.",
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "customerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who ordered; null when nobody gave a name or it was erased."
+          },
+          "tableNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The table to bring it to."
+          },
+          "pickupAt": {
+            "description": "When the customer wants to pick it up; null for as soon as possible.",
+            "format": "date-time"
+          },
+          "total": {
+            "description": "What the customer pays.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "etag": {
+            "type": "string",
+            "description": "Its version."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An order in a list."
+      },
+      "OrderTaxResponse": {
+        "required": [
+          "name",
+          "rate",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name on the receipt."
+          },
+          "rate": {
+            "type": "number",
+            "description": "The rate, such as 0.0825.",
+            "format": "double"
+          },
+          "amount": {
+            "description": "The tax.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A tax on the whole order."
+      },
+      "OrderType": {
+        "enum": [
+          "dineIn",
+          "pickup",
+          "delivery"
+        ],
+        "description": "How the customer gets the food."
+      },
       "PairingCodeResponse": {
         "required": [
           "code",
@@ -6775,6 +8050,25 @@
         },
         "additionalProperties": false,
         "description": "The restaurant's payment account and the payment settings of the stores you work in."
+      },
+      "PaymentState": {
+        "enum": [
+          "pending",
+          "processing",
+          "succeeded",
+          "cancelled",
+          "mismatched"
+        ],
+        "description": "Where a payment is at the provider."
+      },
+      "PaymentStatus": {
+        "enum": [
+          "unpaid",
+          "paid",
+          "partiallyRefunded",
+          "refunded"
+        ],
+        "description": "What has been paid for an order, and given back."
       },
       "PresetDishResponse": {
         "required": [
@@ -8236,6 +9530,9 @@
     },
     {
       "name": "Store taxes"
+    },
+    {
+      "name": "Orders"
     },
     {
       "name": "Auth"

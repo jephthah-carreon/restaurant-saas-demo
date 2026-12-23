@@ -1,4 +1,5 @@
 using Demo.Data.Conventions;
+using Demo.Data.Interceptors;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Devices;
@@ -16,6 +17,7 @@ using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Demo.Data;
 
@@ -129,6 +131,42 @@ public sealed class DemoDbContext(
 
     /// <summary>The stores the <see cref="QueryFilters.StoreScope"/> filter lets through when the scope lists stores.</summary>
     internal IReadOnlyCollection<Guid> StoresInScope => StoreScope.StoreIds;
+
+    /// <summary>The transaction <see cref="AuditChainInterceptor"/> opened around the save under way.</summary>
+    internal IDbContextTransaction? AuditTransaction { get; set; }
+
+    /// <remarks>
+    /// EF doesn't call an interceptor's <c>SaveChangesFailed</c> for a save that lost a concurrency race, so what they hold
+    /// for that save is let go here: the audit entries it added, and the transaction that locks the audit chain.
+    /// </remarks>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            AuditInterceptor.Forget(this);
+            AuditChainInterceptor.EndOwned(this, commit: false);
+            throw;
+        }
+    }
+
+    /// <inheritdoc cref="SaveChanges(bool)" path="/remarks"/>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            AuditInterceptor.Forget(this);
+            await AuditChainInterceptor.EndOwnedAsync(this, commit: false);
+            throw;
+        }
+    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

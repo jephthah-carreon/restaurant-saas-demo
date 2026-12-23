@@ -176,6 +176,15 @@ public static class ErrorCatalogue
     /// <summary>The payment provider couldn't be used. Nothing was charged.</summary>
     public static ErrorDefinition CheckoutPaymentUnavailable { get; } = new("checkout.payment_unavailable", "Payments not available", 503);
 
+    /// <summary>Someone moved the order first; <c>order</c> says where it is and who did it.</summary>
+    public static ErrorDefinition OrderMoved { get; } = new("order.moved", "Order already moved", 409);
+
+    /// <summary>The order can't get that status from the one it has; <c>order</c> says which that is.</summary>
+    public static ErrorDefinition OrderStepRefused { get; } = new("order.step_refused", "Order can't get that status", 409);
+
+    /// <summary>The order's payment is through or on its way, so it can't be cancelled as unpaid.</summary>
+    public static ErrorDefinition OrderPaymentStarted { get; } = new("order.payment_started", "Order is being paid", 409);
+
     /// <summary>Every code, in catalogue order.</summary>
     public static IReadOnlyList<ErrorDefinition> All { get; } =
     [
@@ -192,6 +201,7 @@ public static class ErrorCatalogue
         MemberLastOwner, MemberOwnershipRefused,
         MenuLimitReached, TenantCurrencyInUse,
         CheckoutTotalChanged, CheckoutNotOrderable, CheckoutPickupTimeGone, CheckoutAlreadyPaid, CheckoutTotalTooSmall, CheckoutPaymentUnavailable,
+        OrderMoved, OrderStepRefused, OrderPaymentStarted,
     ];
 
     private static readonly Dictionary<string, ErrorDefinition> _byCode = All.ToDictionary(error => error.Code);

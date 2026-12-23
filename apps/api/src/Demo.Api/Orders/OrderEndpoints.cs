@@ -1,0 +1,430 @@
+using System.Buffers.Text;
+using System.ComponentModel;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using Demo.Api.Access;
+using Demo.Api.Auth;
+using Demo.Api.Concurrency;
+using Demo.Api.Errors;
+using Demo.Api.OpenApi;
+using Demo.Api.Support;
+using Demo.Data;
+using Demo.Features.Ordering;
+using Demo.Platform.Access;
+using Demo.Platform.Audit;
+using Demo.Platform.Errors;
+using Demo.Platform.Monetary;
+using Demo.Platform.Ordering;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Demo.Api.Orders;
+
+/// <summary>A store's orders for its staff: the lists, one order, and moving it along (D9.4 (5), D5.2).</summary>
+internal static class OrderEndpoints
+{
+    private const int DefaultLimit = 50;
+    private const int MaxLimit = 200;
+
+    /// <summary>More orders than a kitchen can look at; a guard, not a page.</summary>
+    private const int KitchenLimit = 200;
+
+    private const string NoPermissionReason = "Your role can't change orders.";
+    private const string SupportReason = "This support session can only look.";
+
+    public static void Map(RouteGroupBuilder backoffice)
+    {
+        var orders = backoffice.MapGroup("/stores/{storeId:guid}/orders")
+            .WithTags("Orders")
+            .RequirePermission(Permissions.Orders.Read)
+            .NeverCached()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        orders.MapGet("/", ListAsync)
+            .WithSummary("A store's orders")
+            .WithDescription("Newest first, 50 a page by default, unpaid and expired ones included. Filter by status, type and trading day.")
+            .ProducesValidationProblem();
+        orders.MapGet("/kitchen", KitchenAsync)
+            .WithSummary("The orders a store has work on")
+            .WithDescription("Paid and not with the customer yet, the first paid first. An order nobody has paid for is never here.");
+        orders.MapGet("/{orderId:guid}", GetAsync)
+            .WithSummary("One order")
+            .WithDescription("What was sold, its payments and every status it had.")
+            .ReturnsETag(StatusCodes.Status200OK);
+        orders.MapPost("/{orderId:guid}/status", MoveAsync)
+            .RequirePermission(Permissions.Orders.Manage)
+            .WithSummary("Move an order along")
+            .WithDescription("Send the status it should have and the one it had when you looked. A status it has already answers 200. "
+                + "A 409 order.moved (someone was first), order.step_refused (that status can't follow) or order.payment_started has where the order is now in order. "
+                + "Only an unpaid order can be cancelled here.")
+            .ReturnsETag(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    private static async Task<Results<Ok<OrderPageResponse>, ValidationProblem, ProblemHttpResult>> ListAsync(
+        Guid storeId, [AsParameters] OrderListQuery query, DemoDbContext db, IMemberAccessProvider members, CancellationToken cancellationToken)
+    {
+        if (await StoreNameAsync(db, await members.GetAsync(cancellationToken), storeId, cancellationToken) is not { } storeName)
+        {
+            return MemberStores.NotFound();
+        }
+
+        var errors = new Dictionary<string, string[]>();
+        var statuses = Values<OrderStatus>(query.Status, "status", errors);
+        var types = Values<OrderType>(query.Type, "type", errors);
+        if (query.Limit is < 1 or > MaxLimit)
+        {
+            errors["limit"] = [$"Ask for 1 to {MaxLimit} orders."];
+        }
+
+        if (query.From > query.To)
+        {
+            errors["to"] = ["The last day can't be before the first."];
+        }
+
+        var after = query.Cursor is null ? null : Decode(query.Cursor);
+        if (query.Cursor is not null && after is null)
+        {
+            errors["cursor"] = ["This isn't a cursor from an earlier page."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return ApiProblems.Validation(errors);
+        }
+
+        var orders = db.Orders.Where(order => order.StoreId == storeId);
+        orders = statuses.Count == 0 ? orders : orders.Where(order => statuses.Contains(order.Status));
+        orders = types.Count == 0 ? orders : orders.Where(order => types.Contains(order.Type));
+        orders = query.From is { } from ? orders.Where(order => order.BusinessDate >= from) : orders;
+        orders = query.To is { } to ? orders.Where(order => order.BusinessDate <= to) : orders;
+        if (after is var (day, number))
+        {
+            orders = orders.Where(order => order.BusinessDate < day || (order.BusinessDate == day && order.Number < number));
+        }
+
+        var limit = query.Limit ?? DefaultLimit;
+        var rows = await orders
+            .OrderByDescending(order => order.BusinessDate).ThenByDescending(order => order.Number)
+            .Take(limit + 1)
+            .Select(order => new
+            {
+                order.Id,
+                order.Number,
+                order.BusinessDate,
+                order.PlacedAtUtc,
+                order.Source,
+                order.Type,
+                order.Status,
+                order.PaymentStatus,
+                order.CustomerName,
+                order.TableNumber,
+                order.PickupAtUtc,
+                order.TotalMinor,
+                order.Currency,
+                order.RowVersion,
+            })
+            .ToListAsync(cancellationToken);
+        var page = rows.Take(limit).Select(row => new OrderSummaryResponse(
+            row.Id,
+            row.Number,
+            row.BusinessDate,
+            Utc(row.PlacedAtUtc),
+            row.Source,
+            row.Type,
+            row.Status,
+            row.PaymentStatus,
+            row.CustomerName,
+            row.TableNumber,
+            Utc(row.PickupAtUtc),
+            Money.FromMinor(row.TotalMinor, row.Currency),
+            ETags.For(row.RowVersion))).ToList();
+        return TypedResults.Ok(new OrderPageResponse(
+            storeId, storeName, page, rows.Count > limit ? Encode(page[^1].BusinessDate, page[^1].Number) : null));
+    }
+
+    private static async Task<Results<Ok<KitchenResponse>, ProblemHttpResult>> KitchenAsync(
+        Guid storeId, DemoDbContext db, IMemberAccessProvider members, HttpContext context, CancellationToken cancellationToken)
+    {
+        var member = await members.GetAsync(cancellationToken);
+        if (await StoreNameAsync(db, member, storeId, cancellationToken) is not { } storeName)
+        {
+            return MemberStores.NotFound();
+        }
+
+        var orders = await db.Orders
+            .Where(order => order.StoreId == storeId && OrderSteps.InProgress.Contains(order.Status))
+            .OrderBy(order => order.History.Where(step => step.To == OrderStatus.Paid).Min(step => (DateTime?)step.AtUtc) ?? order.PlacedAtUtc).ThenBy(order => order.Id)
+            .Take(KitchenLimit + 1)
+            .Include(order => order.History)
+            .Include(order => order.Lines.Where(line => _toMake.Contains(line.Kind))).ThenInclude(line => line.Options)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+        var reason = ReadOnlyReason(member, context);
+        return TypedResults.Ok(new KitchenResponse(
+            storeId, storeName, reason is null, reason, [.. orders.Take(KitchenLimit).Select(ToKitchen)], orders.Count > KitchenLimit));
+    }
+
+    private static readonly OrderLineKind[] _toMake = [OrderLineKind.Item, OrderLineKind.Combo, OrderLineKind.ComboPart];
+
+    private static async Task<Results<Ok<OrderResponse>, ProblemHttpResult>> GetAsync(
+        Guid storeId, Guid orderId, DemoDbContext db, IMemberAccessProvider members, HttpContext context, CancellationToken cancellationToken)
+    {
+        if (await ReadAsync(storeId, orderId, db, await members.GetAsync(cancellationToken), context, cancellationToken) is not { } order)
+        {
+            return NotFound();
+        }
+
+        context.Response.Headers.ETag = order.Etag;
+        return TypedResults.Ok(order);
+    }
+
+    private static async Task<Results<Ok<OrderResponse>, ValidationProblem, ProblemHttpResult>> MoveAsync(
+        Guid storeId,
+        Guid orderId,
+        OrderStatusRequest request,
+        DemoDbContext db,
+        OrderDesk desk,
+        IMemberAccessProvider members,
+        IHostApplicationLifetime host,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var member = await members.GetAsync(cancellationToken);
+        if (await StoreNameAsync(db, member, storeId, cancellationToken) is null
+            || !await db.Orders.AnyAsync(order => order.Id == orderId && order.StoreId == storeId, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        if (request is not { Status: { } to, ExpectedStatus: { } expected })
+        {
+            var errors = new Dictionary<string, string[]>();
+            if (request.Status is null)
+            {
+                errors[nameof(request.Status)] = ["Choose the status the order should have."];
+            }
+
+            if (request.ExpectedStatus is null)
+            {
+                errors[nameof(request.ExpectedStatus)] = ["Send the status the order had when you looked."];
+            }
+
+            return ApiProblems.Validation(errors);
+        }
+
+        var outcome = await desk.MoveAsync(storeId, orderId, to, expected, host.ApplicationStopping);
+        if (await ReadAsync(storeId, orderId, db, member, context, cancellationToken) is not { } order)
+        {
+            return NotFound();
+        }
+
+        switch (outcome)
+        {
+            case OrderMoveOutcome.Moved or OrderMoveOutcome.AlreadyThere:
+                context.Response.Headers.ETag = order.Etag;
+                return TypedResults.Ok(order);
+            case OrderMoveOutcome.MovedMeanwhile:
+                return Refused(ErrorCatalogue.OrderMoved, "Someone moved this order before you.");
+            case OrderMoveOutcome.NotAllowed when to == OrderStatus.Cancelled && order.PaymentStatus != PaymentStatus.Unpaid:
+                return Refused(ErrorCatalogue.OrderStepRefused, "A paid order can't be cancelled without giving the money back.");
+            case OrderMoveOutcome.NotAllowed:
+                return Refused(ErrorCatalogue.OrderStepRefused, "An order can't go to that status from the one it has.");
+            case OrderMoveOutcome.PaymentStarted:
+                return Refused(ErrorCatalogue.OrderPaymentStarted, "The customer has paid, or is paying right now, so it can't be cancelled as unpaid.");
+            case OrderMoveOutcome.PaymentUnavailable:
+                return Refused(ErrorCatalogue.CheckoutPaymentUnavailable, "The payment couldn't be stopped, so the order stays. Try again.");
+            default:
+                return NotFound();
+        }
+
+        ProblemHttpResult Refused(ErrorDefinition error, string detail) => ApiProblems.For(
+            error, detail, [new("order", StandingOf(order))]);
+    }
+
+    private static OrderStandingResponse StandingOf(OrderResponse order) => order.History is [.., var last]
+        ? new(order.Status, last.At, last.ActorName, order.Etag)
+        : new(order.Status, order.PlacedAt, null, order.Etag);
+
+    private static async Task<OrderResponse?> ReadAsync(
+        Guid storeId, Guid orderId, DemoDbContext db, MemberAccess? member, HttpContext context, CancellationToken cancellationToken)
+    {
+        if (await StoreNameAsync(db, member, storeId, cancellationToken) is not { } storeName)
+        {
+            return null;
+        }
+
+        var order = await db.Orders.AsNoTracking()
+            .Include(row => row.Lines).ThenInclude(line => line.Options)
+            .Include(row => row.Taxes)
+            .Include(row => row.Discounts)
+            .Include(row => row.Payments)
+            .Include(row => row.History)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(row => row.Id == orderId && row.StoreId == storeId, cancellationToken);
+        if (order is null)
+        {
+            return null;
+        }
+
+        var staff = order.History.Where(step => step.ActorType == ActorType.StaffMember).Select(step => step.ActorId).OfType<Guid>().Distinct().ToList();
+        // People who left the restaurant still did what they did.
+        var names = staff.Count == 0
+            ? []
+            : await db.Memberships.IncludeArchived().Where(row => staff.Contains(row.Id)).ToDictionaryAsync(row => row.Id, row => row.DisplayName, cancellationToken);
+        var reason = ReadOnlyReason(member, context);
+        return new OrderResponse(
+            order.Id,
+            storeId,
+            storeName,
+            order.Number,
+            order.BusinessDate,
+            Utc(order.PlacedAtUtc),
+            order.Source,
+            order.Type,
+            order.Status,
+            order.PaymentStatus,
+            Utc(order.PickupAtUtc),
+            order.TableNumber,
+            new(order.CustomerName, order.CustomerEmail, order.CustomerPhone),
+            order.Type == OrderType.Delivery
+                ? new(order.AddressLine1, order.AddressLine2, order.AddressCity, order.AddressRegion, order.AddressPostalCode)
+                : null,
+            order.Instructions,
+            order.DetailsErasedAtUtc is not null,
+            [.. order.Lines.OrderBy(line => line.SortOrder).Select(line => new OrderLineResponse(
+                line.Id, line.Kind, line.ParentLineId, line.Name, line.Quantity, Options(line), Of(line.UnitPriceMinor), Of(line.TotalMinor), Of(line.DiscountMinor)))],
+            [.. order.Discounts.OrderBy(discount => discount.CreatedAtUtc).Select(discount =>
+                new OrderDiscountResponse(discount.Kind, discount.Code, discount.Reason, Of(discount.AmountMinor)))],
+            [.. order.Taxes.OrderBy(tax => tax.SortOrder).Select(tax => new OrderTaxResponse(tax.Name, tax.Rate, Of(tax.TaxMinor)))],
+            order.PricesIncludeTax,
+            Of(order.SubtotalMinor),
+            Of(order.ChargesMinor),
+            Of(order.DiscountMinor),
+            Of(order.TaxMinor),
+            Of(order.TipMinor),
+            Of(order.TotalMinor),
+            Of(order.RefundedMinor),
+            [.. order.Payments.OrderBy(payment => payment.CreatedAtUtc).Select(payment => new OrderPaymentResponse(
+                payment.Status, Of(payment.AmountMinor), payment.Method, payment.CardBrand, payment.CardLast4, Utc(payment.PaidAtUtc)))],
+            [.. order.History.OrderBy(step => step.AtUtc).ThenBy(step => step.From is null ? 0 : 1).Select(step => new OrderStepResponse(
+                step.To, Utc(step.AtUtc), step.ActorType, NameOf(step)))],
+            OrderSteps.After(order.Status, order.Type),
+            reason is null,
+            reason,
+            ETags.For(order.RowVersion));
+
+        Money Of(long minor) => Money.FromMinor(minor, order.Currency);
+
+        string? NameOf(OrderStatusChange step) => step.ActorType switch
+        {
+            ActorType.StaffMember when step.ActorId is { } id => names.GetValueOrDefault(id),
+            ActorType.PlatformStaff => SupportAccess.RoleName,
+            _ => null,
+        };
+    }
+
+    private static KitchenOrderResponse ToKitchen(Order order)
+    {
+        var steps = order.History.OrderBy(step => step.AtUtc).ToList();
+        return new(
+            order.Id,
+            order.Number,
+            order.Source,
+            order.Type,
+            order.Status,
+            Utc(order.PlacedAtUtc),
+            Utc(steps.Find(step => step.To == OrderStatus.Paid)?.AtUtc ?? order.PlacedAtUtc),
+            Utc(steps.FindLast(step => step.To == order.Status)?.AtUtc ?? order.PlacedAtUtc),
+            Utc(order.PickupAtUtc),
+            order.CustomerName,
+            order.TableNumber,
+            order.Instructions,
+            [.. order.Lines.OrderBy(line => line.SortOrder).Select(line =>
+                new KitchenLineResponse(line.Id, line.Kind, line.ParentLineId, line.Name, line.Quantity, Options(line)))],
+            OrderSteps.After(order.Status, order.Type),
+            ETags.For(order.RowVersion));
+    }
+
+    private static List<string> Options(OrderLine line) => [.. line.Options.OrderBy(option => option.SortOrder).Select(option => option.Name)];
+
+    private static string? ReadOnlyReason(MemberAccess? member, HttpContext context) =>
+        SupportAuthentication.Visit(context) is { ChangesAllowed: false } ? SupportReason
+        : member?.Has(Permissions.Orders.Manage) != true ? NoPermissionReason
+        : null;
+
+    private static Task<string?> StoreNameAsync(DemoDbContext db, MemberAccess? member, Guid storeId, CancellationToken cancellationToken) =>
+        db.StoresOf(member).Where(store => store.Id == storeId).Select(store => store.Name).SingleOrDefaultAsync(cancellationToken);
+
+    private static ProblemHttpResult NotFound() => ApiProblems.For(ErrorCatalogue.NotFound, "This store has no order with this id.");
+
+    private static DateTimeOffset Utc(DateTime utc) => new(utc, TimeSpan.Zero);
+
+    private static DateTimeOffset? Utc(DateTime? utc) => utc is { } at ? Utc(at) : null;
+
+    /// <summary>A comma list of an enum's names, as the API writes them.</summary>
+    private static List<TEnum> Values<TEnum>(string? list, string field, Dictionary<string, string[]> errors)
+        where TEnum : struct, Enum
+    {
+        var names = Enum.GetValues<TEnum>().ToDictionary(value => JsonNamingPolicy.CamelCase.ConvertName(value.ToString()), StringComparer.Ordinal);
+        var asked = (list ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (asked.Any(name => !names.ContainsKey(name)))
+        {
+            errors[field] = [$"Use one or more of {string.Join(", ", names.Keys)}."];
+            return [];
+        }
+
+        return [.. asked.Select(name => names[name]).Distinct()];
+    }
+
+    private static string Encode(DateOnly day, int number) =>
+        Base64Url.EncodeToString(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{day:yyyyMMdd}:{number}")));
+
+    private static (DateOnly Day, int Number)? Decode(string cursor)
+    {
+        try
+        {
+            var parts = Encoding.UTF8.GetString(Base64Url.DecodeFromChars(cursor)).Split(':');
+            return parts.Length == 2
+                && DateOnly.TryParseExact(parts[0], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+                && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                    ? (day, number)
+                    : null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+}
+
+/// <summary>Filters and paging for a store's orders. Every filter is optional; they combine with AND.</summary>
+public sealed record OrderListQuery
+{
+    /// <summary>Only orders with one of these statuses, separated by commas.</summary>
+    [FromQuery(Name = "status"), Description("Only orders with one of these statuses, separated by commas, such as paid,preparing.")]
+    public string? Status { get; init; }
+
+    /// <summary>Only orders of these types, separated by commas.</summary>
+    [FromQuery(Name = "type"), Description("Only orders of these types, separated by commas, such as pickup,delivery.")]
+    public string? Type { get; init; }
+
+    /// <summary>The first trading day.</summary>
+    [FromQuery(Name = "from"), Description("The first trading day.")]
+    public DateOnly? From { get; init; }
+
+    /// <summary>The last trading day.</summary>
+    [FromQuery(Name = "to"), Description("The last trading day, itself included.")]
+    public DateOnly? To { get; init; }
+
+    /// <summary>The <c>nextCursor</c> of the page before, for the page after it.</summary>
+    [FromQuery(Name = "cursor"), Description("The nextCursor of the page before, for the page after it.")]
+    public string? Cursor { get; init; }
+
+    /// <summary>Orders a page, 1 to 200; 50 when left out.</summary>
+    [FromQuery(Name = "limit"), Description("Orders a page, 1 to 200; 50 when left out.")]
+    public int? Limit { get; init; }
+}

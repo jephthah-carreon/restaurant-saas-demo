@@ -1,0 +1,26 @@
+# A store's orders. Sign in first with auth.http on the tenant host. Reading needs orders.read, moving an order
+# orders.manage, in a store you work in (404 request.not_found for any other).
+@baseUrl = https://demo-tenant.demo.localhost
+@storeId = 00000000-0000-0000-0000-000000000000
+@orderId = 00000000-0000-0000-0000-000000000000
+
+### Newest first, 50 a page (limit 1 to 200): 200 { orders[], nextCursor }; 400 for a filter that means nothing
+GET {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders?status=paid,preparing&type=pickup&from=2026-12-01&limit=20
+
+### The orders the store has work on, the first paid first; unpaid ones are never here
+GET {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders/kitchen
+
+### One order with its payments and every status it had: 200 + ETag
+GET {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders/{{orderId}}
+
+### Move it along: 200, also when it has that status already; 409 order.moved, order.step_refused or order.payment_started
+POST {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders/{{orderId}}/status
+Content-Type: application/json
+
+{ "status": "preparing", "expectedStatus": "paid" }
+
+### Cancel an order nobody paid for: 200; 503 checkout.payment_unavailable when the payment couldn't be stopped
+POST {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders/{{orderId}}/status
+Content-Type: application/json
+
+{ "status": "cancelled", "expectedStatus": "awaitingPayment" }

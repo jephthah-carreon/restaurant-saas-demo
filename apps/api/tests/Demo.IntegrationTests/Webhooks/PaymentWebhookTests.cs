@@ -238,6 +238,20 @@ public sealed class PaymentWebhookTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_order_gets_a_new_version_when_only_its_payment_changes()
+    {
+        var order = await PlaceAsync();
+        var before = (await OrderAsync(order.Id)).RowVersion;
+
+        (await SendAsync(About(order, "payment_intent.processing"))).ShouldBe(HttpStatusCode.OK);
+        var processing = (await OrderAsync(order.Id)).RowVersion;
+        (await SendAsync(About(order, "payment_intent.processing"))).ShouldBe(HttpStatusCode.OK);
+
+        processing.ShouldNotBe(before);
+        (await OrderAsync(order.Id)).RowVersion.ShouldBe(processing, "nothing changed the second time");
+    }
+
+    [Fact]
     public async Task An_order_changed_while_its_success_is_handled_is_read_again()
     {
         var order = await PlaceAsync();

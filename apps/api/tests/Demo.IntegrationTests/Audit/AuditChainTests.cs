@@ -203,6 +203,45 @@ public sealed class AuditChainTests(SqlServerFixture sql) : IAsyncLifetime
         (await VerifyAllAsync()).ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_save_that_lost_a_race_lets_go_of_the_chain_and_the_next_save_goes_through(bool synchronous)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.TenantApi);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        db.Stores.Add(new Store { Slug = "raced", Name = "raced", TimeZone = "America/Chicago", TaxMarket = Market.US });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+        var store = await db.Stores.AsTracking().SingleAsync(row => row.Slug == "raced", TestContext.Current.CancellationToken);
+        await AsOwnerAsync($"UPDATE app.Store SET Name = N'theirs' WHERE Id = '{store.Id}'");
+        store.Name = "ours";
+
+        await Should.ThrowAsync<DbUpdateConcurrencyException>(SaveAsync);
+        db.Database.CurrentTransaction.ShouldBeNull();
+        await WriteAsync(_tenant, "between");
+        await db.Entry(store).ReloadAsync(TestContext.Current.CancellationToken);
+        store.Name = "ours";
+        await SaveAsync();
+
+        (await ChainAsync(_tenant)).Select(row => row.Action).ShouldBe(["store.created", "probe.between", "store.updated"]);
+        (await VerifyAllAsync()).ShouldBeEmpty();
+
+        async Task SaveAsync()
+        {
+            if (synchronous)
+            {
+                db.SaveChanges();
+            }
+            else
+            {
+                await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            }
+        }
+    }
+
     [Fact]
     public async Task One_save_can_extend_the_platform_chain_and_two_tenant_chains()
     {

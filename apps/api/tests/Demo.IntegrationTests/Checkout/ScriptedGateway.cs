@@ -9,6 +9,8 @@ internal sealed class ScriptedGateway : IPaymentGateway
 
     public PaymentFailure? StartFails { get; set; }
 
+    public PaymentFailure? CancelFails { get; set; }
+
     /// <summary>Runs while a payment is being started, before its answer.</summary>
     public Func<Task>? WhileStarting { get; set; }
 
@@ -41,6 +43,11 @@ internal sealed class ScriptedGateway : IPaymentGateway
 
     public Task<ProviderPayment> CancelAsync(PaymentAccount account, string providerPaymentId, CancellationToken cancellationToken)
     {
+        if (CancelFails is { } reason)
+        {
+            throw new PaymentProviderException(reason, "The test says so.");
+        }
+
         Calls.Add($"cancel {providerPaymentId}");
         return Task.FromResult(new ProviderPayment(providerPaymentId, Cancelling, null));
     }
