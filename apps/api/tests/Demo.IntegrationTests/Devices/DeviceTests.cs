@@ -322,7 +322,7 @@ public sealed class DeviceTests(SqlServerFixture sql) : IAsyncLifetime
         list.GetProperty("readOnlyReason").GetString().ShouldBe("This is a shared demo restaurant, so its devices can't be changed.");
         foreach (var response in (HttpResponseMessage[])[add, update, disable, pair])
         {
-            await ShouldBeProblemAsync(response, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
+            await ShouldBeProblemAsync(response, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
         }
 
         (await StoredAsync(device)).Name.ShouldBe("Till");
@@ -424,7 +424,7 @@ public sealed class DeviceTests(SqlServerFixture sql) : IAsyncLifetime
 
         await ShouldBeProblemAsync(wrongTenant, HttpStatusCode.NotFound, ErrorCatalogue.NotFound.Code);
         await ShouldBeProblemAsync(unknownTenant, HttpStatusCode.NotFound, ErrorCatalogue.NotFound.Code);
-        await ShouldBeProblemAsync(seeded, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
+        await ShouldBeProblemAsync(seeded, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
         (await StoredAsync(device)).Status.ShouldBe(DeviceStatus.Unpaired);
     }
 

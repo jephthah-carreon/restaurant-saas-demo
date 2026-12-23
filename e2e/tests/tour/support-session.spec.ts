@@ -9,7 +9,8 @@ test('technical tour: a support session looks, is allowed to change a price, end
   // Three sign-ins and four tabs: close to the usual limit on a busy machine.
   test.slow();
   const errors = trackConsoleErrors(page);
-  const stamp = `${testInfo.project.name} ${Date.now()}`;
+  // Short: the reason has 40 characters, and more digits would read as a phone number.
+  const stamp = `${testInfo.project.name} ${Date.now() % 1e5}`;
 
   await signInAsDemoAdmin(page);
   await page.getByRole('link', { name: 'Harbor Grill' }).click();

@@ -4,18 +4,10 @@ import { Field } from '@demo/ui/field';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { RefObject } from 'react';
 import { useForm } from 'react-hook-form';
-import { z } from 'zod';
 import { platform } from '../../shared/api';
+import { reasonSchema } from './reason-schema';
 import type { SupportSession } from './support-query';
 import type { useSupportWrite } from './use-support-write';
-
-const schema = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(1, 'Enter a reason.')
-    .max(500, 'Keep the reason to 500 characters.'),
-});
 
 interface AllowChangesDialogProps {
   session: SupportSession | undefined;
@@ -26,7 +18,10 @@ interface AllowChangesDialogProps {
 
 /** Lets your support session make changes, with a reason the restaurant sees (D1.2k, B3). */
 export function AllowChangesDialog({ session, run, onClose, finalFocus }: AllowChangesDialogProps) {
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { reason: '' } });
+  const form = useForm({
+    resolver: zodResolver(reasonSchema(session?.isTenantSeeded === true)),
+    defaultValues: { reason: '' },
+  });
 
   const allow = form.handleSubmit(async ({ reason }) => {
     if (!session) {
@@ -70,6 +65,9 @@ export function AllowChangesDialog({ session, run, onClose, finalFocus }: AllowC
           <Field.Root error={form.formState.errors.reason?.message}>
             <Field.Label>Reason for changes</Field.Label>
             <Field.Control type="text" autoComplete="off" {...form.register('reason')} />
+            {session?.isTenantSeeded ? (
+              <Field.Hint>Other visitors can read it, so keep it short.</Field.Hint>
+            ) : null}
             <Field.Error />
           </Field.Root>
           <div className="flex justify-end gap-3">

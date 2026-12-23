@@ -30,7 +30,7 @@ X-XSRF-TOKEN: {{xsrfToken}}
 ### A tenant's members, Owners first: 200 { members: [{ membershipId, userId, displayName, email, role, isOwner, status, ... }] }
 GET {{baseUrl}}/api/platform/tenants/{{tenantId}}/members
 
-### Invite an Owner: 201 with the member; the email links to the tenant's own host; 409 invite.pending, invite.already_member, invite.shared_tenant (seeded)
+### Invite an Owner: 201 with the member; the email links to the tenant's own host; 409 invite.pending, invite.already_member; 403 demo.action_blocked (seeded)
 POST {{baseUrl}}/api/platform/tenants/{{tenantId}}/owners
 Origin: {{baseUrl}}
 X-XSRF-TOKEN: {{xsrfToken}}
@@ -41,7 +41,7 @@ Content-Type: application/json
   "displayName": "New Owner"
 }
 
-### Transfer ownership: 200 with the members; 409 member.ownership_refused (from isn't an Owner, or to hasn't joined or is one); 409 tenant.seeded
+### Transfer ownership: 200 with the members; 409 member.ownership_refused (from isn't an Owner, or to hasn't joined or is one); 403 demo.action_blocked
 POST {{baseUrl}}/api/platform/tenants/{{tenantId}}/ownership
 Origin: {{baseUrl}}
 X-XSRF-TOKEN: {{xsrfToken}}

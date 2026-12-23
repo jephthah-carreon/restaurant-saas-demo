@@ -257,7 +257,7 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
 
         list.GetProperty("canChange").GetBoolean().ShouldBeFalse();
         list.GetProperty("readOnlyReason").GetString().ShouldBe("This is a shared demo restaurant, so its payment settings can't be changed.");
-        await ShouldBeProblemAsync(change, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
+        await ShouldBeProblemAsync(change, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
         (await StoredOrNullAsync(_chicago)).ShouldBeNull();
     }
 

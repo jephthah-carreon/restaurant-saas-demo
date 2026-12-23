@@ -1,6 +1,6 @@
 # Plans, limits and feature switches in the admin app. Sign in first with platform-auth.http (same private environment
 # file), then set tenantId from platform-tenants.http and tenantEtag from the plan's ETag. The change needs Origin and
-# X-XSRF-TOKEN. Shared demo tenants answer it with 409 tenant.seeded, and demo admins get 403 demo.action_blocked.
+# X-XSRF-TOKEN. For a shared demo tenant, or as a demo admin, it answers 403 demo.action_blocked.
 @baseUrl = https://admin.demo.localhost
 
 ### Plans: 200 { plans: [{ key, name, maxStores, maxStaff, maxDevices }] }, smallest first

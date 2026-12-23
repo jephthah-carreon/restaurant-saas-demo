@@ -347,7 +347,7 @@ internal static partial class DeviceEndpoints
             .Where(row => row.Id == tenant.TenantId)
             .Select(row => new { row.IsSeeded, Off = row.DisabledFeatures.Contains(TenantFeatures.Devices) })
             .SingleAsync(cancellationToken);
-        return restaurant.IsSeeded && !SupportMayChange(context) ? ApiProblems.For(ErrorCatalogue.TenantSeeded, SharedTenantReason)
+        return restaurant.IsSeeded && !SupportMayChange(context) ? ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SharedTenantReason)
             : restaurant.Off ? ApiProblems.For(ErrorCatalogue.FeatureOff, SwitchedOffReason)
             : null;
     }

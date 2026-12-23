@@ -91,7 +91,7 @@ internal static class PaymentSettingsEndpoints
         var isSeeded = await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.IsSeeded).SingleAsync(cancellationToken);
         if (isSeeded)
         {
-            return ApiProblems.For(ErrorCatalogue.TenantSeeded, SharedTenantReason);
+            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SharedTenantReason);
         }
 
         var storeName = await db.StoresOf(await members.GetAsync(cancellationToken))

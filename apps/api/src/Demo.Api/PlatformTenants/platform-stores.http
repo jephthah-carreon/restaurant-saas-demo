@@ -1,6 +1,6 @@
 # A tenant's stores in the admin app. Sign in first with platform-auth.http (same private environment file), then set
 # tenantId from platform-tenants.http, and storeId and storeEtag from the list. Every write needs Origin and
-# X-XSRF-TOKEN. Shared demo tenants answer 409 tenant.seeded to every write, and demo admins 403 demo.action_blocked.
+# X-XSRF-TOKEN. For a shared demo tenant, or as a demo admin, each write answers 403 demo.action_blocked.
 @baseUrl = https://admin.demo.localhost
 
 ### List: 200 { stores: [{ id, slug, name, timeZone, taxMarket, status, etag }] }, inactive ones included; 404 for an unknown or deleted tenant

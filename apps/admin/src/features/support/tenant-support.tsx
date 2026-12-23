@@ -6,23 +6,15 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { z } from 'zod';
 import { platform } from '../../shared/api';
 import { platformSessionQuery } from '../../shared/session';
 import type { Tenant } from '../tenants/tenants-query';
 import { AllowChangesDialog } from './allow-changes-dialog';
 import { endSession } from './end-session';
+import { reasonSchema } from './reason-schema';
 import { supportSessionsQuery, type SupportSession } from './support-query';
 import { SupportSessionList } from './support-session-list';
 import { useSupportWrite } from './use-support-write';
-
-const schema = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(1, 'Enter a reason.')
-    .max(500, 'Keep the reason to 500 characters.'),
-});
 
 /** The tenant's open support sessions, and starting one. Shown while its back office runs. */
 export function TenantSupport({ tenant }: { tenant: Tenant }) {
@@ -38,7 +30,10 @@ function SupportAccess({ tenant }: { tenant: Tenant }) {
   const sessions = useQuery(supportSessionsQuery());
   const { run, busy, message, announcement, status } = useSupportWrite();
   const [asking, setAsking] = useState(false);
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { reason: '' } });
+  const form = useForm({
+    resolver: zodResolver(reasonSchema(tenant.isSeeded)),
+    defaultValues: { reason: '' },
+  });
   const mine = sessions.data?.find((open) => open.isYours);
 
   const [blockedUrl, setBlockedUrl] = useState<string>();
@@ -161,7 +156,10 @@ function SupportAccess({ tenant }: { tenant: Tenant }) {
               <Field.Root error={form.formState.errors.reason?.message}>
                 <Field.Label>Reason</Field.Label>
                 <Field.Control type="text" autoComplete="off" {...form.register('reason')} />
-                <Field.Hint>Such as a ticket number and what you&rsquo;ll look at.</Field.Hint>
+                <Field.Hint>
+                  Such as a ticket number and what you&rsquo;ll look at.
+                  {tenant.isSeeded ? ' Other visitors can read it, so keep it short.' : ''}
+                </Field.Hint>
                 <Field.Error />
               </Field.Root>
               <div className="flex justify-end gap-3">

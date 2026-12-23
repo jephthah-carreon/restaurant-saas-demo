@@ -32,6 +32,7 @@ using Demo.Data;
 using Demo.Data.Messaging;
 using Demo.Features.Menus;
 using Demo.Integrations.Media;
+using Demo.Integrations.Text;
 using Demo.Platform.Json;
 
 if (HealthProbe.IsRequested(args))
@@ -50,6 +51,7 @@ builder.Services.AddDemoData();
 builder.Services.AddOutboxDispatcher();
 builder.Services.AddBlobStore(builder.Configuration);
 builder.Services.AddImageProcessor();
+builder.Services.AddTextFilter();
 builder.Services.AddSingleton<MediaUrls>();
 builder.Services.AddScoped<MenuResolver>();
 builder.Services.ConfigureHttpJsonOptions(options => JsonDefaults.Apply(options.SerializerOptions));

@@ -33,7 +33,6 @@ internal static class ModifierGroupEndpoints
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         groups.MapDelete("/{modifierGroupId:guid}", ArchiveAsync)
@@ -41,7 +40,6 @@ internal static class ModifierGroupEndpoints
             .WithDescription("Takes the group and its options off every item. Needs If-Match with the group's ETag. Refused in a shared demo restaurant.")
             .RequiresIfMatch()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
     }

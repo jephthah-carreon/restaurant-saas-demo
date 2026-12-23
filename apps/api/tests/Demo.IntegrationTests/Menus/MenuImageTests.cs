@@ -110,7 +110,7 @@ public sealed class MenuImageTests(SqlServerFixture sql) : IAsyncLifetime
 
         using var refused = await UploadAsync(Photo());
 
-        await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.Conflict, ErrorCatalogue.TenantSeeded.Code);
+        await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
         (await ImagesAsync()).ShouldBeEmpty();
         Directory.Exists(Folder).ShouldBeFalse();
     }

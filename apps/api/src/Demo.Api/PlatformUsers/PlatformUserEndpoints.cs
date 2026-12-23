@@ -196,7 +196,7 @@ internal static class PlatformUserEndpoints
 
         if (tenant.IsSeeded)
         {
-            return ApiProblems.For(ErrorCatalogue.InviteSharedTenant, SeededReason);
+            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SeededReason);
         }
 
         var host = await db.TenantHosts
@@ -426,7 +426,7 @@ internal static class PlatformUserEndpoints
         return await FindTenantAsync(db, tenantId, cancellationToken) switch
         {
             null => NoTenant(),
-            { IsSeeded: true } => ApiProblems.For(ErrorCatalogue.TenantSeeded, SeededReason),
+            { IsSeeded: true } => ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SeededReason),
             _ => null,
         };
     }

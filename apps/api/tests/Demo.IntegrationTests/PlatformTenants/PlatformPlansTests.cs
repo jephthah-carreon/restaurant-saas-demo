@@ -250,7 +250,7 @@ public sealed class PlatformPlansTests(SqlServerFixture sql) : IAsyncLifetime
     {
         await TenantRows.MarkSeededAsync(sql, _tenant);
         using var seeded = await UpdateAsync(null, "business", []);
-        await ShouldBeAsync(seeded, ErrorCatalogue.TenantSeeded);
+        await ShouldBeAsync(seeded, ErrorCatalogue.DemoActionBlocked);
 
         await TenantRows.SetStatusAsync(sql, _tenant, TenantStatus.Deleted);
         using var read = await _admin.GetAsync(PlanPath(_tenant), Token);

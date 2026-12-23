@@ -81,7 +81,7 @@ test('a refused disable says why and keeps the list', async () => {
   serve({
     ...session,
     [`GET ${devices}`]: Response.json({ devices: [till] }),
-    [`POST ${devices}/d1/disable`]: problem(409, 'tenant.seeded', {
+    [`POST ${devices}/d1/disable`]: problem(403, 'demo.action_blocked', {
       detail: "This is one of the demo's shared restaurants, so its devices can't change.",
     }),
   });

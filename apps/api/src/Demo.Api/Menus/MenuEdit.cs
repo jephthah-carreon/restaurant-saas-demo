@@ -67,11 +67,11 @@ internal sealed class MenuEdit : IAsyncDisposable
         }
     }
 
-    public static ProblemHttpResult TextRefused() => ApiProblems.For(ErrorCatalogue.TenantSeeded, TextReason);
+    public static ProblemHttpResult TextRefused() => ApiProblems.For(ErrorCatalogue.DemoActionBlocked, TextReason);
 
-    public static ProblemHttpResult RowsRefused() => ApiProblems.For(ErrorCatalogue.TenantSeeded, RowsReason);
+    public static ProblemHttpResult RowsRefused() => ApiProblems.For(ErrorCatalogue.DemoActionBlocked, RowsReason);
 
-    public static ProblemHttpResult PresetsOnly() => ApiProblems.For(ErrorCatalogue.TenantSeeded, ItemReason);
+    public static ProblemHttpResult PresetsOnly() => ApiProblems.For(ErrorCatalogue.DemoActionBlocked, ItemReason);
 
     public static ProblemHttpResult Full(int max, string things) =>
         ApiProblems.For(ErrorCatalogue.MenuLimitReached, $"The menu has room for {max} {things}. Archive one to add another.");
