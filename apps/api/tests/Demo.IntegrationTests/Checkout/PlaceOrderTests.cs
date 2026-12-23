@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -11,7 +10,6 @@ using Demo.Platform.Identity;
 using Demo.Platform.Menus;
 using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
-using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -41,7 +39,7 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
         _tenant = await TenantRows.AddPlacedTenantAsync(sql, "orders");
         await TenantRows.AddHostAsync(sql, _tenant, _host);
         await TenantRows.ProvisionMenuAsync(sql, _tenant);
-        await InTenantAsync(AddStoreAsync);
+        _burger = await InTenantAsync(OrderableStore.AddAsync);
         _api = sql.Api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton<IPaymentGateway>(_gateway)));
         _visitor = SignInRows.Browser(_api, _host);
     }
@@ -361,7 +359,7 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
         await TenantRows.ProvisionMenuAsync(sql, other);
         var (mine, burger) = (_tenant, _burger);
         _tenant = other;
-        await InTenantAsync(AddStoreAsync);
+        _burger = await InTenantAsync(OrderableStore.AddAsync);
         using var elsewhere = SignInRows.Browser(_api, "x" + _host);
 
         using var there = await PlaceAsync(Order(replaces: token), browser: elsewhere);
@@ -488,32 +486,6 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
 
     private Task<List<Order>> OrdersAsync() =>
         InTenantAsync(db => db.Orders.Include(order => order.Payments).Include(order => order.History).AsSplitQuery().OrderBy(order => order.Number).ToListAsync(Ct));
-
-    private async Task<int> AddStoreAsync(DemoDbContext db)
-    {
-        // Midday wherever the test runs, so today has pickup times left.
-        var hours = 12 - DateTime.UtcNow.Hour;
-        var store = db.Stores.Add(new Store
-        {
-            Slug = "austin",
-            Name = "Austin",
-            TimeZone = hours == 0 ? "Etc/GMT" : string.Create(CultureInfo.InvariantCulture, $"Etc/GMT{-hours:+0;-0}"),
-            TaxMarket = Market.US,
-        }).Entity;
-        var food = await db.TaxCategories.Where(category => category.Kind == TaxCategoryKind.PreparedFood).Select(category => category.Id).SingleAsync(Ct);
-        var mains = db.Categories.Add(new Category { MenuId = await db.Menus.Select(menu => menu.Id).SingleAsync(Ct), Name = "Mains" }).Entity;
-        var burger = db.MenuItems.Add(new MenuItem { Name = "Burger", BasePrice = 15.50m, TaxCategoryId = food }).Entity;
-        db.CategoryItems.Add(new CategoryItem { CategoryId = mains.Id, MenuItemId = burger.Id });
-        db.StoreMenuItems.Add(new StoreMenuItem { StoreId = store.Id, MenuItemId = burger.Id });
-        db.StoreOpeningPeriods.AddRange(Enum.GetValues<DayOfWeek>().Select(day =>
-            new StoreOpeningPeriod { StoreId = store.Id, Day = day, OpensAt = new(0, 0), ClosesAt = new(0, 0) }));
-        db.TaxProfiles.Add(TaxPresets.Austin.ProfileFor(store.Id));
-        db.TaxComponents.AddRange(TaxPresets.Austin.ComponentsFor(store.Id));
-        db.StorePaymentSettings.Add(new StorePaymentSettings { StoreId = store.Id, DeliveryFeeMinor = 499 });
-        db.StoreOrderingSettings.Add(new StoreOrderingSettings { StoreId = store.Id, WebDelivery = true, OrdersPerSlot = 1 });
-        _burger = burger.Id;
-        return await db.SaveChangesAsync(Ct);
-    }
 
     private async Task<T> InTenantAsync<T>(Func<DemoDbContext, Task<T>> work)
     {

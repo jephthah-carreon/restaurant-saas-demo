@@ -59,6 +59,23 @@ public sealed class Customer : IHasStandardColumns, ITenantOwned
 
     public byte[] RowVersion { get; private set; } = [];
 
+    /// <summary>Counts an order they paid for. The details on their latest one are the ones to keep.</summary>
+    public void Ordered(Order order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        OrderCount++;
+        if (order.PlacedAtUtc < LastOrderAtUtc)
+        {
+            return;
+        }
+
+        LastOrderAtUtc = order.PlacedAtUtc;
+        if (ErasedAtUtc is null)
+        {
+            (Name, Phone) = (order.CustomerName, order.CustomerPhone);
+        }
+    }
+
     /// <summary>The same for an email however its letters are cased or spaced around.</summary>
     public static byte[] HashOf(string email)
     {

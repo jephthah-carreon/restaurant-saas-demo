@@ -10,7 +10,7 @@ public static class PaymentGatewayExtensions
     public const string ProviderKey = "Payments:Provider";
 
     /// <summary>
-    /// Registers the gateway named by <c>Payments:Provider</c> (<c>Stripe</c>, the default, or <c>Test</c>). The test one
+    /// Registers the gateway, with its webhooks if it sends any, named by <c>Payments:Provider</c> (<c>Stripe</c>, the default, or <c>Test</c>). The test one
     /// gives food away, so a host starts with it only in development, in tests and in demo mode (<c>Demo:Enabled</c>).
     /// </summary>
     public static IServiceCollection AddPaymentGateway(
@@ -22,6 +22,7 @@ public static class PaymentGatewayExtensions
         if (string.IsNullOrWhiteSpace(provider) || provider.Equals(PaymentProviders.Stripe, StringComparison.OrdinalIgnoreCase))
         {
             services.AddHttpClient(StripePaymentGateway.HttpClientName, client => client.Timeout = StripePaymentGateway.Timeout);
+            services.AddSingleton<IPaymentWebhooks, StripePaymentWebhooks>();
             return services.AddSingleton<IPaymentGateway, StripePaymentGateway>();
         }
 
