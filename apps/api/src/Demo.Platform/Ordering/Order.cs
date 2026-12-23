@@ -186,6 +186,19 @@ public sealed class Order : IHasStandardColumns, ITenantOwned, IStoreOwned
 
     public List<DeliveryJob> DeliveryJobs { get; } = [];
 
+    /// <summary>The whole total was paid, so the kitchen can have it.</summary>
+    public void MarkPaid(DateTime utc, ActorType actor)
+    {
+        if (Status != OrderStatus.AwaitingPayment)
+        {
+            throw new InvalidOperationException($"Only an order awaiting payment can be paid; this one is {Status}.");
+        }
+
+        History.Add(new() { From = Status, To = OrderStatus.Paid, AtUtc = utc, ActorType = actor });
+        Status = OrderStatus.Paid;
+        PaymentStatus = PaymentStatus.Paid;
+    }
+
     /// <summary>Cancels an order nobody has paid for, with the payments started for it; what it held is free again.</summary>
     /// <remarks>Its <see cref="Payments"/> must be loaded, and cancelled at the provider first.</remarks>
     public void CancelUnpaid(DateTime utc, ActorType actor)

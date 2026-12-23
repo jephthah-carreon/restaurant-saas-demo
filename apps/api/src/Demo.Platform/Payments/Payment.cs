@@ -14,6 +14,11 @@ public enum PaymentState
 
     Succeeded,
     Cancelled,
+
+    /// <summary>
+    /// Paid, but not the amount or currency the order asks. The order waits for staff and never reaches the kitchen.
+    /// </summary>
+    Mismatched,
 }
 
 /// <summary>Money taken for an order. Card numbers never come here: only the brand and the last four digits.</summary>

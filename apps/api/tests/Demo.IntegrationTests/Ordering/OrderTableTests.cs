@@ -1,8 +1,8 @@
-using System.Collections.Concurrent;
 using Demo.Data;
 using Demo.Features.Menus;
 using Demo.Features.Ordering;
 using Demo.Features.Taxes;
+using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Menus;
 using Demo.Platform.Ordering;
@@ -416,27 +416,5 @@ public sealed class OrderTableTests(SqlServerFixture sql) : IAsyncLifetime
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
         return await work(scope.ServiceProvider.GetRequiredService<DemoDbContext>());
-    }
-
-    /// <summary>Keeps everything logged, at every level.</summary>
-    private sealed class LogLines : ILoggerProvider, ILogger
-    {
-        private readonly ConcurrentQueue<string> _lines = new();
-
-        public IReadOnlyCollection<string> Lines => _lines;
-
-        public ILogger CreateLogger(string categoryName) => this;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            _lines.Enqueue($"{formatter(state, exception)} {exception}");
-
-        public void Dispose()
-        {
-        }
     }
 }

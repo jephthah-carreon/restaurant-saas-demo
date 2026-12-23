@@ -15,7 +15,7 @@ internal sealed class ScriptedGateway : IPaymentGateway
     /// <summary>What the provider says of a payment that is cancelled.</summary>
     public PaymentState Cancelling { get; set; } = PaymentState.Cancelled;
 
-    public string Provider => PaymentProviders.Test;
+    public string Provider { get; init; } = PaymentProviders.Test;
 
     public async Task<ProviderPayment> StartAsync(PaymentAccount account, NewPayment payment, CancellationToken cancellationToken)
     {
