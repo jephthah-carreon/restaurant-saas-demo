@@ -54,6 +54,8 @@ public static class DemoSeedData
     /// <summary>All zeros, so it can't be a real business's number.</summary>
     private const string SydneyAbn = "00 000 000 000";
 
+    public const int TablesPerStore = 4;
+
     // Late on Friday and Saturday, past midnight.
     private static readonly SeedHours[] _grillHours =
     [

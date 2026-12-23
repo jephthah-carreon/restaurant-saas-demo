@@ -114,6 +114,8 @@ services:
       ConnectionStrings__DemoPlatform: Server=sql,1433;Database=Demo;User Id=demo_platform_api;Password=${DEMO_PLATFORM_API_PASSWORD:?Set DEMO_PLATFORM_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       SigningKeys__AuditChain__CurrentKeyId: k1
       SigningKeys__AuditChain__Keys__k1: ${AUDIT_CHAIN_KEY:?Set AUDIT_CHAIN_KEY in .env (see .env.example)}
+      SigningKeys__TableLinks__CurrentKeyId: k1
+      SigningKeys__TableLinks__Keys__k1: ${TABLE_LINK_KEY:?Set TABLE_LINK_KEY in .env (see .env.example)}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
     expose:
       - '8080'

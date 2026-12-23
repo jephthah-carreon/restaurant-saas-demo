@@ -11,5 +11,7 @@ internal static class TestSigningKeys
     [
         new("SigningKeys:AuditChain:CurrentKeyId", AuditChainKeyId),
         new($"SigningKeys:AuditChain:Keys:{AuditChainKeyId}", Convert.ToBase64String(AuditChainKey)),
+        new("SigningKeys:TableLinks:CurrentKeyId", "tables-1"),
+        new("SigningKeys:TableLinks:Keys:tables-1", Convert.ToBase64String([.. Enumerable.Repeat((byte)7, 32)])),
     ];
 }

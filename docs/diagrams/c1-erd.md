@@ -503,6 +503,19 @@ erDiagram
         datetime2 UpdatedAtUtc
         uniqueidentifier UpdatedBy "null"
     }
+    StoreTable {
+        uniqueidentifier Id PK
+        datetime2 ArchivedAtUtc "null"
+        int CodeNumber
+        datetime2 CreatedAtUtc
+        uniqueidentifier CreatedBy "null"
+        nvarchar Name
+        rowversion RowVersion
+        uniqueidentifier StoreId FK
+        uniqueidentifier TenantId FK
+        datetime2 UpdatedAtUtc
+        uniqueidentifier UpdatedBy "null"
+    }
     TaxCategory {
         uniqueidentifier Id PK
         datetime2 CreatedAtUtc
@@ -875,6 +888,7 @@ erDiagram
     Store ||--o| StoreOrderingSettings : "TenantId, StoreId"
     Store ||--o| StorePaymentSettings : "TenantId, StoreId"
     Store ||--o{ StoreSoldOut : "TenantId, StoreId"
+    Store ||--o{ StoreTable : "TenantId, StoreId"
     Store ||--o| TaxProfile : "TenantId, StoreId"
     TaxCategory ||--o{ MenuItem : "TenantId, TaxCategoryId"
     TaxCategory |o--o{ ModifierOption : "TenantId, TaxCategoryId"
@@ -915,6 +929,7 @@ erDiagram
     Tenant ||--o{ StoreOrderingSettings : "TenantId"
     Tenant ||--o{ StorePaymentSettings : "TenantId"
     Tenant ||--o{ StoreSoldOut : "TenantId"
+    Tenant ||--o{ StoreTable : "TenantId"
     Tenant ||--o{ SupportSession : "TenantId"
     Tenant ||--o{ TaxCategory : "TenantId"
     Tenant ||--o{ TaxComponent : "TenantId"
@@ -930,7 +945,7 @@ erDiagram
     User ||--o{ UserLogin : "UserId"
     User ||--o{ UserPasskey : "UserId"
     User ||--o{ UserToken : "UserId"
-    class Category,CategoryItem,Customer,DeliveryJob,Device,Invite,Membership,MembershipStore,Menu,MenuImage,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Order,OrderDiscount,OrderLine,OrderLineOption,OrderLineTax,OrderStatusChange,OrderTax,Payment,Refund,RefundLine,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StoreOpeningPeriod,StoreOrderingSettings,StorePaymentSettings,StoreSoldOut,TaxCategory,TaxComponent,TaxProfile,TenantSettings app
+    class Category,CategoryItem,Customer,DeliveryJob,Device,Invite,Membership,MembershipStore,Menu,MenuImage,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Order,OrderDiscount,OrderLine,OrderLineOption,OrderLineTax,OrderStatusChange,OrderTax,Payment,Refund,RefundLine,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StoreOpeningPeriod,StoreOrderingSettings,StorePaymentSettings,StoreSoldOut,StoreTable,TaxCategory,TaxComponent,TaxProfile,TenantSettings app
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class IdempotencyKey,JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops

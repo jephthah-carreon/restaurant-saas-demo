@@ -86,6 +86,33 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Every_store_has_tables_and_a_rerun_does_not_bring_archived_ones_back()
+    {
+        await SeedAsync();
+        await using (var connection = await sql.OpenAsync(DbLogin.Migrator))
+        {
+            await using var archive = new Microsoft.Data.SqlClient.SqlCommand("""
+                UPDATE t SET ArchivedAtUtc = SYSUTCDATETIME()
+                FROM app.StoreTable AS t JOIN app.Store AS s ON s.TenantId = t.TenantId AND s.Id = t.StoreId
+                WHERE s.Slug = 'austin'
+                """, connection);
+            (await archive.ExecuteNonQueryAsync(Ct)).ShouldBe(4);
+        }
+
+        await SeedAsync();
+
+        await using var services = Services(DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var tables = await db.StoreTables.IgnoreTenantFilter()
+            .Join(db.Stores.IgnoreTenantFilter(), table => table.StoreId, store => store.Id, (table, store) => new { store.Slug, table.Name })
+            .ToListAsync(Ct);
+        tables.Select(table => (table.Slug, table.Name)).ShouldBe([
+            ("chicago", "1"), ("chicago", "2"), ("chicago", "3"), ("chicago", "4"),
+            ("sydney", "1"), ("sydney", "2"), ("sydney", "3"), ("sydney", "4")], ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task Us_stores_offer_tips_every_store_charges_for_delivery_and_a_rerun_keeps_a_change()
     {
         await SeedAsync();

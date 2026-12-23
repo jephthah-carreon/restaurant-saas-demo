@@ -23,6 +23,9 @@ public sealed record SigningKey(string Id, ReadOnlyMemory<byte> Secret);
 public static class SigningKeyPurposes
 {
     public const string AuditChain = "AuditChain";
+
+    /// <summary>The links on table QR codes.</summary>
+    public const string TableLinks = "TableLinks";
 }
 
 /// <summary>A purpose has no usable current key, so nothing it protects can be written.</summary>
