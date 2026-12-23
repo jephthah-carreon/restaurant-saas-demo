@@ -29,6 +29,43 @@ test('a customer chooses a store and sees its menu', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a customer chooses extras and sees the price change', async ({ page }) => {
+  const errors = trackConsoleErrors(page);
+  await page.goto(`${tenantUrl('harbor-grill')}/austin`);
+  await page
+    .getByRole('region', { name: 'Burgers' })
+    .getByRole('link', { name: 'Harbor burger' })
+    .click();
+
+  const dish = page.getByRole('dialog', { name: 'Harbor burger' });
+  await expect(dish.getByRole('status')).toHaveText('$14.50 before tax');
+  await dish.getByRole('radio', { name: 'Side salad' }).check();
+  await dish.getByRole('checkbox', { name: 'Smoked bacon' }).check();
+  await expect(dish.getByRole('status')).toHaveText('$18.50 before tax');
+  expect(await fitsTheScreen(page)).toBe(true);
+  // Playwright only presses what nothing covers.
+  await dish.getByRole('button', { name: 'Close' }).click({ trial: true });
+
+  // The option with focus is never behind the total.
+  await dish.getByRole('radio', { name: 'Side salad' }).focus();
+  const total = dish.getByRole('status');
+  const focused = dish.locator('input:focus');
+  let options = 0;
+  for (; (await focused.count()) > 0; options++) {
+    const option = await focused.boundingBox();
+    const limit = await total.boundingBox();
+    expect((option?.y ?? 0) + (option?.height ?? 0)).toBeLessThanOrEqual(limit?.y ?? 0);
+    await page.keyboard.press('Tab');
+  }
+
+  expect(options).toBeGreaterThan(5);
+
+  await page.goBack();
+  await expect(dish).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Harbor Grill Austin' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('a restaurant with one store opens on its menu', async ({ page }) => {
   await page.goto(tenantUrl('sunrise'));
 
