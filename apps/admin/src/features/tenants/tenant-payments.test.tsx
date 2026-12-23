@@ -37,7 +37,6 @@ const store = (id: string, name: string, extra: Record<string, unknown> = {}) =>
   kioskCard: true,
   tipsEnabled: false,
   tipPercentages: [10, 15, 20],
-  surchargeBasisPoints: 0,
   deliveryFeeMinor: 0,
   saved: false,
   etag: '"AAAAAAAAAAA="',
@@ -57,7 +56,6 @@ test('staff see the account, where its keys are kept and each store settings', a
           posCash: false,
           tipsEnabled: true,
           tipPercentages: [18, 20],
-          surchargeBasisPoints: 150,
           deliveryFeeMinor: 499,
           saved: true,
         }),
@@ -75,9 +73,7 @@ test('staff see the account, where its keys are kept and each store settings', a
   expect(within(stores).getByText('Midtown (defaults)')).toBeVisible();
   expect(within(stores).getByText('Takes storefront cards, POS cards, kiosk cards.')).toBeVisible();
   expect(
-    within(stores).getByText(
-      /Tips offered: 18%, 20%\. Card surcharge 1\.5%\. Delivery fee 4\.99 NZD\./,
-    ),
+    within(stores).getByText(/Tips offered: 18%, 20%\. Delivery fee 4\.99 NZD\./),
   ).toBeVisible();
 });
 

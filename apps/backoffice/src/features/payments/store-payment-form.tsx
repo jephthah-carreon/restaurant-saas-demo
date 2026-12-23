@@ -33,12 +33,6 @@ const schema = z
           .refine((tips) => tips.every((tip) => tip >= 1 && tip <= 50), tipsMessage)
           .refine((tips) => new Set(tips).size === tips.length, tipsMessage),
       ),
-    surchargePercent: z
-      .string()
-      .trim()
-      .regex(/^\d{1,2}(\.\d{1,2})?$/, 'Enter a card surcharge from 0 to 10%.')
-      .transform((text) => Math.round(Number(text) * 100))
-      .refine((basisPoints) => basisPoints <= 1000, 'Enter a card surcharge from 0 to 10%.'),
     deliveryFee: z
       .string()
       .transform(parseMinorUnits)
@@ -59,7 +53,6 @@ const serverFields = {
   kioskCard: 'kioskCard',
   tipsEnabled: 'tipsEnabled',
   tipPercentages: 'tipPercentages',
-  surchargeBasisPoints: 'surchargePercent',
   deliveryFeeMinor: 'deliveryFee',
 } as const satisfies Record<string, keyof Values>;
 
@@ -75,7 +68,6 @@ function valuesOf(store: StorePaymentSettings): Values {
     kioskCard: store.kioskCard,
     tipsEnabled: store.tipsEnabled,
     tipPercentages: store.tipPercentages.join(', '),
-    surchargePercent: String(store.surchargeBasisPoints / 100),
     deliveryFee: majorUnits(store.deliveryFeeMinor),
   };
 }
@@ -88,7 +80,7 @@ const methods = [
   ['kioskCard', 'Kiosk: cards on a reader'],
 ] as const;
 
-/** One store's payment methods by order source, tips, card surcharge and delivery fee. */
+/** One store's payment methods by order source, tips and delivery fee. */
 export function StorePaymentForm({
   store,
   currency,
@@ -146,7 +138,6 @@ export function StorePaymentForm({
             kioskCard: values.kioskCard,
             tipsEnabled: values.tipsEnabled,
             tipPercentages: values.tipPercentages,
-            surchargeBasisPoints: values.surchargePercent,
             deliveryFeeMinor: values.deliveryFee,
           },
         }),
@@ -211,12 +202,6 @@ export function StorePaymentForm({
             <Field.Hint>
               Up to 3 whole percents, separated by commas, such as 10, 15, 20.
             </Field.Hint>
-            <Field.Error />
-          </Field.Root>
-          <Field.Root error={errors.surchargePercent?.message}>
-            <Field.Label>Card surcharge (%)</Field.Label>
-            <Field.Control inputMode="decimal" {...form.register('surchargePercent')} />
-            <Field.Hint>Added to card payments, from 0 to 10%.</Field.Hint>
             <Field.Error />
           </Field.Root>
           <Field.Root error={errors.deliveryFee?.message}>

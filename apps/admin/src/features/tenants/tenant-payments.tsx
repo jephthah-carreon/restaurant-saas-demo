@@ -75,8 +75,7 @@ function PaymentDetails({ payments }: { payments: TenantPayments }) {
                 {store.tipsEnabled
                   ? `Tips offered: ${store.tipPercentages.join('%, ')}%.`
                   : 'No tips offered.'}{' '}
-                Card surcharge {store.surchargeBasisPoints / 100}%. Delivery fee{' '}
-                {money(store.deliveryFeeMinor)}.
+                Delivery fee {money(store.deliveryFeeMinor)}.
               </p>
             </li>
           ))}

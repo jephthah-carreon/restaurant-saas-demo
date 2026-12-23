@@ -5609,11 +5609,6 @@ export interface components {
             /** @description The tip choices, as whole percents. */
             tipPercentages: number[];
             /**
-             * Format: int32
-             * @description The card surcharge in hundredths of a percent.
-             */
-            surchargeBasisPoints: number;
-            /**
              * Format: int64
              * @description The delivery fee in minor units of the restaurant's currency.
              */
