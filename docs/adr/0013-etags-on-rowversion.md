@@ -1,6 +1,6 @@
 # ADR-0013: Optimistic concurrency with ETags on `rowversion`
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 - **References:** D5.2, D14.1, R8
 

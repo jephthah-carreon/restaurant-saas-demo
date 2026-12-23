@@ -26,11 +26,11 @@ Each file records one architecture decision: the problem, what was chosen, the o
 | [0010](0010-generated-api-client.md)                 | A generated TypeScript client: openapi-typescript and openapi-fetch          | Accepted                                       |
 | [0011](0011-test-stack.md)                           | Test stack and quality gates                                                 | Accepted                                       |
 | [0012](0012-audit-hash-chain.md)                     | Audit capture with a per-tenant hash chain                                   | Accepted                                       |
-| [0013](0013-etags-on-rowversion.md)                  | Optimistic concurrency with ETags on `rowversion`                            | Proposed                                       |
-| 0014                                                 | Money in integer minor units, largest-remainder rounding                     | Not written yet (M3)                           |
+| [0013](0013-etags-on-rowversion.md)                  | Optimistic concurrency with ETags on `rowversion`                            | Accepted                                       |
+| [0014](0014-money-in-minor-units.md)                 | Money in integer minor units, largest-remainder rounding                     | Accepted                                       |
 | 0015                                                 | Payments through two platform Stripe accounts                                | Not written yet (M4)                           |
 | [0016](0016-hosting.md)                              | Hosting: local first, then one VPS behind Cloudflare with SQL Server Express | Proposed                                       |
 | [0017](0017-vendors-behind-capability-interfaces.md) | Outside vendors behind capability interfaces                                 | Accepted                                       |
 | [0018](0018-support-access.md)                       | Support access through visible, audited sessions                             | Accepted                                       |
-| 0019                                                 | Menu model: master menu with store overrides                                 | Not written yet (M3, M7)                       |
+| [0019](0019-menu-model.md)                           | Menu model: master menu with store overrides                                 | Accepted                                       |
 | [0020](0020-jobs-in-a-worker.md)                     | Background jobs as plain classes, run by a worker container                  | Accepted                                       |
