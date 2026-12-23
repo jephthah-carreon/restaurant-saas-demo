@@ -1,0 +1,27 @@
+# The taxes a store charges. Sign in first with auth.http on the tenant host. Reading needs settings.read; changes need
+# settings.write, in a store you work in (404 request.not_found for any other).
+@baseUrl = https://demo-tenant.demo.localhost
+@storeId = 00000000-0000-0000-0000-000000000000
+@taxComponentId = 00000000-0000-0000-0000-000000000000
+@etag = "AAAAAAAAAAA="
+
+### Read: 200 { storeId, storeName, pricesIncludeTax, today, notice, taxes[], presets[], canChange, readOnlyReason, etag }
+GET {{baseUrl}}/api/backoffice/stores/{{storeId}}/taxes
+
+### Put the store on a preset from today: 200 + ETag; 412 when stale; 400 for another market's preset
+PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/taxes/preset
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "preset": "chicago" }
+
+### Schedule a rate: 200 + ETag; 400 for a date that has passed
+PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/taxes/rates
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "code": "IL_SALES", "percent": 10.75, "from": "2027-07-01", "appliesTo": ["preparedFood", "softDrink", "surcharge"] }
+
+### Cancel a scheduled rate: 200 + ETag; 409 once it has started
+DELETE {{baseUrl}}/api/backoffice/stores/{{storeId}}/taxes/rates/{{taxComponentId}}
+If-Match: {{etag}}

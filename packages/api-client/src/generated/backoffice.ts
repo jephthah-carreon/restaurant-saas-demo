@@ -2989,6 +2989,410 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/stores/{storeId}/taxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A store's taxes
+         * @description What it charges today, the changes waiting for their date, and the presets for its market. A store without taxes charges none.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreTaxesResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/stores/{storeId}/taxes/preset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a store on a tax preset from today
+         * @description Needs settings.write and If-Match with the ETag read. Scheduled changes go and taxes the preset doesn't have end; past dates keep their rates.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApplyTaxPresetRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreTaxesResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/stores/{storeId}/taxes/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a tax from a date on
+         * @description Needs settings.write and If-Match with the ETag read. Sets the rate and what it taxes from today or a later date; the same date again replaces that change.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetTaxRateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreTaxesResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/stores/{storeId}/taxes/rates/{taxComponentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a scheduled tax change
+         * @description Needs settings.write and If-Match with the ETag read. Only a change that hasn't started can be cancelled.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    storeId: string;
+                    taxComponentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoreTaxesResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -4453,6 +4857,11 @@ export interface components {
             /** @description A name to tell it apart, such as "Work laptop"; "Passkey" when left out. */
             name?: null | string;
         };
+        /** @description The preset to put a store on. */
+        ApplyTaxPresetRequest: {
+            /** @description The preset's key. Required. */
+            preset?: null | string;
+        };
         /** @description One audit entry. Personal data was recorded as changed, without its values. */
         AuditEntryResponse: {
             /**
@@ -5357,6 +5766,23 @@ export interface components {
             /** @description Whether it is the session making this request. */
             isCurrent: boolean;
         };
+        /** @description A tax's rate from a date on. */
+        SetTaxRateRequest: {
+            /** @description One of the store's taxes. Required. */
+            code?: null | string;
+            /**
+             * Format: double
+             * @description The rate in percent, 0 to 50 with up to 4 decimals. Required.
+             */
+            percent?: null | number;
+            /** @description What it taxes, at least one. Required. */
+            appliesTo?: null | components["schemas"]["TaxCategoryKind"][];
+            /**
+             * Format: date
+             * @description The first date it applies, today at the store or later. Required.
+             */
+            from?: null | string;
+        };
         /** @description An email and password to sign in with. */
         SignInRequest: {
             email: string;
@@ -5573,6 +5999,45 @@ export interface components {
             /** @description When it closes, as HH:mm. It is the next day when it isn't after the opening time, so equal times are 24 hours. */
             closesAt: string;
         };
+        /** @description What a store charges and when each rate applies. */
+        StoreTaxesResponse: {
+            /**
+             * Format: uuid
+             * @description The store.
+             */
+            storeId: string;
+            /** @description Its name. */
+            storeName: string;
+            /** @description Whether its menu prices already hold the tax. */
+            pricesIncludeTax: boolean;
+            /**
+             * Format: date
+             * @description Today's date at the store.
+             */
+            today: string;
+            /** @description What to say beside the rates: they are the demo's. */
+            notice: string;
+            /** @description Each tax it charges now or will charge; empty until it starts from a preset. */
+            taxes: components["schemas"]["StoreTaxResponse"][];
+            /** @description The presets for its market and currency. */
+            presets: components["schemas"]["TaxPresetResponse"][];
+            /** @description Whether you can change these. */
+            canChange: boolean;
+            /** @description Why you can't, to show beside them; null when you can. */
+            readOnlyReason: null | string;
+            /** @description The version to send in If-Match when changing them. */
+            etag: string;
+        };
+        /** @description One tax a store charges and files by itself. */
+        StoreTaxResponse: {
+            /** @description Which tax it is, the same through all its rates. */
+            code: string;
+            /** @description What receipts call it. */
+            name: string;
+            current: null | components["schemas"]["TaxRateResponse"];
+            /** @description Changes that haven't started, earliest first. */
+            scheduled: components["schemas"]["TaxRateResponse"][];
+        };
         /** Format: binary */
         Stream: string;
         /** @description The code from the admin app's link. */
@@ -5596,6 +6061,40 @@ export interface components {
             kind: components["schemas"]["TaxCategoryKind"];
             /** @description What to call it. */
             name: string;
+        };
+        /** @description The taxes of a place, to start from. */
+        TaxPresetResponse: {
+            /** @description What to send to apply it. */
+            key: string;
+            /** @description The place. */
+            name: string;
+        };
+        /** @description A tax's rate from a date on. */
+        TaxRateResponse: {
+            /**
+             * Format: uuid
+             * @description The id to cancel it by, before it starts.
+             */
+            id: string;
+            /**
+             * Format: double
+             * @description The rate in percent.
+             */
+            percent: number;
+            /** @description What it taxes. */
+            appliesTo: components["schemas"]["TaxCategoryKind"][];
+            /**
+             * Format: date
+             * @description The first date it applies.
+             */
+            from: string;
+            /** @description Where the rate comes from; null when the restaurant entered it. */
+            sourceUrl: null | string;
+            /**
+             * Format: date
+             * @description When it was last compared with its source; null when the restaurant entered it.
+             */
+            checkedOn: null | string;
         };
         /** @description A device's name and settings. Each field is required; they are nullable so an unknown device answers 404 first. */
         UpdateDeviceRequest: {

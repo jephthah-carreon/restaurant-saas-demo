@@ -1,22 +1,21 @@
 import { Banner } from '@demo/ui/banner';
 import { Dialog } from '@demo/ui/dialog';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode } from 'react';
-import { useWrite } from '../../shared/use-write';
-import { menuQuery } from './menu-query';
-import { savingKey } from '../../shared/use-save';
+import { savingKey } from './use-save';
+import { useWrite } from './use-write';
 
 /**
- * What the menu's pages share: one form dialog at a time, writes that hold the buttons until the menu shows them, and
- * where the outcome is said. `feedback` goes above the list, `dialog` wraps the form `opened` asks for.
+ * What pages of rows to change share: one form dialog at a time, writes that hold the buttons until the page shows them,
+ * and where the outcome is said. `refreshes` is what to read again after a change. `feedback` goes above the list, `dialog` wraps the form `opened` asks for.
  */
-export function useMenuChanges<TOpened>() {
+export function useChanges<TOpened>(refreshes: QueryKey) {
   const queryClient = useQueryClient();
   const status = useRef<HTMLParagraphElement>(null);
   const focusOnClose = useRef<HTMLElement | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [opened, setOpened] = useState<TOpened | null>(null);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: menuQuery().queryKey });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: refreshes });
   const { run, busy, message, setMessage } = useWrite({ onRefused: () => void refresh() });
 
   function open(next: TOpened) {
@@ -40,7 +39,7 @@ export function useMenuChanges<TOpened>() {
     announce(text);
   }
 
-  /** Sends a change and holds the page's buttons until the menu shows it, so the next one starts from fresh versions. */
+  /** Sends a change and holds the page's buttons until the page shows it, so the next one starts from fresh versions. */
   function change<T extends { response: Response }>(send: () => Promise<T>, fallback: string) {
     return run(async () => {
       const result = await send();

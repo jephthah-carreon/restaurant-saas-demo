@@ -5,7 +5,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { backoffice } from '../../shared/api';
-import { Choices, stillOnMenu } from './choices';
+import { Choices } from '../../shared/choices';
+import { stillOnMenu } from './still-on-menu';
 import { ItemGroups } from './item-groups';
 import { ItemImage } from './item-image';
 import {
