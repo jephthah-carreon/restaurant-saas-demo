@@ -75,9 +75,9 @@ SQLCMDPASSWORD="$(sed -n 's/^MSSQL_SA_PASSWORD=//p' .env | tr -d '\r' | sed -E "
 
 `MSYS_NO_PATHCONV=1` stops Git Bash on Windows from rewriting the container paths; other shells ignore it. It prints the smoke tenants' host names, which must match the base domain the tests use. The API remembers an unknown host for 30 seconds, so a run straight after seeding can still get 404: wait, or restart `api`.
 
-### A store that is always open
+### Stores that are always open
 
-`tests/storefront/checkout.spec.ts` and `tests/backoffice/live-board.spec.ts` order from Harbor Grill Austin, whose seeded hours leave it closed at night. Keep it open once per database, with the command above and `e2e/fixtures/open-store.sql` as its file. It replaces that store's opening hours, so use it only on a stack for tests.
+The specs that place orders use Harbor Grill Austin and Sunrise Noodle Bar Sydney, whose seeded hours leave them closed at night. Keep them open once per database, with the command above and `e2e/fixtures/open-store.sql` as its file. It replaces those stores' opening hours, so use it only on a stack for tests.
 
 ## Evidence
 

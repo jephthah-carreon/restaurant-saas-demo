@@ -14,6 +14,7 @@ namespace Demo.Features.Ordering;
 /// <param name="Payments">Its delivery fee and tips.</param>
 /// <param name="TaxKinds">The kind of each of the restaurant's tax categories.</param>
 /// <param name="Taxes">The taxes in force on the store's calendar.</param>
+/// <param name="TaxProfile">What the store's receipts say; null until it has tax settings.</param>
 /// <param name="PricesIncludeTax">Whether its prices already hold the tax.</param>
 /// <param name="Currency">The restaurant's currency.</param>
 public sealed record StoreTerms(
@@ -22,6 +23,7 @@ public sealed record StoreTerms(
     StorePaymentSettings Payments,
     IReadOnlyDictionary<Guid, TaxCategoryKind> TaxKinds,
     IReadOnlyList<TaxComponent> Taxes,
+    TaxProfile? TaxProfile,
     bool PricesIncludeTax,
     string Currency);
 
@@ -41,6 +43,7 @@ public sealed class StoreTermsReader(DemoDbContext db, MenuResolver menus)
                 ?? StorePaymentSettings.Default(store.Id),
             await db.TaxCategories.AsNoTracking().ToDictionaryAsync(category => category.Id, category => category.Kind, cancellationToken),
             TaxComponent.InForce(await db.TaxComponents.AsNoTracking().Where(row => row.StoreId == store.Id).ToListAsync(cancellationToken), today),
+            await db.TaxProfiles.AsNoTracking().SingleOrDefaultAsync(row => row.StoreId == store.Id, cancellationToken),
             store.TaxMarket.PricesIncludeTax(),
             currency);
     }

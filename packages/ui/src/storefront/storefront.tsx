@@ -17,7 +17,9 @@ export function StorefrontPage({
       <header className="bg-primary text-primary-foreground">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-4">
           <p className="min-w-0 text-lg font-semibold wrap-break-word">{restaurant}</p>
-          <div className="text-sm [&_a]:underline [&_a]:underline-offset-4">{aside}</div>
+          <div className="text-sm print:hidden [&_a]:underline [&_a]:underline-offset-4">
+            {aside}
+          </div>
         </div>
       </header>
       <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6">{children}</main>
@@ -491,7 +493,7 @@ export function CartTotals({
 /** What happened to an order so far, with the time of each step. */
 export function OrderSteps({ steps }: { steps: { name: string; time: string }[] }) {
   return (
-    <ol aria-label="Steps" className="flex flex-col gap-1 tabular-nums">
+    <ol aria-label="Steps" className="flex flex-col gap-1 tabular-nums print:hidden">
       {steps.map(({ name, time }, index) => (
         <li key={index} className="flex max-w-sm justify-between gap-4 last:font-medium">
           <span>{name}</span>
@@ -499,6 +501,20 @@ export function OrderSteps({ steps }: { steps: { name: string; time: string }[] 
         </li>
       ))}
     </ol>
+  );
+}
+
+/** What a receipt says about the sale itself. */
+export function ReceiptDetails({ rows }: { rows: { label: string; value: string }[] }) {
+  return (
+    <dl className="flex flex-col gap-1 tabular-nums">
+      {rows.map(({ label, value }) => (
+        <div key={label} className="flex justify-between gap-4">
+          <dt>{label}</dt>
+          <dd className="min-w-0 text-right wrap-break-word">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

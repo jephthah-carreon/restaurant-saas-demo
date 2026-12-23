@@ -341,6 +341,7 @@ public sealed class OrderTableTests(SqlServerFixture sql) : IAsyncLifetime
             new StorePaymentSettings { DeliveryFeeMinor = 499 },
             new Dictionary<Guid, TaxCategoryKind> { [food.Id] = food.Kind },
             TaxComponent.InForce(await db.TaxComponents.Where(row => row.StoreId == store.Id).ToListAsync(Ct), DateOnly.FromDateTime(utc)),
+            TaxProfile: null,
             PricesIncludeTax: false,
             "USD");
         return (terms, new Cart(OrderSource.Web, OrderType.Delivery, [new(burger.Id, 2, [rings.Id])], null));

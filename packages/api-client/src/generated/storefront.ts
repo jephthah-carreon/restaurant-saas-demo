@@ -2657,7 +2657,7 @@ export interface components {
             subtotal: components["schemas"]["Money"];
             /** @description All discounts together. */
             discount: components["schemas"]["Money"];
-            /** @description Each tax on the whole order. */
+            /** @description Each tax on the whole order that isn't zero. */
             taxes: components["schemas"]["TrackedTaxResponse"][];
             /** @description Whether the taxes are inside the amounts, not on top. */
             pricesIncludeTax: boolean;
@@ -2665,6 +2665,16 @@ export interface components {
             tip: components["schemas"]["Money"];
             /** @description What the customer pays. */
             total: components["schemas"]["Money"];
+            receipt: null | components["schemas"]["TrackedReceiptResponse"];
+        };
+        /** @description What the store's receipts said when the order was placed. */
+        TrackedReceiptResponse: {
+            /** @description Its title, such as Tax invoice. */
+            title: string;
+            /** @description What the tax number is called; null when there is none. */
+            taxIdLabel: null | string;
+            /** @description The store's tax number. */
+            taxId: null | string;
         };
         /** @description A step in an order's life. */
         TrackedStepResponse: {

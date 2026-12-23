@@ -5,6 +5,7 @@ import { backoffice, read } from '../../shared/api';
 export type StoreTaxes = BackofficeSchemas['StoreTaxesResponse'];
 export type StoreTax = BackofficeSchemas['StoreTaxResponse'];
 export type TaxRate = BackofficeSchemas['TaxRateResponse'];
+export type ReceiptText = NonNullable<StoreTaxes['receipt']>;
 export type TaxKind = BackofficeSchemas['TaxCategoryKind'];
 
 /** What a tax can apply to, as the page names it. */

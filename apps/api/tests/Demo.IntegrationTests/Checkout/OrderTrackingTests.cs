@@ -10,6 +10,7 @@ using Demo.Platform.Audit;
 using Demo.Platform.Email;
 using Demo.Platform.Identity;
 using Demo.Platform.Ordering;
+using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -217,6 +218,47 @@ public sealed partial class OrderTrackingTests(SqlServerFixture sql) : IAsyncLif
         order.GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("status").GetString())
             .ShouldBe(["awaitingPayment", "paid", "preparing"]);
     }
+
+    [Fact]
+    public async Task A_paid_orders_receipt_keeps_the_text_it_was_sold_with_and_skips_taxes_at_zero()
+    {
+        await ChangeProfileAsync("Tax invoice", "ABN", "12 345 678 901");
+        await InTenantAsync(async db =>
+        {
+            var store = await db.Stores.Select(row => row.Id).SingleAsync(Ct);
+            db.TaxComponents.Add(new TaxComponent
+            {
+                StoreId = store,
+                Code = "CANS",
+                Name = "Can tax",
+                Rate = 0.03m,
+                AppliesTo = [TaxCategoryKind.SoftDrink],
+                EffectiveFrom = new(2020, 1, 1),
+                SortOrder = 5,
+            });
+            return await db.SaveChangesAsync(Ct);
+        });
+        var placed = await PlaceAsync(_visitor);
+        using var before = await TrackAsync(_visitor, placed.Token);
+        await PayAsync(_visitor, placed.Secret);
+        await ChangeProfileAsync("Docket", "ABN", "99 999 999 999");
+
+        using var response = await TrackAsync(_visitor, placed.Token);
+
+        (await before.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("receipt").ValueKind.ShouldBe(JsonValueKind.Null, "it isn't paid");
+        var order = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var receipt = order.GetProperty("receipt");
+        (receipt.GetProperty("title").GetString(), receipt.GetProperty("taxIdLabel").GetString(), receipt.GetProperty("taxId").GetString())
+            .ShouldBe(("Tax invoice", "ABN", "12 345 678 901"));
+        order.GetProperty("taxes").EnumerateArray().Select(tax => tax.GetProperty("name").GetString()).ShouldBe(["Texas sales tax"]);
+    }
+
+    private Task<int> ChangeProfileAsync(string title, string label, string number) => InTenantAsync(async db =>
+    {
+        var profile = await db.TaxProfiles.AsTracking().SingleAsync(Ct);
+        (profile.ReceiptTitle, profile.TaxIdLabel, profile.TaxId) = (title, label, number);
+        return await db.SaveChangesAsync(Ct);
+    });
 
     [GeneratedRegex(@"https://(?<host>[^/\s]+)/orders#token=(?<token>[\w-]{43})\b")]
     private static partial Regex Link();

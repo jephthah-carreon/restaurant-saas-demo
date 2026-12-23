@@ -58,10 +58,11 @@ public sealed record TrackOrderRequest
 /// <param name="Lines">What was sold, charges such as the delivery fee included.</param>
 /// <param name="Subtotal">The items, before charges, discounts, tax and tip.</param>
 /// <param name="Discount">All discounts together.</param>
-/// <param name="Taxes">Each tax on the whole order.</param>
+/// <param name="Taxes">Each tax on the whole order that isn't zero.</param>
 /// <param name="PricesIncludeTax">Whether the taxes are inside the amounts, not on top.</param>
 /// <param name="Tip">The tip.</param>
 /// <param name="Total">What the customer pays.</param>
+/// <param name="Receipt">What makes it a receipt; null while nothing is paid.</param>
 public sealed record TrackedOrderResponse(
     string RestaurantName,
     TrackedStoreResponse Store,
@@ -76,7 +77,8 @@ public sealed record TrackedOrderResponse(
     IReadOnlyList<TrackedTaxResponse> Taxes,
     bool PricesIncludeTax,
     Money Tip,
-    Money Total)
+    Money Total,
+    TrackedReceiptResponse? Receipt)
 {
     internal static TrackedOrderResponse From(Order order, string restaurantName, TrackedStoreResponse store)
     {
@@ -99,14 +101,23 @@ public sealed record TrackedOrderResponse(
                 Of(line.TotalMinor)))],
             Of(order.SubtotalMinor),
             Of(order.DiscountMinor),
-            [.. order.Taxes.OrderBy(tax => tax.SortOrder).Select(tax => new TrackedTaxResponse(tax.Name, Of(tax.TaxMinor)))],
+            [.. order.Taxes.Where(tax => tax.TaxMinor > 0).OrderBy(tax => tax.SortOrder).Select(tax => new TrackedTaxResponse(tax.Name, Of(tax.TaxMinor)))],
             order.PricesIncludeTax,
             Of(order.TipMinor),
-            Of(order.TotalMinor));
+            Of(order.TotalMinor),
+            order.PaymentStatus == PaymentStatus.Unpaid
+                ? null
+                : new(order.ReceiptTitle ?? "Receipt", order.TaxId is null ? null : order.TaxIdLabel, order.TaxId));
 
         Money Of(long minor) => Money.FromMinor(minor, order.Currency);
     }
 }
+
+/// <summary>What the store's receipts said when the order was placed.</summary>
+/// <param name="Title">Its title, such as Tax invoice.</param>
+/// <param name="TaxIdLabel">What the tax number is called; null when there is none.</param>
+/// <param name="TaxId">The store's tax number.</param>
+public sealed record TrackedReceiptResponse(string Title, string? TaxIdLabel, string? TaxId);
 
 /// <summary>The store that makes an order.</summary>
 /// <param name="Slug">Its address on the storefront; null when it no longer sells there.</param>

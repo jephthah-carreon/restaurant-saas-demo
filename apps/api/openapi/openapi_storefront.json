@@ -3393,7 +3393,8 @@
           "taxes",
           "pricesIncludeTax",
           "tip",
-          "total"
+          "total",
+          "receipt"
         ],
         "type": "object",
         "properties": {
@@ -3449,7 +3450,7 @@
             "items": {
               "$ref": "#/components/schemas/TrackedTaxResponse"
             },
-            "description": "Each tax on the whole order."
+            "description": "Each tax on the whole order that isn't zero."
           },
           "pricesIncludeTax": {
             "type": "boolean",
@@ -3462,10 +3463,51 @@
           "total": {
             "description": "What the customer pays.",
             "$ref": "#/components/schemas/Money"
+          },
+          "receipt": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What makes it a receipt; null while nothing is paid.",
+                "$ref": "#/components/schemas/TrackedReceiptResponse"
+              }
+            ]
           }
         },
         "additionalProperties": false,
         "description": "An order as anyone with its link sees it."
+      },
+      "TrackedReceiptResponse": {
+        "required": [
+          "title",
+          "taxIdLabel",
+          "taxId"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Its title, such as Tax invoice."
+          },
+          "taxIdLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the tax number is called; null when there is none."
+          },
+          "taxId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The store's tax number."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What the store's receipts said when the order was placed."
       },
       "TrackedStepResponse": {
         "required": [
