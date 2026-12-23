@@ -106,6 +106,11 @@ public sealed class DemoDbContext(
 
     public DbSet<StoreSoldOut> StoreSoldOuts => Set<StoreSoldOut>();
 
+    /// <summary>Orders. Their lines, taxes, payments and the rest have no set of their own: the store scope filter is on the order.</summary>
+    public DbSet<Order> Orders => Set<Order>();
+
+    public DbSet<Customer> Customers => Set<Customer>();
+
     /// <summary>The scope's tenant, or <see langword="null"/> when none is set.</summary>
     internal Guid? ScopeTenantId => tenant.TenantId;
 

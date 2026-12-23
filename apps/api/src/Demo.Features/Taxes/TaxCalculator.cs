@@ -31,9 +31,10 @@ public sealed class TaxCalculator : ITaxCalculator
     {
         IReadOnlyList<decimal> shares = [.. request.Lines.Select(line => ExactTax(tax, line.Amount.Amount, line.Kind, request))];
         var rounded = Money.Round(shares.Sum(), request.Currency);
-        var taxable = Sum(request.Lines.Where(line => tax.AppliesTo.Contains(line.Kind)).Select(line => line.Amount), request.Currency);
+        IReadOnlyList<Money> taxable = [.. request.Lines.Select(line => tax.AppliesTo.Contains(line.Kind) ? line.Amount : Money.Zero(request.Currency))];
+        IReadOnlyList<TaxShare> byLine = shares.Count == 0 ? [] : [.. taxable.Zip(rounded.Allocate(shares), (amount, share) => new TaxShare(amount, share))];
 
-        return new(tax.Code, tax.Name, tax.Rate, taxable, rounded, shares.Count == 0 ? [] : rounded.Allocate(shares));
+        return new(tax.Code, tax.Name, tax.Rate, Sum(taxable, request.Currency), rounded, byLine);
     }
 
     /// <summary>The tax on an amount before rounding. Taxes inside a price share the same net amount.</summary>

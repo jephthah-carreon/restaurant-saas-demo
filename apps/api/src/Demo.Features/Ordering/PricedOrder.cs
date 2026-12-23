@@ -44,6 +44,7 @@ public enum OrderProblem
 /// <param name="Tax">Every tax added up.</param>
 /// <param name="Total">What the customer pays.</param>
 /// <param name="Taxes">Each tax by itself.</param>
+/// <param name="DeliveryFeeTaxes">The delivery fee's share of each of <paramref name="Taxes"/>, in their order; empty without a fee.</param>
 /// <param name="Problems">What stops the order as a whole.</param>
 public sealed record PricedOrder(
     bool PricesIncludeTax,
@@ -54,6 +55,7 @@ public sealed record PricedOrder(
     Money Tax,
     Money Total,
     IReadOnlyList<TaxCharge> Taxes,
+    IReadOnlyList<TaxShare> DeliveryFeeTaxes,
     IReadOnlyList<OrderProblem> Problems)
 {
     public bool CanBePlaced => Problems.Count == 0 && Lines.All(line => line.Problem is null);
@@ -65,9 +67,17 @@ public sealed record PricedOrder(
 /// <param name="Options">The choices the store offers, in menu order.</param>
 /// <param name="UnitPrice">One with its choices; zero when the line has a problem.</param>
 /// <param name="Total">All of them.</param>
+/// <param name="Taxes">Its share of each of the order's taxes, in their order; empty when the line has a problem.</param>
 /// <param name="Problem">Why it can't be ordered; <see langword="null"/> when it can.</param>
 public sealed record PricedLine(
-    Guid MenuItemId, string? Name, int Quantity, IReadOnlyList<PricedOption> Options, Money UnitPrice, Money Total, LineProblem? Problem);
+    Guid MenuItemId,
+    string? Name,
+    int Quantity,
+    IReadOnlyList<PricedOption> Options,
+    Money UnitPrice,
+    Money Total,
+    IReadOnlyList<TaxShare> Taxes,
+    LineProblem? Problem);
 
 /// <param name="ModifierOptionId">The option.</param>
 /// <param name="Name">Its name.</param>

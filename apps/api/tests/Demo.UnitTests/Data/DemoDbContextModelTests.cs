@@ -3,6 +3,7 @@ using Demo.Data.Conventions;
 using Demo.Platform.Access;
 using Demo.Platform.Data;
 using Demo.Platform.Identity;
+using Demo.Platform.Payments;
 using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -15,9 +16,9 @@ namespace Demo.UnitTests.Data;
 
 public sealed class DemoDbContextModelTests : IDisposable
 {
-    /// <summary>Links from tenant rows to global accounts, which are looked up by account across tenants.</summary>
-    private static readonly (Type Table, string Column)[] _accountLinkIndexes =
-        [(typeof(Membership), nameof(Membership.UserId)), (typeof(PasswordReset), nameof(PasswordReset.UserId))];
+    /// <summary>Rows looked up across tenants: by their global account, and payments by the id a webhook brings.</summary>
+    private static readonly (Type Table, string Column)[] _crossTenantIndexes =
+        [(typeof(Membership), nameof(Membership.UserId)), (typeof(PasswordReset), nameof(PasswordReset.UserId)), (typeof(Payment), nameof(Payment.Provider))];
 
     private readonly ServiceProvider _services;
     private readonly IServiceScope _scope;
@@ -188,7 +189,7 @@ public sealed class DemoDbContextModelTests : IDisposable
     {
         var indexes = EntityTypes<ITenantOwned>()
             .SelectMany(entityType => entityType.GetIndexes())
-            .Where(index => !_accountLinkIndexes.Contains((index.DeclaringEntityType.ClrType, index.Properties[0].Name)))
+            .Where(index => !_crossTenantIndexes.Contains((index.DeclaringEntityType.ClrType, index.Properties[0].Name)))
             .ToList();
 
         indexes.ShouldNotBeEmpty();

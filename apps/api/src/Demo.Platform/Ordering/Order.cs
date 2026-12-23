@@ -1,0 +1,181 @@
+using Demo.Platform.Access;
+using Demo.Platform.Data;
+using Demo.Platform.Payments;
+using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.Identity;
+
+namespace Demo.Platform.Ordering;
+
+/// <summary>
+/// What a customer ordered from a store, as it was sold (D9.4): names, prices, choices and tax rates are copies, so later
+/// changes to the menu or the taxes never reach it. Every amount is in minor units of <see cref="Currency"/>.
+/// <para>
+/// The customer's details stand in their own nullable columns, all marked as personal data. They can be emptied, with
+/// <see cref="DetailsErasedAtUtc"/> set, and the order keeps its items, amounts and taxes (D9.5 (4)).
+/// </para>
+/// </summary>
+public sealed class Order : IHasStandardColumns, ITenantOwned, IStoreOwned
+{
+    public const int MaxTableNumberLength = 20;
+
+    public const int MaxInstructionsLength = 500;
+
+    public const int MaxAddressLineLength = 200;
+
+    public const int MaxCityLength = 100;
+
+    public const int MaxRegionLength = 50;
+
+    public const int MaxPostalCodeLength = 12;
+
+    public const int MaxExternalIdLength = 200;
+
+    public Guid Id { get; init; }
+
+    public Guid TenantId { get; init; }
+
+    public Guid StoreId { get; init; }
+
+    /// <summary>The number people call it by, counted from 1 for each store and trading day.</summary>
+    public required int Number { get; init; }
+
+    /// <summary>The trading day it counts towards. Never changes, whatever the store's closeout hour becomes (D12.1).</summary>
+    public required DateOnly BusinessDate { get; init; }
+
+    /// <summary>The hour on the store's clock when it was placed.</summary>
+    public required int LocalHour { get; init; }
+
+    public required DateTime PlacedAtUtc { get; init; }
+
+    public required OrderSource Source { get; init; }
+
+    public required OrderType Type { get; init; }
+
+    /// <summary>The outside system it came from; <see langword="null"/> for the platform's own orders (D25.2).</summary>
+    public string? ExternalSource { get; init; }
+
+    /// <summary>Its id in <see cref="ExternalSource"/>.</summary>
+    public string? ExternalId { get; init; }
+
+    public required Guid MenuId { get; init; }
+
+    public Guid? CustomerId { get; set; }
+
+    [PersonalData]
+    public string? CustomerName { get; set; }
+
+    [PersonalData]
+    public string? CustomerEmail { get; set; }
+
+    [PersonalData]
+    public string? CustomerPhone { get; set; }
+
+    /// <summary>The table to bring it to; dine-in only.</summary>
+    public string? TableNumber { get; set; }
+
+    /// <summary>When the customer wants to pick it up; <see langword="null"/> for as soon as possible.</summary>
+    public DateTime? PickupAtUtc { get; set; }
+
+    [PersonalData]
+    public string? AddressLine1 { get; set; }
+
+    [PersonalData]
+    public string? AddressLine2 { get; set; }
+
+    [PersonalData]
+    public string? AddressCity { get; set; }
+
+    /// <summary>The state.</summary>
+    [PersonalData]
+    public string? AddressRegion { get; set; }
+
+    [PersonalData]
+    public string? AddressPostalCode { get; set; }
+
+    /// <summary>Reserved for delivery partners, like <see cref="AddressLongitude"/>; nothing fills it (D25.3).</summary>
+    [PersonalData]
+    public decimal? AddressLatitude { get; set; }
+
+    [PersonalData]
+    public decimal? AddressLongitude { get; set; }
+
+    /// <summary>What the customer wants the store or the driver to know.</summary>
+    [PersonalData]
+    public string? Instructions { get; set; }
+
+    /// <summary>When the customer's details were emptied, here and in everything that belongs to the order.</summary>
+    public DateTime? DetailsErasedAtUtc { get; set; }
+
+    /// <summary>The ISO 4217 code of every amount on the order.</summary>
+    public required string Currency { get; init; }
+
+    /// <summary>Whether the tax is inside the amounts, not on top of them.</summary>
+    public required bool PricesIncludeTax { get; init; }
+
+    /// <summary>What was sold, before charges, discounts, tax and tip.</summary>
+    public required long SubtotalMinor { get; init; }
+
+    /// <summary>What the store charges besides the food, such as delivery.</summary>
+    public required long ChargesMinor { get; init; }
+
+    public long DiscountMinor { get; init; }
+
+    public required long TaxMinor { get; init; }
+
+    /// <summary>The tip, never taxed.</summary>
+    public required long TipMinor { get; init; }
+
+    /// <summary>What the customer pays.</summary>
+    public required long TotalMinor { get; init; }
+
+    /// <summary>What was given back or is on its way back; never more than <see cref="TotalMinor"/>.</summary>
+    public long RefundedMinor { get; private set; }
+
+    /// <summary>What a courier charged the store; <see langword="null"/> when it isn't known.</summary>
+    public long? DeliveryCostMinor { get; set; }
+
+    /// <summary>What an outside channel kept for itself.</summary>
+    public long? ChannelCommissionMinor { get; init; }
+
+    public OrderStatus Status { get; private set; } = OrderStatus.AwaitingPayment;
+
+    public PaymentStatus PaymentStatus { get; private set; } = PaymentStatus.Unpaid;
+
+    /// <summary>The staff member who entered it; <see langword="null"/> when the customer did.</summary>
+    public Guid? CreatedByMembershipId { get; set; }
+
+    /// <summary>The POS terminal or kiosk it was entered on.</summary>
+    public Guid? DeviceId { get; set; }
+
+    /// <summary>The demo visit that placed it, which shows visitors only their own emails (D7.4).</summary>
+    public Guid? DemoSessionId { get; set; }
+
+    /// <summary>The SHA-256 of the token in the customer's tracking link, which is never kept itself. Audited as set, without its value.</summary>
+    [PersonalData]
+    public byte[]? TrackingTokenHash { get; set; }
+
+    public DateTime CreatedAtUtc { get; private set; }
+
+    public Guid? CreatedBy { get; private set; }
+
+    public DateTime UpdatedAtUtc { get; private set; }
+
+    public Guid? UpdatedBy { get; private set; }
+
+    public byte[] RowVersion { get; private set; } = [];
+
+    public List<OrderLine> Lines { get; } = [];
+
+    /// <summary>Each tax on the whole order, as it is filed.</summary>
+    public List<OrderTax> Taxes { get; } = [];
+
+    public List<OrderDiscount> Discounts { get; } = [];
+
+    public List<OrderStatusChange> History { get; } = [];
+
+    public List<Payment> Payments { get; } = [];
+
+    public List<Refund> Refunds { get; } = [];
+
+    public List<DeliveryJob> DeliveryJobs { get; } = [];
+}

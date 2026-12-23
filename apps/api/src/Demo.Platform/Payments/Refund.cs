@@ -1,0 +1,94 @@
+using Demo.Platform.Audit;
+using Demo.Platform.Data;
+using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.Identity;
+
+namespace Demo.Platform.Payments;
+
+/// <summary>Why money was given back (D10.4 (2)).</summary>
+public enum RefundReason
+{
+    WrongItem,
+    Quality,
+    Late,
+    SoldOut,
+    CustomerRequest,
+    Other,
+}
+
+/// <summary>Where a refund is at the provider.</summary>
+public enum RefundStatus
+{
+    /// <summary>Asked for; its amount already counts as refunded.</summary>
+    Pending,
+
+    Succeeded,
+    Failed,
+}
+
+/// <summary>Money given back for an order. Amounts are in minor units of the order's currency.</summary>
+public sealed class Refund : IHasStandardColumns, ITenantOwned
+{
+    public const int MaxNoteLength = 500;
+
+    public Guid Id { get; init; }
+
+    public Guid TenantId { get; init; }
+
+    public Guid OrderId { get; init; }
+
+    public required Guid PaymentId { get; init; }
+
+    /// <summary>The refund's id at the provider; <see langword="null"/> until the provider has made it.</summary>
+    public string? ProviderRefundId { get; set; }
+
+    /// <summary>Everything given back, tip and tax included.</summary>
+    public required long AmountMinor { get; init; }
+
+    public long TipMinor { get; init; }
+
+    public long TaxMinor { get; init; }
+
+    public RefundStatus Status { get; set; } = RefundStatus.Pending;
+
+    public required RefundReason Reason { get; init; }
+
+    /// <summary>More about the reason. Free text, so it can name the customer.</summary>
+    [PersonalData]
+    public string? Note { get; set; }
+
+    /// <summary>The trading day it was given back, which its reports count it on (D10.4 (5)).</summary>
+    public required DateOnly BusinessDate { get; init; }
+
+    public DateTime CreatedAtUtc { get; private set; }
+
+    public Guid? CreatedBy { get; private set; }
+
+    public DateTime UpdatedAtUtc { get; private set; }
+
+    public Guid? UpdatedBy { get; private set; }
+
+    public byte[] RowVersion { get; private set; } = [];
+
+    /// <summary>The lines given back; empty for a whole order or an amount.</summary>
+    public List<RefundLine> Lines { get; init; } = [];
+}
+
+/// <summary>What was given back for one line, with its exact tax.</summary>
+public sealed class RefundLine : ITenantOwned, IWrittenOnce
+{
+    public Guid TenantId { get; init; }
+
+    public Guid OrderId { get; init; }
+
+    public Guid RefundId { get; init; }
+
+    public required Guid OrderLineId { get; init; }
+
+    public required int Quantity { get; init; }
+
+    /// <summary>What was given back for the line, tax included.</summary>
+    public required long AmountMinor { get; init; }
+
+    public required long TaxMinor { get; init; }
+}
