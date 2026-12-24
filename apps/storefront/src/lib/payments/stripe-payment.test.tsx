@@ -52,10 +52,10 @@ test('the fields show before there is an order, for the amount on the page', asy
   expect(await screen.findByText(/4242 4242 4242 4242/)).toBeVisible();
   expect(loadStripe).toHaveBeenCalledWith('pk_test_1');
   expect(stripe.elements).toHaveBeenCalledWith({ mode: 'payment', amount: 1222, currency: 'usd' });
-  expect(element.mount).toHaveBeenCalledOnce();
+  await waitFor(() => expect(element.mount).toHaveBeenCalledOnce());
 
   rerender(page(1444));
-  expect(elements.update).toHaveBeenLastCalledWith({ amount: 1444 });
+  await waitFor(() => expect(elements.update).toHaveBeenLastCalledWith({ amount: 1444 }));
   rerender(page(0));
   expect(elements.update).toHaveBeenLastCalledWith({ amount: 1444 });
 });

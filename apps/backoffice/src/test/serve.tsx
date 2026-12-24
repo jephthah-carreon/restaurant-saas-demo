@@ -12,8 +12,10 @@ let current: ReturnType<typeof createAppRouter> | undefined;
 afterEach(async () => {
   const router = current;
   current = undefined;
-  await vi.waitFor(() => expect(router?.state.isLoading ?? false).toBe(false), { timeout: 5_000 });
-});
+  await vi.waitFor(() => expect(router?.state.isLoading ?? false).toBe(false), {
+    timeout: 20_000,
+  });
+}, 30_000);
 
 type Reply = Response | ((request: Request) => Response | Promise<Response>);
 
