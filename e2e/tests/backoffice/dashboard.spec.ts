@@ -31,10 +31,22 @@ test('an owner sees what was sold today and chooses another period', async ({ pa
   await trend.getByText('Show these numbers as a table').click();
   await expect(trend.getByRole('table', { name: 'Net sales by hour' })).toBeVisible();
 
+  await expect(
+    page.getByRole('table', { name: 'Sales by source' }).getByRole('row', { name: /^Website/ }),
+  ).toBeVisible();
+  const products = page.getByRole('table', { name: 'Top products' });
+  await expect(products.getByRole('row').nth(1)).toContainText('$');
+  await page.getByLabel('Order by').selectOption('How many were sold');
+  await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+  const sold = (await products.locator('tbody tr td:nth-of-type(1)').allTextContents()).map(Number);
+  expect(sold.length).toBeGreaterThan(0);
+  expect(sold).toEqual(sold.toSorted((one, other) => other - one));
+
   const period = page.getByRole('combobox', { name: 'Period' });
   await period.selectOption('Last 7 days');
   await expect(page).toHaveURL(/\?period=last7Days$/);
   await expect(page.getByRole('heading', { name: 'Net sales by day' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Net sales by hour and weekday' })).toBeVisible();
   await page.reload();
   await expect(period).toHaveValue('last7Days');
 

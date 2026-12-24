@@ -5,12 +5,16 @@ import { ProblemError } from '../../shared/api';
 import { shortDay } from '../../shared/dates';
 import { useSession } from '../../shared/session-provider';
 import { StoreProblem } from '../../shared/store-page';
+import { Cards } from './cards';
 import { ChangesNote } from './changes-note';
 import { FigureList, KeyFigures } from './figures';
 import { comparedWith, type PeriodSearch } from './period';
 import { PeriodPicker } from './period-picker';
 import { dashboardQuery, type CurrencySales, type Dashboard as Sales } from './reports-query';
 import { SalesTrend } from './sales-trend';
+import { Splits } from './splits';
+import { TopProducts } from './top-products';
+import { WeekHours } from './week-hours';
 
 /** How the stores are doing, on the first page of the back office (D12.2). */
 export function Dashboard({
@@ -62,6 +66,7 @@ export function Dashboard({
               isOnly={data.currencies.length === 1}
             />
           ))}
+          <TopProducts storeId={storeId} period={period} />
         </div>
       ) : (
         <p role="status">Loading the sales…</p>
@@ -106,6 +111,11 @@ function CurrencySection({
         <>
           <SalesTrend points={trend} step={step} currency={currency} />
           <FigureList figures={figures} />
+          <Splits sales={sales} />
+          <Cards sales={sales} />
+          {step === 'hour' || sales.byHour.length === 0 ? null : (
+            <WeekHours hours={sales.byHour} currency={currency} />
+          )}
         </>
       ) : (
         <p className="border-border text-muted-foreground rounded-lg border border-dashed p-8 text-center">
