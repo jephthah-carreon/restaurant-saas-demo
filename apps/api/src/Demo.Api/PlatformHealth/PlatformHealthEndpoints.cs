@@ -126,6 +126,7 @@ internal static class PlatformHealthEndpoints
         new(RateLimits.Uploads, limits.UploadsPerIpPerMinute, null, rejections.Of(RateLimits.Uploads)),
         new(RateLimits.Quotes, limits.QuotesPerIpPerMinute, null, rejections.Of(RateLimits.Quotes)),
         new(RateLimits.Checkout, limits.CheckoutPerIpPerMinute, limits.CheckoutPerIpPerHour, rejections.Of(RateLimits.Checkout)),
+        new(RateLimits.Refunds, limits.RefundsPerIpPerMinute, null, rejections.Of(RateLimits.Refunds)),
         new(RateLimits.LiveConnections, null, null, rejections.Of(RateLimits.LiveConnections), limits.LiveConnectionsPerIp),
     ];
 
