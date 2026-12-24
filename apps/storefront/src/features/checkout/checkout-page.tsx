@@ -4,7 +4,7 @@ import { formatMoney } from '@demo/ui/money';
 import { StorefrontPage, StorefrontTitle } from '@demo/ui/storefront';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate } from '@tanstack/react-router';
-import { useRef, useState, type ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { PaymentResult } from '../../lib/payments/payment';
 import { LoadProblem, Loading, NoStore } from '../../shared/load-problem';
 import { focusAfterMove, focusNow } from '../../shared/title-focus';
@@ -56,8 +56,6 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
   const [order, setOrder] = useState(() => readOrder(slug));
   /** The order this page saw paid, or on its way to it, which it shows even with something left in the cart. */
   const [ended, setEnded] = useState<string | null>(null);
-  /** The orders that were taken out of the cart. */
-  const taken = useRef(new Set<string>());
   const [notice, setNotice] = useState<string | null>(null);
   const queryClient = useQueryClient();
   /** The order that still waits to be paid. The store can make it cheaper. */
@@ -70,6 +68,9 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
     unpaid && tracked.data && tracked.data.staffDiscount.amount > 0 ? tracked.data : null;
 
   function onResult(paid: PlacedOrder, { state }: PaymentResult) {
+    // The same news can come twice, also in another tab: only the one that finds the order unchanged moves its dishes.
+    const kept = readOrder(slug);
+    const last = kept?.token === paid.token ? kept.state : null;
     if (state === 'paid' || state === 'processing') {
       const ordered = paid.cart ?? lines;
       const settled = { ...paid, state, cart: state === 'processing' ? ordered : undefined };
@@ -79,10 +80,11 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
       // The order's own page starts from where the order is now.
       queryClient.removeQueries({ queryKey: orderQuery(paid.token).queryKey });
       setNotice(null);
-      // The live update and the payment form can both bring the same news.
-      if (paid.state === 'open' && !taken.current.has(paid.token)) {
-        taken.current.add(paid.token);
+      if (last === 'open') {
         takeOrdered(slug, ordered);
+      }
+
+      if (paid.state === 'open') {
         setEnded(paid.token);
       }
 
@@ -100,7 +102,7 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
     }
 
     setOrder(null);
-    if (paid.state === 'processing') {
+    if (last === 'processing') {
       restoreCart(slug, paid.cart ?? []);
     }
   }
