@@ -54,7 +54,21 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(order => order.TaxId).HasMaxLength(TaxProfile.MaxTaxIdLength);
         builder.Property(order => order.Instructions).HasMaxLength(Order.MaxInstructionsLength);
 
-        builder.HasIndex(order => new { order.TenantId, order.StoreId, order.BusinessDate, order.Number }).IsUnique();
+        // Holds all that the sales figures need of an order, so a store's trading days are read from this index alone.
+        builder.HasIndex(order => new { order.TenantId, order.StoreId, order.BusinessDate, order.Number }).IsUnique()
+            .IncludeProperties(order => new
+            {
+                order.LocalHour,
+                order.Source,
+                order.Type,
+                order.Currency,
+                order.PricesIncludeTax,
+                order.Status,
+                order.PaymentStatus,
+                order.TaxMinor,
+                order.TipMinor,
+            })
+            .IsCreatedOnline();
         builder.HasIndex(order => new { order.TenantId, order.ExternalSource, order.ExternalId }).IsUnique()
             .HasFilter("[ExternalId] IS NOT NULL");
         builder.HasIndex(order => new { order.TenantId, order.StoreId, order.Status });

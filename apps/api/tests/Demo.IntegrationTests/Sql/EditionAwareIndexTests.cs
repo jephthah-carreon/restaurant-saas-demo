@@ -31,6 +31,17 @@ public sealed class EditionAwareIndexTests(SqlServerFixture sql)
         indexes.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task Orders_and_their_lines_have_a_columnstore_index()
+    {
+        await using var connection = await sql.OpenAsync();
+        await using var command = new SqlCommand(
+            "SELECT STRING_AGG(OBJECT_NAME(object_id), ',') WITHIN GROUP (ORDER BY OBJECT_NAME(object_id)) FROM sys.indexes WHERE type_desc = 'NONCLUSTERED COLUMNSTORE'",
+            connection);
+
+        (await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)).ShouldBe("Order,OrderLine");
+    }
+
     private async Task<string> GenerateOnlineIndexAsync()
     {
         await using var services = sql.CreateServices(TimeProvider.System);

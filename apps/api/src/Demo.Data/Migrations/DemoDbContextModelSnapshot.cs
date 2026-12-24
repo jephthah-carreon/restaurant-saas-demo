@@ -1936,7 +1936,10 @@ namespace Demo.Data.Migrations
                     b.HasIndex("TenantId", "StoreId", "Status");
 
                     b.HasIndex("TenantId", "StoreId", "BusinessDate", "Number")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasAnnotation("SqlServer:Online", true);
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "StoreId", "BusinessDate", "Number"), new[] { "LocalHour", "Source", "Type", "Currency", "PricesIncludeTax", "Status", "PaymentStatus", "TaxMinor", "TipMinor" });
 
                     b.ToTable("Order", "app", t =>
                         {
@@ -2068,7 +2071,10 @@ namespace Demo.Data.Migrations
 
                     b.HasIndex("TenantId", "MenuItemId");
 
-                    b.HasIndex("TenantId", "OrderId", "ParentLineId");
+                    b.HasIndex("TenantId", "OrderId", "ParentLineId")
+                        .HasAnnotation("SqlServer:Online", true);
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "OrderId", "ParentLineId"), new[] { "Kind", "MenuItemId", "Quantity", "TotalMinor", "DiscountMinor" });
 
                     b.ToTable("OrderLine", "app", t =>
                         {
@@ -2643,6 +2649,11 @@ namespace Demo.Data.Migrations
                     b.HasIndex("RowVersion");
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("RowVersion"), new[] { "TenantId", "OrderId", "BusinessDate" });
+
+                    b.HasIndex("TenantId", "BusinessDate")
+                        .HasAnnotation("SqlServer:Online", true);
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "BusinessDate"), new[] { "OrderId", "LocalHour", "Status", "Reason", "TaxMinor", "TipMinor" });
 
                     b.HasIndex("TenantId", "OrderId", "PaymentId");
 

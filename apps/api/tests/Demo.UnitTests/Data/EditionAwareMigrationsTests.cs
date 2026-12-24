@@ -1,4 +1,5 @@
 using Demo.Data;
+using Demo.Data.Migrating;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
@@ -38,6 +39,21 @@ public sealed class EditionAwareMigrationsTests : IDisposable
                 EXEC(N'CREATE INDEX [IX_Tenant_Name] ON [platform].[Tenant] ([Name]) WHERE [Status] = ''Active'' WITH (ONLINE = ON)')
             ELSE
                 EXEC(N'CREATE INDEX [IX_Tenant_Name] ON [platform].[Tenant] ([Name]) WHERE [Status] = ''Active''');
+
+            """);
+    }
+
+    [Fact]
+    public void A_columnstore_index_is_built_online_only_on_editions_that_support_it()
+    {
+        var migration = new MigrationBuilder("Microsoft.EntityFrameworkCore.SqlServer");
+        migration.CreateColumnstoreIndex("NCCI_Order", "app", "Order", ["TenantId", "TotalMinor"]);
+
+        Generate(migration.Operations.Single().ShouldBeOfType<CreateIndexOperation>()).ShouldBe("""
+            IF CAST(SERVERPROPERTY('EngineEdition') AS int) IN (3, 5, 8)
+                EXEC(N'CREATE NONCLUSTERED COLUMNSTORE INDEX [NCCI_Order] ON [app].[Order] ([TenantId], [TotalMinor]) WITH (ONLINE = ON)')
+            ELSE
+                EXEC(N'CREATE NONCLUSTERED COLUMNSTORE INDEX [NCCI_Order] ON [app].[Order] ([TenantId], [TotalMinor])');
 
             """);
     }

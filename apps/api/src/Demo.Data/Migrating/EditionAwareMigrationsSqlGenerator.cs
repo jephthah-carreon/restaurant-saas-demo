@@ -59,7 +59,16 @@ internal sealed class EditionAwareMigrationsSqlGenerator(
         var builder = new MigrationCommandListBuilder(Dependencies);
         base.Generate(operation, model, builder, terminate: false);
         builder.EndCommand();
-        return builder.GetCommandList().Single().CommandText.TrimEnd();
+        var sql = builder.GetCommandList().Single().CommandText.TrimEnd();
+        if (operation[ColumnstoreIndexes.Annotation] is not true)
+        {
+            return sql;
+        }
+
+        const string Create = "CREATE INDEX";
+        return sql.StartsWith(Create, StringComparison.Ordinal)
+            ? $"CREATE NONCLUSTERED COLUMNSTORE INDEX{sql[Create.Length..]}"
+            : throw new InvalidOperationException($"A columnstore index can't be unique or clustered: {operation.Name}.");
     }
 
     private static string Escape(string sql) => sql.Replace("'", "''", StringComparison.Ordinal);

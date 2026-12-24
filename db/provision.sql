@@ -18,6 +18,11 @@ IF DB_ID(N'$(DEMO_DATABASE)') IS NULL
     CREATE DATABASE [$(DEMO_DATABASE)];
 GO
 
+-- Reports read while orders are placed, so reading must not wait for writing (D5.2). Azure SQL has this on by default.
+IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'$(DEMO_DATABASE)' AND is_read_committed_snapshot_on = 0)
+    ALTER DATABASE [$(DEMO_DATABASE)] SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
+GO
+
 IF SUSER_ID(N'demo_tenant_api') IS NULL
     CREATE LOGIN [demo_tenant_api] WITH PASSWORD = N'$(DEMO_TENANT_API_PASSWORD)', DEFAULT_DATABASE = [$(DEMO_DATABASE)], DEFAULT_LANGUAGE = [us_english], CHECK_POLICY = ON;
 ELSE

@@ -20,6 +20,9 @@ internal sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
         builder.Property(refund => refund.Note).HasMaxLength(Refund.MaxNoteLength);
         builder.HasIndex(refund => new { refund.TenantId, refund.PaymentId, refund.ProviderRefundId }).IsUnique()
             .HasFilter("[ProviderRefundId] IS NOT NULL");
+        builder.HasIndex(refund => new { refund.TenantId, refund.BusinessDate })
+            .IncludeProperties(refund => new { refund.OrderId, refund.LocalHour, refund.Status, refund.Reason, refund.TaxMinor, refund.TipMinor })
+            .IsCreatedOnline();
         builder.HasIndex(refund => refund.RowVersion).IncludeProperties(refund => new { refund.TenantId, refund.OrderId, refund.BusinessDate });
         builder.BelongsToInOrder<Refund, Payment>(nameof(Refund.PaymentId));
         builder.HasInOrder(refund => refund.Lines, nameof(RefundLine.RefundId));
