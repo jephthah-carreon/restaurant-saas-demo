@@ -1,5 +1,6 @@
 using Demo.Features.Taxes;
 using Demo.Platform.Audit;
+using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
 using Demo.Platform.Tenancy;
 
@@ -45,7 +46,7 @@ public static class OrderSnapshot
             TaxIdLabel = terms.TaxProfile?.TaxIdLabel,
             TaxId = terms.TaxProfile?.TaxId,
             SubtotalMinor = priced.Subtotal.Minor,
-            ChargesMinor = priced.DeliveryFee?.Minor ?? 0,
+            ChargesMinor = (priced.DeliveryFee?.Minor ?? 0) + (priced.Surcharge?.Amount.Minor ?? 0),
             TaxMinor = priced.Tax.Minor,
             TipMinor = priced.Tip.Minor,
             TotalMinor = priced.Total.Minor,
@@ -82,21 +83,28 @@ public static class OrderSnapshot
         }));
         if (priced.DeliveryFee is { } fee)
         {
-            order.Lines.Add(new()
-            {
-                Kind = OrderLineKind.DeliveryFee,
-                Name = DeliveryFeeName,
-                Quantity = 1,
-                UnitPriceMinor = fee.Minor,
-                TotalMinor = fee.Minor,
-                SortOrder = order.Lines.Count,
-                Taxes = SharesOf(priced.DeliveryFeeTaxes, order.Taxes),
-            });
+            order.Lines.Add(Charge(order, OrderLineKind.DeliveryFee, DeliveryFeeName, fee, priced.DeliveryFeeTaxes));
+        }
+
+        if (priced.Surcharge is { } surcharge)
+        {
+            order.Lines.Add(Charge(order, OrderLineKind.Surcharge, surcharge.Name, surcharge.Amount, surcharge.Taxes));
         }
 
         order.History.Add(new() { To = order.Status, AtUtc = utc, ActorType = ActorType.Customer });
         return order;
     }
+
+    private static OrderLine Charge(Order order, OrderLineKind kind, string name, Money amount, IReadOnlyList<TaxShare> taxes) => new()
+    {
+        Kind = kind,
+        Name = name,
+        Quantity = 1,
+        UnitPriceMinor = amount.Minor,
+        TotalMinor = amount.Minor,
+        SortOrder = order.Lines.Count,
+        Taxes = SharesOf(taxes, order.Taxes),
+    };
 
     private static List<OrderLineTax> SharesOf(IReadOnlyList<TaxShare> shares, List<OrderTax> taxes) =>
     [

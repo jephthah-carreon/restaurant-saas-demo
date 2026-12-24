@@ -6131,6 +6131,7 @@
           "tipsEnabled",
           "tipPercentages",
           "deliveryFeeMinor",
+          "surcharge",
           "saved",
           "etag"
         ],
@@ -6181,6 +6182,17 @@
             "type": "integer",
             "description": "The delivery fee in minor units of the restaurant's currency.",
             "format": "int64"
+          },
+          "surcharge": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The day or holiday surcharge; null when the store has none.",
+                "$ref": "#/components/schemas/StoreSurchargeResponse"
+              }
+            ]
           },
           "saved": {
             "type": "boolean",
@@ -6245,6 +6257,40 @@
           "inactive"
         ],
         "description": "Whether a store takes orders. Archiving a store is separate: an archived store is removed."
+      },
+      "StoreSurchargeResponse": {
+        "required": [
+          "name",
+          "percent",
+          "onSundays",
+          "dates"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What customers and receipts see."
+          },
+          "percent": {
+            "type": "number",
+            "description": "What it adds to the items, in percent.",
+            "format": "double"
+          },
+          "onSundays": {
+            "type": "boolean",
+            "description": "Whether it applies every Sunday."
+          },
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "The holidays it applies on, earliest first, on the store's calendar."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A surcharge on Sundays, listed holidays or both (D10.5). The store's tax settings say whether it is taxed."
       },
       "SupportHandoffResponse": {
         "required": [

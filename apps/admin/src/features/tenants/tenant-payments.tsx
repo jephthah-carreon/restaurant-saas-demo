@@ -17,6 +17,19 @@ function methodsOf(store: StoreSettings) {
   return methods.join(', ');
 }
 
+function surchargeText({
+  name,
+  percent,
+  onSundays,
+  dates,
+}: NonNullable<StoreSettings['surcharge']>) {
+  const days = [
+    onSundays && 'Sundays',
+    dates.length > 0 && `${dates.length} listed ${dates.length === 1 ? 'date' : 'dates'}`,
+  ].filter(Boolean);
+  return `${name}: ${percent}% on ${days.join(' and ')}.`;
+}
+
 /** The tenant's payment account, where its keys are kept, and each store's payment settings, to look at. */
 export function TenantPayments({ tenant }: { tenant: Tenant }) {
   const payments = useQuery(tenantPaymentsQuery(tenant.id));
@@ -77,6 +90,7 @@ function PaymentDetails({ payments }: { payments: TenantPayments }) {
                   : 'No tips offered.'}{' '}
                 Delivery fee {money(store.deliveryFeeMinor)}.
               </p>
+              {store.surcharge ? <p>{surchargeText(store.surcharge)}</p> : null}
             </li>
           ))}
         </ul>

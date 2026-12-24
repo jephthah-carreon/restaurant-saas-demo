@@ -32,6 +32,7 @@ public sealed record PaymentAccountResponse(Market Market, string Provider, Paym
 /// <param name="TipsEnabled">Customers are offered a tip.</param>
 /// <param name="TipPercentages">The tip choices, as whole percents.</param>
 /// <param name="DeliveryFeeMinor">The delivery fee in minor units of the restaurant's currency.</param>
+/// <param name="Surcharge">The day or holiday surcharge; null when the store has none.</param>
 /// <param name="Saved">Whether anyone has saved settings for the store; until then these are the defaults.</param>
 /// <param name="Etag">The value to send in If-Match to change them.</param>
 public sealed record StorePaymentSettingsResponse(
@@ -45,6 +46,7 @@ public sealed record StorePaymentSettingsResponse(
     bool TipsEnabled,
     IReadOnlyList<int> TipPercentages,
     long DeliveryFeeMinor,
+    StoreSurchargeResponse? Surcharge,
     bool Saved,
     string Etag)
 {
@@ -65,12 +67,20 @@ public sealed record StorePaymentSettingsResponse(
             shown.TipsEnabled,
             [.. shown.TipPercentages],
             shown.DeliveryFeeMinor,
+            shown.SurchargeName is { } name ? new(name, shown.SurchargePercent, shown.SurchargeOnSundays, [.. shown.SurchargeDates]) : null,
             settings is not null,
             settings is null ? NeverSavedEtag : ETags.For(settings.RowVersion));
     }
 }
 
-/// <summary>A store's payment settings. Each field is required; they are nullable so an unknown store answers 404 first.</summary>
+/// <summary>A surcharge on Sundays, listed holidays or both (D10.5). The store's tax settings say whether it is taxed.</summary>
+/// <param name="Name">What customers and receipts see.</param>
+/// <param name="Percent">What it adds to the items, in percent.</param>
+/// <param name="OnSundays">Whether it applies every Sunday.</param>
+/// <param name="Dates">The holidays it applies on, earliest first, on the store's calendar.</param>
+public sealed record StoreSurchargeResponse(string Name, decimal Percent, bool OnSundays, IReadOnlyList<DateOnly> Dates);
+
+/// <summary>A store's payment settings. Each field but the surcharge is required; they are nullable so an unknown store answers 404 first.</summary>
 public sealed record UpdateStorePaymentSettingsRequest
 {
     /// <summary>The storefront takes cards.</summary>
@@ -96,4 +106,23 @@ public sealed record UpdateStorePaymentSettingsRequest
 
     /// <summary>The delivery fee in minor units of the restaurant's currency, 0 to 10000.</summary>
     public long? DeliveryFeeMinor { get; init; }
+
+    /// <summary>The day or holiday surcharge; null for none, which takes away the one there is.</summary>
+    public StoreSurchargeRequest? Surcharge { get; init; }
+}
+
+/// <summary>A surcharge on Sundays, listed holidays or both.</summary>
+public sealed record StoreSurchargeRequest
+{
+    /// <summary>What customers and receipts see, up to 40 characters. Required.</summary>
+    public string? Name { get; init; }
+
+    /// <summary>What it adds to the items, from 0.01 to 25 percent. Required.</summary>
+    public decimal? Percent { get; init; }
+
+    /// <summary>Whether it applies every Sunday.</summary>
+    public bool OnSundays { get; init; }
+
+    /// <summary>The holidays it applies on, up to 40 different dates.</summary>
+    public IReadOnlyList<DateOnly>? Dates { get; init; }
 }

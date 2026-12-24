@@ -27,6 +27,7 @@ public sealed class OrderSnapshotTests
 
     private readonly MenuItem _meal = new() { Id = Guid.NewGuid(), Name = "Meal", BasePrice = 20m, TaxCategoryId = _food };
     private readonly ModifierOption _cola = new() { Id = Guid.NewGuid(), Name = "Canned cola", TaxCategoryId = _softDrink };
+    private StoreSurcharge? _surcharge;
     private readonly Category _mains = new() { Id = Guid.NewGuid(), MenuId = Guid.NewGuid(), Name = "Mains" };
 
     [Fact]
@@ -64,6 +65,23 @@ public sealed class OrderSnapshotTests
             shares.Sum(share => share.TaxMinor).ShouldBe(tax.TaxMinor);
             shares.Sum(share => share.TaxableMinor).ShouldBe(tax.TaxableMinor);
         }
+    }
+
+    [Fact]
+    public async Task A_surcharge_is_a_line_of_its_own_and_part_of_the_tax()
+    {
+        _surcharge = new("Holiday surcharge", 12.5m);
+
+        var order = await OrderAsync(OrderType.Delivery, TaxPresets.Sydney, pricesIncludeTax: true);
+
+        order.Lines.Select(line => (line.Kind, line.Name, line.Quantity, line.UnitPriceMinor, line.TotalMinor, line.SortOrder)).ShouldBe([
+            (OrderLineKind.Item, "Meal", 2, 2200, 4400, 0),
+            (OrderLineKind.DeliveryFee, "Delivery fee", 1, 499, 499, 1),
+            (OrderLineKind.Surcharge, "Holiday surcharge (12.5%)", 1, 550, 550, 2),
+        ]);
+        (order.SubtotalMinor, order.ChargesMinor, order.TipMinor, order.TotalMinor).ShouldBe((4400, 1049, 440, 5889));
+        order.Lines[2].Taxes.ShouldHaveSingleItem().TaxableMinor.ShouldBe(550);
+        order.Lines.SelectMany(line => line.Taxes).Sum(share => share.TaxMinor).ShouldBe(order.TaxMinor);
     }
 
     [Fact]
@@ -114,6 +132,7 @@ public sealed class OrderSnapshotTests
             new ResolvedMenu(isOpen, null, [new ResolvedCategory(_mains, [item])]),
             new StoreOrderingSettings { WebDelivery = true },
             new StorePaymentSettings { TipsEnabled = true, DeliveryFeeMinor = 499 },
+            _surcharge,
             new Dictionary<Guid, TaxCategoryKind> { [_food] = TaxCategoryKind.PreparedFood, [_softDrink] = TaxCategoryKind.SoftDrink },
             TaxComponent.InForce(taxes.ComponentsFor(_store.Id), new DateOnly(2026, 12, 24)),
             taxes.ProfileFor(_store.Id),

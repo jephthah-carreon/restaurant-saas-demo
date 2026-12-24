@@ -28,9 +28,21 @@ public sealed class OrderPricer(ITaxCalculator taxes)
         ];
         var subtotal = lines.Aggregate(Money.Zero(terms.Currency), (sum, line) => sum + line.Total);
         var fee = cart.Type == OrderType.Delivery ? Money.FromMinor(terms.Payments.DeliveryFeeMinor, terms.Currency) : null;
+        var feeAt = taxable.Count;
         if (fee is not null)
         {
             taxable.Add(new(fee, TaxCategoryKind.DeliveryFee));
+        }
+
+        var surcharge = terms.Surcharge is { } rule ? Money.Round(subtotal.Amount * rule.Percent / 100, terms.Currency) : null;
+        if (surcharge is { Minor: 0 })
+        {
+            surcharge = null;
+        }
+
+        if (surcharge is not null)
+        {
+            taxable.Add(new(surcharge, TaxCategoryKind.Surcharge));
         }
 
         var problems = new List<OrderProblem>();
@@ -61,11 +73,12 @@ public sealed class OrderPricer(ITaxCalculator taxes)
             [.. lines.Zip(parts, (line, part) => line with { Taxes = SharesOf(tax, part) })],
             subtotal,
             fee,
+            surcharge is null ? null : new(terms.Surcharge!.LineName, surcharge, SharesOf(tax, ^1..)),
             tip,
             tax.Tax,
             tax.Total + tip,
             tax.Taxes,
-            fee is null ? [] : SharesOf(tax, ^1..),
+            fee is null ? [] : SharesOf(tax, feeAt..(feeAt + 1)),
             problems);
     }
 
@@ -74,7 +87,7 @@ public sealed class OrderPricer(ITaxCalculator taxes)
         ? []
         : [.. tax.Taxes.Select(charge => charge.ByLine.Take(part).Aggregate((sum, share) => new(sum.Taxable + share.Taxable, sum.Tax + share.Tax)))];
 
-    /// <summary>The tip, worked out before delivery and tax; <see langword="null"/> when the store doesn't offer it.</summary>
+    /// <summary>The tip, worked out before delivery, surcharge and tax; <see langword="null"/> when the store doesn't offer it.</summary>
     private static Money? TipOf(StoreTerms terms, CartTip? tip, Money subtotal) => tip switch
     {
         null or { Percent: null, Amount: null or { Minor: 0 } } => Money.Zero(terms.Currency),

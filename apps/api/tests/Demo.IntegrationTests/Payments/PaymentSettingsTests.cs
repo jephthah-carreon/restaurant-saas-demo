@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
@@ -18,7 +19,7 @@ namespace Demo.IntegrationTests.Payments;
 
 /// <summary>
 /// Payment settings (D1.12d, D10.1): each tenant's payment account is the platform one for its market; each store's
-/// methods by source, tips and delivery fee change under the sensitive payments.settings.write, within the
+/// methods by source, tips, delivery fee and surcharge change under the sensitive payments.settings.write, within the
 /// member's stores, never from a support session; platform staff look at them; the shared restaurants stay as they are.
 /// </summary>
 [Collection(SqlServerCollectionDefinition.Name)]
@@ -79,7 +80,7 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
         austin.GetProperty("kioskCard").GetBoolean().ShouldBeTrue();
         austin.GetProperty("tipsEnabled").GetBoolean().ShouldBeFalse();
         austin.GetProperty("tipPercentages").EnumerateArray().Select(tip => tip.GetInt32()).ShouldBe([10, 15, 20]);
-        austin.TryGetProperty("surchargeBasisPoints", out _).ShouldBeFalse();
+        austin.GetProperty("surcharge").ValueKind.ShouldBe(JsonValueKind.Null);
         austin.GetProperty("deliveryFeeMinor").GetInt64().ShouldBe(0);
     }
 
@@ -214,6 +215,73 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_surcharge_is_saved_tidied_and_taken_away_again()
+    {
+        using var owner = await SignedInAsync(_owner);
+
+        using var added = await UpdateAsync(owner, _chicago, NeverSaved, Valid() with { Surcharge = Surcharge("  Holiday surcharge ", 12.5m, false, "2027-01-01", "2026-12-25") });
+
+        added.StatusCode.ShouldBe(HttpStatusCode.OK, await added.Content.ReadAsStringAsync(Token));
+        var saved = await BodyAsync(added);
+        var surcharge = saved.GetProperty("surcharge");
+        (surcharge.GetProperty("name").GetString(), surcharge.GetProperty("percent").GetDecimal(), surcharge.GetProperty("onSundays").GetBoolean()).ShouldBe(("Holiday surcharge", 12.5m, false));
+        surcharge.GetProperty("dates").EnumerateArray().Select(date => date.GetString()).ShouldBe(["2026-12-25", "2027-01-01"]);
+        (await StoredAsync(_chicago)).SurchargeOn(new(2026, 12, 25)).ShouldBe(new StoreSurcharge("Holiday surcharge", 12.5m));
+        (await ChangesAsync()).ShouldContain("Holiday surcharge");
+
+        using var removed = await UpdateAsync(owner, _chicago, saved.GetProperty("etag").GetString(), Valid());
+
+        (await BodyAsync(removed)).GetProperty("surcharge").ValueKind.ShouldBe(JsonValueKind.Null);
+        (await StoredAsync(_chicago)).SurchargeOn(new(2026, 12, 25)).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("name-blank", "Surcharge.Name")]
+    [InlineData("name-long", "Surcharge.Name")]
+    [InlineData("name-lines", "Surcharge.Name")]
+    [InlineData("percent-zero", "Surcharge.Percent")]
+    [InlineData("percent-over", "Surcharge.Percent")]
+    [InlineData("percent-thirds", "Surcharge.Percent")]
+    [InlineData("percent-missing", "Surcharge.Percent")]
+    [InlineData("no-day", "Surcharge.OnSundays")]
+    [InlineData("dates-twice", "Surcharge.Dates")]
+    [InlineData("dates-many", "Surcharge.Dates")]
+    public async Task A_surcharge_outside_the_rules_is_refused_by_field(string scenario, string field)
+    {
+        using var owner = await SignedInAsync(_owner);
+        var body = scenario switch
+        {
+            "name-blank" => Surcharge(" ", 10, true),
+            "name-long" => Surcharge(new string('a', 41), 10, true),
+            "name-lines" => Surcharge("Sunday\nsurcharge", 10, true),
+            "percent-zero" => Surcharge("Sunday", 0, true),
+            "percent-over" => Surcharge("Sunday", 25.01m, true),
+            "percent-thirds" => Surcharge("Sunday", 3.333m, true),
+            "percent-missing" => Surcharge("Sunday", null, true),
+            "no-day" => Surcharge("Sunday", 10, false),
+            "dates-twice" => Surcharge("Sunday", 10, true, "2026-12-25", "2026-12-25"),
+            _ => Surcharge("Sunday", 10, true, [.. Enumerable.Range(0, 41).Select(day => new DateOnly(2026, 1, 1).AddDays(day).ToString("O", CultureInfo.InvariantCulture))]),
+        };
+
+        using var response = await UpdateAsync(owner, _chicago, NeverSaved, Valid() with { Surcharge = body });
+
+        await ShouldBeProblemAsync(response, HttpStatusCode.BadRequest, ErrorCatalogue.ValidationFailed.Code);
+        (await BodyAsync(response)).GetProperty("errors").EnumerateObject().Select(error => error.Name).ShouldBe([field]);
+        (await StoredOrNullAsync(_chicago)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task The_largest_surcharge_is_allowed()
+    {
+        using var owner = await SignedInAsync(_owner);
+        string[] dates = [.. Enumerable.Range(0, 40).Select(day => new DateOnly(2026, 1, 1).AddDays(day).ToString("O", CultureInfo.InvariantCulture))];
+
+        using var response = await UpdateAsync(owner, _chicago, NeverSaved, Valid() with { Surcharge = Surcharge(new string('a', 40), 25, true, dates) });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Token));
+    }
+
+    [Fact]
     public async Task A_member_with_settings_read_sees_their_stores_read_only()
     {
         var email = SignInRows.NewEmail("manager");
@@ -312,6 +380,8 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static object Surcharge(string name, decimal? percent, bool onSundays, params string[] dates) => new { name, percent, onSundays, dates };
 
     private static Settings Valid() => new(true, true, true, true, true, false, [10, 15, 20], 0);
 
@@ -458,5 +528,6 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
         bool? KioskCard,
         bool? TipsEnabled,
         int[]? TipPercentages,
-        long? DeliveryFeeMinor);
+        long? DeliveryFeeMinor,
+        object? Surcharge = null);
 }

@@ -2434,6 +2434,7 @@ export interface components {
             /** @description The lines that can be ordered, added up. */
             subtotal: components["schemas"]["Money"];
             deliveryFee: null | components["schemas"]["Money"];
+            surcharge: null | components["schemas"]["QuoteSurchargeResponse"];
             /** @description The tip. */
             tip: components["schemas"]["Money"];
             /** @description Each tax that applies. */
@@ -2448,6 +2449,13 @@ export interface components {
             canBePlaced: boolean;
             /** @description The tips the store offers; empty when it takes none. */
             tipPercentages: number[];
+        };
+        /** @description A day or holiday surcharge on the order. */
+        QuoteSurchargeResponse: {
+            /** @description What receipts call it, with its percent. */
+            name: string;
+            /** @description What it adds, before any tax on top. */
+            amount: components["schemas"]["Money"];
         };
         /** @description One tax on the order. */
         QuoteTaxResponse: {
@@ -2582,6 +2590,7 @@ export interface components {
             currency: string;
             /** @description Whether the prices already hold the tax. */
             pricesIncludeTax: boolean;
+            surcharge: null | components["schemas"]["StorefrontSurchargeResponse"];
             /** @description The categories that have something in them, in menu order. */
             categories: components["schemas"]["StorefrontCategoryResponse"][];
             /** @description Every item in a category, once. */
@@ -2652,6 +2661,16 @@ export interface components {
             restaurantName: string;
             /** @description Its stores, by name. */
             stores: components["schemas"]["StorefrontStoreResponse"][];
+        };
+        /** @description A day or holiday surcharge while it applies. */
+        StorefrontSurchargeResponse: {
+            /** @description What the store calls it. */
+            name: string;
+            /**
+             * Format: double
+             * @description What it adds to the items, in percent.
+             */
+            percent: number;
         };
         /** @description The code from the admin app's link. */
         SupportSignInRequest: {

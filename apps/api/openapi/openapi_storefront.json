@@ -2787,6 +2787,7 @@
           "lines",
           "subtotal",
           "deliveryFee",
+          "surcharge",
           "tip",
           "taxes",
           "tax",
@@ -2820,6 +2821,17 @@
               {
                 "description": "The delivery fee; null for other types of order.",
                 "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "surcharge": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The store's surcharge today; null when none applies.",
+                "$ref": "#/components/schemas/QuoteSurchargeResponse"
               }
             ]
           },
@@ -2864,6 +2876,25 @@
         },
         "additionalProperties": false,
         "description": "What a cart costs now."
+      },
+      "QuoteSurchargeResponse": {
+        "required": [
+          "name",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What receipts call it, with its percent."
+          },
+          "amount": {
+            "description": "What it adds, before any tax on top.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A day or holiday surcharge on the order."
       },
       "QuoteTaxResponse": {
         "required": [
@@ -3169,6 +3200,7 @@
           "orderTypes",
           "currency",
           "pricesIncludeTax",
+          "surcharge",
           "categories",
           "items"
         ],
@@ -3196,6 +3228,17 @@
           "pricesIncludeTax": {
             "type": "boolean",
             "description": "Whether the prices already hold the tax."
+          },
+          "surcharge": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the store adds to every order today; null for nothing.",
+                "$ref": "#/components/schemas/StorefrontSurchargeResponse"
+              }
+            ]
           },
           "categories": {
             "type": "array",
@@ -3354,6 +3397,26 @@
         },
         "additionalProperties": false,
         "description": "A restaurant and the stores that take orders."
+      },
+      "StorefrontSurchargeResponse": {
+        "required": [
+          "name",
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What the store calls it."
+          },
+          "percent": {
+            "type": "number",
+            "description": "What it adds to the items, in percent.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A day or holiday surcharge while it applies."
       },
       "SupportSignInRequest": {
         "required": [

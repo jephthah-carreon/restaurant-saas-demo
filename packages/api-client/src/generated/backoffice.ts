@@ -925,7 +925,7 @@ export interface paths {
         get?: never;
         /**
          * Change a store's payment settings
-         * @description Needs payments.settings.write and If-Match with the store's ETag; a store nobody has saved settings for has its own ETag from the list. At least one storefront method stays on. Read-only in a shared demo restaurant.
+         * @description Needs payments.settings.write and If-Match with the store's ETag; a store nobody has saved settings for has its own ETag from the list. At least one storefront method stays on. A surcharge applies on Sundays, on the listed dates or both, by the store's own calendar. Read-only in a shared demo restaurant.
          */
         put: {
             parameters: {
@@ -7435,6 +7435,7 @@ export interface components {
              * @description The delivery fee in minor units of the restaurant's currency.
              */
             deliveryFeeMinor: number;
+            surcharge: null | components["schemas"]["StoreSurchargeResponse"];
             /** @description Whether anyone has saved settings for the store; until then these are the defaults. */
             saved: boolean;
             /** @description The value to send in If-Match to change them. */
@@ -7456,6 +7457,34 @@ export interface components {
             opensAt: string;
             /** @description When it closes, as HH:mm. It is the next day when it isn't after the opening time, so equal times are 24 hours. */
             closesAt: string;
+        };
+        /** @description A surcharge on Sundays, listed holidays or both. */
+        StoreSurchargeRequest: {
+            /** @description What customers and receipts see, up to 40 characters. Required. */
+            name?: null | string;
+            /**
+             * Format: double
+             * @description What it adds to the items, from 0.01 to 25 percent. Required.
+             */
+            percent?: null | number;
+            /** @description Whether it applies every Sunday. */
+            onSundays?: boolean;
+            /** @description The holidays it applies on, up to 40 different dates. */
+            dates?: null | string[];
+        };
+        /** @description A surcharge on Sundays, listed holidays or both (D10.5). The store's tax settings say whether it is taxed. */
+        StoreSurchargeResponse: {
+            /** @description What customers and receipts see. */
+            name: string;
+            /**
+             * Format: double
+             * @description What it adds to the items, in percent.
+             */
+            percent: number;
+            /** @description Whether it applies every Sunday. */
+            onSundays: boolean;
+            /** @description The holidays it applies on, earliest first, on the store's calendar. */
+            dates: string[];
         };
         /** @description A table's name. */
         StoreTableRequest: {
@@ -7604,7 +7633,7 @@ export interface components {
             /** @description The card reader linked to it, such as a Stripe Terminal reader id; empty for none. */
             readerId?: null | string;
         };
-        /** @description A store's payment settings. Each field is required; they are nullable so an unknown store answers 404 first. */
+        /** @description A store's payment settings. Each field but the surcharge is required; they are nullable so an unknown store answers 404 first. */
         UpdateStorePaymentSettingsRequest: {
             /** @description The storefront takes cards. */
             webCard?: null | boolean;
@@ -7625,6 +7654,7 @@ export interface components {
              * @description The delivery fee in minor units of the restaurant's currency, 0 to 10000.
              */
             deliveryFeeMinor?: null | number;
+            surcharge?: null | components["schemas"]["StoreSurchargeRequest"];
         };
     };
     responses: never;

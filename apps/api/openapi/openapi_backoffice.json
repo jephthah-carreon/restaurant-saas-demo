@@ -905,7 +905,7 @@
           "Payments"
         ],
         "summary": "Change a store's payment settings",
-        "description": "Needs payments.settings.write and If-Match with the store's ETag; a store nobody has saved settings for has its own ETag from the list. At least one storefront method stays on. Read-only in a shared demo restaurant.",
+        "description": "Needs payments.settings.write and If-Match with the store's ETag; a store nobody has saved settings for has its own ETag from the list. At least one storefront method stays on. A surcharge applies on Sundays, on the listed dates or both, by the store's own calendar. Read-only in a shared demo restaurant.",
         "parameters": [
           {
             "name": "storeId",
@@ -9723,6 +9723,7 @@
           "tipsEnabled",
           "tipPercentages",
           "deliveryFeeMinor",
+          "surcharge",
           "saved",
           "etag"
         ],
@@ -9773,6 +9774,17 @@
             "type": "integer",
             "description": "The delivery fee in minor units of the restaurant's currency.",
             "format": "int64"
+          },
+          "surcharge": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The day or holiday surcharge; null when the store has none.",
+                "$ref": "#/components/schemas/StoreSurchargeResponse"
+              }
+            ]
           },
           "saved": {
             "type": "boolean",
@@ -9841,6 +9853,77 @@
         },
         "additionalProperties": false,
         "description": "One stretch of the week when a store is open."
+      },
+      "StoreSurchargeRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What customers and receipts see, up to 40 characters. Required."
+          },
+          "percent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "What it adds to the items, from 0.01 to 25 percent. Required.",
+            "format": "double"
+          },
+          "onSundays": {
+            "type": "boolean",
+            "description": "Whether it applies every Sunday."
+          },
+          "dates": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "The holidays it applies on, up to 40 different dates."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A surcharge on Sundays, listed holidays or both."
+      },
+      "StoreSurchargeResponse": {
+        "required": [
+          "name",
+          "percent",
+          "onSundays",
+          "dates"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What customers and receipts see."
+          },
+          "percent": {
+            "type": "number",
+            "description": "What it adds to the items, in percent.",
+            "format": "double"
+          },
+          "onSundays": {
+            "type": "boolean",
+            "description": "Whether it applies every Sunday."
+          },
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "The holidays it applies on, earliest first, on the store's calendar."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A surcharge on Sundays, listed holidays or both (D10.5). The store's tax settings say whether it is taxed."
       },
       "StoreTableRequest": {
         "type": "object",
@@ -10271,10 +10354,21 @@
             ],
             "description": "The delivery fee in minor units of the restaurant's currency, 0 to 10000.",
             "format": "int64"
+          },
+          "surcharge": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The day or holiday surcharge; null for none, which takes away the one there is.",
+                "$ref": "#/components/schemas/StoreSurchargeRequest"
+              }
+            ]
           }
         },
         "additionalProperties": false,
-        "description": "A store's payment settings. Each field is required; they are nullable so an unknown store answers 404 first."
+        "description": "A store's payment settings. Each field but the surcharge is required; they are nullable so an unknown store answers 404 first."
       }
     }
   },

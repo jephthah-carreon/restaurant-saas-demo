@@ -248,6 +248,15 @@ test('a customer picks a time and a tip, and pays', async () => {
   expect(cart()).toEqual([]);
 });
 
+test('a surcharge has its own line before anything is paid', async () => {
+  priced = (asked) =>
+    quote(asked, { surcharge: { name: 'Sunday surcharge (10%)', amount: usd(120) } });
+  open();
+
+  expect(await screen.findByText('Sunday surcharge (10%)', {}, wait)).toBeInTheDocument();
+  expect(screen.getByText('$1.20')).toBeInTheDocument();
+});
+
 test('a delivery needs an address', async () => {
   options.sample = null;
   open();

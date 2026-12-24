@@ -57,6 +57,12 @@ test('staff see the account, where its keys are kept and each store settings', a
           tipsEnabled: true,
           tipPercentages: [18, 20],
           deliveryFeeMinor: 499,
+          surcharge: {
+            name: 'Weekend rate',
+            percent: 12.5,
+            onSundays: true,
+            dates: ['2026-12-25', '2027-01-01'],
+          },
           saved: true,
         }),
       ],
@@ -74,6 +80,9 @@ test('staff see the account, where its keys are kept and each store settings', a
   expect(within(stores).getByText('Takes storefront cards, POS cards, kiosk cards.')).toBeVisible();
   expect(
     within(stores).getByText(/Tips offered: 18%, 20%\. Delivery fee 4\.99 NZD\./),
+  ).toBeVisible();
+  expect(
+    within(stores).getByText('Weekend rate: 12.5% on Sundays and 2 listed dates.'),
   ).toBeVisible();
 });
 
