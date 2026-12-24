@@ -5,6 +5,7 @@ import { formatMoney } from '@demo/ui/money';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { capitalized, shortDateTime, zonedDateTime } from '../../shared/dates';
+import { CancelUnpaid } from './cancel-unpaid';
 import { GiveBack } from './give-back';
 import { paymentStates, reasonNames, refundStates, statusNames, typeNames } from './order-names';
 import { orderQuery, type Order, type Refund } from './orders-query';
@@ -31,6 +32,7 @@ export function OrderDetails({
         <>
           <Details order={data} />
           <TakeOff key={`off-${orderId}`} order={data} />
+          <CancelUnpaid key={`cancel-${orderId}`} order={data} />
           <GiveBack key={`back-${orderId}`} order={data} />
         </>
       ) : null}

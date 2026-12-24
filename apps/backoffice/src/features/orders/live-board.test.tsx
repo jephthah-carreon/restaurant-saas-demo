@@ -34,7 +34,7 @@ const chime = vi.hoisted(() => vi.fn());
 vi.mock('./chime', () => ({ chime }));
 
 const kitchenPath = `GET /api/backoffice/stores/${austin.id}/orders/kitchen`;
-const listPath = `GET /api/backoffice/stores/${austin.id}/orders`;
+const listPath = `GET /api/backoffice/stores/${austin.id}/orders/unpaid`;
 const me = {
   ...owner,
   permissions: ['orders.read', 'orders.manage'],
@@ -60,6 +60,7 @@ const order = (number: number, change: Partial<KitchenOrder> = {}): KitchenOrder
       parentLineId: null,
       name: 'Classic burger',
       quantity: 2,
+      givenBack: 0,
       options: ['No onion'],
     },
   ],
@@ -347,6 +348,17 @@ test('without the right to change orders the board only shows them, and says why
   expect(waiting.getByRole('button', { name: 'Details of order 12' })).toBeVisible();
 });
 
+test('a dish the customer got money back for says so', async () => {
+  const [dish] = order(12).lines;
+  board([kitchen([order(12, { lines: [{ ...dish!, givenBack: 1 }] }), order(13)])]);
+
+  const waiting = await column('New');
+  expect(waiting.getAllByText(/refunded/)).toHaveLength(1);
+  expect(
+    within(waiting.getByRole('article', { name: 'Order 12' })).getByText('1 refunded'),
+  ).toBeVisible();
+});
+
 test('the details show the customer, the amounts and who moved the order', async () => {
   board([kitchen([order(12)])], {
     [`GET /api/backoffice/stores/${austin.id}/orders/order-12`]: Response.json(details),
@@ -543,6 +555,130 @@ test('a change since the order was opened is looked at first', async () => {
     expect(dialog.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument(),
   );
   expect(dialog.getByRole('button', { name: 'Take it off' })).toBeEnabled();
+});
+
+test.each([
+  ['the order changed while it was typed', () => problem(412, 'request.precondition_failed')],
+  [
+    'the first answer was lost',
+    () => {
+      throw new TypeError('Failed to fetch');
+    },
+  ],
+])('a discount goes to the order as staff saw it, though %s', async (_, first) => {
+  const headers: (string | null)[] = [];
+  const later = { ...unpaid, etag: '"13"' };
+  board([kitchen([])], {
+    [listPath]: [
+      Response.json(page([summary(12, '"12"')])),
+      Response.json(page([summary(12, '"13"')])),
+    ],
+    [detailsPath]: [Response.json(unpaid), Response.json(later)],
+    [discountPath]: (request) => {
+      headers.push(request.headers.get('If-Match'));
+      return headers.length === 1 ? first() : problem(412, 'request.precondition_failed');
+    },
+  });
+  const dialog = await openUnpaid();
+  await userEvent.type(await dialog.findByLabelText('Percent off'), '10');
+  act(() => live.change({ orderId: 'order-12', status: 'awaitingPayment', etag: '"13"' }));
+  await userEvent.type(dialog.getByLabelText('Reason'), 'Late{Enter}');
+  await waitFor(() => expect(headers).toEqual(['"12"']));
+  if (!dialog.queryByRole('button', { name: 'Reload' })) {
+    await dialog.findByText(/may have been saved/);
+    await userEvent.click(dialog.getByRole('button', { name: 'Take it off' }));
+    await waitFor(() => expect(headers).toEqual(['"12"', '"12"']));
+  }
+
+  await userEvent.click(await dialog.findByRole('button', { name: 'Reload' }));
+  await waitFor(() =>
+    expect(dialog.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument(),
+  );
+  await userEvent.click(dialog.getByRole('button', { name: 'Take it off' }));
+  await waitFor(() => expect(headers.at(-1)).toBe('"13"'));
+});
+
+const cancellable = { ...unpaid, nextStatuses: ['cancelled' as const] };
+
+async function cancelOrder(dialog: Awaited<ReturnType<typeof openUnpaid>>) {
+  await userEvent.click(await dialog.findByRole('button', { name: 'Cancel order' }));
+  const sure = within(await screen.findByRole('dialog', { name: 'Cancel order 12?' }));
+  await userEvent.click(sure.getByRole('button', { name: 'Cancel order' }));
+}
+
+test('staff cancel an order nobody paid, once they are sure', async () => {
+  const cancelled = { ...unpaid, status: 'cancelled' as const, nextStatuses: [], etag: '"13"' };
+  const sent = board([kitchen([])], {
+    [listPath]: [Response.json(page([summary(12, '"12"')])), Response.json(page([]))],
+    [detailsPath]: [Response.json(cancellable), Response.json(cancelled)],
+    [statusPath]: Response.json(cancelled),
+  });
+  const dialog = await openUnpaid();
+  await userEvent.click(await dialog.findByRole('button', { name: 'Cancel order' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Keep it' }));
+  expect(sent.some(({ method }) => method === 'POST')).toBe(false);
+
+  await cancelOrder(dialog);
+
+  const said = await dialog.findByText('Order 12 is cancelled. Nothing was charged.');
+  await waitFor(() => expect(said).toHaveFocus());
+  expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({
+    status: 'cancelled',
+    expectedStatus: 'awaitingPayment',
+  });
+  expect(dialog.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
+});
+
+test('an order that is being paid is not cancelled, and staff hear why', async () => {
+  const detail = "The customer has paid, or is paying right now, so it can't be cancelled.";
+  board([kitchen([])], {
+    [listPath]: Response.json(page([summary(12, '"12"')])),
+    [detailsPath]: Response.json(cancellable),
+    [statusPath]: problem(409, 'order.payment_started', { detail }),
+  });
+  const dialog = await openUnpaid();
+  await cancelOrder(dialog);
+
+  expect(await dialog.findByText(detail)).toBeVisible();
+  expect(dialog.getByRole('button', { name: 'Cancel order' })).toBeVisible();
+});
+
+test('without the permission to change orders none can be cancelled', async () => {
+  board([kitchen([])], {
+    [listPath]: Response.json(page([summary(12, '"12"')])),
+    [detailsPath]: Response.json({ ...cancellable, canChange: false }),
+  });
+  const dialog = await openUnpaid();
+  expect(await dialog.findByText('555 0100')).toBeVisible();
+  expect(dialog.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
+});
+
+test('a refund that stays on its way is not asked about for ever', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const refund = {
+    id: 'r1',
+    status: 'pending' as const,
+    amount: usd(500),
+    tax: usd(0),
+    tip: usd(0),
+    reason: 'late' as const,
+    note: null,
+    at: '2026-12-24T18:00:00Z',
+    byName: null,
+    lines: [],
+  };
+  const sent = board([kitchen([order(12)])], {
+    [detailsPath]: Response.json({ ...details, refunds: [refund] }),
+  });
+  await userEvent.click((await column('New')).getByRole('button', { name: 'Details of order 12' }));
+  await screen.findByText('On its way');
+  const asked = () => sent.filter(({ path }) => path.endsWith('/order-12')).length;
+  await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+  expect(asked()).toBeGreaterThan(20);
+  await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+  const inAll = asked();
+  await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+  expect(asked()).toBe(inAll);
 });
 
 test('without the permission nothing can be taken off', async () => {

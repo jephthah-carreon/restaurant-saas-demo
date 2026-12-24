@@ -1,7 +1,7 @@
 import type { Order, OrderStatus, Payment, Refund } from './orders-query';
 
 export const typeNames: Record<Order['type'], string> = {
-  dineIn: 'Dine in',
+  dineIn: 'Dine-in',
   pickup: 'Pickup',
   delivery: 'Delivery',
 };
