@@ -318,6 +318,7 @@ public sealed class OrderTableTests(SqlServerFixture sql) : IAsyncLifetime
                 Reason = RefundReason.Quality,
                 Note = "Casey was upset",
                 BusinessDate = order.BusinessDate,
+                LocalHour = order.LocalHour,
                 Lines = [new() { OrderLineId = order.Lines[0].Id, Quantity = 1, AmountMinor = 1840, TaxMinor = 140 }],
             });
         }

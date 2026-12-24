@@ -103,7 +103,7 @@ public sealed class DemoDbContextModelTests : IDisposable
     {
         var selector = _db.GetService<IValueGeneratorSelector>();
         var keys = _db.Model.GetEntityTypes()
-            .Select(entityType => entityType.FindPrimaryKey()!.Properties)
+            .Select(entityType => entityType.FindPrimaryKey()?.Properties ?? [])
             .Where(properties => properties.Count == 1)
             .Select(properties => properties[0])
             .Where(property => property.ClrType == typeof(Guid) && property.ValueGenerated == ValueGenerated.OnAdd)
@@ -122,13 +122,13 @@ public sealed class DemoDbContextModelTests : IDisposable
     {
         string[] schemas = [Schemas.App, Schemas.Identity, Schemas.Platform, Schemas.Audit, Schemas.Reporting, Schemas.Operations];
 
-        Model.GetEntityTypes().ShouldAllBe(entityType => schemas.Contains(entityType.GetSchema()));
+        Model.GetEntityTypes().ShouldAllBe(entityType => schemas.Contains(entityType.GetSchema() ?? entityType.GetViewSchema()));
     }
 
     [Fact]
     public void Tenant_owned_tables_have_the_tenant_filter_key_token_and_a_foreign_key_that_does_not_cascade()
     {
-        var owned = EntityTypes<ITenantOwned>();
+        var owned = EntityTypes<ITenantOwned>().Where(entityType => entityType.GetViewName() is null).ToList();
 
         owned.ShouldNotBeEmpty();
         foreach (var entityType in owned)
@@ -150,6 +150,16 @@ public sealed class DemoDbContextModelTests : IDisposable
             tenantKey.Properties.ShouldBe([tenantId]);
             tenantKey.DeleteBehavior.ShouldBe(DeleteBehavior.NoAction);
         }
+    }
+
+    [Fact]
+    public void Views_have_the_tenant_and_store_filters_and_no_key()
+    {
+        var views = Model.GetEntityTypes().Where(entityType => entityType.GetViewName() is not null).ToList();
+
+        views.ShouldNotBeEmpty();
+        views.ShouldAllBe(view => view.FindPrimaryKey() == null && view.GetViewSchema() == Schemas.Reporting
+            && view.FindDeclaredQueryFilter(QueryFilters.Tenant) != null && view.FindDeclaredQueryFilter(QueryFilters.StoreScope) != null);
     }
 
     [Fact]

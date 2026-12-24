@@ -78,7 +78,7 @@ public sealed class OrderRefundingTests
         var order = Make(TaxPresets.Austin, [(1, 2000)], tip: 300);
         var failed = GiveBack(order, OrderRefunding.Everything(order));
         order.Settle(failed, RefundStatus.Failed);
-        order.Refunds.Add(new() { PaymentId = Guid.NewGuid(), AmountMinor = 999, Reason = RefundReason.UnusedPayment, BusinessDate = order.BusinessDate });
+        order.Refunds.Add(new() { PaymentId = Guid.NewGuid(), AmountMinor = 999, Reason = RefundReason.UnusedPayment, BusinessDate = order.BusinessDate, LocalHour = 12 });
 
         OrderRefunding.LeftOf(order).ShouldSatisfyAllConditions(
             left => left.AmountMinor.ShouldBe(order.TotalMinor - 300),
@@ -181,6 +181,7 @@ public sealed class OrderRefundingTests
             TaxMinor = plan.TaxMinor,
             Reason = RefundReason.Quality,
             BusinessDate = order.BusinessDate,
+            LocalHour = order.LocalHour,
             Lines = [.. plan.Lines],
         };
         order.GiveBack(refund);

@@ -11,6 +11,7 @@ using Demo.Platform.Menus;
 using Demo.Platform.Messaging;
 using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
+using Demo.Platform.Reporting;
 using Demo.Platform.Support;
 using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
@@ -121,6 +122,13 @@ public sealed class DemoDbContext(
     public DbSet<Order> Orders => Set<Order>();
 
     public DbSet<Customer> Customers => Set<Customer>();
+
+    /// <summary>Paid orders and refunds as the reports count them, straight from the orders.</summary>
+    public DbSet<SalesEntry> SalesEntries => Set<SalesEntry>();
+
+    public DbSet<ProductEntry> ProductEntries => Set<ProductEntry>();
+
+    public DbSet<TaxEntry> TaxEntries => Set<TaxEntry>();
 
     /// <summary>The scope's tenant, or <see langword="null"/> when none is set.</summary>
     internal Guid? ScopeTenantId => tenant.TenantId;

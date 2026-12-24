@@ -69,6 +69,9 @@ public sealed class Refund : IHasStandardColumns, ITenantOwned
     /// <summary>The trading day it was given back, which its reports count it on (D10.4 (5)).</summary>
     public required DateOnly BusinessDate { get; init; }
 
+    /// <summary>The hour on the store's clock when it was given back.</summary>
+    public required int LocalHour { get; init; }
+
     public DateTime CreatedAtUtc { get; private set; }
 
     public Guid? CreatedBy { get; private set; }
