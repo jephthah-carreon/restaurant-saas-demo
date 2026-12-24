@@ -40,7 +40,7 @@ internal sealed class StoreTaxes
         {
             Store = store,
             IsShared = tenant.IsSeeded,
-            Today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(time.GetUtcNow().UtcDateTime, TimeZoneInfo.FindSystemTimeZoneById(store.TimeZone))),
+            Today = store.DateAt(time.GetUtcNow().UtcDateTime),
             Profile = await db.TaxProfiles.AsTracking().SingleOrDefaultAsync(row => row.StoreId == storeId, cancellationToken),
             Rates = await db.TaxComponents.AsTracking().Where(row => row.StoreId == storeId).ToListAsync(cancellationToken),
             Presets = [.. TaxPresets.All.Where(preset => preset.Market == store.TaxMarket && preset.Currency == tenant.Currency)],

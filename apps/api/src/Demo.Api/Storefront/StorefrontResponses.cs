@@ -3,6 +3,7 @@ using Demo.Features.Menus;
 using Demo.Platform.Menus;
 using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
+using Demo.Platform.Payments;
 using Demo.Platform.Tenancy;
 
 namespace Demo.Api.Storefront;
@@ -26,6 +27,7 @@ public sealed record StorefrontStoreResponse(string Slug, string Name, string Ti
 /// <param name="OrderTypes">The orders it takes online; empty when it only shows its menu.</param>
 /// <param name="Currency">The currency of every price on it.</param>
 /// <param name="PricesIncludeTax">Whether the prices already hold the tax.</param>
+/// <param name="Surcharge">What the store adds to every order today; null for nothing.</param>
 /// <param name="Categories">The categories that have something in them, in menu order.</param>
 /// <param name="Items">Every item in a category, once.</param>
 public sealed record StorefrontMenuResponse(
@@ -34,22 +36,29 @@ public sealed record StorefrontMenuResponse(
     IReadOnlyList<OrderType> OrderTypes,
     string Currency,
     bool PricesIncludeTax,
+    StorefrontSurchargeResponse? Surcharge,
     IReadOnlyList<StorefrontCategoryResponse> Categories,
     IReadOnlyList<StorefrontItemResponse> Items)
 {
     internal static StorefrontMenuResponse From(
-        string restaurantName, string currency, Store store, StoreOrderingSettings ordering, ResolvedMenu menu, MediaUrls media) => new(
+        string restaurantName, string currency, Store store, StoreOrderingSettings ordering, StoreSurcharge? surcharge, ResolvedMenu menu, MediaUrls media) => new(
         restaurantName,
         new StorefrontStoreResponse(store.Slug, store.Name, store.TimeZone, menu.IsOpen, menu.OpensAtUtc),
         [.. Enum.GetValues<OrderType>().Where(type => ordering.Accepts(OrderSource.Web, type, isScheduled: false))],
         currency,
         store.TaxMarket.PricesIncludeTax(),
+        surcharge is null ? null : new(surcharge.Name, surcharge.Percent),
         [.. menu.Categories.Select(row => new StorefrontCategoryResponse(row.Category.Id, row.Category.Name, [.. row.Items.Select(item => item.Item.Id)]))],
         [
             .. menu.Categories.SelectMany(category => category.Items).DistinctBy(item => item.Item.Id)
                 .Select(item => StorefrontItemResponse.From(item, media)),
         ]);
 }
+
+/// <summary>A day or holiday surcharge while it applies.</summary>
+/// <param name="Name">What the store calls it.</param>
+/// <param name="Percent">What it adds to the items, in percent.</param>
+public sealed record StorefrontSurchargeResponse(string Name, decimal Percent);
 
 /// <summary>A section of the menu.</summary>
 /// <param name="Id">The category's id.</param>

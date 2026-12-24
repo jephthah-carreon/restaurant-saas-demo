@@ -75,11 +75,14 @@ internal static class StorefrontEndpoints
             return StorefrontStores.NotFound();
         }
 
+        var now = time.GetUtcNow().UtcDateTime;
         var restaurant = await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => new { row.Name, row.Currency }).SingleAsync(cancellationToken);
-        var menu = await resolver.ResolveAsync(store, restaurant.Currency, MenuChannel.Web, time.GetUtcNow().UtcDateTime, cancellationToken);
+        var menu = await resolver.ResolveAsync(store, restaurant.Currency, MenuChannel.Web, now, cancellationToken);
         var ordering = await db.StoreOrderingSettings.AsNoTracking().SingleOrDefaultAsync(row => row.StoreId == store.Id, cancellationToken)
             ?? StoreOrderingSettings.Default(store.Id);
-        return Cached(context, json, StorefrontMenuResponse.From(restaurant.Name, restaurant.Currency, store, ordering, menu, media));
+        var payments = await db.StorePaymentSettings.AsNoTracking().SingleOrDefaultAsync(row => row.StoreId == store.Id, cancellationToken);
+        var surcharge = payments?.SurchargeOn(store.DateAt(now));
+        return Cached(context, json, StorefrontMenuResponse.From(restaurant.Name, restaurant.Currency, store, ordering, surcharge, menu, media));
     }
 
     /// <summary>The same for everyone, so browsers and proxies may keep it, but ask each time whether it changed: a

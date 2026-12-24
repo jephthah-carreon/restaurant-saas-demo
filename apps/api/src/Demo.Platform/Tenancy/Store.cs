@@ -100,6 +100,9 @@ public sealed class Store : IHasStandardColumns, ITenantOwned, IArchivable
                 ? new CloseoutChange(previous, changesOn)
                 : null;
 
+    /// <summary>The date on the store's calendar, which tax rates and surcharges go by.</summary>
+    public DateOnly DateAt(DateTime utc) => DateOnly.FromDateTime(LocalTime(TimeZone, utc));
+
     private static DateTime LocalTime(string timeZone, DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZoneInfo.FindSystemTimeZoneById(timeZone));
 

@@ -244,7 +244,8 @@ function Totals({
   isUpdating: boolean;
   isAtTable: boolean;
 }) {
-  const { lines, subtotal, deliveryFee, taxes, total, problems, pricesIncludeTax } = quote;
+  const { lines, subtotal, deliveryFee, surcharge, taxes, total, problems, pricesIncludeTax } =
+    quote;
   if (lines.every(({ problem }) => problem !== null)) {
     return null;
   }
@@ -261,6 +262,7 @@ function Totals({
         rows={[
           { label: 'Items', amount: formatMoney(subtotal) },
           ...(deliveryFee ? [{ label: 'Delivery fee', amount: formatMoney(deliveryFee) }] : []),
+          ...(surcharge ? [{ label: surcharge.name, amount: formatMoney(surcharge.amount) }] : []),
           ...taxes.map(({ name, amount }) => ({
             label: pricesIncludeTax ? `Includes ${name}` : name,
             amount: formatMoney(amount),

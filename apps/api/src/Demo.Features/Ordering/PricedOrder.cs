@@ -40,6 +40,7 @@ public enum OrderProblem
 /// <param name="Lines">The cart's lines, in order.</param>
 /// <param name="Subtotal">The lines added up.</param>
 /// <param name="DeliveryFee">What the store charges to deliver; <see langword="null"/> for other types of order.</param>
+/// <param name="Surcharge">The store's surcharge for the day; <see langword="null"/> when none applies.</param>
 /// <param name="Tip">The tip, never taxed.</param>
 /// <param name="Tax">Every tax added up.</param>
 /// <param name="Total">What the customer pays.</param>
@@ -51,6 +52,7 @@ public sealed record PricedOrder(
     IReadOnlyList<PricedLine> Lines,
     Money Subtotal,
     Money? DeliveryFee,
+    PricedSurcharge? Surcharge,
     Money Tip,
     Money Tax,
     Money Total,
@@ -60,6 +62,11 @@ public sealed record PricedOrder(
 {
     public bool CanBePlaced => Problems.Count == 0 && Lines.All(line => line.Problem is null);
 }
+
+/// <param name="Name">What the store calls it, with its percent.</param>
+/// <param name="Amount">What it adds.</param>
+/// <param name="Taxes">Its share of each of the order's taxes, in their order.</param>
+public sealed record PricedSurcharge(string Name, Money Amount, IReadOnlyList<TaxShare> Taxes);
 
 /// <param name="MenuItemId">The item asked for.</param>
 /// <param name="Name">Its name; <see langword="null"/> when it isn't on the menu.</param>

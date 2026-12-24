@@ -12,8 +12,10 @@ test('an Australian receipt is a tax invoice with the ABN and the GST', async ({
   const receipt = page.getByRole('region', { name: 'Tax invoice' });
   await expect(value(receipt, 'Order')).toHaveText(number);
   await expect(value(receipt, 'ABN')).toHaveText('00 000 000 000');
-  await expect(value(receipt, 'Includes GST')).toHaveText('$0.64');
-  await expect(value(receipt, 'Total')).toHaveText('$7.00');
+  // The surcharge that fixtures/open-store.sql gives Sydney today.
+  await expect(value(receipt, 'Holiday surcharge (10%)')).toHaveText('$0.70');
+  await expect(value(receipt, 'Includes GST')).toHaveText('$0.70');
+  await expect(value(receipt, 'Total')).toHaveText('$7.70');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );

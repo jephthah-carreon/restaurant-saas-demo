@@ -115,6 +115,41 @@ public sealed class QuoteTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_surcharge_follows_the_stores_own_date_on_the_menu_and_in_the_price()
+    {
+        // Somewhere the date isn't the server's.
+        var now = DateTime.UtcNow;
+        var (zone, hours) = now.Hour >= 12 ? ("Etc/GMT-14", 14) : ("Etc/GMT+12", -12);
+        var today = DateOnly.FromDateTime(now.AddHours(hours));
+        await InTenantAsync(async db =>
+        {
+            var store = await db.Stores.AsTracking().SingleAsync(row => row.Slug == "austin", Ct);
+            store.TimeZone = zone;
+            var settings = await db.StorePaymentSettings.AsTracking().SingleAsync(row => row.StoreId == store.Id, Ct);
+            (settings.SurchargeName, settings.SurchargePercent, settings.SurchargeDates) = ("Holiday surcharge", 10, [today]);
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        var menu = await _visitor.GetFromJsonAsync<JsonElement>("/api/storefront/austin/menu", Ct);
+        var quote = await QuoteAsync(Cart());
+
+        menu.GetProperty("surcharge").GetProperty("name").GetString().ShouldBe("Holiday surcharge");
+        menu.GetProperty("surcharge").GetProperty("percent").GetDecimal().ShouldBe(10);
+        quote.GetProperty("surcharge").GetProperty("name").GetString().ShouldBe("Holiday surcharge (10%)");
+        Minor(quote.GetProperty("surcharge"), "amount").ShouldBe(Minor(quote, "subtotal") / 10);
+
+        await InTenantAsync(async db =>
+        {
+            var settings = await db.StorePaymentSettings.AsTracking().SingleAsync(row => row.SurchargeName != null, Ct);
+            settings.SurchargeDates = [DateOnly.FromDateTime(now)];
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        (await _visitor.GetFromJsonAsync<JsonElement>("/api/storefront/austin/menu", Ct)).GetProperty("surcharge").ValueKind.ShouldBe(JsonValueKind.Null);
+        (await QuoteAsync(Cart())).GetProperty("surcharge").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
     public async Task Wrong_carts_are_refused_by_field()
     {
         object Line(int quantity = 1, params Guid[] options) => new { menuItemId = _burger, quantity, optionIds = options };

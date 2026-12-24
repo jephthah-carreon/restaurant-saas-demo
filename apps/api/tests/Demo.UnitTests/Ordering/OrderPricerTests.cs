@@ -20,6 +20,8 @@ public sealed class OrderPricerTests
     private readonly StoreOrderingSettings _ordering = new() { WebDelivery = true, WebTable = true };
     private readonly StorePaymentSettings _payments = new() { TipsEnabled = true, DeliveryFeeMinor = 499 };
     private TaxPreset _preset = TaxPresets.Austin;
+    private StoreSurcharge? _surcharge;
+    private IReadOnlyList<TaxComponent>? _taxes;
     private bool _isOpen = true;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -53,6 +55,43 @@ public sealed class OrderPricerTests
         order.PricesIncludeTax.ShouldBeTrue();
         order.Total.Amount.ShouldBe(15.99m);
         order.Tax.Amount.ShouldBe(1.45m);
+    }
+
+    [Fact]
+    public async Task A_surcharge_is_a_percent_of_the_items_and_is_taxed()
+    {
+        _surcharge = new("Sunday surcharge", 10);
+
+        var order = await PriceAsync(OrderType.Delivery, new CartTip(20, null), Line(Item("Pie", 10.05m, _food), 1));
+
+        order.Surcharge.ShouldNotBeNull().Name.ShouldBe("Sunday surcharge (10%)");
+        // Half a cent rounds away from zero, and neither the tip nor the delivery fee counts it.
+        (order.Surcharge.Amount.Amount, order.Tip.Amount, order.DeliveryFee!.Amount).ShouldBe((1.01m, 2.01m, 4.99m));
+        order.Taxes.ShouldHaveSingleItem().Taxable.Amount.ShouldBe(16.05m);
+        (order.Tax.Amount, order.Total.Amount).ShouldBe((1.32m, 19.38m));
+        order.Surcharge.Taxes.ShouldHaveSingleItem().Taxable.Amount.ShouldBe(1.01m);
+        order.DeliveryFeeTaxes.ShouldHaveSingleItem().Taxable.Amount.ShouldBe(4.99m);
+    }
+
+    [Fact]
+    public async Task A_surcharge_the_store_doesnt_tax_stays_out_of_the_tax()
+    {
+        _surcharge = new("Sunday surcharge", 10);
+        _taxes = TaxPresets.Austin.ComponentsFor(Guid.NewGuid());
+        _taxes[0].AppliesTo = [TaxCategoryKind.PreparedFood];
+
+        var order = await PriceAsync(OrderType.Pickup, null, Line(Item("Pie", 10m, _food), 1));
+
+        order.Taxes.ShouldHaveSingleItem().Taxable.Amount.ShouldBe(10m);
+        (order.Surcharge!.Amount.Amount, order.Total.Amount).ShouldBe((1m, 11.83m));
+    }
+
+    [Fact]
+    public async Task A_surcharge_of_nothing_isnt_shown()
+    {
+        _surcharge = new("Sunday surcharge", 10);
+
+        (await PriceAsync(OrderType.Pickup, null, Line(Item("Soup", 6m, _food, isSoldOut: true), 1))).Surcharge.ShouldBeNull();
     }
 
     [Fact]
@@ -170,11 +209,12 @@ public sealed class OrderPricerTests
         var kind = AnyOf(_food, _softDrink, _untaxed);
         var group = Gen.Select(Gen.Int[0, 3], Gen.Select(price, kind).Array[0, 5]);
         var line = Gen.Select(price, kind, Gen.Int[1, 9], group.Array[0, 3], AnyOf(false, false, false, true));
-        var cart = Gen.Select(line.Array[1, 20], AnyOf([.. TaxPresets.All]), AnyOf(Enum.GetValues<OrderType>()), AnyOf(0, 10, 15, 20), Gen.Int[0, 10_000]);
+        var cart = Gen.Select(line.Array[1, 20], AnyOf([.. TaxPresets.All]), AnyOf(Enum.GetValues<OrderType>()), AnyOf(0, 10, 15, 20), Gen.Select(Gen.Int[0, 10_000], Gen.Int[0, 2_500]));
 
-        cart.Sample((lines, preset, type, tip, fee) =>
+        cart.Sample((lines, preset, type, tip, charges) =>
         {
-            var tests = new OrderPricerTests { _preset = preset };
+            var (fee, surcharge) = charges;
+            var tests = new OrderPricerTests { _preset = preset, _surcharge = surcharge == 0 ? null : new("Surcharge", surcharge / 100m) };
             tests._payments.DeliveryFeeMinor = fee;
             var cartLines = lines.Select(row =>
             {
@@ -191,7 +231,7 @@ public sealed class OrderPricerTests
             order.Taxes.ShouldAllBe(tax => tax.Tax.Minor == tax.ByLine.Sum(share => share.Tax.Minor));
             (order.DeliveryFee is null).ShouldBe(type != OrderType.Delivery);
             order.Total.Minor.ShouldBe(
-                order.Subtotal.Minor + (order.DeliveryFee?.Minor ?? 0) + order.Tip.Minor + (order.PricesIncludeTax ? 0 : order.Tax.Minor));
+                order.Subtotal.Minor + (order.DeliveryFee?.Minor ?? 0) + (order.Surcharge?.Amount.Minor ?? 0) + order.Tip.Minor + (order.PricesIncludeTax ? 0 : order.Tax.Minor));
         }, iter: 500);
     }
 
@@ -226,8 +266,9 @@ public sealed class OrderPricerTests
                 new ResolvedMenu(_isOpen, null, [new ResolvedCategory(new Category { Name = "All" }, _items)]),
                 _ordering,
                 _payments,
+                _surcharge,
                 new Dictionary<Guid, TaxCategoryKind> { [_food] = TaxCategoryKind.PreparedFood, [_softDrink] = TaxCategoryKind.SoftDrink, [_untaxed] = TaxCategoryKind.NonTaxable },
-                TaxComponent.InForce(_preset.ComponentsFor(Guid.NewGuid()), _today),
+                TaxComponent.InForce(_taxes ?? _preset.ComponentsFor(Guid.NewGuid()), _today),
                 TaxProfile: null,
                 _preset.Market == Platform.Tenancy.Market.AU,
                 _preset.Currency),

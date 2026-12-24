@@ -51,6 +51,27 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_order_keeps_the_surcharge_of_its_day()
+    {
+        await InTenantAsync(async db =>
+        {
+            var settings = await db.StorePaymentSettings.AsTracking().SingleAsync(Ct);
+            (settings.SurchargeName, settings.SurchargePercent, settings.SurchargeOnSundays) = ("Every day surcharge", 10, true);
+            // The store's midday is the server's date.
+            settings.SurchargeDates = [DateOnly.FromDateTime(DateTime.UtcNow)];
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        using var before = await PlaceAsync(Order());
+        using var response = await PlaceAsync(Order(total: 1846));
+
+        (await before.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString().ShouldBe("checkout.total_changed");
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        var line = await InTenantAsync(db => db.Set<OrderLine>().SingleAsync(row => row.Kind == OrderLineKind.Surcharge, Ct));
+        (line.Name, line.TotalMinor).ShouldBe(("Every day surcharge (10%)", 155));
+    }
+
+    [Fact]
     public async Task An_order_waits_for_its_payment_and_keeps_what_was_ordered()
     {
         using var response = await PlaceAsync(Order(instructions: "  No onions "));

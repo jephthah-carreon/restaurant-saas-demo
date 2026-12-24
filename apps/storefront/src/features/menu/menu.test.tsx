@@ -49,6 +49,25 @@ const menu = (extra: Record<string, unknown> = {}) =>
     items: [burger, soup],
     ...extra,
   });
+
+test.each([
+  [10, 'Sunday surcharge: 10% is added to orders today.'],
+  [12.5, 'Sunday surcharge: 12.5% is added to orders today.'],
+])('a surcharge of %d percent is on the menu while it applies', async (percent, text) => {
+  open('/chicago', {
+    'chicago/menu': () => menu({ surcharge: { name: 'Sunday surcharge', percent } }),
+  });
+
+  expect(await screen.findByText(text, {}, wait)).toBeVisible();
+});
+
+test('a menu without a surcharge today says nothing about one', async () => {
+  open('/chicago', { 'chicago/menu': () => menu({ surcharge: null }) });
+
+  await screen.findByRole('heading', { name: 'Mains' }, wait);
+  expect(screen.queryByText(/is added to orders/)).toBeNull();
+});
+
 const refused = (status: number) => Response.json({ status }, { status });
 
 /** Reads the menu again, and waits until the page has the answer. */

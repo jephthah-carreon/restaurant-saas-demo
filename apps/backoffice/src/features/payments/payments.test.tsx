@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { austin, chicago, open, owner, problem, serve, signedOutReply } from '../../test/serve';
@@ -22,6 +22,7 @@ const settings = (store: { id: string; name: string }, extra: Record<string, unk
   tipsEnabled: false,
   tipPercentages: [10, 15, 20],
   deliveryFeeMinor: 0,
+  surcharge: null,
   saved: false,
   etag: '"AAAAAAAAAAA="',
   ...extra,
@@ -48,7 +49,8 @@ test('the page shows the honest label, the account and each store at its default
   expect(within(chicagoSection).getByLabelText('Storefront: cards')).toBeChecked();
   expect(within(chicagoSection).getByLabelText('Tip choices (%)')).toHaveValue('10, 15, 20');
   expect(within(chicagoSection).getByLabelText('Delivery fee (USD)')).toHaveValue('0.00');
-  expect(within(chicagoSection).queryByLabelText(/surcharge/i)).not.toBeInTheDocument();
+  expect(within(chicagoSection).getByLabelText('Add a surcharge on some days')).not.toBeChecked();
+  expect(within(chicagoSection).queryByLabelText('Surcharge name')).toBeNull();
   expect(within(chicagoSection).getByText(/they are the defaults/)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Payments' })).toHaveAttribute('aria-current', 'page');
 });
@@ -92,12 +94,138 @@ test('saving sends the store ETag and the amounts in minor units', async () => {
     tipsEnabled: true,
     tipPercentages: [18, 20],
     deliveryFeeMinor: 499,
+    surcharge: null,
   });
   await waitFor(async () =>
     expect(within(await section('Chicago')).getByLabelText('Delivery fee (USD)')).toHaveValue(
       '4.99',
     ),
   );
+});
+
+const weekend = {
+  name: 'Weekend rate',
+  percent: 12.5,
+  onSundays: true,
+  dates: ['2026-12-25', '2027-01-01'],
+};
+
+test('an owner adds a surcharge on Sundays and a holiday', async () => {
+  const user = userEvent.setup();
+  const saved = settings(chicago, { surcharge: weekend, saved: true, etag: '"etag-2"' });
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: [page([settings(chicago)]), page([saved])],
+    [`PUT ${path}/stores/${chicago.id}`]: Response.json(saved),
+  });
+  open('/manage/settings/payments');
+
+  const form = within(await section('Chicago'));
+  await user.click(form.getByLabelText('Add a surcharge on some days'));
+  await user.type(form.getByLabelText('Surcharge name'), ' Weekend rate ');
+  await user.type(form.getByLabelText('Surcharge (%)'), '12.5');
+  await user.click(form.getByLabelText('Every Sunday'));
+  await user.click(form.getByRole('button', { name: 'Add a holiday' }));
+  expect(form.getByLabelText('Holiday 1')).toHaveFocus();
+  await user.type(form.getByLabelText('Holiday 1'), '2026-12-25');
+  await user.click(form.getByRole('button', { name: 'Save Chicago' }));
+
+  expect(await screen.findByText('Chicago payment settings saved.')).toHaveFocus();
+  expect(sent.find(({ method }) => method === 'PUT')?.body).toMatchObject({
+    surcharge: { name: 'Weekend rate', percent: 12.5, onSundays: true, dates: ['2026-12-25'] },
+  });
+  expect(form.getByLabelText('Holiday 2')).toHaveValue('2027-01-01');
+});
+
+test('an owner takes a holiday off, and then the whole surcharge', async () => {
+  const user = userEvent.setup();
+  const before = settings(chicago, { surcharge: weekend, saved: true });
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: page([before]),
+    [`PUT ${path}/stores/${chicago.id}`]: [Response.json(before), Response.json(before)],
+  });
+  open('/manage/settings/payments');
+
+  const form = within(await section('Chicago'));
+  await user.click(form.getByRole('button', { name: 'Remove holiday 1' }));
+  expect(form.getByRole('button', { name: 'Add a holiday' })).toHaveFocus();
+  await user.click(form.getByRole('button', { name: 'Save Chicago' }));
+  await screen.findByText('Chicago payment settings saved.');
+  await user.click(form.getByLabelText('Add a surcharge on some days'));
+  await user.click(form.getByRole('button', { name: 'Save Chicago' }));
+
+  await waitFor(() =>
+    expect(sent.filter(({ method }) => method === 'PUT').map(({ body }) => body)).toMatchObject([
+      { surcharge: { ...weekend, dates: ['2027-01-01'] } },
+      { surcharge: null },
+    ]),
+  );
+});
+
+test('a surcharge needs a name, a percent and a day', async () => {
+  const user = userEvent.setup();
+  const sent = serve({ ...me, [`GET ${path}`]: page([settings(chicago)]) });
+  open('/manage/settings/payments');
+
+  const form = within(await section('Chicago'));
+  await user.click(form.getByLabelText('Add a surcharge on some days'));
+  await user.click(form.getByRole('button', { name: 'Save Chicago' }));
+  expect(await form.findByText('Enter a name of up to 40 characters.')).toBeVisible();
+  expect(form.getByText('Enter a percent from 0.01 to 25, with up to 2 decimals.')).toBeVisible();
+  expect(form.getByText('Choose Sundays, or add a holiday.')).toBeVisible();
+
+  await user.type(form.getByLabelText('Surcharge name'), 'Holiday');
+  await user.type(form.getByLabelText('Surcharge (%)'), '25.01');
+  await user.click(form.getByRole('button', { name: 'Add a holiday' }));
+  await user.click(form.getByRole('button', { name: 'Save Chicago' }));
+  expect(await form.findByText('Enter a date.')).toBeVisible();
+  expect(form.queryByText('Choose Sundays, or add a holiday.')).toBeNull();
+  await user.type(form.getByLabelText('Holiday 1'), '2026-12-25');
+  await user.click(form.getByRole('button', { name: 'Add a holiday' }));
+  await user.type(form.getByLabelText('Holiday 2'), '2026-12-25');
+  await user.click(form.getByRole('button', { name: 'Save Chicago' }));
+
+  expect(await form.findByText('This date is already in the list.')).toBeVisible();
+  expect(form.getByText('Enter a percent from 0.01 to 25, with up to 2 decimals.')).toBeVisible();
+  fireEvent.change(form.getByLabelText('Holiday 1'), { target: { value: '2026-12-26' } });
+  await waitFor(() => expect(form.queryByText('This date is already in the list.')).toBeNull());
+  expect(sent.some(({ method }) => method === 'PUT')).toBe(false);
+});
+
+test('the message about days goes away once there is one', async () => {
+  const user = userEvent.setup();
+  serve({ ...me, [`GET ${path}`]: page([settings(chicago)]) });
+  open('/manage/settings/payments');
+
+  const form = within(await section('Chicago'));
+  await user.click(form.getByLabelText('Add a surcharge on some days'));
+  await user.click(form.getByRole('button', { name: 'Save Chicago' }));
+  await form.findByText('Choose Sundays, or add a holiday.');
+  await user.click(form.getByRole('button', { name: 'Add a holiday' }));
+
+  await waitFor(() => expect(form.queryByText('Choose Sundays, or add a holiday.')).toBeNull());
+});
+
+test('a surcharge the API refuses says why at its field', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: page([settings(chicago, { surcharge: weekend })]),
+    [`PUT ${path}/stores/${chicago.id}`]: problem(400, 'request.invalid', {
+      errors: {
+        'Surcharge.Percent': ['Not this percent.'],
+        'Surcharge.Dates': ['Not these dates.'],
+      },
+    }),
+  });
+  open('/manage/settings/payments');
+
+  const form = within(await section('Chicago'));
+  await user.click(form.getByRole('button', { name: 'Save Chicago' }));
+
+  expect(await form.findByText('Not this percent.')).toBeVisible();
+  expect(form.getByText('Not these dates.')).toBeVisible();
 });
 
 test('the form checks the rules before sending', async () => {

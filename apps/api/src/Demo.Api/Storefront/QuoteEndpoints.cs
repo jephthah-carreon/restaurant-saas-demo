@@ -148,6 +148,7 @@ public sealed record CartTipRequest
 /// <param name="Lines">The cart's lines, in order.</param>
 /// <param name="Subtotal">The lines that can be ordered, added up.</param>
 /// <param name="DeliveryFee">The delivery fee; null for other types of order.</param>
+/// <param name="Surcharge">The store's surcharge today; null when none applies.</param>
 /// <param name="Tip">The tip.</param>
 /// <param name="Taxes">Each tax that applies.</param>
 /// <param name="Tax">Every tax added up.</param>
@@ -160,6 +161,7 @@ public sealed record QuoteResponse(
     IReadOnlyList<QuoteLineResponse> Lines,
     Money Subtotal,
     Money? DeliveryFee,
+    QuoteSurchargeResponse? Surcharge,
     Money Tip,
     IReadOnlyList<QuoteTaxResponse> Taxes,
     Money Tax,
@@ -182,6 +184,7 @@ public sealed record QuoteResponse(
         ],
         order.Subtotal,
         order.DeliveryFee,
+        order.Surcharge is { } surcharge ? new(surcharge.Name, surcharge.Amount) : null,
         order.Tip,
         [.. order.Taxes.Where(tax => tax.Tax.Minor != 0).Select(tax => new QuoteTaxResponse(tax.Name, tax.Rate, tax.Tax))],
         order.Tax,
@@ -190,6 +193,11 @@ public sealed record QuoteResponse(
         order.CanBePlaced,
         terms.Payments.TipsEnabled ? terms.Payments.TipPercentages : []);
 }
+
+/// <summary>A day or holiday surcharge on the order.</summary>
+/// <param name="Name">What receipts call it, with its percent.</param>
+/// <param name="Amount">What it adds, before any tax on top.</param>
+public sealed record QuoteSurchargeResponse(string Name, Money Amount);
 
 /// <summary>A line of the cart at the store's prices.</summary>
 /// <param name="MenuItemId">The item.</param>

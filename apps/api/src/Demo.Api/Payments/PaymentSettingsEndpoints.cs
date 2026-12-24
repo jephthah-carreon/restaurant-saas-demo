@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
 using Demo.Api.Access;
 using Demo.Api.Concurrency;
 using Demo.Api.Errors;
 using Demo.Api.OpenApi;
+using Demo.Api.Text;
 using Demo.Data;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
@@ -16,11 +18,11 @@ namespace Demo.Api.Payments;
 
 /// <summary>
 /// The restaurant's payment settings in the back office (D1.12d, D10.1): the platform account for its market and, for
-/// each store the member works in, the methods each order source takes, tips and the delivery fee.
+/// each store the member works in, the methods each order source takes, tips, the delivery fee and a surcharge.
 /// <c>settings.read</c> reads them; <c>payments.settings.write</c>, which is sensitive and so never in a support
 /// session's set (D1.2k), changes them. The demo's shared restaurants are read-only.
 /// </summary>
-internal static class PaymentSettingsEndpoints
+internal static partial class PaymentSettingsEndpoints
 {
     internal const string Notice = "Demo: payments go to the platform's test account. In production each restaurant would connect its own Stripe account.";
 
@@ -43,7 +45,7 @@ internal static class PaymentSettingsEndpoints
             .RequirePermission(Permissions.Payments.SettingsWrite)
             .WithSummary("Change a store's payment settings")
             .WithDescription("Needs payments.settings.write and If-Match with the store's ETag; a store nobody has saved settings for has its own ETag from the list. At least one storefront "
-                + "method stays on. Read-only in a shared demo restaurant.")
+                + "method stays on. A surcharge applies on Sundays, on the listed dates or both, by the store's own calendar. Read-only in a shared demo restaurant.")
             .RequiresIfMatch()
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesValidationProblem()
@@ -135,6 +137,10 @@ internal static class PaymentSettingsEndpoints
         settings.TipsEnabled = request.TipsEnabled!.Value;
         settings.TipPercentages = [.. request.TipPercentages!];
         settings.DeliveryFeeMinor = request.DeliveryFeeMinor!.Value;
+        settings.SurchargeName = request.Surcharge?.Name!.Trim();
+        settings.SurchargePercent = request.Surcharge?.Percent ?? 0;
+        settings.SurchargeOnSundays = request.Surcharge?.OnSundays ?? false;
+        settings.SurchargeDates = [.. (request.Surcharge?.Dates ?? []).Order()];
         audit.Record(new AuditIntent("payments.settings_changed", nameof(StorePaymentSettings), settings.Id.ToString("D")));
         try
         {
@@ -177,8 +183,45 @@ internal static class PaymentSettingsEndpoints
             errors[nameof(request.DeliveryFeeMinor)] = ["Enter a delivery fee from 0 to 100.00."];
         }
 
+        if (request.Surcharge is { } surcharge)
+        {
+            AddProblems(errors, surcharge);
+        }
+
         return errors;
     }
+
+    private static void AddProblems(Dictionary<string, string[]> errors, StoreSurchargeRequest surcharge)
+    {
+        const string Field = nameof(UpdateStorePaymentSettingsRequest.Surcharge);
+        if (surcharge.Name?.Trim() is not { Length: >= 1 and <= StorePaymentSettings.MaxSurchargeNameLength })
+        {
+            errors[$"{Field}.{nameof(surcharge.Name)}"] = [$"Enter a name of up to {StorePaymentSettings.MaxSurchargeNameLength} characters."];
+        }
+        else if (!OneLine().IsMatch(surcharge.Name))
+        {
+            errors[$"{Field}.{nameof(surcharge.Name)}"] = [TextRules.OneLineError];
+        }
+
+        if (surcharge.Percent is not (> 0 and <= StorePaymentSettings.MaxSurchargePercent) || surcharge.Percent * 100 % 1 != 0)
+        {
+            errors[$"{Field}.{nameof(surcharge.Percent)}"] =
+                [$"Enter a percent from 0.01 to {StorePaymentSettings.MaxSurchargePercent:0}, with up to 2 decimals."];
+        }
+
+        var dates = surcharge.Dates ?? [];
+        if (dates.Count > StorePaymentSettings.MaxSurchargeDates || dates.Distinct().Count() != dates.Count)
+        {
+            errors[$"{Field}.{nameof(surcharge.Dates)}"] = [$"Enter up to {StorePaymentSettings.MaxSurchargeDates} different dates."];
+        }
+        else if (!surcharge.OnSundays && dates.Count == 0)
+        {
+            errors[$"{Field}.{nameof(surcharge.OnSundays)}"] = ["Choose Sundays, or add a holiday."];
+        }
+    }
+
+    [GeneratedRegex($"^{TextRules.OneLine}$")]
+    private static partial Regex OneLine();
 
     private static void Required(Dictionary<string, string[]> errors, bool? value, string field, string message)
     {

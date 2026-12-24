@@ -4,11 +4,12 @@ import { majorUnits, parseMinorUnits } from '@demo/ui/money';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldPath, type UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 import { backoffice } from '../../shared/api';
 import { FormProblem, StaleBanner, useSave } from '../../shared/use-save';
 import { paymentsQuery, type PaymentSettings, type StorePaymentSettings } from './payments-query';
+import { SurchargeFields, surchargeSchema, surchargeValuesOf } from './surcharge-fields';
 
 const tipsMessage = 'Enter one to 3 different tips, each a whole percent from 1 to 50.';
 
@@ -37,6 +38,7 @@ const schema = z
       .string()
       .transform(parseMinorUnits)
       .pipe(z.number(deliveryFeeMessage).max(10000, deliveryFeeMessage)),
+    surcharge: surchargeSchema,
   })
   .refine((values) => values.webCard || values.webWallets, {
     path: ['webCard'],
@@ -44,6 +46,8 @@ const schema = z
   });
 
 type Values = z.input<typeof schema>;
+type Output = z.output<typeof schema>;
+export type PaymentForm = UseFormReturn<Values, unknown, Output>;
 
 const serverFields = {
   webCard: 'webCard',
@@ -54,7 +58,12 @@ const serverFields = {
   tipsEnabled: 'tipsEnabled',
   tipPercentages: 'tipPercentages',
   deliveryFeeMinor: 'deliveryFee',
-} as const satisfies Record<string, keyof Values>;
+  'surcharge.name': 'surcharge.name',
+  'surcharge.percent': 'surcharge.percent',
+  'surcharge.onSundays': 'surcharge.onSundays',
+  // The days have one message, under the list.
+  'surcharge.dates': 'surcharge.onSundays',
+} as const satisfies Record<string, FieldPath<Values>>;
 
 const formField = (field: string) =>
   Object.entries(serverFields).find(([serverField]) => serverField === field)?.[1];
@@ -69,6 +78,7 @@ function valuesOf(store: StorePaymentSettings): Values {
     tipsEnabled: store.tipsEnabled,
     tipPercentages: store.tipPercentages.join(', '),
     deliveryFee: majorUnits(store.deliveryFeeMinor),
+    surcharge: surchargeValuesOf(store),
   };
 }
 
@@ -80,7 +90,7 @@ const methods = [
   ['kioskCard', 'Kiosk: cards on a reader'],
 ] as const;
 
-/** One store's payment methods by order source, tips and delivery fee. */
+/** One store's payment methods by order source, tips, delivery fee and surcharge. */
 export function StorePaymentForm({
   store,
   currency,
@@ -95,7 +105,7 @@ export function StorePaymentForm({
   const queryClient = useQueryClient();
   const [etag, setEtag] = useState(store.etag);
   const [saved, setSaved] = useState(store.saved);
-  const form = useForm<Values, unknown, z.output<typeof schema>>({
+  const form = useForm<Values, unknown, Output>({
     resolver: zodResolver(schema),
     defaultValues: valuesOf(store),
   });
@@ -139,6 +149,7 @@ export function StorePaymentForm({
             tipsEnabled: values.tipsEnabled,
             tipPercentages: values.tipPercentages,
             deliveryFeeMinor: values.deliveryFee,
+            surcharge: values.surcharge,
           },
         }),
       (fresh) => {
@@ -209,6 +220,7 @@ export function StorePaymentForm({
             <Field.Control inputMode="decimal" {...form.register('deliveryFee')} />
             <Field.Error />
           </Field.Root>
+          <SurchargeFields form={form} canChange={canChange} />
           {canChange ? (
             <div className="flex justify-end">
               <Button type="submit" disabled={isSubmitting || stale}>

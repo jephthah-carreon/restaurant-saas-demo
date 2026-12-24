@@ -49,7 +49,7 @@ export function MenuPage({
 }
 
 function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string | undefined }) {
-  const { restaurantName, store, categories, items, pricesIncludeTax } = menu;
+  const { restaurantName, store, categories, items, pricesIncludeTax, surcharge } = menu;
   const { data: stores } = useQuery(storesQuery);
   const router = useRouter();
   const cart = useCart(store.slug);
@@ -128,6 +128,11 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
         {added}
       </p>
       {table ? <TableNotice table={table} menu={menu} /> : null}
+      {surcharge ? (
+        <Banner.Info>
+          {`${surcharge.name}: ${surcharge.percent}% is added to orders today.`}
+        </Banner.Info>
+      ) : null}
       {store.isOpen ? null : <Banner.Warning>{openingText(store)}</Banner.Warning>}
       {categories.length === 0 ? (
         <p>There&rsquo;s nothing on this menu yet.</p>

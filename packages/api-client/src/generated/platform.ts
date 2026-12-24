@@ -5619,6 +5619,7 @@ export interface components {
              * @description The delivery fee in minor units of the restaurant's currency.
              */
             deliveryFeeMinor: number;
+            surcharge: null | components["schemas"]["StoreSurchargeResponse"];
             /** @description Whether anyone has saved settings for the store; until then these are the defaults. */
             saved: boolean;
             /** @description The value to send in If-Match to change them. */
@@ -5649,6 +5650,20 @@ export interface components {
          * @enum {unknown}
          */
         StoreStatus: "active" | "inactive";
+        /** @description A surcharge on Sundays, listed holidays or both (D10.5). The store's tax settings say whether it is taxed. */
+        StoreSurchargeResponse: {
+            /** @description What customers and receipts see. */
+            name: string;
+            /**
+             * Format: double
+             * @description What it adds to the items, in percent.
+             */
+            percent: number;
+            /** @description Whether it applies every Sunday. */
+            onSundays: boolean;
+            /** @description The holidays it applies on, earliest first, on the store's calendar. */
+            dates: string[];
+        };
         /** @description A one-time link into the tenant's back office. */
         SupportHandoffResponse: {
             /** @description Open it within 60 seconds; the code is in the fragment, so it doesn't reach server logs. */

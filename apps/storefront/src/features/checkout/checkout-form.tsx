@@ -315,6 +315,9 @@ export function CheckoutForm({
           ...(quote.deliveryFee
             ? [{ label: 'Delivery fee', amount: formatMoney(quote.deliveryFee) }]
             : []),
+          ...(quote.surcharge
+            ? [{ label: quote.surcharge.name, amount: formatMoney(quote.surcharge.amount) }]
+            : []),
           ...(quote.tip.amount > 0 ? [{ label: 'Tip', amount: formatMoney(quote.tip) }] : []),
           ...quote.taxes.map(({ name, amount }) => ({
             label: quote.pricesIncludeTax ? `Includes ${name}` : name,

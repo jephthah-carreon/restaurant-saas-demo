@@ -1,5 +1,6 @@
 -- Keeps Harbor Grill Austin and Sunrise Noodle Bar Sydney open day and night, so the specs that place orders
--- (support/ordering.ts) work whatever the time is.
+-- (support/ordering.ts) work whatever the time is. Sydney also has a holiday surcharge around today, since nobody can
+-- change a shared restaurant's settings from the back office.
 -- Safe to run again. Run as sa against a seeded Demo database; docs/agent-checks.md has the command.
 
 SET NOCOUNT ON;
@@ -25,6 +26,13 @@ BEGIN
     INSERT INTO app.StoreOpeningPeriod (Id, TenantId, StoreId, Day, OpensAt, ClosesAt, CreatedAtUtc, UpdatedAtUtc)
     SELECT NEWID(), @TenantId, @StoreId, Day, '00:00', '00:00', SYSUTCDATETIME(), SYSUTCDATETIME()
     FROM (VALUES ('Sunday'), ('Monday'), ('Tuesday'), ('Wednesday'), ('Thursday'), ('Friday'), ('Saturday')) AS days (Day);
+
+    IF @Store = N'sydney'
+        UPDATE app.StorePaymentSettings
+        SET SurchargeName = N'Holiday surcharge', SurchargePercent = 10,
+            SurchargeDates = (SELECT CONCAT(N'[', STRING_AGG(CONCAT(N'"', CONVERT(nvarchar(10), DATEADD(day, Days, SYSUTCDATETIME()), 23), N'"'), N','), N']')
+                FROM (VALUES (-1), (0), (1), (2), (3), (4), (5), (6), (7)) AS around (Days))
+        WHERE StoreId = @StoreId;
 
     COMMIT;
 

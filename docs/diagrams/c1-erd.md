@@ -481,6 +481,10 @@ erDiagram
         bit PosCash
         rowversion RowVersion
         uniqueidentifier StoreId FK
+        nvarchar SurchargeDates
+        nvarchar SurchargeName "null"
+        bit SurchargeOnSundays
+        decimal SurchargePercent
         uniqueidentifier TenantId FK
         nvarchar TipPercentages
         bit TipsEnabled

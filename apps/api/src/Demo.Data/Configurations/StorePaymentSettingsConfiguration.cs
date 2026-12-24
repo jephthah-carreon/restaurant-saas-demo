@@ -11,6 +11,8 @@ internal sealed class StorePaymentSettingsConfiguration : IEntityTypeConfigurati
     {
         builder.ToTable(nameof(StorePaymentSettings), Schemas.App);
 
+        builder.Property(settings => settings.SurchargeName).HasMaxLength(StorePaymentSettings.MaxSurchargeNameLength);
+        builder.Property(settings => settings.SurchargePercent).HasPrecision(5, 2);
         builder.HasIndex(settings => new { settings.TenantId, settings.StoreId }).IsUnique();
         builder.HasOne<Store>().WithMany()
             .HasForeignKey(settings => new { settings.TenantId, settings.StoreId })

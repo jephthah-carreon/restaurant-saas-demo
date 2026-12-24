@@ -388,6 +388,15 @@ test('a store that only delivers shows its fee in the cart', async () => {
   expect(asked[0]!.orderType).toBe('delivery');
 });
 
+test('a surcharge has its own line in the cart', async () => {
+  answer = (cart) =>
+    quote(cart, { surcharge: { name: 'Sunday surcharge (10%)', amount: usd(700) } });
+  open('/chicago/cart', [burgers]);
+
+  expect(await screen.findByText('Sunday surcharge (10%)', {}, wait)).toBeInTheDocument();
+  expect(screen.getByText('$7.00')).toBeInTheDocument();
+});
+
 test('a store that only takes orders at its tables has no cart here', async () => {
   menu.orderTypes = ['dineIn'];
   open('/chicago?item=b1');
