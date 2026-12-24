@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Demo.Data;
 using Demo.Data.Audit;
+using Demo.Data.Reporting;
 using Demo.Platform.Audit;
 using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -51,6 +52,8 @@ public sealed partial class VisitorRestaurantsJob(
             return;
         }
 
+        // Its summaries may be being built.
+        await scoped.LockUntilCommitAsync(SalesSummaries.LockName(tenantId), cancellationToken);
         // A save under way would add its audit entry after the others were deleted.
         await scoped.LockAuditChainUntilCommitAsync(tenantId, cancellationToken);
         var now = timeProvider.GetUtcNow().UtcDateTime;

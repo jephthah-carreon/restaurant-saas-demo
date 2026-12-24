@@ -39,7 +39,7 @@ flowchart LR
 
 - [`SqlConnectionFactory`](../../apps/api/src/Demo.Data/Connections/SqlConnectionFactory.cs) is the only code that opens connections; architecture tests fail on any other. [`TenantSessionInterceptor`](../../apps/api/src/Demo.Data/Connections/TenantSessionInterceptor.cs) sets the tenant on each connection.
 - Each process connects as its own login from `ConnectionStrings:Demo`: the API as the tenant API login, the worker as the jobs login and the migrate container as the migrations login. Requests on the admin host switch to the platform API login (`ConnectionStrings:DemoPlatform`). [`db/provision.sql`](../../db/provision.sql) creates the logins and puts each in its role, and [`db/README.md`](../../db/README.md) explains them; the grants per schema are in the [`AddRowLevelSecurity`](../../apps/api/src/Demo.Data/Migrations/20261207174219_AddRowLevelSecurity.cs) migration.
-- The catalog knows one database, `main`. The performance database comes later, and the `rpt` schema has nothing in it until M5.
+- The catalog knows one database, `main`. The performance database comes later.
 
 ## As built at M2
 
@@ -52,3 +52,9 @@ flowchart LR
 ## As built at M4
 
 - The worker clears a visitor's own demo restaurant away through [`ops.DeleteVisitorRestaurant`](../../apps/api/src/Demo.Data/Migrations/20261229120000_ClearVisitorRestaurants.cs). It is the only thing that deletes audit entries, always a whole chain, and it runs as `visitor_cleanup`, a database user nobody can sign in as. The jobs login may only execute it.
+
+## As built at M5
+
+- What counts as a sale or a refund is defined once, in the views [`rpt.SalesEntry`, `rpt.ProductEntry` and `rpt.TaxEntry`](../../apps/api/src/Demo.Data/Migrations/20261230010000_SalesFigures.cs). They read the orders, so row-level security on the tables covers them.
+- [`SalesSummaries`](../../apps/api/src/Demo.Data/Reporting/SalesSummaries.cs) adds the views up per store and trading day in `rpt.SalesDay`, `SalesHour`, `ProductDay` and `TaxDay`, which are under the policy themselves. The jobs login writes them and the API logins only read them. A job builds the days again on which an order or refund changed, every 15 minutes, and another builds the last 7 days again every day.
+- The job finds the changes by row version, up to `MIN_ACTIVE_ROWVERSION()`: a change that is still being saved can have a lower row version than one that was already read, and would otherwise be passed over for good. `rpt.SummaryProgress` keeps how far it is, and moves only after a run in which every day was built.

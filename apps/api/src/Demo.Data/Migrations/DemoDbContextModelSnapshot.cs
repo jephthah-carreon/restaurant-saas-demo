@@ -1902,6 +1902,10 @@ namespace Demo.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("RowVersion");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("RowVersion"), new[] { "TenantId", "StoreId", "BusinessDate" });
+
                     b.HasIndex("TenantId", "CheckoutKey")
                         .IsUnique()
                         .HasFilter("[CheckoutKey] IS NOT NULL");
@@ -2636,6 +2640,10 @@ namespace Demo.Data.Migrations
 
                     b.HasAlternateKey("TenantId", "Id");
 
+                    b.HasIndex("RowVersion");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("RowVersion"), new[] { "TenantId", "OrderId", "BusinessDate" });
+
                     b.HasIndex("TenantId", "OrderId", "PaymentId");
 
                     b.HasIndex("TenantId", "PaymentId", "ProviderRefundId")
@@ -2800,6 +2808,47 @@ namespace Demo.Data.Migrations
                     b.ToTable("StorePaymentSettings", "app");
                 });
 
+            modelBuilder.Entity("Demo.Platform.Reporting.ProductDay", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("MenuItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength();
+
+                    b.Property<long>("DiscountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("GrossMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<long>("RefundMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("RefundedQuantity")
+                        .HasColumnType("int");
+
+                    b.HasKey("TenantId", "StoreId", "BusinessDate", "MenuItemId", "Currency");
+
+                    b.ToTable("ProductDay", "rpt");
+                });
+
             modelBuilder.Entity("Demo.Platform.Reporting.ProductEntry", b =>
                 {
                     b.Property<DateOnly>("BusinessDate")
@@ -2842,6 +2891,72 @@ namespace Demo.Data.Migrations
                     b.ToTable((string)null);
 
                     b.ToView("ProductEntry", "rpt");
+                });
+
+            modelBuilder.Entity("Demo.Platform.Reporting.SalesDay", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("Type")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength();
+
+                    b.Property<long>("DiscountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("FeeMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("FeeRefundMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("GrossMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Orders")
+                        .HasColumnType("int");
+
+                    b.Property<long>("RefundMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Refunds")
+                        .HasColumnType("int");
+
+                    b.Property<long>("TaxMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TaxRefundMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TipMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TipRefundMinor")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TenantId", "StoreId", "BusinessDate", "Source", "Type", "Currency");
+
+                    b.ToTable("SalesDay", "rpt");
                 });
 
             modelBuilder.Entity("Demo.Platform.Reporting.SalesEntry", b =>
@@ -2916,6 +3031,136 @@ namespace Demo.Data.Migrations
                     b.ToTable((string)null);
 
                     b.ToView("SalesEntry", "rpt");
+                });
+
+            modelBuilder.Entity("Demo.Platform.Reporting.SalesHour", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("LocalHour")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength();
+
+                    b.Property<long>("DiscountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("FeeMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("FeeRefundMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("GrossMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Orders")
+                        .HasColumnType("int");
+
+                    b.Property<long>("RefundMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Refunds")
+                        .HasColumnType("int");
+
+                    b.Property<long>("TaxMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TaxRefundMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TipMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TipRefundMinor")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TenantId", "StoreId", "BusinessDate", "LocalHour", "Currency");
+
+                    b.ToTable("SalesHour", "rpt");
+                });
+
+            modelBuilder.Entity("Demo.Platform.Reporting.SummaryProgress", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RefreshedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("Watermark")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("binary(8)")
+                        .IsFixedLength();
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SummaryProgress", "rpt", t =>
+                        {
+                            t.HasCheckConstraint("CK_SummaryProgress_One", "[Id] = 1");
+                        });
+                });
+
+            modelBuilder.Entity("Demo.Platform.Reporting.TaxDay", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(7, 6)
+                        .HasColumnType("decimal(7,6)");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength();
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<long>("TaxMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TaxRefundMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TaxableMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TaxableRefundMinor")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TenantId", "StoreId", "BusinessDate", "Code", "Rate", "Currency");
+
+                    b.ToTable("TaxDay", "rpt");
                 });
 
             modelBuilder.Entity("Demo.Platform.Reporting.TaxEntry", b =>
@@ -4591,6 +4836,70 @@ namespace Demo.Data.Migrations
                 });
 
             modelBuilder.Entity("Demo.Platform.Payments.StorePaymentSettings", b =>
+                {
+                    b.HasOne("Demo.Platform.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Platform.Tenancy.Store", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StoreId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Demo.Platform.Reporting.ProductDay", b =>
+                {
+                    b.HasOne("Demo.Platform.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Platform.Tenancy.Store", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StoreId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Demo.Platform.Reporting.SalesDay", b =>
+                {
+                    b.HasOne("Demo.Platform.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Platform.Tenancy.Store", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StoreId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Demo.Platform.Reporting.SalesHour", b =>
+                {
+                    b.HasOne("Demo.Platform.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Platform.Tenancy.Store", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StoreId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Demo.Platform.Reporting.TaxDay", b =>
                 {
                     b.HasOne("Demo.Platform.Tenancy.Tenant", null)
                         .WithMany()
