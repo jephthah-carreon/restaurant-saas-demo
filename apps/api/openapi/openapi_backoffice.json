@@ -5178,6 +5178,154 @@
         }
       }
     },
+    "/api/backoffice/stores/{storeId}/orders/{orderId}/refunds": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Give money back",
+        "description": "All that is left, some lines or an amount, and the tip apart, with a reason for the audit log. A full refund can cancel an order nobody has started on, also when all of its money went back before. Needs If-Match with the order's ETag. The new refund is the last in refunds: pending until the payment provider confirms it, failed when it refused, and then nothing went back. A 409 order.not_refundable (nothing was paid, nothing is left, or a provider that isn't in use has the money) or order.step_refused (too late to cancel) has where the order is now in order. Never open to platform support.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A new UUID for each attempt the person makes; the same one when the app retries that attempt.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRefundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -6907,10 +7055,11 @@
           "checkout.payment_unavailable",
           "order.moved",
           "order.step_refused",
-          "order.payment_started"
+          "order.payment_started",
+          "order.not_refundable"
         ],
         "type": "string",
-        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `idempotency.key_required` (400): Send an idempotency key\n- `idempotency.key_reused` (409): Key already used for another request\n- `idempotency.in_progress` (409): Still working on this request\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `feature.off` (409): Feature switched off\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership\n- `menu.limit_reached` (409): Menu limit reached\n- `tenant.currency_in_use` (409): Currency in use\n- `checkout.total_changed` (409): Total changed\n- `checkout.not_orderable` (409): Order can't be placed\n- `checkout.pickup_time_gone` (409): Pickup time not available\n- `checkout.table_code_invalid` (409): Table code not valid\n- `checkout.already_paid` (409): Already paid\n- `checkout.total_too_small` (409): Total too small\n- `checkout.payment_unavailable` (503): Payments not available\n- `order.moved` (409): Order already moved\n- `order.step_refused` (409): Order can't get that status\n- `order.payment_started` (409): Order is being paid"
+        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `idempotency.key_required` (400): Send an idempotency key\n- `idempotency.key_reused` (409): Key already used for another request\n- `idempotency.in_progress` (409): Still working on this request\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `feature.off` (409): Feature switched off\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership\n- `menu.limit_reached` (409): Menu limit reached\n- `tenant.currency_in_use` (409): Currency in use\n- `checkout.total_changed` (409): Total changed\n- `checkout.not_orderable` (409): Order can't be placed\n- `checkout.pickup_time_gone` (409): Pickup time not available\n- `checkout.table_code_invalid` (409): Table code not valid\n- `checkout.already_paid` (409): Already paid\n- `checkout.total_too_small` (409): Total too small\n- `checkout.payment_unavailable` (503): Payments not available\n- `order.moved` (409): Order already moved\n- `order.step_refused` (409): Order can't get that status\n- `order.payment_started` (409): Order is being paid\n- `order.not_refundable` (409): Order can't be refunded"
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -8597,6 +8746,190 @@
         "additionalProperties": false,
         "description": "A payment made or started for an order. Never holds a card number."
       },
+      "OrderRefundLineRequest": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "The line.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "How many, from 1 to what is left of it.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A line to give back."
+      },
+      "OrderRefundLineResponse": {
+        "required": [
+          "lineId",
+          "quantity",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "description": "The line.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "How many; 0 for its share of an amount.",
+            "format": "int32"
+          },
+          "amount": {
+            "description": "What went back for it, tax included.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A line's part of a refund."
+      },
+      "OrderRefundRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "`full` for all that is left, the tip too; `lines` or `amount` for a part. Required.",
+                "$ref": "#/components/schemas/RefundKind"
+              }
+            ]
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OrderRefundLineRequest"
+            },
+            "description": "For `lines`: which, and how many of each. Each goes back with its discount and tax share."
+          },
+          "amount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "For `amount`: how much, tax included and without the tip. It is shared over the lines and taxes.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "tip": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "For `lines` or `amount`: how much of the tip to give back as well. It can also go back alone.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why. Required, and never `unusedPayment`.",
+                "$ref": "#/components/schemas/RefundReason"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "More about it, in up to 160 characters. The customer doesn't see it."
+          },
+          "cancelOrder": {
+            "type": "boolean",
+            "description": "Whether to cancel the order with it: only with `full`, and before anyone started to prepare it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Money to give back for a paid order."
+      },
+      "OrderRefundResponse": {
+        "required": [
+          "id",
+          "status",
+          "amount",
+          "tax",
+          "tip",
+          "reason",
+          "note",
+          "at",
+          "byName",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The refund.",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "`pending` until the payment provider confirms it, and `failed` when the money stayed with the restaurant.",
+            "$ref": "#/components/schemas/RefundStatus"
+          },
+          "amount": {
+            "description": "All of it, tax and tip included.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "tax": {
+            "description": "The tax in it.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "tip": {
+            "description": "The tip in it.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "reason": {
+            "description": "Why; `unusedPayment` is a payment that came too late, which goes back by itself and isn't in the order's own refunded amount.",
+            "$ref": "#/components/schemas/RefundReason"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "More about the reason."
+          },
+          "at": {
+            "description": "When it was asked for.",
+            "format": "date-time"
+          },
+          "byName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The staff member who gave it; null when it went back by itself."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderRefundLineResponse"
+            },
+            "description": "Each line's part of it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Money given back."
+      },
       "OrderResponse": {
         "required": [
           "id",
@@ -8626,12 +8959,14 @@
           "tip",
           "total",
           "refunded",
+          "refunds",
           "payments",
           "history",
           "nextStatuses",
           "canChange",
           "readOnlyReason",
           "canDiscount",
+          "canRefund",
           "etag"
         ],
         "type": "object",
@@ -8770,6 +9105,13 @@
             "description": "What was given back, or is on its way back.",
             "$ref": "#/components/schemas/Money"
           },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderRefundResponse"
+            },
+            "description": "What was given back, in order: the ones on their way and the ones that failed too."
+          },
           "payments": {
             "type": "array",
             "items": {
@@ -8806,9 +9148,13 @@
             "type": "boolean",
             "description": "Whether you can take something off: it isn't paid yet, and you have the permission."
           },
+          "canRefund": {
+            "type": "boolean",
+            "description": "Whether you can give money back: some of what was paid is left, and you have the permission."
+          },
           "etag": {
             "type": "string",
-            "description": "Its version, to send in If-Match when taking something off."
+            "description": "Its version, to send in If-Match when taking something off or giving money back."
           }
         },
         "additionalProperties": false,
@@ -9199,7 +9545,8 @@
           "processing",
           "succeeded",
           "cancelled",
-          "mismatched"
+          "mismatched",
+          "unused"
         ],
         "description": "Where a payment is at the provider."
       },
@@ -9620,6 +9967,34 @@
         },
         "additionalProperties": false,
         "description": "Recovery codes, shown only this once; each works once in place of a second factor."
+      },
+      "RefundKind": {
+        "enum": [
+          "full",
+          "lines",
+          "amount",
+          null
+        ]
+      },
+      "RefundReason": {
+        "enum": [
+          "wrongItem",
+          "quality",
+          "late",
+          "soldOut",
+          "customerRequest",
+          "other",
+          "unusedPayment"
+        ],
+        "description": "Why money was given back (D10.4 (2))."
+      },
+      "RefundStatus": {
+        "enum": [
+          "pending",
+          "succeeded",
+          "failed"
+        ],
+        "description": "Where a refund is at the provider."
       },
       "SecondFactorRequest": {
         "type": "object",

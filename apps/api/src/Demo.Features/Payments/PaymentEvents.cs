@@ -1,5 +1,6 @@
 using Demo.Data;
 using Demo.Data.Messaging;
+using Demo.Data.Payments;
 using Demo.Features.Ordering;
 using Demo.Platform.Audit;
 using Demo.Platform.Messaging;
@@ -15,7 +16,7 @@ public sealed record PaymentOwner(Guid TenantId, Guid OrderId);
 
 /// <summary>Brings a payment and its order up to date with what the provider says happened (D10.3 (4)).</summary>
 public sealed partial class PaymentEvents(
-    DemoDbContext db, IWebhookInbox inbox, OrderEmails emails, TimeProvider time, ILogger<PaymentEvents> logger)
+    DemoDbContext db, IWebhookInbox inbox, OrderEmails emails, RefundSettling refunds, TimeProvider time, ILogger<PaymentEvents> logger)
 {
     /// <summary>Which restaurant's payment it is, by our own row. Needs a login that reads across tenants.</summary>
     public static Task<PaymentOwner?> OwnerAsync(
@@ -44,14 +45,14 @@ public sealed partial class PaymentEvents(
             return;
         }
 
-        var order = await db.Orders.AsTracking().Include(row => row.Payments)
+        var order = await db.Orders.AsTracking().Include(row => row.Payments).Include(row => row.Refunds).AsSplitQuery()
             .SingleAsync(
                 row => row.Payments.Any(payment => payment.Provider == provider && payment.ProviderPaymentId == happened.ProviderPaymentId),
                 cancellationToken);
         var payment = order.Payments.Single(row => row.ProviderPaymentId == happened.ProviderPaymentId);
         switch (happened)
         {
-            case PaymentSucceeded success when payment.Status is not (PaymentState.Succeeded or PaymentState.Mismatched):
+            case PaymentSucceeded success when payment.Status is not (PaymentState.Succeeded or PaymentState.Mismatched or PaymentState.Unused):
                 await SucceedAsync(order, payment, success, cancellationToken);
                 break;
             case PaymentProcessing when payment.Status == PaymentState.Pending:
@@ -62,6 +63,12 @@ public sealed partial class PaymentEvents(
                 break;
             case PaymentMethodUsed used:
                 (payment.Method, payment.CardBrand, payment.CardLast4) = (used.Method, used.CardBrand, used.CardLast4);
+                break;
+            case PaymentRefunded { RefundId: var id } refunded when order.Refunds.Find(row => row.Id == id) is { } refund:
+                await refunds.ApplyAsync(order, refund, refunded.ProviderRefundId, refunded.Status, cancellationToken);
+                break;
+            case PaymentRefunded unknown:
+                LogUnknownRefund(logger, unknown.ProviderRefundId, order.Id);
                 break;
             default:
                 break;
@@ -94,20 +101,16 @@ public sealed partial class PaymentEvents(
             return;
         }
 
-        if (order.Status == OrderStatus.AwaitingPayment && payment.AmountMinor != order.TotalMinor)
+        // Another amount means a staff discount replaced this payment: the order waits for its new one.
+        if (order.Status != OrderStatus.AwaitingPayment || payment.AmountMinor != order.TotalMinor)
         {
-            // A payment that a staff discount replaced: the order waits for its new one.
-            payment.Status = PaymentState.Mismatched;
-            LogMismatch(logger, order.Id, success.ReceivedMinor, success.Currency, order.TotalMinor, order.Currency);
+            var store = await db.Stores.IncludeArchived().SingleAsync(row => row.Id == order.StoreId, cancellationToken);
+            order.ReturnUnused(payment, store.TradingDayAt(time.GetUtcNow().UtcDateTime).BusinessDate);
+            LogUnused(logger, payment.Id, order.Id, order.Status);
             return;
         }
 
         payment.Status = PaymentState.Succeeded;
-        if (order.Status != OrderStatus.AwaitingPayment)
-        {
-            LogPaidTooLate(logger, order.Id, order.Status);
-            return;
-        }
 
         // Our own clock, like every step of the order: the provider's has whole seconds and could stand before the order.
         order.MarkPaid(time.GetUtcNow().UtcDateTime, ActorType.System);
@@ -123,6 +126,9 @@ public sealed partial class PaymentEvents(
     [LoggerMessage(LogLevel.Error, "Order {OrderId} was paid {Received} {ReceivedCurrency} where {Expected} {Currency} was asked, so it isn't going to the kitchen")]
     private static partial void LogMismatch(ILogger logger, Guid orderId, long received, string receivedCurrency, long expected, string currency);
 
-    [LoggerMessage(LogLevel.Error, "Order {OrderId} was paid when it was already {Status}: the money must be given back")]
-    private static partial void LogPaidTooLate(ILogger logger, Guid orderId, OrderStatus status);
+    [LoggerMessage(LogLevel.Warning, "Payment {PaymentId} came when order {OrderId} was {Status} and no longer needed it, so its money goes back")]
+    private static partial void LogUnused(ILogger logger, Guid paymentId, Guid orderId, OrderStatus status);
+
+    [LoggerMessage(LogLevel.Error, "The provider names refund {ProviderRefundId} as ours, and order {OrderId} has no such refund")]
+    private static partial void LogUnknownRefund(ILogger logger, string providerRefundId, Guid orderId);
 }

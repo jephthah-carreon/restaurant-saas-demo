@@ -221,7 +221,7 @@ public sealed class OrderTableTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData("[app].[OrderDiscount] SET [Code] = NULL", "CK_OrderDiscount_Kind")]
     [InlineData("[app].[OrderDiscount] SET [Kind] = 'Comp'", "CK_OrderDiscount_Kind")]
     [InlineData("[app].[Refund] SET [TaxMinor] = [AmountMinor] + 1", "CK_Refund_Amounts")]
-    [InlineData("[app].[RefundLine] SET [Quantity] = 0", "CK_RefundLine_Quantity")]
+    [InlineData("[app].[RefundLine] SET [Quantity] = -1", "CK_RefundLine_Quantity")]
     public async Task The_database_refuses_parts_that_dont_add_up(string change, string constraint)
     {
         await PlaceAsync(withPayment: true);

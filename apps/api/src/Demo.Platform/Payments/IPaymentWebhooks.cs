@@ -24,6 +24,18 @@ public sealed record PaymentMethodUsed(
     string Id, string ProviderPaymentId, Guid? TenantId, Guid? OrderId, string Method, string? CardBrand, string? CardLast4)
     : PaymentEvent(Id, ProviderPaymentId, TenantId, OrderId);
 
+/// <summary>Where a refund of ours is.</summary>
+/// <param name="Id">The event's id.</param>
+/// <param name="ProviderPaymentId">The payment it comes from.</param>
+/// <param name="TenantId">The restaurant the provider kept with the refund.</param>
+/// <param name="OrderId">The order it kept with it.</param>
+/// <param name="RefundId">Our refund row, which it kept with it too.</param>
+/// <param name="ProviderRefundId">The refund's id at the provider.</param>
+/// <param name="Status">Whether it is through.</param>
+public sealed record PaymentRefunded(
+    string Id, string ProviderPaymentId, Guid? TenantId, Guid? OrderId, Guid RefundId, string ProviderRefundId, RefundStatus Status)
+    : PaymentEvent(Id, ProviderPaymentId, TenantId, OrderId);
+
 /// <summary>Reads what a payment provider sends to our webhook address (D5.6), and refuses what it didn't send.</summary>
 public interface IPaymentWebhooks
 {

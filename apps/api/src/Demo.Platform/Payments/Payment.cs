@@ -19,6 +19,9 @@ public enum PaymentState
     /// Paid, but not the amount or currency the order asks. The order waits for staff and never reaches the kitchen.
     /// </summary>
     Mismatched,
+
+    /// <summary>Paid when the order had ended or asked another amount. It paid for nothing, and all of it goes back by itself.</summary>
+    Unused,
 }
 
 /// <summary>Money taken for an order. Card numbers never come here: only the brand and the last four digits.</summary>

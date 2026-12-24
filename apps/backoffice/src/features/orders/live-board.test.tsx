@@ -129,6 +129,8 @@ const details: BackofficeSchemas['OrderResponse'] = {
   canChange: true,
   readOnlyReason: null,
   canDiscount: false,
+  canRefund: false,
+  refunds: [],
   etag: '"12"',
 };
 

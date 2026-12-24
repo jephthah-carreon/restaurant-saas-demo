@@ -202,8 +202,10 @@ public sealed class StaffDiscountTests(SqlServerFixture sql) : IAsyncLifetime
         var afterOld = await SavedAsync();
         await PaidAsync(payments[1]);
 
-        (afterOld.Status, afterOld.Payments[0].Status).ShouldBe((OrderStatus.AwaitingPayment, PaymentState.Mismatched));
+        (afterOld.Status, afterOld.Payments[0].Status).ShouldBe((OrderStatus.AwaitingPayment, PaymentState.Unused));
         (await SavedAsync()).Status.ShouldBe(OrderStatus.Paid);
+        var back = await InTenantAsync(db => db.Orders.SelectMany(order => order.Refunds).SingleAsync(Ct));
+        (back.PaymentId, back.AmountMinor, back.Reason, back.Status).ShouldBe((payments[0].Id, Total, RefundReason.UnusedPayment, RefundStatus.Pending));
     }
 
     [Fact]

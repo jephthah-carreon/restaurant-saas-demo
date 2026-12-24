@@ -64,6 +64,7 @@ public sealed record TrackOrderRequest
 /// <param name="PricesIncludeTax">Whether the taxes are inside the amounts, not on top.</param>
 /// <param name="Tip">The tip.</param>
 /// <param name="Total">What the customer pays.</param>
+/// <param name="Refunded">What the store gave back, or is giving back.</param>
 /// <param name="Receipt">What makes it a receipt; null while nothing is paid.</param>
 public sealed record TrackedOrderResponse(
     string RestaurantName,
@@ -82,6 +83,7 @@ public sealed record TrackedOrderResponse(
     bool PricesIncludeTax,
     Money Tip,
     Money Total,
+    Money Refunded,
     TrackedReceiptResponse? Receipt)
 {
     internal static TrackedOrderResponse From(Order order, string restaurantName, TrackedStoreResponse store)
@@ -111,6 +113,7 @@ public sealed record TrackedOrderResponse(
             order.PricesIncludeTax,
             Of(order.TipMinor),
             Of(order.TotalMinor),
+            Of(order.RefundedMinor),
             order.PaymentStatus == PaymentStatus.Unpaid
                 ? null
                 : new(order.ReceiptTitle ?? "Receipt", order.TaxId is null ? null : order.TaxIdLabel, order.TaxId));

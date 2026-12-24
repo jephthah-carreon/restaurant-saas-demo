@@ -100,13 +100,15 @@ public sealed class StripePaymentGateway(IHttpClientFactory clients, IConfigurat
         };
         var made = await CallAsync(
             account, (stripe, token) => stripe.V1.Refunds.CreateAsync(options, Once($"refund-{refund.RefundId}"), token), cancellationToken);
-        return new(made.Id, made.Status switch
-        {
-            "succeeded" => RefundStatus.Succeeded,
-            "failed" or "canceled" => RefundStatus.Failed,
-            _ => RefundStatus.Pending,
-        });
+        return new(made.Id, StatusOf(made));
     }
+
+    internal static RefundStatus StatusOf(Stripe.Refund refund) => refund.Status switch
+    {
+        "succeeded" => RefundStatus.Succeeded,
+        "failed" or "canceled" => RefundStatus.Failed,
+        _ => RefundStatus.Pending,
+    };
 
     private static RequestOptions Once(string idempotencyKey) => new() { IdempotencyKey = idempotencyKey };
 
@@ -135,6 +137,7 @@ public sealed class StripePaymentGateway(IHttpClientFactory clients, IConfigurat
             var reason = exception.StripeError?.Code switch
             {
                 _ when status is 409 or (int)HttpStatusCode.TooManyRequests or >= 500 => PaymentFailure.Unknown,
+                _ when status is (int)HttpStatusCode.Unauthorized or (int)HttpStatusCode.Forbidden => PaymentFailure.NotSetUp,
                 "amount_too_small" => PaymentFailure.AmountTooSmall,
                 "charge_already_refunded" => PaymentFailure.AlreadyRefunded,
                 _ => PaymentFailure.Refused,

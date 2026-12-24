@@ -10,13 +10,6 @@ using Microsoft.Extensions.Options;
 
 namespace Demo.Features.Ordering;
 
-/// <summary>How a customer's emails are sent.</summary>
-public sealed class OrderEmailOptions
-{
-    /// <summary>Whether they never leave the app, whatever the address: so in a demo (D7.4 (6)).</summary>
-    public bool StayInApp { get; set; }
-}
-
 /// <summary>The emails a customer gets about an order. Each is saved with the change that causes it (D7.4 (1)).</summary>
 public sealed class OrderEmails(DemoDbContext db, IEmailOutbox outbox, IOptions<OrderEmailOptions> options)
 {

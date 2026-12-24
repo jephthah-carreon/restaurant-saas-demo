@@ -103,7 +103,8 @@ public sealed class StripePaymentGatewayTests : PaymentGatewayContractTests, IDi
 
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, "some_code", PaymentFailure.Refused)]
-    [InlineData(HttpStatusCode.Unauthorized, "some_code", PaymentFailure.Refused)]
+    [InlineData(HttpStatusCode.Unauthorized, "some_code", PaymentFailure.NotSetUp)]
+    [InlineData(HttpStatusCode.Forbidden, "some_code", PaymentFailure.NotSetUp)]
     [InlineData(HttpStatusCode.BadRequest, "amount_too_small", PaymentFailure.AmountTooSmall)]
     [InlineData(HttpStatusCode.BadRequest, "charge_already_refunded", PaymentFailure.AlreadyRefunded)]
     [InlineData(HttpStatusCode.TooManyRequests, "some_code", PaymentFailure.Unknown)]

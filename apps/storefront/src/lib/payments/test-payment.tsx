@@ -12,6 +12,8 @@ const states = {
   pending: 'open',
   processing: 'processing',
   mismatched: 'processing',
+  // Paid too late: the money goes back by itself.
+  unused: 'cancelled',
   succeeded: 'paid',
   cancelled: 'cancelled',
 } as const;
