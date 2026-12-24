@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { App } from '../../App';
@@ -56,7 +56,7 @@ test.each([
 
   open(path);
 
-  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith(target));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith(target));
   expect(sent).toEqual(['POST /api/auth/visit abc']);
 });
 
@@ -89,5 +89,5 @@ test('a lost connection can be tried again', async () => {
   open('/visit#code=abc');
   await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
-  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
 });
