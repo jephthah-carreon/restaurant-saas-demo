@@ -1,4 +1,5 @@
 using System.Data;
+using Demo.Data.Interceptors;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -8,6 +9,16 @@ namespace Demo.Data;
 public static class ApplicationLocks
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Waits for every save that is adding to the tenant's audit chain, and holds the next ones back until the open
+    /// transaction ends. The platform's chain comes along, in the order in which saves lock the two.
+    /// </summary>
+    public static async Task LockAuditChainUntilCommitAsync(this DemoDbContext db, Guid tenantId, CancellationToken cancellationToken)
+    {
+        await db.LockUntilCommitAsync(AuditChainInterceptor.LockResource(null), cancellationToken);
+        await db.LockUntilCommitAsync(AuditChainInterceptor.LockResource(tenantId), cancellationToken);
+    }
 
     /// <summary>
     /// Waits for the named lock and holds it until the open transaction ends. Take it before the transaction saves

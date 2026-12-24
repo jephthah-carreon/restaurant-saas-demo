@@ -6,6 +6,8 @@ using Demo.Data.Tenancy;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace Demo.IntegrationTests.Tenancy;
@@ -68,7 +70,10 @@ public sealed class HostResolutionMiddlewareTests
         var middleware = new HostResolutionMiddleware(
             _ => Task.CompletedTask, Options.Create(new AppOptions { BaseDomain = "demo.localhost" }));
 
-        await middleware.InvokeAsync(context, _lookup, new TenantContext(), _login, new VisitorPasses(new EphemeralDataProtectionProvider(), TimeProvider.System));
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        var passes = new VisitorPasses(new EphemeralDataProtectionProvider(), TimeProvider.System);
+        var use = new VisitorRestaurantUse(services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System, NullLogger<VisitorRestaurantUse>.Instance);
+        await middleware.InvokeAsync(context, _lookup, new TenantContext(), _login, passes, use);
         return context;
     }
 

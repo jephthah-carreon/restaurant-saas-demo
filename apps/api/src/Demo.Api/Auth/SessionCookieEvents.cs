@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Demo.Api.Tenancy;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Authentication;
@@ -32,6 +33,12 @@ internal sealed class SessionCookieEvents(
 
         if (!TryReadGuid(principal, TenantClaimTypes.TenantId, out var sessionTenant) || sessionTenant != hostTenant)
         {
+            // A visitor's restaurant takes over the address of an earlier one, and with it that one's cookies.
+            if (HostResolutionMiddleware.IsPrivate(context.HttpContext))
+            {
+                await SignOutAsync(context);
+            }
+
             // Another tenant's row is invisible here; TenantMatchFilter answers such a session 404.
             return;
         }

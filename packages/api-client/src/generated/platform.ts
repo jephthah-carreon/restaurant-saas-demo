@@ -2236,7 +2236,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a tenant
-         * @description A soft delete: the tenant leaves every list, its hosts stop being served, its sessions end and its slug stays taken. Needs If-Match and MFA in the last 5 minutes.
+         * @description A soft delete: the tenant leaves every list, its hosts stop being served, its sessions end and its slug stays taken. A visitor's own restaurant is cleared away for good within a minute, which frees its slug. Needs If-Match and MFA in the last 5 minutes.
          */
         delete: {
             parameters: {
@@ -4942,7 +4942,7 @@ export interface paths {
         put?: never;
         /**
          * Make a demo restaurant of your own
-         * @description Takes a free place, demo-01 to demo-20, and sets up a store that is open day and night, with a menu and taxes. One for each visitor, and it lasts up to 24 hours. When an earlier try stopped halfway, sending this again finishes that restaurant and leaves its name and market as they are.
+         * @description Takes a free place, demo-01 to demo-20, and sets up a store that is open day and night, with a menu and taxes. One at a time for each visitor. It lasts up to 24 hours, or until nobody has had it open for two. When an earlier try stopped halfway, sending this again finishes that restaurant and leaves its name and market as they are.
          */
         post: {
             parameters: {
@@ -6197,13 +6197,13 @@ export interface components {
             isReady: boolean;
             /**
              * Format: date-time
-             * @description When it is deleted at the latest.
+             * @description When it is deleted at the latest: two hours without a visit end it sooner.
              */
             endsAt: unknown;
         };
         /** @description What a demo admin can do about a restaurant of their own. */
         VisitorRestaurantStatusResponse: {
-            /** @description Whether sending a new one would work: a place is free and you haven't had one, or yours isn't finished. */
+            /** @description Whether sending a new one would work: a place is free and you have none, or yours isn't finished. */
             canCreate: boolean;
             /**
              * Format: int32

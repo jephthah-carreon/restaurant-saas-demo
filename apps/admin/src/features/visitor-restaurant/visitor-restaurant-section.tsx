@@ -102,8 +102,8 @@ function OwnRestaurant({ restaurant }: { restaurant: VisitorRestaurant }) {
     <>
       <p>
         <strong>{restaurant.name}</strong> is at {restaurant.host} until{' '}
-        {time.format(new Date(restaurant.endsAt))} at the latest. Only this browser can open it, so
-        go in from here.
+        {time.format(new Date(restaurant.endsAt))} at the latest, or until nobody has had it open
+        for two hours. Only this browser can open it, so go in from here.
       </p>
       {message ? <Banner.Danger>{message}</Banner.Danger> : null}
       {restaurant.status === 'active' ? (

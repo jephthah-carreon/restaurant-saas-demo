@@ -3111,6 +3111,9 @@ namespace Demo.Data.Migrations
                     b.Property<DateTime?>("ClaimedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("LastUsedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("ReleasedAtUtc")
                         .HasColumnType("datetime2");
 

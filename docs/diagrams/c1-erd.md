@@ -747,6 +747,7 @@ erDiagram
     DemoSlot {
         varchar Slug PK
         datetime2 ClaimedAtUtc "null"
+        datetime2 LastUsedAtUtc "null"
         datetime2 ReleasedAtUtc "null"
         uniqueidentifier TenantId FK,UK "null"
     }
