@@ -23,8 +23,6 @@ internal sealed partial class PaymentWebhookEndpoints
     /// <summary>How often to try when other events or requests change the same order at the same moment.</summary>
     private const int Tries = 5;
 
-    /// <summary>SQL Server's error for the one it stopped of two that waited for each other.</summary>
-
     public static void Map(RouteGroupBuilder webhooks) =>
         webhooks.MapPost("/{provider}/{market}", ReceiveAsync)
             .AllowAnonymousAccess()

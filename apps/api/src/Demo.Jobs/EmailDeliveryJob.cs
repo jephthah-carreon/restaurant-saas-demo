@@ -47,7 +47,7 @@ public sealed partial class EmailDeliveryJob(
             {
                 await DeliverAsync(item.Id, item.TenantId, cancellationToken);
             }
-            catch (DbUpdateException exception)
+            catch (Exception exception) when (exception is DbUpdateException || exception.IsLostRace())
             {
                 LogSaveFailed(logger, exception, item.Id);
             }

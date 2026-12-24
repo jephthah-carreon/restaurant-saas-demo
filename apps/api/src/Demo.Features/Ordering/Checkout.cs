@@ -140,7 +140,7 @@ public sealed partial class Checkout(
             LogPaymentFailed(logger, exception.Reason, exception.Message);
             return new(CheckoutOutcome.PaymentUnavailable, quote);
         }
-        catch (DbUpdateException exception) when (exception.IsLostRace() || IsSameRequest(exception))
+        catch (Exception exception) when (exception.IsLostRace() || IsSameRequest(exception))
         {
             return new(CheckoutOutcome.Interrupted, quote);
         }
@@ -237,9 +237,9 @@ public sealed partial class Checkout(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (Exception exception) when (exception.IsLostRace())
         {
-            // The order was cancelled meanwhile, so this payment must not be paid.
+            // The order was cancelled meanwhile, or can't be saved now, so this payment must not be paid.
             await gateway.CancelAsync(account, started.ProviderPaymentId, cancellationToken);
             throw;
         }
@@ -295,8 +295,8 @@ public sealed partial class Checkout(
     }).Entity.Id;
 
     /// <summary>Whether the same request, sent again after its key was let go, saved its order first.</summary>
-    private static bool IsSameRequest(DbUpdateException exception) =>
-        exception.InnerException is SqlException { Number: 2601 } sql && sql.Message.Contains(nameof(Order.CheckoutKey), StringComparison.Ordinal);
+    private static bool IsSameRequest(Exception exception) =>
+        exception is DbUpdateException { InnerException: SqlException { Number: 2601 } sql } && sql.Message.Contains(nameof(Order.CheckoutKey), StringComparison.Ordinal);
 
     [LoggerMessage(LogLevel.Error, "The payment provider couldn't be used at checkout ({Reason}): {Detail}")]
     private static partial void LogPaymentFailed(ILogger logger, PaymentFailure reason, string detail);

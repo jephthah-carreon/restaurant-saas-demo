@@ -111,7 +111,7 @@ public sealed partial class OrderDesk(
                 await db.SaveChangesAsync(stopping);
                 return OrderMoveOutcome.Moved;
             }
-            catch (DbUpdateException exception) when (attempt < Attempts && exception.IsLostRace())
+            catch (Exception exception) when (attempt < Attempts && exception.IsLostRace())
             {
                 // Something changed it since it was read. What that was decides: look again.
             }
@@ -200,7 +200,7 @@ public sealed partial class OrderDesk(
                 await db.SaveChangesAsync(CancellationToken.None);
                 return StaffDiscountOutcome.Given;
             }
-            catch (DbUpdateException exception) when (attempt < Attempts && exception.IsLostRace())
+            catch (Exception exception) when (attempt < Attempts && exception.IsLostRace())
             {
                 // Something changed it since it was read. What that was decides: look again.
                 await DropAsync(order, payment!, stopping);

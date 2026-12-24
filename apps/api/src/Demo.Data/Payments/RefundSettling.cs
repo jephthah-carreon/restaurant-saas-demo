@@ -107,7 +107,7 @@ public sealed partial class RefundSettling(
                 await db.SaveChangesAsync(CancellationToken.None);
                 return;
             }
-            catch (DbUpdateException exception) when (attempt < Attempts && exception.IsLostRace())
+            catch (Exception exception) when (attempt < Attempts && exception.IsLostRace())
             {
                 // Something changed the order since it was read, perhaps the provider's own message about this refund.
             }

@@ -14,7 +14,15 @@ public static class LostRaces
     public static bool IsLostRace(this Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
-        return exception is DbUpdateConcurrencyException
-            || (exception as SqlException ?? exception.InnerException as SqlException)?.Number == Deadlock;
+        // EF wraps a deadlock once for the save and once more to suggest retries.
+        for (var cause = exception; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is DbUpdateConcurrencyException or SqlException { Number: Deadlock })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

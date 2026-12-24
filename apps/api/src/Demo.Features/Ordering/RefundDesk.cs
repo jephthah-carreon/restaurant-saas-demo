@@ -153,7 +153,7 @@ public sealed class RefundDesk(
                 await db.SaveChangesAsync(CancellationToken.None);
                 return true;
             }
-            catch (DbUpdateException exception) when (exception.IsLostRace())
+            catch (Exception exception) when (exception.IsLostRace())
             {
                 return false;
             }

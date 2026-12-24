@@ -41,7 +41,7 @@ public sealed partial class UnpaidOrdersJob(
             {
                 expired += await ExpireAsync(order.Id, order.TenantId, actor, cancellationToken) ? 1 : 0;
             }
-            catch (DbUpdateConcurrencyException)
+            catch (Exception exception) when (exception.IsLostRace())
             {
                 // Paid, cancelled or replaced at this very moment. If it still waits, the next run sees it.
             }
