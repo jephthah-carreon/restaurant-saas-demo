@@ -94,11 +94,14 @@ export function takeOrdered(storeSlug: string, ordered: CartLine[]) {
   );
 }
 
-/** Gives back the cart of an order that wasn't paid after all, unless the customer has started another. */
-export function restoreCart(storeSlug: string, lines: CartLine[]) {
-  if (read(storeSlug).length === 0) {
-    write(storeSlug, lines);
-  }
+/** Gives back what an order that wasn't paid after all took out of the cart, as far as a cart can hold it. */
+export function restoreCart(storeSlug: string, ordered: CartLine[]) {
+  write(
+    storeSlug,
+    joined([...ordered, ...read(storeSlug)])
+      .slice(0, maxLines)
+      .map((line) => ({ ...line, quantity: within(line.quantity) })),
+  );
 }
 
 export const isCart = (value: unknown): value is CartLine[] =>

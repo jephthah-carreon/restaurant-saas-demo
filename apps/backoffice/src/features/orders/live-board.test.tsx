@@ -640,7 +640,7 @@ test('an order that is being paid is not cancelled, and staff hear why', async (
   await cancelOrder(dialog);
 
   expect(await dialog.findByText(detail)).toBeVisible();
-  expect(dialog.getByRole('button', { name: 'Cancel order' })).toBeVisible();
+  expect(dialog.getByRole('button', { name: 'Cancel order' })).toHaveFocus();
 });
 
 test('without the permission to change orders none can be cancelled', async () => {

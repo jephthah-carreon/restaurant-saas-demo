@@ -4,7 +4,7 @@ import { formatMoney } from '@demo/ui/money';
 import { StorefrontPage, StorefrontTitle } from '@demo/ui/storefront';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate } from '@tanstack/react-router';
-import { useState, type ComponentProps } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import type { PaymentResult } from '../../lib/payments/payment';
 import { LoadProblem, Loading, NoStore } from '../../shared/load-problem';
 import { focusAfterMove, focusNow } from '../../shared/title-focus';
@@ -56,6 +56,8 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
   const [order, setOrder] = useState(() => readOrder(slug));
   /** The order this page saw paid, or on its way to it, which it shows even with something left in the cart. */
   const [ended, setEnded] = useState<string | null>(null);
+  /** The orders that were taken out of the cart. */
+  const taken = useRef(new Set<string>());
   const [notice, setNotice] = useState<string | null>(null);
   const queryClient = useQueryClient();
   /** The order that still waits to be paid. The store can make it cheaper. */
@@ -77,7 +79,9 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
       // The order's own page starts from where the order is now.
       queryClient.removeQueries({ queryKey: orderQuery(paid.token).queryKey });
       setNotice(null);
-      if (paid.state === 'open') {
+      // The live update and the payment form can both bring the same news.
+      if (paid.state === 'open' && !taken.current.has(paid.token)) {
+        taken.current.add(paid.token);
         takeOrdered(slug, ordered);
         setEnded(paid.token);
       }
