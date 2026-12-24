@@ -64,6 +64,19 @@ export function updateOrder(storeSlug: string, order: PlacedOrder) {
   }
 }
 
+/** The key of an order that was sent and not answered yet, by store. It may have been placed all the same. */
+const attempts = new Map<string, string>();
+
+export const unansweredAttempt = (storeSlug: string) => attempts.get(storeSlug) ?? null;
+
+export function rememberAttempt(storeSlug: string, key: string) {
+  attempts.set(storeSlug, key);
+}
+
+export function forgetAttempt(storeSlug: string) {
+  attempts.delete(storeSlug);
+}
+
 /** What pays an order, by its token. Only in memory: with it anyone could finish the payment or read about it. */
 const secrets = new Map<string, string>();
 

@@ -258,6 +258,27 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
         await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.Conflict, ErrorCatalogue.TenantCurrencyInUse.Code);
     }
 
+    [Theory]
+    [InlineData(null, 500, null, true)]
+    [InlineData(10, null, 3000, true)]
+    [InlineData(10, null, null, false)]
+    public async Task A_tenants_currency_stays_while_a_promo_code_has_amounts_in_it(int? percent, int? amount, int? minimum, bool stays)
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-codes"));
+        var id = tenant.GetProperty("id").GetGuid();
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(id);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        db.PromoCodes.Add(new() { Code = "SPRING", Percent = percent, AmountMinor = amount, MinimumMinor = minimum, Currency = "USD" });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        using var response = await SendAsync(
+            HttpMethod.Put, $"{Tenants}/{id}", tenant.GetProperty("etag").GetString()!, new { name = "Harbor", market = "AU", currency = "AUD", timeZone = "Australia/Sydney" });
+
+        response.StatusCode.ShouldBe(stays ? HttpStatusCode.Conflict : HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task A_seeded_tenant_keeps_its_market_currency_and_status_but_can_be_renamed()
     {

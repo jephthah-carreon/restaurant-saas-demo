@@ -26,8 +26,10 @@ public sealed class OrderDiscount : ITenantOwned
 
     public required OrderDiscountKind Kind { get; init; }
 
-    /// <summary>The promo code as the customer entered it.</summary>
+    /// <summary>The promo code as it was when the order was placed.</summary>
     public string? Code { get; init; }
+
+    public Guid? PromoCodeId { get; init; }
 
     /// <summary>Why a staff member gave it.</summary>
     public string? Reason { get; init; }

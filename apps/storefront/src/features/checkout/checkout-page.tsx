@@ -16,6 +16,7 @@ import { openingText } from '../menu/opening';
 import { readTable } from '../table/table-store';
 import { CheckoutForm } from './checkout-form';
 import { checkoutQuery, type CheckoutOptions } from './checkout-query';
+import { appliedCode, noPromo } from './promo-code-field';
 import { PaymentProvider } from '../../lib/payments/payment-form';
 import { OrderCheck } from './order-check';
 import { forgetOrder, readOrder, updateOrder, type PlacedOrder } from './placed-order';
@@ -155,12 +156,28 @@ function Checkout({
   const [table] = useState(() => readTable(store.slug));
   const [orderType, setOrderType] = useState<OrderType>(() => firstType(menu, table));
   const [tip, setTip] = useState<Tip | null>(null);
+  const [promo, setPromo] = useState(noPromo);
+  const extras = { tip, promoCode: appliedCode(promo) };
   // A tip is typed a digit at a time; only the last is priced.
   const isSettled = useSettled(tip) === tip;
-  const { data, errorUpdateCount, isError, isFetching, isPlaceholderData, refetch } = useQuery({
-    ...quoteQuery(store.slug, orderType, lines, tip),
+  const {
+    data: priced,
+    errorUpdateCount,
+    isError,
+    isFetching,
+    isPlaceholderData,
+    refetch,
+  } = useQuery({
+    ...quoteQuery(store.slug, orderType, lines, extras),
     enabled: isSettled,
   });
+  // The last price stays when the next can't be had, or the form would go with all that was typed in it.
+  const [lastPriced, setLastPriced] = useState(priced);
+  if (priced && priced !== lastPriced) {
+    setLastPriced(priced);
+  }
+
+  const data = priced ?? lastPriced;
   const [isStarted, setIsStarted] = useState(false);
   if (!isStarted && data?.quote.canBePlaced) {
     // From here on the form stays, whatever happens to the store or its dishes.
@@ -191,7 +208,8 @@ function Checkout({
     );
   }
 
-  const isUpdating = !isSettled || isPlaceholderData;
+  const isUpdating = !isSettled || isPlaceholderData || !priced;
+  const isFree = quote.total.amount === 0;
   return (
     <>
       {options.sample ? (
@@ -215,9 +233,11 @@ function Checkout({
           onOrderType={setOrderType}
           tip={tip}
           onTip={setTip}
+          promo={promo}
+          onPromo={setPromo}
           isUpdating={isUpdating}
-          canPay={!blocked && !isUpdating}
-          notice={blocked ?? (isError ? retry : null)}
+          canPay={!blocked && !isUpdating && !isFree}
+          notice={blocked ?? (isError ? retry : isFree ? <NothingToPay quote={quote} /> : null)}
           outcome={outcome}
         />
       </PaymentProvider>
@@ -233,6 +253,18 @@ function RetryPrices({ isFetching, onRetry }: { isFetching: boolean; onRetry: ()
         Try again
       </Button>
     </Banner.Danger>
+  );
+}
+
+function NothingToPay({ quote: { promo } }: { quote: Quote }) {
+  return (
+    <Banner.Warning>
+      <p>
+        {promo
+          ? 'This code leaves nothing to pay, and orders here are paid by card. Add something, or remove the code.'
+          : 'There is nothing to pay, and orders here are paid by card. Add something to your cart.'}
+      </p>
+    </Banner.Warning>
   );
 }
 
@@ -267,6 +299,9 @@ function Blocked({
       ) : null}
       {problems.includes('tipNotOffered') ? (
         <p>This store doesn&rsquo;t take that tip. Choose another.</p>
+      ) : null}
+      {problems.includes('promoCodeNotUsable') ? (
+        <p>Remove the promo code to order without it.</p>
       ) : null}
       {inCart ? (
         <>

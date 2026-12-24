@@ -97,6 +97,7 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
         await db.ProvisionRolesAsync(cancellationToken);
         await db.ProvisionMenuAsync(cancellationToken);
         await AddMenuAsync(db, seed.Menu, cancellationToken);
+        await AddPromoCodeAsync(db, seed, cancellationToken);
 
         foreach (var persona in seed.Personas)
         {
@@ -252,6 +253,25 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
             }
         }
 
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The restaurant's promo code, unless it has ever had one.</summary>
+    private static async Task AddPromoCodeAsync(DemoDbContext db, SeedTenant seed, CancellationToken cancellationToken)
+    {
+        if (await db.PromoCodes.IncludeArchived().AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        db.PromoCodes.Add(new()
+        {
+            Code = seed.PromoCode.Code,
+            Percent = seed.PromoCode.Percent,
+            AmountMinor = seed.PromoCode.AmountMinor,
+            MinimumMinor = seed.PromoCode.MinimumMinor,
+            Currency = seed.Currency,
+        });
         await db.SaveChangesAsync(cancellationToken);
     }
 

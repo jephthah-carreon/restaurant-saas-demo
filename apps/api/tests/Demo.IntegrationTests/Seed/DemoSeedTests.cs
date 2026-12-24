@@ -113,6 +113,25 @@ public sealed class DemoSeedTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Each_restaurant_has_a_promo_code_and_a_rerun_does_not_bring_an_archived_one_back()
+    {
+        await SeedAsync();
+        await using var connection = await sql.OpenAsync(DbLogin.Migrator);
+        await using var command = new Microsoft.Data.SqlClient.SqlCommand("""
+            SELECT STRING_AGG(CONCAT(t.Slug, ' ', p.Code, ' ', p.[Percent], ' ', p.AmountMinor, ' ', p.MinimumMinor, ' ', p.CreatedBy), ', ')
+                WITHIN GROUP (ORDER BY t.Slug)
+            FROM app.PromoCode AS p JOIN platform.Tenant AS t ON t.Id = p.TenantId WHERE p.ArchivedAtUtc IS NULL
+            """, connection);
+        (await command.ExecuteScalarAsync(Ct)).ShouldBe("harbor-grill WELCOME10 10   , sunrise NOODLES5  500 3000 ");
+        await using var archive = new Microsoft.Data.SqlClient.SqlCommand("UPDATE app.PromoCode SET ArchivedAtUtc = SYSUTCDATETIME() WHERE Code = 'WELCOME10'", connection);
+        (await archive.ExecuteNonQueryAsync(Ct)).ShouldBe(1);
+
+        await SeedAsync();
+
+        (await command.ExecuteScalarAsync(Ct)).ShouldBe("sunrise NOODLES5  500 3000 ");
+    }
+
+    [Fact]
     public async Task Us_stores_offer_tips_every_store_charges_for_delivery_and_a_rerun_keeps_a_change()
     {
         await SeedAsync();

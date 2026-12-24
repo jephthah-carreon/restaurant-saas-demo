@@ -19,6 +19,7 @@ internal sealed class OrderDiscountConfiguration : IEntityTypeConfiguration<Orde
 
         builder.Property(discount => discount.Code).HasMaxLength(OrderDiscount.MaxCodeLength);
         builder.Property(discount => discount.Reason).HasMaxLength(OrderDiscount.MaxReasonLength);
+        builder.BelongsTo<OrderDiscount, PromoCode>(nameof(OrderDiscount.PromoCodeId));
         builder.BelongsTo<OrderDiscount, Membership>(nameof(OrderDiscount.MembershipId));
     }
 }

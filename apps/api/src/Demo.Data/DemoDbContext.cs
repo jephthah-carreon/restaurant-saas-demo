@@ -103,6 +103,8 @@ public sealed class DemoDbContext(
 
     public DbSet<MenuImage> MenuImages => Set<MenuImage>();
 
+    public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
+
     public DbSet<StoreTable> StoreTables => Set<StoreTable>();
 
     public DbSet<StoreOpeningPeriod> StoreOpeningPeriods => Set<StoreOpeningPeriod>();

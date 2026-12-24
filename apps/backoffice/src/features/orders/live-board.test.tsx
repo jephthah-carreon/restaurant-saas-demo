@@ -378,12 +378,12 @@ test('the details show the customer, the amounts and who moved the order', async
         discount: usd(0),
       },
     ],
-    discounts: [],
+    discounts: [{ kind: 'promoCode', code: 'SPRING', reason: null, amount: usd(200) }],
     taxes: [{ name: 'Sales tax', rate: 0.0825, amount: usd(165) }],
     pricesIncludeTax: false,
     subtotal: usd(2000),
     charges: usd(0),
-    discount: usd(0),
+    discount: usd(200),
     tax: usd(165),
     tip: usd(300),
     total: usd(2465),
@@ -418,6 +418,7 @@ test('the details show the customer, the amounts and who moved the order', async
   expect(await dialog.findByText('555 0100')).toBeInTheDocument();
   expect(dialog.getByText('1 Main St, Austin, TX, 78701')).toBeInTheDocument();
   expect(dialog.getByText('$24.65')).toBeInTheDocument();
+  expect(dialog.getByText('Discount (SPRING)').nextSibling).toHaveTextContent('−$2.00');
   expect(dialog.getByText(/by Alex Kim/)).toBeInTheDocument();
   await userEvent.click(dialog.getByRole('button', { name: 'Close' }));
   await waitFor(() => expect(opener).toHaveFocus());

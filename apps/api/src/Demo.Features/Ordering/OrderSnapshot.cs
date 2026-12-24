@@ -47,6 +47,7 @@ public static class OrderSnapshot
             TaxId = terms.TaxProfile?.TaxId,
             SubtotalMinor = priced.Subtotal.Minor,
             ChargesMinor = (priced.DeliveryFee?.Minor ?? 0) + (priced.Surcharge?.Amount.Minor ?? 0),
+            DiscountMinor = priced.Promo?.Discount.Minor ?? 0,
             TaxMinor = priced.Tax.Minor,
             TipMinor = priced.Tip.Minor,
             TotalMinor = priced.Total.Minor,
@@ -68,6 +69,7 @@ public static class OrderSnapshot
             Quantity = line.Quantity,
             UnitPriceMinor = line.UnitPrice.Minor,
             TotalMinor = line.Total.Minor,
+            DiscountMinor = line.Discount.Minor,
             SortOrder = index,
             Options =
             [
@@ -89,6 +91,18 @@ public static class OrderSnapshot
         if (priced.Surcharge is { } surcharge)
         {
             order.Lines.Add(Charge(order, OrderLineKind.Surcharge, surcharge.Name, surcharge.Amount, surcharge.Taxes));
+        }
+
+        if (priced.Promo is { } promo)
+        {
+            order.Discounts.Add(new()
+            {
+                Kind = OrderDiscountKind.PromoCode,
+                Code = promo.Code,
+                PromoCodeId = promo.PromoCodeId,
+                AmountMinor = promo.Discount.Minor,
+                CreatedAtUtc = utc,
+            });
         }
 
         order.History.Add(new() { To = order.Status, AtUtc = utc, ActorType = ActorType.Customer });

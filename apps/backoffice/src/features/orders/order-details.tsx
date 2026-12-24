@@ -84,9 +84,11 @@ function Details({ order }: { order: Order }) {
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 [&>dd]:text-right">
         <Fact name="Subtotal">{formatMoney(order.subtotal)}</Fact>
         {order.charges.amount > 0 ? <Fact name="Charges">{formatMoney(order.charges)}</Fact> : null}
-        {order.discount.amount > 0 ? (
-          <Fact name="Discount">−{formatMoney(order.discount)}</Fact>
-        ) : null}
+        {order.discounts.map(({ code, amount }, index) => (
+          <Fact key={index} name={code ? `Discount (${code})` : 'Discount'}>
+            −{formatMoney(amount)}
+          </Fact>
+        ))}
         {order.taxes.map((tax) => (
           <Fact key={tax.name} name={order.pricesIncludeTax ? `${tax.name} (included)` : tax.name}>
             {formatMoney(tax.amount)}

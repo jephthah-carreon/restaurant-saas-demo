@@ -1986,6 +1986,9 @@ namespace Demo.Data.Migrations
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("PromoCodeId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Reason")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -2001,6 +2004,8 @@ namespace Demo.Data.Migrations
                     b.HasIndex("TenantId", "MembershipId");
 
                     b.HasIndex("TenantId", "OrderId");
+
+                    b.HasIndex("TenantId", "PromoCodeId");
 
                     b.ToTable("OrderDiscount", "app", t =>
                         {
@@ -2243,6 +2248,84 @@ namespace Demo.Data.Migrations
                             t.HasCheckConstraint("CK_OrderTax_Amounts", "[TaxableMinor] >= 0 AND [TaxMinor] >= 0");
 
                             t.HasCheckConstraint("CK_OrderTax_Rate", "[Rate] BETWEEN 0 AND 1");
+                        });
+                });
+
+            modelBuilder.Entity("Demo.Platform.Ordering.PromoCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long?>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("ArchivedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength();
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("MaxUses")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("MinimumMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("Percent")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateOnly?>("StartsOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasFilter("[ArchivedAtUtc] IS NULL");
+
+                    b.ToTable("PromoCode", "app", t =>
+                        {
+                            t.HasCheckConstraint("CK_PromoCode_Dates", "[EndsOn] >= [StartsOn]");
+
+                            t.HasCheckConstraint("CK_PromoCode_Discount", "([Percent] IS NOT NULL AND [AmountMinor] IS NULL AND [Percent] BETWEEN 1 AND 99) OR ([Percent] IS NULL AND [AmountMinor] IS NOT NULL AND [AmountMinor] BETWEEN 1 AND 75000)");
+
+                            t.HasCheckConstraint("CK_PromoCode_Limits", "[MinimumMinor] >= 1 AND [MaxUses] >= 1");
                         });
                 });
 
@@ -4037,6 +4120,12 @@ namespace Demo.Data.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("Demo.Platform.Ordering.PromoCode", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PromoCodeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("Demo.Platform.Ordering.OrderLine", b =>
@@ -4143,6 +4232,15 @@ namespace Demo.Data.Migrations
                         .WithMany("Taxes")
                         .HasForeignKey("TenantId", "OrderId")
                         .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Demo.Platform.Ordering.PromoCode", b =>
+                {
+                    b.HasOne("Demo.Platform.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });

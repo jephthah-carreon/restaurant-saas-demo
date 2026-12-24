@@ -3357,6 +3357,321 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/promo-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The restaurant's promo codes
+         * @description Each code with what it takes off, its limits, and how many orders used it. An order that is cancelled or expires doesn't count.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PromoCodesResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a promo code
+         * @description Takes a percent or an amount off the items of a whole order. Refused when the restaurant has 20 codes.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PromoCodeRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PromoCodeResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/promo-codes/{promoCodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a promo code
+         * @description Send everything it asks for: what is left out no longer applies. Needs If-Match with the code's ETag. Placed orders keep their discount.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    promoCodeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PromoCodeRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PromoCodeResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Archive a promo code
+         * @description It stops working at once and can be made again. Needs If-Match with the code's ETag. Placed orders keep their discount.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    promoCodeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backoffice/stores/{storeId}/ordering": {
         parameters: {
             query?: never;
@@ -7064,6 +7379,85 @@ export interface components {
             status?: null | number;
             detail?: null | string;
             instance?: null | string;
+        };
+        /** @description What a promo code is and asks for. */
+        PromoCodeRequest: {
+            /** @description 3 to 40 letters, digits and hyphens. Required. */
+            code?: null | string;
+            /**
+             * Format: int32
+             * @description The percent off, from 1 to 99. Send this or an amount.
+             */
+            percent?: null | number;
+            amountOff?: null | components["schemas"]["Money"];
+            minimumOrder?: null | components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description The first day it works; null for at once.
+             */
+            startsOn?: null | string;
+            /**
+             * Format: date
+             * @description The last day it works; null for no end.
+             */
+            endsOn?: null | string;
+            /**
+             * Format: int32
+             * @description How many orders can use it, up to 100,000; null for any number.
+             */
+            maxUses?: null | number;
+        };
+        /** @description A promo code: a percent or an amount off the items of a whole order. */
+        PromoCodeResponse: {
+            /**
+             * Format: uuid
+             * @description The code's id.
+             */
+            id: string;
+            /** @description What customers type, in any case. */
+            code: string;
+            /**
+             * Format: int32
+             * @description The percent off; null when it takes an amount off.
+             */
+            percent: null | number;
+            amountOff: null | components["schemas"]["Money"];
+            minimumOrder: null | components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description The first day it works, on each store's calendar; null when it has none.
+             */
+            startsOn: null | string;
+            /**
+             * Format: date
+             * @description The last day it works, on each store's calendar; null when it has none.
+             */
+            endsOn: null | string;
+            /**
+             * Format: int32
+             * @description How many orders can use it; null for any number.
+             */
+            maxUses: null | number;
+            /**
+             * Format: int32
+             * @description How many orders used it, or hold a use while they wait for their payment.
+             */
+            used: number;
+            /** @description Whether this code can change; false for one that came with a shared demo restaurant. */
+            canChange: boolean;
+            /** @description The version to send in If-Match when changing it. */
+            etag: string;
+        };
+        /** @description The restaurant's promo codes. */
+        PromoCodesResponse: {
+            /** @description The codes, by name. */
+            promoCodes: components["schemas"]["PromoCodeResponse"][];
+            /** @description The currency of their amounts. */
+            currency: string;
+            /** @description Whether you can add codes, and change those that allow it. */
+            canChange: boolean;
+            /** @description Why you can't, to show beside them; null when you can. */
+            readOnlyReason: null | string;
         };
         /** @description What a store's receipts say. */
         ReceiptTextResponse: {

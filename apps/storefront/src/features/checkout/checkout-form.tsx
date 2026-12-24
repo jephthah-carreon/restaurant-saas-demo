@@ -21,6 +21,7 @@ import { checkoutQuery, type CheckoutOptions } from './checkout-query';
 import { usePayment } from '../../lib/payments/payment';
 import { PaymentForm } from '../../lib/payments/payment-form';
 import { clock } from '../../shared/clock';
+import { appliedCode, PromoCodeField, type PromoEntry } from './promo-code-field';
 import { usePlaceOrder } from './use-place-order';
 
 interface Values {
@@ -76,6 +77,8 @@ export function CheckoutForm({
   onOrderType,
   tip,
   onTip,
+  promo,
+  onPromo,
   isUpdating,
   canPay,
   notice,
@@ -91,6 +94,8 @@ export function CheckoutForm({
   onOrderType: (type: OrderType) => void;
   tip: Tip | null;
   onTip: (tip: Tip | null) => void;
+  promo: PromoEntry;
+  onPromo: (promo: PromoEntry) => void;
   isUpdating: boolean;
   canPay: boolean;
   /** What stops the order, or the price from loading. */
@@ -105,6 +110,9 @@ export function CheckoutForm({
   const { payFor } = usePlaceOrder(store.slug, outcome);
   const [problem, setProblem] = useState<string | null>(null);
   const [isTipWrong, setIsTipWrong] = useState(false);
+  const [promoProblem, setPromoProblem] = useState<string | null>(null);
+  const promoInput = useRef<HTMLInputElement>(null);
+  const extras = { tip, promoCode: appliedCode(promo) };
   const isBusy = useRef(false);
   const form = useForm<Values>({
     defaultValues: {
@@ -141,6 +149,12 @@ export function CheckoutForm({
       return;
     }
 
+    if (promo.text.trim() !== '' && !promo.isApplied) {
+      setPromoProblem('Apply this code first, or clear it.');
+      promoInput.current?.focus();
+      return;
+    }
+
     const wrong = await payment.actions.validate();
     if (wrong) {
       setProblem(wrong);
@@ -148,7 +162,7 @@ export function CheckoutForm({
     }
 
     const refusal = await payFor({
-      cart: cartRequest(orderType, lines, tip),
+      cart: cartRequest(orderType, lines, extras),
       total: quote.total,
       contact: values.contact,
       address:
@@ -165,7 +179,7 @@ export function CheckoutForm({
 
     if (refusal.quote) {
       queryClient.setQueryData(
-        quoteQuery(store.slug, orderType, lines, tip).queryKey,
+        quoteQuery(store.slug, orderType, lines, extras).queryKey,
         pricedCart(lines, refusal.quote),
       );
     }
@@ -305,6 +319,20 @@ export function CheckoutForm({
           />
         </CheckoutSection>
       ) : null}
+      {quote.takesPromoCodes || promo.text !== '' ? (
+        <CheckoutSection title="Promo code">
+          <PromoCodeField
+            entry={promo}
+            onEntry={(entry) => {
+              setPromoProblem(null);
+              onPromo(entry);
+            }}
+            promo={isUpdating ? null : quote.promo}
+            problem={promoProblem}
+            inputRef={promoInput}
+          />
+        </CheckoutSection>
+      ) : null}
       <CheckoutSection title="Payment">
         <PaymentForm />
       </CheckoutSection>
@@ -312,6 +340,17 @@ export function CheckoutForm({
         isUpdating={isUpdating}
         rows={[
           { label: 'Items', amount: formatMoney(quote.subtotal) },
+          ...(quote.promo && quote.promo.discount.amount > 0
+            ? [
+                {
+                  label: `Discount (${quote.promo.code})`,
+                  amount: formatMoney({
+                    ...quote.promo.discount,
+                    amount: -quote.promo.discount.amount,
+                  }),
+                },
+              ]
+            : []),
           ...(quote.deliveryFee
             ? [{ label: 'Delivery fee', amount: formatMoney(quote.deliveryFee) }]
             : []),

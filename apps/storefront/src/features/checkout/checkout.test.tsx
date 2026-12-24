@@ -42,6 +42,8 @@ interface Cart {
   orderType: string;
   lines: unknown[];
   tip: { percent?: number; amount?: { amount: number } } | null;
+  promoCode?: string;
+  replaces?: string;
 }
 
 /** Prices no sum in the browser could give, so a total on screen came from here. */
@@ -255,6 +257,194 @@ test('a surcharge has its own line before anything is paid', async () => {
 
   expect(await screen.findByText('Sunday surcharge (10%)', {}, wait)).toBeInTheDocument();
   expect(screen.getByText('$1.20')).toBeInTheDocument();
+});
+
+const withCodes = (asked: Cart, promo: object = {}) =>
+  quote(asked, {
+    takesPromoCodes: true,
+    promo: asked.promoCode
+      ? { code: 'SPRING', discount: usd(120), minimum: null, problem: null, ...promo }
+      : null,
+    ...(asked.promoCode ? { total: usd(1100) } : {}),
+  });
+const promoField = () => screen.findByLabelText('Promo code (optional)', {}, wait);
+
+test('a promo code lowers the total and goes with the order', async () => {
+  priced = (asked) => withCodes(asked);
+  open();
+  await userEvent.type(await promoField(), ' spring {Enter}');
+
+  expect(await screen.findByText('Discount (SPRING)')).toBeInTheDocument();
+  expect(screen.getByText('-$1.20')).toBeInTheDocument();
+  expect(orders).toEqual([]);
+  await pay('$11.00');
+  await heading('Order 1 is placed');
+  expect(orders[0]).toMatchObject({ cart: { promoCode: 'spring' }, total: usd(1100) });
+});
+
+test('a promo code is taken off again', async () => {
+  priced = (asked) => withCodes(asked);
+  open();
+  await userEvent.type(await promoField(), 'spring');
+  await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  await payButton('$11.00');
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+
+  expect(await promoField()).toHaveValue('');
+  expect(await promoField()).toHaveFocus();
+  await pay();
+  await heading('Order 1 is placed');
+  expect(orders[0]?.cart.promoCode).toBeUndefined();
+});
+
+test('a typed code that was not applied is asked about before paying', async () => {
+  priced = (asked) => withCodes(asked);
+  open();
+  await userEvent.type(await promoField(), 'spring');
+  await pay();
+
+  expect(await screen.findByText('Apply this code first, or clear it.')).toBeVisible();
+  expect(await promoField()).toHaveFocus();
+  expect(orders).toEqual([]);
+  await userEvent.clear(await promoField());
+  await pay();
+  await heading('Order 1 is placed');
+});
+
+test.each([
+  ['notFound', null, 'This code isn’t valid here.'],
+  ['notStarted', null, 'This code doesn’t work yet.'],
+  ['ended', null, 'This code has ended.'],
+  ['usedUp', null, 'This code has been used up.'],
+  ['belowMinimum', usd(2000), 'This code needs items for $20.00 or more.'],
+])('a code that can not be used says why: %s', async (reason, minimum, text) => {
+  priced = (asked) => {
+    const answer = withCodes(asked, { problem: reason, minimum, discount: usd(0) });
+    return asked.promoCode
+      ? { ...answer, total: usd(1222), canBePlaced: false, problems: ['promoCodeNotUsable'] }
+      : answer;
+  };
+  open();
+  await userEvent.type(await promoField(), 'spring{Enter}');
+
+  expect(await screen.findByText(text)).toBeVisible();
+  expect(await promoField()).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByText('Remove the promo code to order without it.')).toBeVisible();
+  expect(screen.queryByText(/^Discount/)).not.toBeInTheDocument();
+  expect(await payButton()).toHaveAttribute('aria-disabled', 'true');
+
+  await userEvent.type(await promoField(), '{Backspace}');
+  expect(screen.queryByText(text)).not.toBeInTheDocument();
+  await userEvent.clear(await promoField());
+  await pay();
+  await heading('Order 1 is placed');
+});
+
+test('a code whose last use went while paying says so', async () => {
+  priced = (asked) => withCodes(asked);
+  ordered = ({ cart: asked }) =>
+    asked.promoCode
+      ? problem(409, 'checkout.not_orderable', {
+          quote: {
+            ...withCodes(asked, { problem: 'usedUp', discount: usd(0) }),
+            total: usd(1222),
+            canBePlaced: false,
+            problems: ['promoCodeNotUsable'],
+          },
+        })
+      : placed(orders.length);
+  open();
+  await userEvent.type(await promoField(), 'spring{Enter}');
+  await pay('$11.00');
+
+  expect(await screen.findByText('This code has been used up.')).toBeVisible();
+  expect(screen.getByText('Nothing was charged.')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  await pay();
+  await heading('Order 2 is placed');
+});
+
+test('the price of an unpaid order keeps its use of the code', async () => {
+  const asked: Cart[] = [];
+  priced = (sent) => {
+    asked.push(sent);
+    return withCodes(sent);
+  };
+  const { refresh } = open();
+  await userEvent.type(await promoField(), 'spring{Enter}');
+  await userEvent.click(await screen.findByRole('radio', { name: /declined/ }, wait));
+  await pay('$11.00');
+  await screen.findByRole('alert');
+  await refresh();
+
+  expect(asked.at(-1)).toMatchObject({ promoCode: 'spring', replaces: 'token-1' });
+  expect(asked[0]).not.toHaveProperty('replaces');
+});
+
+test('an order whose answer was lost keeps its use of the code', async () => {
+  const asked: Cart[] = [];
+  priced = (sent) => {
+    asked.push(sent);
+    return withCodes(sent);
+  };
+  ordered = lost;
+  const { refresh } = open();
+  await userEvent.type(await promoField(), 'spring{Enter}');
+  await pay('$11.00');
+  await screen.findByRole('alert');
+  await refresh();
+  expect(asked.at(-1)).toMatchObject({ promoCode: 'spring', attempt: orders[0]?.key });
+
+  ordered = () => placed(1);
+  await pay('$11.00');
+  await heading('Order 1 is placed');
+  expect(orders[1]?.key).toBe(orders[0]?.key);
+});
+
+test('a price that does not load after a code keeps what was typed', async () => {
+  priced = (asked) => (asked.promoCode ? problem(429, 'request.rate_limited') : withCodes(asked));
+  open();
+  await userEvent.clear(await screen.findByLabelText('Name', {}, wait));
+  await userEvent.type(screen.getByLabelText('Name'), 'Ana');
+  await userEvent.type(await promoField(), 'spring{Enter}');
+
+  const again = await screen.findByRole('button', { name: 'Try again' }, wait);
+  expect(screen.getByLabelText('Name')).toHaveValue('Ana');
+  expect(await payButton()).toHaveAttribute('aria-disabled', 'true');
+  priced = (asked) => withCodes(asked);
+  await userEvent.click(again);
+  await pay('$11.00');
+  await heading('Order 1 is placed');
+  expect(orders[0]?.contact.name).toBe('Ana');
+});
+
+test('a code that leaves nothing to pay says so before paying', async () => {
+  priced = (asked) => withCodes(asked, { discount: usd(1200) });
+  const free = priced;
+  priced = (asked) => (asked.promoCode ? { ...free(asked), total: usd(0) } : free(asked));
+  open();
+  await userEvent.type(await promoField(), 'spring{Enter}');
+
+  expect(await screen.findByText(/leaves nothing to pay/)).toBeVisible();
+  expect(await payButton('$0.00')).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('why a code is refused is read out', async () => {
+  priced = (asked) => withCodes(asked, { problem: 'ended', discount: usd(0) });
+  open();
+  await promoField();
+  const regions = screen.getAllByRole('status');
+  await userEvent.type(await promoField(), 'spring{Enter}');
+
+  const reason = await screen.findByText('This code has ended.');
+  expect(regions.some((region) => region.contains(reason))).toBe(true);
+});
+
+test('a restaurant without promo codes asks for none', async () => {
+  open();
+  await payButton();
+
+  expect(screen.queryByLabelText('Promo code (optional)')).not.toBeInTheDocument();
 });
 
 test('a delivery needs an address', async () => {

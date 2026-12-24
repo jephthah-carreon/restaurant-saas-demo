@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Demo.Api.Access;
 using Demo.Api.Errors;
 using Demo.Api.RateLimiting;
@@ -24,7 +25,14 @@ internal static class QuoteEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
     private static async Task<Results<Ok<QuoteResponse>, ValidationProblem, ProblemHttpResult>> QuoteAsync(
-        string storeSlug, CartRequest request, DemoDbContext db, StoreTermsReader reader, OrderPricer pricer, TimeProvider time, CancellationToken cancellationToken)
+        string storeSlug,
+        QuoteRequest request,
+        DemoDbContext db,
+        StoreTermsReader reader,
+        PromoCodeUses promos,
+        OrderPricer pricer,
+        TimeProvider time,
+        CancellationToken cancellationToken)
     {
         if (await db.SellingStores().SingleOrDefaultAsync(store => store.Slug == storeSlug, cancellationToken) is not { } store)
         {
@@ -37,15 +45,32 @@ internal static class QuoteEndpoints
             return ApiProblems.Validation(errors);
         }
 
-        var terms = await reader.ReadAsync(store, MenuChannel.Web, time.GetUtcNow().UtcDateTime, cancellationToken);
-        return cart.Tip?.Amount is { } tip && tip.Currency != terms.Currency
-            ? ApiProblems.Validation(CartRequest.WrongTip(terms.Currency))
-            : TypedResults.Ok(QuoteResponse.From(await pricer.PriceAsync(terms, cart, cancellationToken), terms));
+        var utc = time.GetUtcNow().UtcDateTime;
+        var terms = await reader.ReadAsync(store, MenuChannel.Web, utc, cancellationToken);
+        if (cart.Tip?.Amount is { } tip && tip.Currency != terms.Currency)
+        {
+            return ApiProblems.Validation(CartRequest.WrongTip(terms.Currency));
+        }
+
+        var held = await promos.HeldByAsync(request.Replaces, request.Attempt, cancellationToken);
+        var promo = await promos.FindAsync(store, terms, cart.PromoCode, utc, held, cancellationToken);
+        return TypedResults.Ok(QuoteResponse.From(await pricer.PriceAsync(terms, cart, promo, cancellationToken), terms));
     }
 }
 
+/// <summary>A cart to price.</summary>
+public sealed record QuoteRequest : CartRequest
+{
+    /// <summary>The token of an unpaid order that the cart will take the place of, so its use of the promo code can be used again.</summary>
+    [MaxLength(100)]
+    public string? Replaces { get; init; }
+
+    /// <summary>The Idempotency-Key of an order that was sent and never answered: it may be placed and hold the code's use.</summary>
+    public Guid? Attempt { get; init; }
+}
+
 /// <summary>What a customer wants to order. Prices aren't part of it.</summary>
-public sealed record CartRequest
+public record CartRequest
 {
     /// <summary>How the customer gets the food. Required.</summary>
     public OrderType? OrderType { get; init; }
@@ -55,6 +80,9 @@ public sealed record CartRequest
 
     /// <summary>A tip; null for none.</summary>
     public CartTipRequest? Tip { get; init; }
+
+    /// <summary>A promo code, in any case; null for none. One that can't be used stops the order, and the quote says why.</summary>
+    public string? PromoCode { get; init; }
 
     /// <summary>What a tip that is out of range, or in another currency, is answered with.</summary>
     internal static Dictionary<string, string[]> WrongTip(string currency) => new()
@@ -110,13 +138,22 @@ public sealed record CartRequest
             errors = errors.Concat(WrongTip(amount.Currency)).ToDictionary();
         }
 
+        var promoCode = string.IsNullOrWhiteSpace(PromoCode) ? null : PromoCode.Trim();
+        if (promoCode is { Length: > OrderDiscount.MaxCodeLength })
+        {
+            errors[nameof(PromoCode)] = [$"A code has up to {OrderDiscount.MaxCodeLength} characters."];
+        }
+
         return errors.Count > 0
             ? (null, errors)
             : (new Cart(
                 OrderSource.Web,
                 OrderType!.Value,
                 [.. Lines.Select(line => new CartLine(line!.MenuItemId!.Value, line.Quantity!.Value, line.OptionIds ?? []))],
-                Tip is null ? null : new CartTip(Tip.Percent, Tip.Amount)), errors);
+                Tip is null ? null : new CartTip(Tip.Percent, Tip.Amount))
+            {
+                PromoCode = promoCode,
+            }, errors);
     }
 }
 
@@ -147,6 +184,7 @@ public sealed record CartTipRequest
 /// <param name="PricesIncludeTax">Whether the tax is inside the amounts, not on top of them.</param>
 /// <param name="Lines">The cart's lines, in order.</param>
 /// <param name="Subtotal">The lines that can be ordered, added up.</param>
+/// <param name="Promo">The promo code entered and what it takes off the items; null without one.</param>
 /// <param name="DeliveryFee">The delivery fee; null for other types of order.</param>
 /// <param name="Surcharge">The store's surcharge today; null when none applies.</param>
 /// <param name="Tip">The tip.</param>
@@ -156,10 +194,12 @@ public sealed record CartTipRequest
 /// <param name="Problems">What stops the order as a whole; a line's own problem is on the line.</param>
 /// <param name="CanBePlaced">Whether nothing stops the order.</param>
 /// <param name="TipPercentages">The tips the store offers; empty when it takes none.</param>
+/// <param name="TakesPromoCodes">Whether the restaurant has promo codes to enter.</param>
 public sealed record QuoteResponse(
     bool PricesIncludeTax,
     IReadOnlyList<QuoteLineResponse> Lines,
     Money Subtotal,
+    QuotePromoResponse? Promo,
     Money? DeliveryFee,
     QuoteSurchargeResponse? Surcharge,
     Money Tip,
@@ -168,7 +208,8 @@ public sealed record QuoteResponse(
     Money Total,
     IReadOnlyList<OrderProblem> Problems,
     bool CanBePlaced,
-    IReadOnlyList<int> TipPercentages)
+    IReadOnlyList<int> TipPercentages,
+    bool TakesPromoCodes)
 {
     internal static QuoteResponse From(PricedOrder order, StoreTerms terms) => new(
         order.PricesIncludeTax,
@@ -183,6 +224,7 @@ public sealed record QuoteResponse(
                 line.Problem)),
         ],
         order.Subtotal,
+        order.Promo is { } promo ? new(promo.Code, promo.Discount, promo.Minimum, promo.Problem) : null,
         order.DeliveryFee,
         order.Surcharge is { } surcharge ? new(surcharge.Name, surcharge.Amount) : null,
         order.Tip,
@@ -191,8 +233,16 @@ public sealed record QuoteResponse(
         order.Total,
         order.Problems,
         order.CanBePlaced,
-        terms.Payments.TipsEnabled ? terms.Payments.TipPercentages : []);
+        terms.Payments.TipsEnabled ? terms.Payments.TipPercentages : [],
+        terms.TakesPromoCodes);
 }
+
+/// <summary>A promo code on the order.</summary>
+/// <param name="Code">The code.</param>
+/// <param name="Discount">What it takes off the items; zero when it can't be used.</param>
+/// <param name="Minimum">What the items must come to; null when it asks for nothing.</param>
+/// <param name="Problem">Why it can't be used; null when it can.</param>
+public sealed record QuotePromoResponse(string Code, Money Discount, Money? Minimum, PromoProblem? Problem);
 
 /// <summary>A day or holiday surcharge on the order.</summary>
 /// <param name="Name">What receipts call it, with its percent.</param>

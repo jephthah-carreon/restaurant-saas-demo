@@ -27,7 +27,11 @@ public sealed record StoreTerms(
     IReadOnlyList<TaxComponent> Taxes,
     TaxProfile? TaxProfile,
     bool PricesIncludeTax,
-    string Currency);
+    string Currency)
+{
+    /// <summary>Whether customers can enter a promo code: the restaurant's plan has them, and it has some.</summary>
+    public bool TakesPromoCodes { get; init; }
+}
 
 /// <summary>Reads a store's terms.</summary>
 public sealed class StoreTermsReader(DemoDbContext db, MenuResolver menus)
@@ -36,11 +40,17 @@ public sealed class StoreTermsReader(DemoDbContext db, MenuResolver menus)
     {
         ArgumentNullException.ThrowIfNull(store);
         var today = store.DateAt(utc);
-        var currency = await db.Tenants.Where(tenant => tenant.Id == store.TenantId).Select(tenant => tenant.Currency).SingleAsync(cancellationToken);
+        var restaurant = await db.Tenants.Where(tenant => tenant.Id == store.TenantId)
+            .Select(tenant => new
+            {
+                tenant.Currency,
+                TakesPromoCodes = !tenant.DisabledFeatures.Contains(TenantFeatures.PromoCodes) && db.PromoCodes.Any(),
+            })
+            .SingleAsync(cancellationToken);
         var payments = await db.StorePaymentSettings.AsNoTracking().SingleOrDefaultAsync(row => row.StoreId == store.Id, cancellationToken)
             ?? StorePaymentSettings.Default(store.Id);
         return new(
-            await menus.ResolveAsync(store, currency, channel, utc, cancellationToken),
+            await menus.ResolveAsync(store, restaurant.Currency, channel, utc, cancellationToken),
             await db.StoreOrderingSettings.AsNoTracking().SingleOrDefaultAsync(row => row.StoreId == store.Id, cancellationToken)
                 ?? StoreOrderingSettings.Default(store.Id),
             payments,
@@ -49,6 +59,9 @@ public sealed class StoreTermsReader(DemoDbContext db, MenuResolver menus)
             TaxComponent.InForce(await db.TaxComponents.AsNoTracking().Where(row => row.StoreId == store.Id).ToListAsync(cancellationToken), today),
             await db.TaxProfiles.AsNoTracking().SingleOrDefaultAsync(row => row.StoreId == store.Id, cancellationToken),
             store.TaxMarket.PricesIncludeTax(),
-            currency);
+            restaurant.Currency)
+        {
+            TakesPromoCodes = restaurant.TakesPromoCodes,
+        };
     }
 }

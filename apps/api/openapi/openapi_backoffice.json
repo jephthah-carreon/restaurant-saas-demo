@@ -3552,6 +3552,345 @@
         }
       }
     },
+    "/api/backoffice/promo-codes": {
+      "get": {
+        "tags": [
+          "Promo codes"
+        ],
+        "summary": "The restaurant's promo codes",
+        "description": "Each code with what it takes off, its limits, and how many orders used it. An order that is cancelled or expires doesn't count.",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoCodesResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Promo codes"
+        ],
+        "summary": "Add a promo code",
+        "description": "Takes a percent or an amount off the items of a whole order. Refused when the restaurant has 20 codes.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoCodeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/promo-codes/{promoCodeId}": {
+      "put": {
+        "tags": [
+          "Promo codes"
+        ],
+        "summary": "Change a promo code",
+        "description": "Send everything it asks for: what is left out no longer applies. Needs If-Match with the code's ETag. Placed orders keep their discount.",
+        "parameters": [
+          {
+            "name": "promoCodeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoCodeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Promo codes"
+        ],
+        "summary": "Archive a promo code",
+        "description": "It stops working at once and can be made again. Needs If-Match with the code's ETag. Placed orders keep their discount.",
+        "parameters": [
+          {
+            "name": "promoCodeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/backoffice/stores/{storeId}/ordering": {
       "get": {
         "tags": [
@@ -8837,6 +9176,205 @@
         },
         "additionalProperties": false
       },
+      "PromoCodeRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "3 to 40 letters, digits and hyphens. Required."
+          },
+          "percent": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The percent off, from 1 to 99. Send this or an amount.",
+            "format": "int32"
+          },
+          "amountOff": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The amount off, up to 750.00: 75000 in cents. Send this or a percent.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "minimumOrder": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the items must come to before the discount; null for no minimum.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "startsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day it works; null for at once.",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it works; null for no end.",
+            "format": "date"
+          },
+          "maxUses": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many orders can use it, up to 100,000; null for any number.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a promo code is and asks for."
+      },
+      "PromoCodeResponse": {
+        "required": [
+          "id",
+          "code",
+          "percent",
+          "amountOff",
+          "minimumOrder",
+          "startsOn",
+          "endsOn",
+          "maxUses",
+          "used",
+          "canChange",
+          "etag"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The code's id.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "What customers type, in any case."
+          },
+          "percent": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The percent off; null when it takes an amount off.",
+            "format": "int32"
+          },
+          "amountOff": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The amount off; null when it takes a percent off.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "minimumOrder": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the items must come to before the discount; null for no minimum.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "startsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day it works, on each store's calendar; null when it has none.",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it works, on each store's calendar; null when it has none.",
+            "format": "date"
+          },
+          "maxUses": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many orders can use it; null for any number.",
+            "format": "int32"
+          },
+          "used": {
+            "type": "integer",
+            "description": "How many orders used it, or hold a use while they wait for their payment.",
+            "format": "int32"
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "Whether this code can change; false for one that came with a shared demo restaurant."
+          },
+          "etag": {
+            "type": "string",
+            "description": "The version to send in If-Match when changing it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A promo code: a percent or an amount off the items of a whole order."
+      },
+      "PromoCodesResponse": {
+        "required": [
+          "promoCodes",
+          "currency",
+          "canChange",
+          "readOnlyReason"
+        ],
+        "type": "object",
+        "properties": {
+          "promoCodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromoCodeResponse"
+            },
+            "description": "The codes, by name."
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of their amounts."
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "Whether you can add codes, and change those that allow it."
+          },
+          "readOnlyReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why you can't, to show beside them; null when you can."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The restaurant's promo codes."
+      },
       "ReceiptTextResponse": {
         "required": [
           "title",
@@ -10405,6 +10943,9 @@
     },
     {
       "name": "Store tables"
+    },
+    {
+      "name": "Promo codes"
     },
     {
       "name": "Store ordering"

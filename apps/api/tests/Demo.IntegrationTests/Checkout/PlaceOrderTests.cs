@@ -24,6 +24,9 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
 {
     private const long BurgerTotal = 1678;
 
+    /// <summary>One burger with 10% off, and its tax.</summary>
+    private const long Discounted = 1510;
+
     private readonly string _host = $"o-{Guid.NewGuid():N}.demo.localhost";
     private readonly ScriptedGateway _gateway = new();
     private WebApplicationFactory<Program> _api = null!;
@@ -69,6 +72,123 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
         var line = await InTenantAsync(db => db.Set<OrderLine>().SingleAsync(row => row.Kind == OrderLineKind.Surcharge, Ct));
         (line.Name, line.TotalMinor).ShouldBe(("Every day surcharge (10%)", 155));
+    }
+
+    [Fact]
+    public async Task An_order_keeps_its_promo_code_and_uses_it_once()
+    {
+        var code = await AddCodeAsync(maxUses: 1);
+
+        using var response = await PlaceAsync(Order(total: Discounted, promoCode: "spring"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        _gateway.Calls.ShouldBe([$"start {Discounted} USD"]);
+        var discount = await InTenantAsync(db => db.Set<OrderDiscount>().SingleAsync(Ct));
+        (discount.Kind, discount.Code, discount.PromoCodeId, discount.AmountMinor).ShouldBe((OrderDiscountKind.PromoCode, "SPRING", code, 155));
+        using var again = await PlaceAsync(Order(total: Discounted, promoCode: "SPRING"));
+        var quote = (await ProblemAsync(again, "checkout.not_orderable")).GetProperty("quote");
+        quote.GetProperty("promo").GetProperty("problem").GetString().ShouldBe("usedUp");
+    }
+
+    [Fact]
+    public async Task Customers_after_the_last_use_at_the_same_moment_never_share_it()
+    {
+        // Orders of one store take turns anyway; those of two stores don't.
+        await InTenantAsync(OrderableStore.AddTwinAsync);
+        await AddCodeAsync(maxUses: 2);
+        // Makes the customer, whose lock would keep the others in line too.
+        using var known = await PlaceAsync(Order());
+        known.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(index =>
+            PlaceAsync(Order(total: Discounted, promoCode: "SPRING"), store: index % 2 == 0 ? OrderableStore.Slug : OrderableStore.TwinSlug)));
+
+        responses.Count(response => response.StatusCode == HttpStatusCode.Created).ShouldBe(2);
+        foreach (var refused in responses.Where(response => response.StatusCode != HttpStatusCode.Created))
+        {
+            await ProblemAsync(refused, "checkout.not_orderable");
+        }
+
+        (await OrdersAsync()).Count.ShouldBe(3);
+        Array.ForEach(responses, response => response.Dispose());
+    }
+
+    [Fact]
+    public async Task An_order_waits_its_turn_for_the_code_and_then_looks_at_it_again()
+    {
+        var code = await AddCodeAsync(maxUses: null);
+        using var warmUp = await PlaceAsync(new { });
+        var placing = await InTenantAsync(async db =>
+        {
+            await using var turn = await db.Database.BeginTransactionAsync(Ct);
+            await db.LockUntilCommitAsync($"promo-code:{code}", Ct);
+            var waiting = PlaceAsync(Order(total: Discounted, promoCode: "SPRING"));
+            (await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(3), Ct))).ShouldNotBe(waiting);
+            var row = await db.PromoCodes.AsTracking().SingleAsync(Ct);
+            row.ArchivedAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync(Ct);
+            await turn.CommitAsync(Ct);
+            return waiting;
+        });
+
+        using var refused = await placing;
+
+        var problem = await ProblemAsync(refused, "checkout.not_orderable");
+        problem.GetProperty("quote").GetProperty("promo").GetProperty("problem").GetString().ShouldBe("notFound");
+        (await OrdersAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_order_whose_answer_was_lost_keeps_its_use_for_the_same_attempt()
+    {
+        await AddCodeAsync(maxUses: 1);
+        var key = Guid.NewGuid();
+        using var lost = await PlaceAsync(Order(total: Discounted, promoCode: "SPRING"), key: key);
+
+        (await PromoProblemAsync(attempt: key)).ShouldBeNull("the customer's own order holds it");
+        (await PromoProblemAsync(attempt: Guid.NewGuid())).ShouldBe("usedUp");
+    }
+
+    [Fact]
+    public async Task An_order_that_replaces_another_takes_over_its_use_of_the_code()
+    {
+        await AddCodeAsync(maxUses: 1);
+        using var first = await PlaceAsync(Order(total: Discounted, promoCode: "SPRING"));
+        var token = (await first.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("token").GetString();
+
+        (await PromoProblemAsync()).ShouldBe("usedUp");
+        (await PromoProblemAsync(replaces: token)).ShouldBeNull("the customer's own order holds it");
+        using var second = await PlaceAsync(Order(quantity: 2, total: 3020, promoCode: "SPRING", replaces: token));
+
+        second.StatusCode.ShouldBe(HttpStatusCode.Created, await second.Content.ReadAsStringAsync(Ct));
+        (await OrdersAsync()).Select(order => order.Status).ShouldBe([OrderStatus.Cancelled, OrderStatus.AwaitingPayment]);
+    }
+
+    [Theory]
+    [InlineData(OrderStatus.Cancelled)]
+    [InlineData(OrderStatus.Expired)]
+    public async Task An_unpaid_order_that_ends_gives_its_use_back(OrderStatus end)
+    {
+        await AddCodeAsync(maxUses: 1);
+        using var first = await PlaceAsync(Order(total: Discounted, promoCode: "SPRING"));
+        await InTenantAsync(async db =>
+        {
+            var order = await db.Orders.AsTracking().Include(row => row.Payments).SingleAsync(Ct);
+            if (end == OrderStatus.Cancelled)
+            {
+                order.CancelUnpaid(DateTime.UtcNow, ActorType.System);
+            }
+            else
+            {
+                order.ExpireUnpaid(DateTime.UtcNow);
+            }
+
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        using var next = await PlaceAsync(Order(total: Discounted, promoCode: "SPRING"));
+
+        next.StatusCode.ShouldBe(HttpStatusCode.Created, await next.Content.ReadAsStringAsync(Ct));
     }
 
     [Fact]
@@ -464,6 +584,28 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
         options.GetProperty("instructions").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
+    private Task<Guid> AddCodeAsync(int? maxUses) => InTenantAsync(async db =>
+    {
+        var code = db.PromoCodes.Add(new() { Code = "SPRING", Percent = 10, Currency = "USD", MaxUses = maxUses }).Entity;
+        await db.SaveChangesAsync(Ct);
+        return code.Id;
+    });
+
+    /// <summary>What a quote for one burger says about the code.</summary>
+    private async Task<string?> PromoProblemAsync(string? replaces = null, Guid? attempt = null)
+    {
+        using var response = await _visitor.PostAsJsonAsync("/api/storefront/austin/quote", new
+        {
+            orderType = "pickup",
+            lines = new[] { new { menuItemId = _burger, quantity = 1 } },
+            promoCode = "SPRING",
+            replaces,
+            attempt,
+        }, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("promo").GetProperty("problem").GetString();
+    }
+
     private static object Usd(long minor, string currency = "USD") => new { amount = minor, currency };
 
     private object Order(
@@ -475,9 +617,10 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
         object? address = null,
         string? instructions = null,
         DateTimeOffset? pickupAt = null,
-        string? replaces = null) => new
+        string? replaces = null,
+        string? promoCode = null) => new
         {
-            cart = new { orderType = type, lines = new[] { new { menuItemId = _burger, quantity, optionIds = Array.Empty<Guid>() } } },
+            cart = new { orderType = type, lines = new[] { new { menuItemId = _burger, quantity, optionIds = Array.Empty<Guid>() } }, promoCode },
             total = Usd(total, currency),
             contact = contact ?? new { name = "Ana Reyes", email = "ana@example.test", phone = "(312) 555-0101" },
             address,

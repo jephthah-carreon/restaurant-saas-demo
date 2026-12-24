@@ -33,12 +33,32 @@ public enum OrderProblem
 
     /// <summary>The store takes no tips, or this isn't one of its tip choices.</summary>
     TipNotOffered,
+
+    /// <summary>The promo code can't be used; <see cref="PricedPromo.Problem"/> says why.</summary>
+    PromoCodeNotUsable,
+}
+
+/// <summary>Why a promo code can't be used.</summary>
+public enum PromoProblem
+{
+    /// <summary>The restaurant has no such code, or no longer does.</summary>
+    NotFound,
+
+    NotStarted,
+    Ended,
+
+    /// <summary>As many orders used it as can.</summary>
+    UsedUp,
+
+    /// <summary>The items come to less than it asks for.</summary>
+    BelowMinimum,
 }
 
 /// <summary>A cart at the store's prices. Lines with a problem are in it, and not in its amounts.</summary>
 /// <param name="PricesIncludeTax">Whether the tax is inside the amounts, not on top of them.</param>
 /// <param name="Lines">The cart's lines, in order.</param>
 /// <param name="Subtotal">The lines added up.</param>
+/// <param name="Promo">The promo code entered, and what it takes off the items; <see langword="null"/> without one.</param>
 /// <param name="DeliveryFee">What the store charges to deliver; <see langword="null"/> for other types of order.</param>
 /// <param name="Surcharge">The store's surcharge for the day; <see langword="null"/> when none applies.</param>
 /// <param name="Tip">The tip, never taxed.</param>
@@ -51,6 +71,7 @@ public sealed record PricedOrder(
     bool PricesIncludeTax,
     IReadOnlyList<PricedLine> Lines,
     Money Subtotal,
+    PricedPromo? Promo,
     Money? DeliveryFee,
     PricedSurcharge? Surcharge,
     Money Tip,
@@ -63,6 +84,13 @@ public sealed record PricedOrder(
     public bool CanBePlaced => Problems.Count == 0 && Lines.All(line => line.Problem is null);
 }
 
+/// <param name="PromoCodeId">The code; <see langword="null"/> when the restaurant has none like it.</param>
+/// <param name="Code">The restaurant's code, or what was entered when it has none like it.</param>
+/// <param name="Discount">What it takes off; zero when it can't be used.</param>
+/// <param name="Minimum">What the items must come to; <see langword="null"/> when it asks for nothing.</param>
+/// <param name="Problem">Why it can't be used; <see langword="null"/> when it can.</param>
+public sealed record PricedPromo(Guid? PromoCodeId, string Code, Money Discount, Money? Minimum, PromoProblem? Problem);
+
 /// <param name="Name">What the store calls it, with its percent.</param>
 /// <param name="Amount">What it adds.</param>
 /// <param name="Taxes">Its share of each of the order's taxes, in their order.</param>
@@ -74,6 +102,7 @@ public sealed record PricedSurcharge(string Name, Money Amount, IReadOnlyList<Ta
 /// <param name="Options">The choices the store offers, in menu order.</param>
 /// <param name="UnitPrice">One with its choices; zero when the line has a problem.</param>
 /// <param name="Total">All of them.</param>
+/// <param name="Discount">Its share of the order's discount.</param>
 /// <param name="Taxes">Its share of each of the order's taxes, in their order; empty when the line has a problem.</param>
 /// <param name="Problem">Why it can't be ordered; <see langword="null"/> when it can.</param>
 public sealed record PricedLine(
@@ -83,6 +112,7 @@ public sealed record PricedLine(
     IReadOnlyList<PricedOption> Options,
     Money UnitPrice,
     Money Total,
+    Money Discount,
     IReadOnlyList<TaxShare> Taxes,
     LineProblem? Problem);
 
