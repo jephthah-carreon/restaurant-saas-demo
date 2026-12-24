@@ -9,8 +9,10 @@ import {
 import { useRef, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ProblemError } from './api';
-import { sessionKey } from './session';
+import { sessionKey, type Me } from './session';
 import { useSession } from './session-provider';
+
+type Store = Me['stores']['open'][number];
 
 /**
  * A page about the store picked in the store switcher, which asks for one when none is. It reads `query` itself, since a
@@ -18,11 +20,9 @@ import { useSession } from './session-provider';
  * read stays when reading it again fails, unless the store is no longer theirs. Each store's content starts afresh.
  */
 export function StorePage<T, TKey extends QueryKey>({
-  heading,
-  prompt,
   query,
-  className = 'max-w-3xl',
   children,
+  ...page
 }: {
   heading: string;
   prompt: string;
@@ -30,6 +30,30 @@ export function StorePage<T, TKey extends QueryKey>({
   /** How wide it may get. */
   className?: string;
   children: (data: T) => ReactNode;
+}) {
+  return (
+    <ChosenStore {...page}>
+      {(store, focusHeading) => (
+        <StoreData key={store.id} query={query(store.id)} focusHeading={focusHeading}>
+          {children}
+        </StoreData>
+      )}
+    </ChosenStore>
+  );
+}
+
+/** The heading of a page about the store picked in the store switcher, and what `children` make of that store. */
+export function ChosenStore({
+  heading,
+  prompt,
+  className = 'max-w-3xl',
+  children,
+}: {
+  heading: string;
+  prompt: string;
+  /** How wide it may get. */
+  className?: string;
+  children: (store: Store, focusHeading: () => void) => ReactNode;
 }) {
   const { me, storeId, chooseStore } = useSession();
   const title = useRef<HTMLHeadingElement>(null);
@@ -42,9 +66,9 @@ export function StorePage<T, TKey extends QueryKey>({
         {heading} at {store ? store.name : 'a store'}
       </h1>
       {store ? (
-        <StoreData key={store.id} query={query(store.id)} onRetry={() => title.current?.focus()}>
+        <Chosen store={store} focusHeading={() => title.current?.focus()}>
           {children}
-        </StoreData>
+        </Chosen>
       ) : (
         <>
           <p>{stores.length > 0 ? prompt : 'You have no stores yet.'}</p>
@@ -69,16 +93,27 @@ export function StorePage<T, TKey extends QueryKey>({
   );
 }
 
+function Chosen({
+  store,
+  focusHeading,
+  children,
+}: {
+  store: Store;
+  focusHeading: () => void;
+  children: (store: Store, focusHeading: () => void) => ReactNode;
+}) {
+  return children(store, focusHeading);
+}
+
 function StoreData<T, TKey extends QueryKey>({
   query,
-  onRetry,
+  focusHeading,
   children,
 }: {
   query: UseQueryOptions<T, Error, T, TKey>;
-  onRetry: () => void;
+  focusHeading: () => void;
   children: (data: T) => ReactNode;
 }) {
-  const queryClient = useQueryClient();
   const { data, error, isError, isFetching, refetch } = useQuery(query);
   const lost = error instanceof ProblemError && (error.status === 403 || error.status === 404);
   if (data !== undefined && !lost) {
@@ -89,6 +124,30 @@ function StoreData<T, TKey extends QueryKey>({
     return <p role="status">Loading…</p>;
   }
 
+  return (
+    <StoreProblem
+      error={error}
+      isFetching={isFetching}
+      focusHeading={focusHeading}
+      onRetry={() => void refetch()}
+    />
+  );
+}
+
+/** Why nothing about the store shows, and the way on. A refusal of the role is thrown, for the page that explains it. */
+export function StoreProblem({
+  error,
+  isFetching,
+  focusHeading,
+  onRetry,
+}: {
+  error: Error;
+  isFetching: boolean;
+  /** Takes the focus from a button that goes away. */
+  focusHeading: () => void;
+  onRetry: () => void;
+}) {
+  const queryClient = useQueryClient();
   if (error instanceof ProblemError && error.status === 403) {
     // An earlier visit's refusal is asked about again before it counts, since throwing it stops the read.
     if (isFetching) {
@@ -105,7 +164,7 @@ function StoreData<T, TKey extends QueryKey>({
         <Button
           className="self-start"
           onClick={() => {
-            onRetry();
+            focusHeading();
             void queryClient.invalidateQueries({ queryKey: sessionKey });
           }}
         >
@@ -123,8 +182,8 @@ function StoreData<T, TKey extends QueryKey>({
       <Button
         className="self-start"
         onClick={() => {
+          focusHeading();
           onRetry();
-          void refetch();
         }}
       >
         Try again

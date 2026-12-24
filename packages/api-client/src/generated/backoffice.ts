@@ -4354,11 +4354,13 @@ export interface paths {
         };
         /**
          * A store's orders
-         * @description Newest first, 50 a page by default, unpaid and expired ones included. Filter by status, type and trading day.
+         * @description Newest first, 50 a page by default, unpaid and expired ones included. Filter by status, type and trading day, or search by number or customer.
          */
         get: {
             parameters: {
                 query?: {
+                    /** @description An order number such as 12 or #12, or part of the customer's name, email address or, from four digits, phone number. Up to 80 characters. */
+                    search?: string;
                     /** @description Only orders with one of these statuses, separated by commas, such as paid,preparing. */
                     status?: string;
                     /** @description Only orders of these types, separated by commas, such as pickup,delivery. */
@@ -4784,6 +4786,118 @@ export interface paths {
                 };
                 /** @description Service Unavailable */
                 503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/stores/{storeId}/orders/{orderId}/refunds/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * See what a refund would give back
+         * @description Send what you would send to refunds. The answer is what goes back for each line, with its tax, and nothing is changed. It refuses what the refund itself would: 409 order.not_refundable or order.step_refused, and 412 when the order changed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    storeId: string;
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrderRefundRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderRefundPreviewResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7356,6 +7470,17 @@ export interface components {
             /** @description What went back for it, tax included. */
             amount: components["schemas"]["Money"];
         };
+        /** @description What a refund would give back. */
+        OrderRefundPreviewResponse: {
+            /** @description All of it, tax and tip included. */
+            amount: components["schemas"]["Money"];
+            /** @description The tax in it. */
+            tax: components["schemas"]["Money"];
+            /** @description The tip in it. */
+            tip: components["schemas"]["Money"];
+            /** @description Each line's part of it. */
+            lines: components["schemas"]["OrderRefundLineResponse"][];
+        };
         /** @description Money to give back for a paid order. */
         OrderRefundRequest: {
             kind?: null | components["schemas"]["RefundKind"];
@@ -7487,6 +7612,8 @@ export interface components {
             canDiscount: boolean;
             /** @description Whether you can give money back: some of what was paid is left, and you have the permission. */
             canRefund: boolean;
+            /** @description Whether a full refund can cancel it: it is paid, nobody has started on it, and you have the permission. Also when all of its money went back before. */
+            canCancel: boolean;
             /** @description Its version, to send in If-Match when taking something off or giving money back. */
             etag: string;
         };

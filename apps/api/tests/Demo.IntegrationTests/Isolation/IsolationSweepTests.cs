@@ -101,6 +101,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         "PUT /api/backoffice/menu/modifier-groups/{modifierGroupId:guid}",
         "PUT /api/backoffice/menu/category-order",
         "POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/refunds",
+        "POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/refunds/preview",
         "PUT /api/backoffice/menu/categories/{categoryId:guid}/item-order",
         "POST /api/storefront/{storeSlug}/quote/",
         "POST /api/storefront/{storeSlug}/orders/",
@@ -114,6 +115,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         ["PUT /api/backoffice/stores/{storeId:guid}/taxes/receipt"] = new { title = "Receipt" },
         ["POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/discounts"] = new { percent = 10, reason = "Late" },
         ["POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/refunds"] = new { kind = "full", reason = "late" },
+        ["POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/refunds/preview"] = new { kind = "full", reason = "late" },
         ["POST /api/storefront/{storeSlug}/orders/payment"] = new { token = "none" },
         ["POST /api/storefront/{storeSlug}/test-payments/"] = new { clientSecret = "none", approve = true },
         ["POST /api/storefront/{storeSlug}/orders/"] =
@@ -393,8 +395,11 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         var etag = (await browser.GetFromJsonAsync<JsonElement>(path, Ct)).GetProperty("etag").GetString();
         object Of(Guid line) => new { kind = "lines", reason = "late", lines = new[] { new { lineId = line, quantity = 1 } } };
 
-        await ShouldAnswerAlikeAsync(
-            swept, browser, $"{path}/refunds", HttpStatusCode.BadRequest, "request.invalid", Of(lineOfA), Of(Guid.NewGuid()), ifMatch: etag);
+        foreach (var refunds in new[] { $"{path}/refunds", $"{path}/refunds/preview" })
+        {
+            await ShouldAnswerAlikeAsync(
+                swept, browser, refunds, HttpStatusCode.BadRequest, "request.invalid", Of(lineOfA), Of(Guid.NewGuid()), ifMatch: etag);
+        }
     }
 
     /// <summary>A quote, alone or in a refused order, names what it can't sell, so the whole answer is compared.</summary>
