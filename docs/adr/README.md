@@ -20,7 +20,7 @@ Each file records one architecture decision: the problem, what was chosen, the o
 | [0004](0004-tenancy-and-row-level-security.md)       | Shared database with `TenantId`, query filters and row-level security        | Accepted                                       |
 | [0005](0005-identity-and-tenant-host-cookies.md)     | ASP.NET Core Identity with a cookie per tenant host                          | Accepted                                       |
 | [0006](0006-permission-catalogue.md)                 | Permission catalogue in code, roles in the database                          | Accepted                                       |
-| 0007                                                 | SignalR and a transactional outbox for realtime updates                      | Not written yet (M4)                           |
+| [0007](0007-signalr-and-a-transactional-outbox.md)   | SignalR and a transactional outbox for realtime updates                      | Accepted                                       |
 | 0008                                                 | Summary tables with incremental refresh, plus a columnstore index            | Not written yet (M5)                           |
 | [0009](0009-jobs-in-the-api-host.md)                 | Background jobs in the API host                                              | Superseded by [0020](0020-jobs-in-a-worker.md) |
 | [0010](0010-generated-api-client.md)                 | A generated TypeScript client: openapi-typescript and openapi-fetch          | Accepted                                       |
@@ -28,7 +28,7 @@ Each file records one architecture decision: the problem, what was chosen, the o
 | [0012](0012-audit-hash-chain.md)                     | Audit capture with a per-tenant hash chain                                   | Accepted                                       |
 | [0013](0013-etags-on-rowversion.md)                  | Optimistic concurrency with ETags on `rowversion`                            | Accepted                                       |
 | [0014](0014-money-in-minor-units.md)                 | Money in integer minor units, largest-remainder rounding                     | Accepted                                       |
-| 0015                                                 | Payments through two platform Stripe accounts                                | Not written yet (M4)                           |
+| [0015](0015-two-platform-stripe-accounts.md)         | Payments through two platform Stripe accounts                                | Accepted                                       |
 | [0016](0016-hosting.md)                              | Hosting: local first, then one VPS behind Cloudflare with SQL Server Express | Proposed                                       |
 | [0017](0017-vendors-behind-capability-interfaces.md) | Outside vendors behind capability interfaces                                 | Accepted                                       |
 | [0018](0018-support-access.md)                       | Support access through visible, audited sessions                             | Accepted                                       |

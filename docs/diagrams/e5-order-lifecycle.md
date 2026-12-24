@@ -13,7 +13,7 @@ stateDiagram-v2
     [*] --> AwaitingPayment: Customer taps Pay (holds the pickup slot and promo use)
     AwaitingPayment --> Paid: Payment webhook, amount and currency match
     AwaitingPayment --> Expired: Job, unpaid after 30 minutes
-    AwaitingPayment --> Cancelled: Staff, or the customer pays for a changed cart
+    AwaitingPayment --> Cancelled: Staff, the customer pays for a changed cart, or the payment could not be started
     Paid --> Preparing: Kitchen starts
     Paid --> Cancelled: Staff, with a full refund
     Preparing --> Ready: Kitchen finishes
@@ -53,6 +53,8 @@ Rules the diagram doesn't draw:
 - **Every change names the status it expects.** A change that isn't in the diagram, and one that somebody else made first, each answer 409 with their own code. Asking for the status an order already has answers 200.
 - **Every change is kept** in an append-only history: from, to, when and who.
 
-## As built at M3
+## As built at M4
 
-Nothing yet. Orders and payments arrive at M4, and this is the design they start from.
+- All of the above. [`OrderSteps`](../../apps/api/src/Demo.Platform/Ordering/OrderSteps.cs) has the steps staff can take, and [`Order`](../../apps/api/src/Demo.Platform/Ordering/Order.cs) refuses every other one. [E4](e4-checkout-and-payment.md) shows how an order gets paid, and [E6](e6-refunds.md) how money goes back.
+- A paid order that gets a wrong amount or currency stays awaiting payment, with its payment marked as mismatched, until staff look at it.
+- The back office has no button yet to cancel an unpaid order. The API can do it.
