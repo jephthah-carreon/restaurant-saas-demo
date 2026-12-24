@@ -11,7 +11,7 @@ flowchart TB
     classDef iface fill:#FFE86D,stroke:#CBB333,color:#574900
     classDef later fill:#FFFFFF,stroke:#CBB333,color:#574900,stroke-dasharray:5 5
     classDef ext fill:#DDDDD8,stroke:#A8A8A0,color:#434339
-    callers[Demo.Jobs and, later,<br/>Demo.Features handlers]:::ours
+    callers[Demo.Jobs and<br/>Demo.Features handlers]:::ours
     subgraph ifaces[Interfaces in Demo.Platform]
         mail[IEmailSender<br/>demo: in-app outbox<br/>local and CI: Mailpit over SMTP<br/>production: Resend]:::iface
         keys[ISigningKeyProvider<br/>configured keys: env or file]:::iface
@@ -23,7 +23,7 @@ flowchart TB
         domreg[IPaymentDomainRegistry<br/>Apple Pay domains]:::later
     end
     subgraph fifaces[Interfaces in Demo.Features: restaurant domain]
-        tax[ITaxCalculator<br/>built-in pure functions]:::later
+        tax[ITaxCalculator<br/>built-in pure functions]:::iface
         reserved[IDeliveryDispatcher, ITerminalGateway<br/>names reserved]:::later
     end
     integ[Demo.Integrations<br/>implementations, one folder per vendor,<br/>registered by Demo.Api and Demo.Worker]:::ours

@@ -1002,7 +1002,7 @@ erDiagram
 
 ## As built at M1
 
-- **Designed but not built yet:** `PaymentAccount` and the tenant's payment columns (M4). A `Kind` on `TenantHost` was dropped (D25.4).
+- **Designed but not built yet:** the tenant's payment columns, for a payment method configuration and a connected account. `PaymentAccount` came with M4, and a tenant finds its account by its market. A `Kind` on `TenantHost` was dropped (D25.4).
 - **Built differently from the first board draft:** an invite points at the membership it fills in (`Invite.MembershipId`), so its role and stores live on that membership rather than on the invite and an `InviteStore` table. That membership has no account until the invite is accepted, which is why `Membership.UserId` is nullable. A demo persona is a membership with a `DemoPersonaKey` as well as an account flagged `IsDemoPersona`. Passkeys are Identity's own `UserPasskey` table (schema version 3).
 - Platform staff have their own accounts in `platform.PlatformUser`, apart from restaurant staff. `AuditLog` has no foreign keys.
 - `platform.SupportSession` (M2) records platform staff entering a tenant. It has a `TenantId` and is under row-level security, so a tenant sees only its own, but platform staff write it. The tenant login may change only its one-time handoff code and `LastSeenAtUtc` (M2-B2).

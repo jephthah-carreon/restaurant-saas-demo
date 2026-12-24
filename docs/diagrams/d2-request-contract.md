@@ -1,6 +1,6 @@
 # D2 Request contract: edit a record
 
-What the back-office app sends when it changes a record, and how it answers each refusal. Branches follow the pipeline order in [B2](b2-request-pipeline.md), then the handler's own checks. Every edit of a record and every archive sends `If-Match` (missing gives 428); from M4, creating an order will send an `Idempotency-Key`, and refunds and paid-order cancels both. After a 412 the form offers a reload, never an overwrite.
+What the back-office app sends when it changes a record, and how it answers each refusal. Branches follow the pipeline order in [B2](b2-request-pipeline.md), then the handler's own checks. Every edit of a record and every archive sends `If-Match` (missing gives 428). Placing an order sends an `Idempotency-Key`, and a refund, with or without a cancel, sends both. After a 412 the form offers a reload, never an overwrite.
 
 **Decisions:** D5.2, D5.7, D5.8, D15.1, D14.1
 **Key:** solid arrow = request · dashed arrow = response
@@ -54,5 +54,6 @@ sequenceDiagram
 - **Built:** the session cookie, rate limits with `Retry-After`, the CSRF checks with one retry after a fresh token ([`csrf.ts`](../../packages/api-client/src/csrf.ts)), the permission check, the tenant 404 from the tenant match filter, the store-scope 404 from the handler's filtered query, and validation problems with field errors. The permission check runs before the tenant match, as in B2.
 - **Built since:** the ETag, `If-Match`, 428 and 412 parts ([ADR-0013](../adr/0013-etags-on-rowversion.md)), first on platform tenants and devices (M2), then on the menu, store menus, opening hours and store taxes (M3).
 - **Without `If-Match`:** changes that send the whole state and lose nothing when repeated: a menu's category order, a category's item order, marking something sold out or back in stock, and switches such as the security settings.
-- **Idempotency keys (M4):** [`IdempotencyMiddleware`](../../apps/api/src/Demo.Api/Idempotency/IdempotencyMiddleware.cs) runs after the permission and CSRF checks, on endpoints that ask for a key. The same request gets the first answer again for 24 hours, the same key on another request answers 409 `idempotency.key_reused`, and a repeat while the first is still at work answers 409 `idempotency.in_progress`.
+- **Idempotency keys (M4):** [`IdempotencyMiddleware`](../../apps/api/src/Demo.Api/Idempotency/IdempotencyMiddleware.cs) runs after the permission and CSRF checks, on endpoints that ask for a key. The same request gets the first successful answer again for 24 hours (a refusal changes nothing, so the request runs again), the same key on another request answers 409 `idempotency.key_reused`, and a repeat while the first is still at work answers 409 `idempotency.in_progress`.
+- **Moving an order along (M4)** sends the status the page saw instead of `If-Match`, so a change elsewhere on the order, such as a refund, is no reason to refuse. When somebody was first, the answer is 409 `order.moved` with where the order is now ([E5](e5-order-lifecycle.md)).
 - **Later:** comparing the two versions after a 412.

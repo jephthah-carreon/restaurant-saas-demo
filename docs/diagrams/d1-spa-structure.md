@@ -55,7 +55,9 @@ flowchart TB
 - The storefront has `src/features/menu` (the store list and a store's menu) and `item` (an item's details with its options). It reads the storefront API without a sign-in.
 - [`packages/ui`](../../packages/ui) gained `DishImage` and money formatting.
 
-## As built at M4 (ordering, so far)
+## As built at M4 (ordering and payments)
 
-- The back office has `src/features/orders`, the live order board: each message about the store it watches makes TanStack Query read the orders again.
-- Live changes are not a provider in `packages/ui`, as drawn above. `packages/ui/src/lib/realtime` keeps one connection open, and `src/lib/realtime` in each app says what to listen to; only these folders may import SignalR, and each app loads them after its page. The back office has one connection for the whole app, which `useLiveSession` uses to notice that the member can do something else by now. The storefront watches the store on screen, or the list of stores, and reads it again.
+- The back office has `src/features/orders`: the live order board, all orders, one order with its discounts and refunds. Each message about the store it watches makes TanStack Query read the orders again.
+- The storefront has `src/features/cart`, `checkout` and `order`. The cart stays in the browser, and the server prices it.
+- Payment is a provider of the storefront itself, in `src/lib/payments`, not of `packages/ui` as drawn above. It has one form for Stripe and one for the test provider, and Stripe's script is loaded only at a checkout that needs it.
+- Live changes are not a provider in `packages/ui`, as drawn above. `packages/ui/src/lib/realtime` keeps one connection open, and `src/lib/realtime` in each app says what to listen to; only these folders may import SignalR, and each app loads them after its page. The back office has one connection for the whole app, which `useLiveSession` uses to notice that the member can do something else by now. The storefront watches the store on screen, the list of stores or the order being followed, and reads it again.

@@ -1,6 +1,6 @@
 # restaurant-saas-demo
 
-> **Work in progress.** Sign-in, roles, the admin app, menus, stores, opening hours, taxes and the storefront's menu run locally. Ordering is next (M4).
+> **Work in progress.** Sign-in, roles, the admin app, menus, stores, opening hours, taxes, the storefront, ordering, payments, refunds and the live order board run locally. Reports are next (M5).
 
 A multi-tenant restaurant ordering and back-office SaaS, built as a portfolio demo. Customers order from each restaurant's storefront; staff run orders, menus, stores, roles and reports from a back office; platform staff manage tenants from an admin app.
 
