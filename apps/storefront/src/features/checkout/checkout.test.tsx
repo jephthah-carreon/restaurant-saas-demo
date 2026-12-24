@@ -922,6 +922,31 @@ test('an unpaid order the store took something off is paid as it is', async () =
   expect(cart()).toEqual([]);
 });
 
+test.each([
+  ['succeeded', 'Order 1 is placed'],
+  ['processing', 'Order 1 is waiting for your payment'],
+])(
+  'what was added to the cart after an order stays when its payment is %s',
+  async (state, title) => {
+    const { refresh } = await declinedThenDiscounted();
+    const tea = { ...line, key: 's2:', menuItemId: 's2', name: 'Tea', quantity: 1 };
+    act(() => {
+      localStorage.setItem(
+        'storefront-cart:chicago',
+        JSON.stringify([{ ...line, quantity: line.quantity + 1 }, tea]),
+      );
+      window.dispatchEvent(new StorageEvent('storage', { key: 'storefront-cart:chicago' }));
+    });
+    await refresh();
+    await heading('Pay order 1');
+    paid = () => ({ state });
+    await pay('$9.22');
+
+    await heading(title);
+    expect(cart()).toEqual([{ ...line, quantity: 1 }, tea]);
+  },
+);
+
 test('paying at the moment the price goes down shows the new price first', async () => {
   await declinedThenDiscounted();
   await pay();

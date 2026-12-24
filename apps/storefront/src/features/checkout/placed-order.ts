@@ -10,7 +10,7 @@ export interface PlacedOrder {
   total: Money;
   /** `open` until its payment is known to be made or on its way. */
   state: 'open' | 'paid' | 'processing';
-  /** What was in the cart, to give back when a slow payment fails. */
+  /** What was ordered: taken out of the cart once it is paid, and given back when a slow payment fails. */
   cart?: CartLine[] | undefined;
 }
 

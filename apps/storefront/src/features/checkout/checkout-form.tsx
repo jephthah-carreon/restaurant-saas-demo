@@ -161,18 +161,21 @@ export function CheckoutForm({
       return;
     }
 
-    const refusal = await payFor({
-      cart: cartRequest(orderType, lines, extras),
-      total: quote.total,
-      contact: values.contact,
-      address:
-        orderType === 'delivery'
-          ? { ...values.address, line2: values.address.line2 || null }
-          : null,
-      pickupAt: orderType === 'pickup' && values.pickupAt ? values.pickupAt : null,
-      table: table?.token ?? null,
-      instructions: values.instructions || null,
-    });
+    const refusal = await payFor(
+      {
+        cart: cartRequest(orderType, lines, extras),
+        total: quote.total,
+        contact: values.contact,
+        address:
+          orderType === 'delivery'
+            ? { ...values.address, line2: values.address.line2 || null }
+            : null,
+        pickupAt: orderType === 'pickup' && values.pickupAt ? values.pickupAt : null,
+        table: table?.token ?? null,
+        instructions: values.instructions || null,
+      },
+      lines,
+    );
     if (!refusal) {
       return;
     }

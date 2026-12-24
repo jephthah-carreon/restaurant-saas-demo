@@ -9,7 +9,7 @@ import type { PaymentResult } from '../../lib/payments/payment';
 import { LoadProblem, Loading, NoStore } from '../../shared/load-problem';
 import { focusAfterMove, focusNow } from '../../shared/title-focus';
 import { useSettled } from '../../shared/use-settled';
-import { clearCart, restoreCart, useCart, type CartLine } from '../cart/cart-store';
+import { restoreCart, takeOrdered, useCart, type CartLine } from '../cart/cart-store';
 import { quoteQuery, type OrderType, type Quote, type Tip } from '../cart/quote-query';
 import { firstType, menuQuery, type StorefrontMenu } from '../menu/menu-query';
 import { openingText } from '../menu/opening';
@@ -54,6 +54,8 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
   const { slug } = store;
   const lines = useCart(slug);
   const [order, setOrder] = useState(() => readOrder(slug));
+  /** The order this page saw paid, or on its way to it, which it shows even with something left in the cart. */
+  const [ended, setEnded] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const queryClient = useQueryClient();
   /** The order that still waits to be paid. The store can make it cheaper. */
@@ -67,8 +69,8 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
 
   function onResult(paid: PlacedOrder, { state }: PaymentResult) {
     if (state === 'paid' || state === 'processing') {
-      const cart = state === 'processing' ? (paid.cart ?? lines) : undefined;
-      const settled = { ...paid, state, cart };
+      const ordered = paid.cart ?? lines;
+      const settled = { ...paid, state, cart: state === 'processing' ? ordered : undefined };
       updateOrder(slug, settled);
       setOrder(settled);
       setUnpaid(null);
@@ -76,13 +78,14 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
       queryClient.removeQueries({ queryKey: orderQuery(paid.token).queryKey });
       setNotice(null);
       if (paid.state === 'open') {
-        clearCart(slug);
+        takeOrdered(slug, ordered);
+        setEnded(paid.token);
       }
 
       return;
     }
 
-    const open = { ...paid, state: 'open', cart: undefined } as const;
+    const open = { ...paid, state: 'open' } as const;
     if (state === 'cancelled') {
       forgetOrder(slug, paid);
       setUnpaid(null);
@@ -117,11 +120,12 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
       />
     ) : null;
 
-  if (lines.length === 0 && order?.state === 'paid') {
+  const isShown = lines.length === 0 || (order !== null && order.token === ended);
+  if (isShown && order?.state === 'paid') {
     return <Navigate to="/orders" hash={`token=${order.token}`} replace />;
   }
 
-  if (lines.length === 0 && order?.state === 'processing') {
+  if (isShown && order?.state === 'processing') {
     return (
       <>
         {check}

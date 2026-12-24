@@ -125,8 +125,8 @@ export function StripePaymentProvider({
             <>
               {publicKey.startsWith('pk_test_') ? (
                 <p className="text-muted-foreground text-sm">
-                  This is a demo. Pay with the test card 4242 4242 4242 4242, any later date and any
-                  code.
+                  This is a demo. Pay with the test card 4242 4242 4242 4242, or 4000 0000 0000 0002
+                  to see a decline, with any later date and any code.
                 </p>
               ) : null}
               <StripeFields element={ready.element} />
