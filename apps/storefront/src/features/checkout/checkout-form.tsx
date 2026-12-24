@@ -16,6 +16,7 @@ import {
   type Tip,
 } from '../cart/quote-query';
 import { typesOffered, type StorefrontMenu } from '../menu/menu-query';
+import { forgetTable, readTable, type Table } from '../table/table-store';
 import { checkoutQuery, type CheckoutOptions } from './checkout-query';
 import { usePayment } from '../../lib/payments/payment';
 import { PaymentForm } from '../../lib/payments/payment-form';
@@ -67,6 +68,7 @@ const maxTip = 10_000;
 
 export function CheckoutForm({
   menu,
+  table,
   options,
   lines,
   quote,
@@ -80,6 +82,8 @@ export function CheckoutForm({
   outcome,
 }: {
   menu: StorefrontMenu;
+  /** The table the order is for, which leaves no other type to choose. */
+  table: Table | null;
   options: CheckoutOptions;
   lines: CartLine[];
   quote: Quote;
@@ -132,6 +136,11 @@ export function CheckoutForm({
   const canSubmit = canPay && isReady && !isTipWrong && !isSubmitting;
 
   async function order(values: Values) {
+    if (table && !readTable(store.slug)) {
+      setProblem('Nothing was charged. Scan the code on your table again.');
+      return;
+    }
+
     const wrong = await payment.actions.validate();
     if (wrong) {
       setProblem(wrong);
@@ -147,6 +156,7 @@ export function CheckoutForm({
           ? { ...values.address, line2: values.address.line2 || null }
           : null,
       pickupAt: orderType === 'pickup' && values.pickupAt ? values.pickupAt : null,
+      table: table?.token ?? null,
       instructions: values.instructions || null,
     });
     if (!refusal) {
@@ -158,6 +168,10 @@ export function CheckoutForm({
         quoteQuery(store.slug, orderType, lines, tip).queryKey,
         pricedCart(lines, refusal.quote),
       );
+    }
+
+    if (refusal.reason === 'tableCodeInvalid') {
+      forgetTable();
     }
 
     if (refusal.reason === 'pickupTimeGone') {
@@ -227,7 +241,7 @@ export function CheckoutForm({
     </Field.Root>
   );
 
-  const types = typesOffered(menu);
+  const types = typesOffered(menu, table);
   return (
     <form noValidate onSubmit={submit} className="flex max-w-xl flex-col gap-8">
       <CheckoutSection title="How you get it">
@@ -243,11 +257,10 @@ export function CheckoutForm({
             onChange={([id]) => onOrderType(types.find((type) => type === id) ?? orderType)}
           />
         ) : (
-          <p>{orderTypes[orderType]}</p>
+          <p>{table ? `Dine-in, table ${table.name}` : orderTypes[orderType]}</p>
         )}
-        {orderType === 'delivery' ? (
-          addressFields.map(text)
-        ) : (
+        {orderType === 'delivery' ? addressFields.map(text) : null}
+        {orderType === 'pickup' ? (
           <Field.Root error={errors.pickupAt?.message}>
             <Field.Label>Pickup time</Field.Label>
             <Field.Select {...form.register('pickupAt')}>
@@ -260,7 +273,7 @@ export function CheckoutForm({
             </Field.Select>
             <Field.Error />
           </Field.Root>
-        )}
+        ) : null}
         <Field.Root error={errors.instructions?.message}>
           <Field.Label>Note (optional)</Field.Label>
           {instructions ? (

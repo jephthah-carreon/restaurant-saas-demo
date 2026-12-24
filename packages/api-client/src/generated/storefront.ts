@@ -49,6 +49,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/storefront/tables/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The table a QR code stands on
+         * @description Send the token from the code's link. It goes in the body, so it never stands in a log of addresses. A changed or replaced code finds nothing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FindTableRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FoundTableResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/storefront/orders/tracking": {
         parameters: {
             query?: never;
@@ -365,7 +417,7 @@ export interface paths {
         put?: never;
         /**
          * Place an order
-         * @description Prices the cart again, holds the pickup time and starts the payment. The order waits for that payment. A 409 checkout.total_changed or checkout.not_orderable has the new price in quote, and nothing was charged.
+         * @description Prices the cart again, holds the pickup time and starts the payment. The order waits for that payment. A 409 checkout.total_changed or checkout.not_orderable has the new price in quote, and nothing was charged. Dine-in needs the token from the table's QR code; a changed or replaced one is a 409 checkout.table_code_invalid.
          */
         post: {
             parameters: {
@@ -2141,6 +2193,7 @@ export interface components {
          *     - `checkout.total_changed` (409): Total changed
          *     - `checkout.not_orderable` (409): Order can't be placed
          *     - `checkout.pickup_time_gone` (409): Pickup time not available
+         *     - `checkout.table_code_invalid` (409): Table code not valid
          *     - `checkout.already_paid` (409): Already paid
          *     - `checkout.total_too_small` (409): Total too small
          *     - `checkout.payment_unavailable` (503): Payments not available
@@ -2149,11 +2202,23 @@ export interface components {
          *     - `order.payment_started` (409): Order is being paid
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable" | "order.moved" | "order.step_refused" | "order.payment_started";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.table_code_invalid" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable" | "order.moved" | "order.step_refused" | "order.payment_started";
         /** @description Asks how to pay an order placed earlier. */
         FindOrderPaymentRequest: {
             /** @description The order's token, as placing it was answered with. Required. */
             token: null | string;
+        };
+        /** @description Asks which table a code stands on. */
+        FindTableRequest: {
+            /** @description The token from the code's link. A wrong or missing one is answered with 404. */
+            token?: null | string;
+        };
+        /** @description The table a code stands on. */
+        FoundTableResponse: {
+            /** @description The address of its store on the storefront. */
+            storeSlug: string;
+            /** @description What the store calls it. */
+            name: string;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -2309,6 +2374,8 @@ export interface components {
              * @description One of the store's pickup times; null for as soon as possible.
              */
             pickupAt?: unknown;
+            /** @description The token from the QR code on the table. Required for dine-in, and refused otherwise. */
+            table?: null | string;
             /** @description A note for the kitchen or the courier. */
             instructions?: null | string;
             /** @description The token of an unpaid order that this one takes the place of. */
@@ -2649,6 +2716,8 @@ export interface components {
              * @description When the customer wants to pick it up; null for as soon as possible.
              */
             pickupAt: unknown;
+            /** @description The table it comes to; null for other types of order. */
+            tableNumber: null | string;
             /** @description Every status it had, in order. */
             steps: components["schemas"]["TrackedStepResponse"][];
             /** @description What was sold, charges such as the delivery fee included. */

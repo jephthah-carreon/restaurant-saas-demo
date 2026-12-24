@@ -40,6 +40,15 @@ Idempotency-Key: 00000000-0000-4000-8000-000000000001
   "contact": { "name": "Maya Collins", "email": "maya.collins@example.test", "phone": "(312) 555-0101" }
 }
 
+### The table a QR code stands on: 200 { storeSlug, name }; 404 for a changed or replaced code.
+### An order there has "orderType": "dineIn" and the same token in "table"; 409 checkout.table_code_invalid once the code is replaced
+POST {{baseUrl}}/api/storefront/tables/lookup
+Content-Type: application/json
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+{ "token": "what stands after #t= in the code's link" }
+
 ### What pays an order placed earlier, by its token: 200 { provider, clientSecret, publicKey }; 400 for any other token
 POST {{baseUrl}}/api/storefront/{{storeSlug}}/orders/payment
 Content-Type: application/json

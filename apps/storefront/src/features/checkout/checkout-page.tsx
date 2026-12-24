@@ -11,8 +11,9 @@ import { focusAfterMove } from '../../shared/title-focus';
 import { useSettled } from '../../shared/use-settled';
 import { clearCart, restoreCart, useCart, type CartLine } from '../cart/cart-store';
 import { quoteQuery, type OrderType, type Quote, type Tip } from '../cart/quote-query';
-import { menuQuery, typesOffered, type StorefrontMenu } from '../menu/menu-query';
+import { firstType, menuQuery, type StorefrontMenu } from '../menu/menu-query';
 import { openingText } from '../menu/opening';
+import { readTable } from '../table/table-store';
 import { CheckoutForm } from './checkout-form';
 import { checkoutQuery, type CheckoutOptions } from './checkout-query';
 import { PaymentProvider } from '../../lib/payments/payment-form';
@@ -150,10 +151,9 @@ function Checkout({
   outcome: ComponentProps<typeof CheckoutForm>['outcome'];
 }) {
   const { store } = menu;
-  const types = typesOffered(menu);
-  const [orderType, setOrderType] = useState<OrderType>(
-    types.includes('pickup') ? 'pickup' : (types[0] ?? 'pickup'),
-  );
+  // Kept while the page is open, so the end of the visit doesn't take the form away.
+  const [table] = useState(() => readTable(store.slug));
+  const [orderType, setOrderType] = useState<OrderType>(() => firstType(menu, table));
   const [tip, setTip] = useState<Tip | null>(null);
   // A tip is typed a digit at a time; only the last is priced.
   const isSettled = useSettled(tip) === tip;
@@ -207,6 +207,7 @@ function Checkout({
       <PaymentProvider storeSlug={store.slug} payment={options.payment} total={quote.total}>
         <CheckoutForm
           menu={menu}
+          table={table}
           options={options}
           lines={lines}
           quote={quote}

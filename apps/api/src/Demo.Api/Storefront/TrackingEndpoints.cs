@@ -54,6 +54,7 @@ public sealed record TrackOrderRequest
 /// <param name="Type">How the customer gets it.</param>
 /// <param name="Status">Where it is.</param>
 /// <param name="PickupAt">When the customer wants to pick it up; null for as soon as possible.</param>
+/// <param name="TableNumber">The table it comes to; null for other types of order.</param>
 /// <param name="Steps">Every status it had, in order.</param>
 /// <param name="Lines">What was sold, charges such as the delivery fee included.</param>
 /// <param name="Subtotal">The items, before charges, discounts, tax and tip.</param>
@@ -70,6 +71,7 @@ public sealed record TrackedOrderResponse(
     OrderType Type,
     OrderStatus Status,
     DateTimeOffset? PickupAt,
+    string? TableNumber,
     IReadOnlyList<TrackedStepResponse> Steps,
     IReadOnlyList<TrackedLineResponse> Lines,
     Money Subtotal,
@@ -89,6 +91,7 @@ public sealed record TrackedOrderResponse(
             order.Type,
             order.Status,
             order.PickupAtUtc is { } pickup ? new(pickup, TimeSpan.Zero) : null,
+            order.TableNumber,
             [.. order.History.OrderBy(step => step.AtUtc).ThenBy(step => step.From is null ? 0 : 1)
                 .Select(step => new TrackedStepResponse(step.To, new(step.AtUtc, TimeSpan.Zero)))],
             [.. order.Lines.OrderBy(line => line.SortOrder).Select(line => new TrackedLineResponse(

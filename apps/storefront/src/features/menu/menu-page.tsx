@@ -16,6 +16,8 @@ import { LoadProblem, Loading, NoStore } from '../../shared/load-problem';
 import { focusAfterMove } from '../../shared/title-focus';
 import { addToCart, limitText, useCart } from '../cart/cart-store';
 import { ItemDetails } from '../item/item-details';
+import { TableNotice } from '../table/table-notice';
+import { useTable } from '../table/table-store';
 import {
   menuQuery,
   storesQuery,
@@ -52,7 +54,8 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
   const router = useRouter();
   const cart = useCart(store.slug);
   const inCart = cart.reduce((count, { quantity }) => count + quantity, 0);
-  const takesOrders = typesOffered(menu).length > 0;
+  const table = useTable(store.slug);
+  const takesOrders = typesOffered(menu, table).length > 0;
   const [added, setAdded] = useState('');
   const { hash } = router.history.location;
 
@@ -124,6 +127,7 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
       <p aria-live="polite" className="sr-only">
         {added}
       </p>
+      {table ? <TableNotice table={table} menu={menu} /> : null}
       {store.isOpen ? null : <Banner.Warning>{openingText(store)}</Banner.Warning>}
       {categories.length === 0 ? (
         <p>There&rsquo;s nothing on this menu yet.</p>

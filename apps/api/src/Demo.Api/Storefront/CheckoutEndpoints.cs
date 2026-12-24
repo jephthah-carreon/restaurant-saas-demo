@@ -9,6 +9,7 @@ using Demo.Data;
 using Demo.Data.Payments;
 using Demo.Features.Menus;
 using Demo.Features.Ordering;
+using Demo.Features.Storefront;
 using Demo.Platform.Email;
 using Demo.Platform.Errors;
 using Demo.Platform.Identity;
@@ -46,7 +47,8 @@ internal static partial class CheckoutEndpoints
             .WithSummary("Place an order")
             .WithDescription(
                 "Prices the cart again, holds the pickup time and starts the payment. The order waits for that payment. " +
-                "A 409 checkout.total_changed or checkout.not_orderable has the new price in quote, and nothing was charged.")
+                "A 409 checkout.total_changed or checkout.not_orderable has the new price in quote, and nothing was charged. " +
+                "Dine-in needs the token from the table's QR code; a changed or replaced one is a 409 checkout.table_code_invalid.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -103,6 +105,7 @@ internal static partial class CheckoutEndpoints
         DemoDbContext db,
         StoreTermsReader reader,
         Checkout checkout,
+        TableTokens tables,
         TimeProvider time,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -124,6 +127,16 @@ internal static partial class CheckoutEndpoints
         {
             return ApiProblems.For(
                 ErrorCatalogue.DemoActionBlocked, "Other visitors can see orders here, so this restaurant takes only the made-up details it offers.");
+        }
+
+        if (order.Cart.Type == OrderType.DineIn)
+        {
+            if (await db.TableOfAsync(tables, request.Table!, cancellationToken) is not { } table || table.StoreId != store.Id)
+            {
+                return ApiProblems.For(ErrorCatalogue.CheckoutTableCodeInvalid, "Nothing was charged. Scan the code on your table again.");
+            }
+
+            order = order with { TableNumber = table.Name };
         }
 
         var result = await checkout.PlaceAsync(store, terms, order, cancellationToken);
@@ -222,6 +235,10 @@ public sealed record PlaceOrderRequest
     /// <summary>One of the store's pickup times; null for as soon as possible.</summary>
     public DateTimeOffset? PickupAt { get; init; }
 
+    /// <summary>The token from the QR code on the table. Required for dine-in, and refused otherwise.</summary>
+    [MaxLength(100)]
+    public string? Table { get; init; }
+
     /// <summary>A note for the kitchen or the courier.</summary>
     [MaxLength(Order.MaxInstructionsLength), RegularExpression(TextRules.Lines, ErrorMessage = TextRules.LinesError)]
     public string? Instructions { get; init; }
@@ -255,9 +272,14 @@ public sealed record PlaceOrderRequest
             errors[nameof(Address)] = ["Enter the delivery address."];
         }
 
-        if (cart is { Type: OrderType.DineIn })
+        if (cart is { Type: OrderType.DineIn } && string.IsNullOrWhiteSpace(Table))
         {
-            errors[$"{nameof(Cart)}.{nameof(CartRequest.OrderType)}"] = ["Choose pickup or delivery."];
+            errors[$"{nameof(Cart)}.{nameof(CartRequest.OrderType)}"] = ["Scan the code on your table to order there."];
+        }
+
+        if (cart is { Type: not OrderType.DineIn } && !string.IsNullOrWhiteSpace(Table))
+        {
+            errors[nameof(Table)] = ["Only a dine-in order can have a table."];
         }
 
         if (cart is { Type: not OrderType.Pickup } && PickupAt is not null)
