@@ -5556,6 +5556,225 @@
         }
       }
     },
+    "/api/backoffice/reports/dashboard": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "The sales of a period",
+        "description": "The figures, their trend, and the sales by source, order type, store, hour and tax. With compare=true also the figures of the days before: today against the same weekday last week up to this hour, yesterday and the last 7 days against a week earlier, months against the month before, 12 months against the 12 before. They are null while the summaries don't have those days yet. A custom period can't be compared and answers 400. Answers can be 30 seconds old.",
+        "parameters": [
+          {
+            "name": "compare",
+            "in": "query",
+            "description": "true for the figures of the days before too.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "description": "today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first trading day of a custom period.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last trading day of a custom period, itself included. Up to 366 days.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "stores",
+            "in": "query",
+            "description": "The ids of the stores, separated by commas. All of your stores when left out.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/reports/top-products": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "What sold the most in a period",
+        "description": "By net sales or by quantity, 10 for each currency by default. Answers can be 30 seconds old.",
+        "parameters": [
+          {
+            "name": "by",
+            "in": "query",
+            "description": "netSales or quantity. netSales when left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Products for each currency, 1 to 100; 10 when left out.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "description": "today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first trading day of a custom period.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last trading day of a custom period, itself included. Up to 366 days.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "stores",
+            "in": "query",
+            "description": "The ids of the stores, separated by commas. All of your stores when left out.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopProductsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -7087,6 +7306,124 @@
         },
         "additionalProperties": false
       },
+      "CurrencySalesResponse": {
+        "required": [
+          "currency",
+          "figures",
+          "before",
+          "trend",
+          "bySource",
+          "byType",
+          "byStore",
+          "byHour",
+          "taxes"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "Its ISO 4217 code."
+          },
+          "figures": {
+            "description": "All of the period.",
+            "$ref": "#/components/schemas/SalesFiguresResponse"
+          },
+          "before": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The same figures for the days the period is compared with. Null when that wasn't asked for, and while the summaries don't have those days yet.",
+                "$ref": "#/components/schemas/SalesFiguresResponse"
+              }
+            ]
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrendPointResponse"
+            },
+            "description": "Every step of the period so far, also those without sales."
+          },
+          "bySource": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceSalesResponse"
+            },
+            "description": "For each source that sold something."
+          },
+          "byType": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TypeSalesResponse"
+            },
+            "description": "For each order type that was sold."
+          },
+          "byStore": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreSalesResponse"
+            },
+            "description": "For each store, also those without sales."
+          },
+          "byHour": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HourSalesResponse"
+            },
+            "description": "For each hour of a weekday with sales; an hour that isn't here had none."
+          },
+          "taxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxSalesResponse"
+            },
+            "description": "For each tax at each rate."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The sales in one currency."
+      },
+      "DashboardResponse": {
+        "required": [
+          "from",
+          "to",
+          "changesUpTo",
+          "trendStep",
+          "currencies"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first trading day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last trading day.",
+            "format": "date"
+          },
+          "changesUpTo": {
+            "description": "Up to when changes to orders are counted. Null when the older days aren't added up yet, which happens once, after an update.",
+            "format": "date-time"
+          },
+          "trendStep": {
+            "description": "How long a step of the trend is.",
+            "$ref": "#/components/schemas/TrendStep"
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrencySalesResponse"
+            },
+            "description": "The sales, apart for each currency; amounts in two currencies are never added up. The restaurant's own is always there."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What the dashboard shows for a period and stores."
+      },
       "DayOfWeek": {
         "enum": [
           "sunday",
@@ -7327,6 +7664,37 @@
         ],
         "type": "string",
         "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `idempotency.key_required` (400): Send an idempotency key\n- `idempotency.key_reused` (409): Key already used for another request\n- `idempotency.in_progress` (409): Still working on this request\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `demo.restaurants_full` (409): All demo places are in use\n- `demo.restaurant_used` (409): You've had your restaurant\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `feature.off` (409): Feature switched off\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership\n- `menu.limit_reached` (409): Menu limit reached\n- `tenant.currency_in_use` (409): Currency in use\n- `checkout.total_changed` (409): Total changed\n- `checkout.not_orderable` (409): Order can't be placed\n- `checkout.pickup_time_gone` (409): Pickup time not available\n- `checkout.table_code_invalid` (409): Table code not valid\n- `checkout.already_paid` (409): Already paid\n- `checkout.total_too_small` (409): Total too small\n- `checkout.payment_unavailable` (503): Payments not available\n- `checkout.order_limit_reached` (409): No more orders today\n- `order.moved` (409): Order already moved\n- `order.step_refused` (409): Order can't get that status\n- `order.payment_started` (409): Order is being paid\n- `order.not_refundable` (409): Order can't be refunded"
+      },
+      "HourSalesResponse": {
+        "required": [
+          "weekday",
+          "hour",
+          "netSales",
+          "orders"
+        ],
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "description": "The weekday of the trading day, so an hour after midnight can belong to the day before.",
+            "$ref": "#/components/schemas/DayOfWeek"
+          },
+          "hour": {
+            "type": "integer",
+            "description": "The hour on the store's clock, 0 to 23.",
+            "format": "int32"
+          },
+          "netSales": {
+            "description": "Its net sales.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "orders": {
+            "type": "integer",
+            "description": "Its paid orders.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What was sold in one hour of a weekday."
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -10024,6 +10392,37 @@
         },
         "additionalProperties": false
       },
+      "ProductSalesResponse": {
+        "required": [
+          "menuItemId",
+          "name",
+          "quantity",
+          "netSales"
+        ],
+        "type": "object",
+        "properties": {
+          "menuItemId": {
+            "type": "string",
+            "description": "The item.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name now."
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "How many were sold, less how many were given back.",
+            "format": "int32"
+          },
+          "netSales": {
+            "description": "Gross sales less discounts and refunds, without tax.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What was sold of one item."
+      },
       "PromoCodeRequest": {
         "type": "object",
         "properties": {
@@ -10311,6 +10710,79 @@
         ],
         "description": "Where a refund is at the provider."
       },
+      "SalesFiguresResponse": {
+        "required": [
+          "orders",
+          "grossSales",
+          "discounts",
+          "refunds",
+          "refundCount",
+          "netSales",
+          "tax",
+          "tips",
+          "fees",
+          "collected",
+          "averageOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "integer",
+            "description": "Paid orders. Cancelled and expired ones don't count.",
+            "format": "int32"
+          },
+          "grossSales": {
+            "description": "The items with their choices, before discounts.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "discounts": {
+            "description": "What was taken off.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "refunds": {
+            "description": "What was given back for items, on the day it was given back.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "refundCount": {
+            "type": "integer",
+            "description": "How many times money was given back.",
+            "format": "int32"
+          },
+          "netSales": {
+            "description": "Gross sales less discounts and refunds.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "tax": {
+            "description": "The tax, less what of it was given back.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "tips": {
+            "description": "The tips, less what of them was given back.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "fees": {
+            "description": "Delivery fees and surcharges, less what of them was given back.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "collected": {
+            "description": "Net sales, tax, tips and fees together.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "averageOrder": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Net sales for each order. Null without orders.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "The sales figures. Every amount but Tax and Collected is without tax."
+      },
       "SecondFactorRequest": {
         "type": "object",
         "properties": {
@@ -10592,6 +11064,28 @@
         },
         "additionalProperties": false,
         "description": "That a store has run out of something."
+      },
+      "SourceSalesResponse": {
+        "required": [
+          "source",
+          "netSales",
+          "orders"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/OrderSource"
+          },
+          "netSales": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "orders": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What was sold through one source."
       },
       "StoreHoursRequest": {
         "type": "object",
@@ -11268,6 +11762,33 @@
         "additionalProperties": false,
         "description": "One stretch of the week when a store is open."
       },
+      "StoreSalesResponse": {
+        "required": [
+          "storeId",
+          "name",
+          "netSales",
+          "orders"
+        ],
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "netSales": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "orders": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What one store sold."
+      },
       "StoreSurchargeRequest": {
         "type": "object",
         "properties": {
@@ -11669,6 +12190,140 @@
         "additionalProperties": false,
         "description": "A tax's rate from a date on."
       },
+      "TaxSalesResponse": {
+        "required": [
+          "code",
+          "name",
+          "rate",
+          "tax"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Which tax it is."
+          },
+          "name": {
+            "type": "string",
+            "description": "What receipts call it."
+          },
+          "rate": {
+            "type": "number",
+            "description": "The rate as a fraction.",
+            "format": "double"
+          },
+          "tax": {
+            "description": "The tax.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What was charged of one tax, less what was given back."
+      },
+      "TopProductsResponse": {
+        "required": [
+          "from",
+          "to",
+          "changesUpTo",
+          "products"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first trading day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last trading day.",
+            "format": "date"
+          },
+          "changesUpTo": {
+            "description": "Up to when changes to orders are counted. Null when the older days aren't added up yet.",
+            "format": "date-time"
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductSalesResponse"
+            },
+            "description": "The items, the most first, for one currency after the other."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What sold the most in a period."
+      },
+      "TrendPointResponse": {
+        "required": [
+          "start",
+          "hour",
+          "isPartial",
+          "netSales",
+          "orders"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "description": "Its first trading day.",
+            "format": "date"
+          },
+          "hour": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The hour on the store's clock, 0 to 23, when the steps are hours. They come in the order of the trading day.",
+            "format": "int32"
+          },
+          "isPartial": {
+            "type": "boolean",
+            "description": "The step isn't over yet, or the period has only a part of it."
+          },
+          "netSales": {
+            "description": "Its net sales.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "orders": {
+            "type": "integer",
+            "description": "Its paid orders.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One step of the trend."
+      },
+      "TrendStep": {
+        "enum": [
+          "hour",
+          "day",
+          "month"
+        ],
+        "description": "How long a step of the trend is."
+      },
+      "TypeSalesResponse": {
+        "required": [
+          "type",
+          "netSales",
+          "orders"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/OrderType"
+          },
+          "netSales": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "orders": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What was sold as one order type."
+      },
       "UpdateDeviceRequest": {
         "type": "object",
         "properties": {
@@ -11831,6 +12486,9 @@
     },
     {
       "name": "Orders"
+    },
+    {
+      "name": "Reports"
     },
     {
       "name": "Auth"

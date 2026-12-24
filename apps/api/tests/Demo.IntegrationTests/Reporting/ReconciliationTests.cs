@@ -1,13 +1,10 @@
-using Demo.Data.Reporting;
 using Demo.Features.Ordering;
 using Demo.IntegrationTests.Sql;
-using Demo.Jobs;
 using Demo.Platform.Audit;
 using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
 using Demo.Platform.Taxes;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Demo.IntegrationTests.Reporting;
@@ -214,20 +211,7 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
         return await db.SaveChangesAsync(Ct);
     });
 
-    private async Task RefreshAsync()
-    {
-        await using var services = sql.CreateServices(
-            _time,
-            added =>
-            {
-                added.AddLogging();
-                added.AddScoped<SalesSummaries>();
-                added.AddScoped<SalesSummariesJob>();
-            },
-            login: DbLogin.Jobs);
-        await using var scope = services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<SalesSummariesJob>().RunAsync(Ct);
-    }
+    private Task RefreshAsync() => SalesRows.RefreshAsync(sql, _time);
 
     /// <summary>The definitions of D12.2 (1), written down a second time.</summary>
     private sealed class Expected

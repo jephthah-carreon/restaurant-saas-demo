@@ -1,0 +1,13 @@
+# What the stores sold. Sign in first with auth.http on the tenant host. Needs reports.read; a store you don't work in
+# answers 404 request.not_found. Answers can be 30 seconds old.
+@baseUrl = https://demo-tenant.demo.localhost
+@storeId = 00000000-0000-0000-0000-000000000000
+
+### Today, in all of your stores, against the same weekday last week up to this hour: 200
+GET {{baseUrl}}/api/backoffice/reports/dashboard?period=today&compare=true
+
+### One store and days you choose, up to 366: 200; with compare=true 400
+GET {{baseUrl}}/api/backoffice/reports/dashboard?period=custom&from=2026-12-01&to=2026-12-15&stores={{storeId}}
+
+### What sold the most: 200; by is netSales or quantity, limit 1 to 100
+GET {{baseUrl}}/api/backoffice/reports/top-products?period=last7Days&by=quantity&limit=5

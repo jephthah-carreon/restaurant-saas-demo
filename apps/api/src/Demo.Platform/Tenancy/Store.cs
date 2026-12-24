@@ -100,6 +100,10 @@ public sealed class Store : IHasStandardColumns, ITenantOwned, IArchivable
                 ? new CloseoutChange(previous, changesOn)
                 : null;
 
+    /// <summary>The hour the trading day of <paramref name="businessDate"/> begins; a new closeout hour first ends that day.</summary>
+    public int TradingDayStartsAt(DateOnly businessDate) =>
+        TradingDayChangesOn is { } changesOn && businessDate <= changesOn ? PreviousCloseoutHour!.Value : CloseoutHour;
+
     /// <summary>The date on the store's calendar, which tax rates and surcharges go by.</summary>
     public DateOnly DateAt(DateTime utc) => DateOnly.FromDateTime(LocalTime(TimeZone, utc));
 

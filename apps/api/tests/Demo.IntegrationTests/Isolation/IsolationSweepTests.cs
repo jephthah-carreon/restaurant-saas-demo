@@ -64,6 +64,8 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         ["POST /api/backoffice/menu/categories/"] = "a name",
         ["POST /api/backoffice/menu/images"] = "a file",
         ["GET /api/backoffice/payments/"] = "lists the host's tenant's payment settings in the member's stores",
+        ["GET /api/backoffice/reports/dashboard"] = "store ids in the query; ReportEndpointTests tries another restaurant's",
+        ["GET /api/backoffice/reports/top-products"] = "store ids in the query; ReportEndpointTests tries another restaurant's",
         ["PUT /api/backoffice/settings/security/"] = "writes the host's tenant",
         ["POST /api/auth/sign-in"] = "email and password",
         ["POST /api/auth/sign-in/second-factor"] = "a code for the pending sign-in in this browser",

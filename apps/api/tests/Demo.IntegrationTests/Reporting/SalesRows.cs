@@ -1,7 +1,9 @@
 using Demo.Data;
+using Demo.Data.Reporting;
 using Demo.Features.Ordering;
 using Demo.Features.Taxes;
 using Demo.IntegrationTests.Sql;
+using Demo.Jobs;
 using Demo.Platform.Audit;
 using Demo.Platform.Menus;
 using Demo.Platform.Monetary;
@@ -106,6 +108,22 @@ internal static class SalesRows
         };
         order.GiveBack(refund);
         return refund;
+    }
+
+    /// <summary>Runs the job that keeps the summaries up to date, as the worker does.</summary>
+    public static async Task RefreshAsync(SqlServerFixture sql, TimeProvider time)
+    {
+        await using var services = sql.CreateServices(
+            time,
+            added =>
+            {
+                added.AddLogging();
+                added.AddScoped<SalesSummaries>();
+                added.AddScoped<SalesSummariesJob>();
+            },
+            login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<SalesSummariesJob>().RunAsync(Ct);
     }
 
     private static Order Make(SalesPlace place, Sale sale, int number)
