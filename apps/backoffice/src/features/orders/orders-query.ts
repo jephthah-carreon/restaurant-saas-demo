@@ -1,12 +1,22 @@
 import type { BackofficeSchemas } from '@demo/api-client/backoffice';
-import { keepPreviousData, queryOptions } from '@tanstack/react-query';
-import { backoffice, read } from '../../shared/api';
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
+import { backoffice, ProblemError, read } from '../../shared/api';
 
 /** What a store has work on, and how many milliseconds this device's clock is ahead of the server's. */
 export type Kitchen = BackofficeSchemas['KitchenResponse'] & { clockAhead: number };
 export type KitchenOrder = BackofficeSchemas['KitchenOrderResponse'];
 export type Order = BackofficeSchemas['OrderResponse'];
 export type OrderStatus = BackofficeSchemas['OrderStatus'];
+export type OrderSummary = BackofficeSchemas['OrderSummaryResponse'];
+export type Payment = Order['payments'][number];
+export type Refund = Order['refunds'][number];
+
+export interface OrderFilterValues {
+  search?: string;
+  status?: OrderStatus;
+  from?: string;
+  to?: string;
+}
 
 /** Everything read about a store's orders. */
 export const ordersKey = (storeId: string) => ['orders', storeId] as const;
@@ -46,6 +56,31 @@ export function unpaidQuery(storeId: string) {
   });
 }
 
+/** All of a store's orders, newest first. Not live: read when the page opens, for other filters and after a change. */
+export function allOrdersQuery(storeId: string, filters: OrderFilterValues) {
+  return infiniteQueryOptions({
+    queryKey: [...ordersKey(storeId), 'all', filters] as const,
+    queryFn: async ({ pageParam }) =>
+      read(
+        await backoffice.GET('/api/backoffice/stores/{storeId}/orders', {
+          params: {
+            path: { storeId },
+            query: { ...filters, ...(pageParam ? { cursor: pageParam } : {}) },
+          },
+        }),
+      ),
+    initialPageParam: '',
+    // Going back to an earlier search reads it again.
+    staleTime: 0,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    // Coming back to the tab would reload every page already loaded, one after another.
+    refetchOnWindowFocus: false,
+    networkMode: 'always',
+    // A permission taken away mid-session shows the refusal page, as other screens do.
+    throwOnError: (error) => error instanceof ProblemError && error.status === 403,
+  });
+}
+
 /** One order. `version` is what the board shows of it, so that another version is read again. */
 export function orderQuery(storeId: string, orderId: string, version: string | undefined) {
   return queryOptions({
@@ -58,5 +93,8 @@ export function orderQuery(storeId: string, orderId: string, version: string | u
       ),
     networkMode: 'always',
     placeholderData: keepPreviousData,
+    // The provider confirms a refund a little later, and no other change of the order tells.
+    refetchInterval: ({ state }) =>
+      state.data?.refunds.some(({ status }) => status === 'pending') ? 10_000 : false,
   });
 }

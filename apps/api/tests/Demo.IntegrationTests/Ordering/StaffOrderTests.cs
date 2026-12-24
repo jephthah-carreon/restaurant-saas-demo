@@ -368,7 +368,35 @@ public sealed class StaffOrderTests(SqlServerFixture sql) : IAsyncLifetime
             .ShouldBe(("Ana Reyes", "delivery", "2025-12-23", 3000));
     }
 
+    [Fact]
+    public async Task Search_finds_an_order_by_its_number_or_its_customer()
+    {
+        var menu = await MenuAsync();
+        await AddAsync(PaidOrder(_austin, menu, 12));
+        await AddAsync(Placed(PaidOrder(_austin, menu, 13), order =>
+            (order.CustomerName, order.CustomerEmail, order.CustomerPhone) = ("Sam 100% Diaz", "sam.12@example.test", "+1 512.555.0199")));
+        await AddAsync(Placed(PaidOrder(_austin, menu, 14), order => (order.CustomerName, order.CustomerEmail, order.CustomerPhone) = (null, null, null)));
+        await AddAsync(PaidOrder(_austin, menu, 12, day: 1));
+        await AddAsync(PaidOrder(_boston, menu, 12));
+
+        await ShouldFindAsync("12", 12, 12);
+        await ShouldFindAsync("#13", 13);
+        await ShouldFindAsync(" reyes ", 12, 12);
+        await ShouldFindAsync("sam.12@", 13);
+        await ShouldFindAsync("100%", 13);
+        await ShouldFindAsync("a%z");
+        await ShouldFindAsync("312 5550", 12, 12);
+        await ShouldFindAsync("5125550199", 13);
+        await ShouldFindAsync("(999) 555");
+        await ShouldFindAsync(" ", 12, 14, 13, 12);
+        Numbers(await GetAsync($"{Orders(_austin)}?search=reyes&to=2025-12-23")).ShouldBe([12]);
+
+        async Task ShouldFindAsync(string search, params int[] numbers) =>
+            Numbers(await GetAsync($"{Orders(_austin)}?search={Uri.EscapeDataString(search)}")).ShouldBe(numbers, ignoreOrder: false, search);
+    }
+
     [Theory]
+    [InlineData("search=12345678901234567890123456789012345678901234567890123456789012345678901234567890x", "search")]
     [InlineData("status=done", "status")]
     [InlineData("status=1", "status")]
     [InlineData("type=pickup,drone", "type")]

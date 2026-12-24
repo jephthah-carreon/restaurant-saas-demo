@@ -50,19 +50,23 @@ export function useSave<TValues extends FieldValues, TOutput>(
     mutationFn: (write: () => Promise<unknown>) => write(),
   });
 
-  /** Sends the form and, once accepted, waits for `onSaved`. */
-  const save = <T,>(write: () => Promise<Result<T>>, onSaved: (saved: T) => Promise<void>) =>
-    mutateAsync(() => send(write, onSaved));
+  /** Sends the form and, once accepted, waits for `onSaved`. `unreachable` is what to say when no answer came. */
+  const save = <T,>(
+    write: () => Promise<Result<T>>,
+    onSaved: (saved: T) => Promise<void>,
+    unreachable = `${unreachableMessage} ${maybeSaved}`,
+  ) => mutateAsync(() => send(write, onSaved, unreachable));
 
   async function send<T>(
     write: () => Promise<Result<T>>,
     onSaved: (saved: T) => Promise<void>,
+    unreachable: string,
   ): Promise<void> {
     let result: Result<T>;
     try {
       result = await write();
     } catch {
-      form.setError('root', { message: `${unreachableMessage} ${maybeSaved}` });
+      form.setError('root', { message: unreachable });
       void queryClient.invalidateQueries({ queryKey: refreshes });
       return;
     }

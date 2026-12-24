@@ -48,6 +48,11 @@ export function shortDate(value: unknown) {
   return date.format(instant(value));
 }
 
+/** The text with its first letter in upper case. */
+export function capitalized(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 const calendarDay = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
 
 /** An API date without a time, such as "2026-12-24", which is the same day for every reader. */

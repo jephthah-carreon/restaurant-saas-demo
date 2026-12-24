@@ -4,9 +4,10 @@ import { Dialog } from '@demo/ui/dialog';
 import { formatMoney } from '@demo/ui/money';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { shortDateTime, zonedDateTime } from '../../shared/dates';
-import { statusNames, typeNames } from './order-names';
-import { orderQuery, type Order } from './orders-query';
+import { capitalized, shortDateTime, zonedDateTime } from '../../shared/dates';
+import { GiveBack } from './give-back';
+import { paymentStates, reasonNames, refundStates, statusNames, typeNames } from './order-names';
+import { orderQuery, type Order, type Refund } from './orders-query';
 import { TakeOff } from './take-off';
 
 /** Everything about one order, inside a dialog. */
@@ -29,7 +30,8 @@ export function OrderDetails({
       {data ? (
         <>
           <Details order={data} />
-          <TakeOff key={orderId} order={data} />
+          <TakeOff key={`off-${orderId}`} order={data} />
+          <GiveBack key={`back-${orderId}`} order={data} />
         </>
       ) : null}
       {!data && !isError ? <p role="status">Loading…</p> : null}
@@ -108,6 +110,8 @@ function Details({ order }: { order: Order }) {
           <Fact name="Refunded">{formatMoney(order.refunded)}</Fact>
         ) : null}
       </dl>
+      <Payments order={order} />
+      <Refunds refunds={order.refunds} />
       <h3 className="font-semibold">What happened</h3>
       <ol className="flex flex-col gap-1">
         {order.history.map((step) => (
@@ -119,6 +123,68 @@ function Details({ order }: { order: Order }) {
       </ol>
     </div>
   );
+}
+
+function Payments({ order }: { order: Order }) {
+  const shown = order.payments.filter(({ state }) => paymentStates[state]);
+  return shown.length > 0 ? (
+    <>
+      <h3 id="order-payments" className="font-semibold">
+        Payment
+      </h3>
+      <ul aria-labelledby="order-payments" className="flex flex-col gap-1">
+        {shown.map(({ state, amount, method, cardBrand, cardLast4, paidAt }, index) => (
+          <li key={index} className="flex justify-between gap-4">
+            <span className="min-w-0">
+              {cardLast4
+                ? `${capitalized(cardBrand ?? 'card')} ending in ${cardLast4}`
+                : capitalized(method ?? 'payment')}
+              <span className="text-muted-foreground block">
+                {paymentStates[state]}
+                {paidAt ? `, ${shortDateTime(paidAt)}` : ''}
+              </span>
+            </span>
+            <span>{formatMoney(amount)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  ) : null;
+}
+
+function Refunds({ refunds }: { refunds: Refund[] }) {
+  return refunds.length > 0 ? (
+    <>
+      <h3 id="order-refunds" className="font-semibold">
+        Money given back
+      </h3>
+      <ul aria-labelledby="order-refunds" className="flex flex-col gap-2">
+        {refunds.map(({ id, status, amount, reason, note, at, byName }) => (
+          <li key={id} className="flex justify-between gap-4">
+            <span className="min-w-0 break-words">
+              <strong className={status === 'failed' ? 'text-red-700' : undefined}>
+                {refundStates[status]}
+              </strong>
+              , {shortDateTime(at)}
+              <span className="text-muted-foreground block">
+                {reasonNames[reason]}
+                {byName ? `, by ${byName}` : ''}
+              </span>
+              {note ? <span className="text-muted-foreground block">{note}</span> : null}
+              {status === 'failed' ? (
+                <span className="block">
+                  {reason === 'unusedPayment'
+                    ? 'The customer still has to get this money. Give it back at the payment provider.'
+                    : 'Nothing went back. Try again, or give it back at the payment provider.'}
+                </span>
+              ) : null}
+            </span>
+            <span>{formatMoney(amount)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  ) : null;
 }
 
 function Fact({ name, children }: { name: string; children: ReactNode }) {

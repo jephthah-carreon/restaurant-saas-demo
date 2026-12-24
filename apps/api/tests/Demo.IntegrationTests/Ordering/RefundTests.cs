@@ -118,6 +118,64 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         (order.RefundedMinor, order.Refunds.Sum(refund => refund.AmountMinor)).ShouldBe((Total, Total));
     }
 
+    [Theory]
+    [InlineData("""{"kind":"lines","reason":"late","lines":[{"lineId":"LINE","quantity":1}],"tip":{"amount":100,"currency":"USD"}}""")]
+    [InlineData("""{"kind":"amount","reason":"late","amount":{"amount":501,"currency":"USD"}}""")]
+    [InlineData("""{"kind":"full","reason":"late","cancelOrder":true}""")]
+    public async Task A_preview_shows_exactly_what_the_refund_then_gives_back(string sent)
+    {
+        var body = JsonDocument.Parse(sent.Replace("LINE", _line.ToString(), StringComparison.Ordinal)).RootElement;
+
+        using var shown = await PreviewAsync(body);
+        shown.StatusCode.ShouldBe(HttpStatusCode.OK, await shown.Content.ReadAsStringAsync(Ct));
+        (await SavedAsync()).Refunds.ShouldBeEmpty();
+        _gateway.Calls.ShouldBeEmpty();
+        using var made = await RefundAsync(body);
+
+        var (preview, refund) = (await BodyAsync(shown), (await BodyAsync(made)).GetProperty("refunds")[0]);
+        foreach (var name in new[] { "amount", "tax", "tip", "lines" })
+        {
+            preview.GetProperty(name).GetRawText().ShouldBe(refund.GetProperty(name).GetRawText(), name);
+        }
+    }
+
+    [Fact]
+    public async Task A_preview_refuses_what_the_refund_would()
+    {
+        var etag = await ETagAsync();
+        using var reader = await MemberAsync(_store, Permissions.Orders.Read, Permissions.Orders.Manage);
+        using var forbidden = await PreviewAsync(new { kind = "full", reason = "late" }, browser: reader);
+        using var tooMuch = await PreviewAsync(new { kind = "amount", reason = "late", amount = Usd(3357) });
+        using var blind = await PreviewAsync(new { kind = "full", reason = "late" }, etag: "");
+        (await RefundAsync(new { kind = "full", reason = "late" })).Dispose();
+        using var old = await PreviewAsync(new { kind = "full", reason = "late" }, etag);
+        using var nothing = await PreviewAsync(new { kind = "full", reason = "late" });
+
+        await ProblemResponse.ShouldBeAsync(forbidden, HttpStatusCode.Forbidden, "permission.denied");
+        tooMuch.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        blind.StatusCode.ShouldBe(HttpStatusCode.PreconditionRequired);
+        old.StatusCode.ShouldBe(HttpStatusCode.PreconditionFailed);
+        await ProblemResponse.ShouldBeAsync(nothing, HttpStatusCode.Conflict, "order.not_refundable");
+    }
+
+    [Fact]
+    public async Task An_order_says_whether_a_refund_can_cancel_it()
+    {
+        using var reader = await MemberAsync(_store, Permissions.Orders.Read, Permissions.Orders.Manage);
+        var paid = (await OrderAsync(_staff), await OrderAsync(reader));
+        (await RefundAsync(new { kind = "full", reason = "late" })).Dispose();
+        var givenBack = await OrderAsync(_staff);
+        using var preview = await PreviewAsync(new { kind = "full", reason = "late", cancelOrder = true });
+        var shown = await BodyAsync(preview);
+        await ChangeAsync(order => order.MoveTo(OrderStatus.Preparing, DateTime.UtcNow, ActorType.System, null));
+        var started = await OrderAsync(_staff);
+
+        (Can(paid.Item1), Can(paid.Item2), Can(givenBack), Can(started)).ShouldBe((true, false, true, false));
+        (Minor(shown, "amount"), shown.GetProperty("lines").GetArrayLength()).ShouldBe((0, 0));
+
+        static bool Can(JsonElement order) => order.GetProperty("canCancel").GetBoolean();
+    }
+
     [Fact]
     public async Task Cancelling_an_order_nobody_started_gives_everything_back()
     {
@@ -534,9 +592,11 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
     /// <param name="browser">Who sends it; the owner when left out.</param>
     /// <param name="key">The idempotency key: a new one when left out, none when empty.</param>
     /// <param name="order">The order; the paid one when left out.</param>
-    private async Task<HttpResponseMessage> RefundAsync(object body, string? etag = null, HttpClient? browser = null, string? key = null, Guid? order = null)
+    /// <param name="path">Where it goes, after the order's own address.</param>
+    private async Task<HttpResponseMessage> RefundAsync(
+        object body, string? etag = null, HttpClient? browser = null, string? key = null, Guid? order = null, string path = "/refunds")
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{UrlOf(order ?? _order)}/refunds") { Content = JsonContent.Create(body) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{UrlOf(order ?? _order)}{path}") { Content = JsonContent.Create(body) };
         etag ??= await ETagAsync(order);
         if (etag.Length > 0)
         {
@@ -551,6 +611,9 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
 
         return await (browser ?? _staff).SendAsync(request, Ct);
     }
+
+    private Task<HttpResponseMessage> PreviewAsync(object body, string? etag = null, HttpClient? browser = null) =>
+        RefundAsync(body, etag, browser, key: "", path: "/refunds/preview");
 
     private async Task<JsonElement> OrderAsync(HttpClient browser)
     {

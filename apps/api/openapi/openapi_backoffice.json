@@ -4653,7 +4653,7 @@
           "Orders"
         ],
         "summary": "A store's orders",
-        "description": "Newest first, 50 a page by default, unpaid and expired ones included. Filter by status, type and trading day.",
+        "description": "Newest first, 50 a page by default, unpaid and expired ones included. Filter by status, type and trading day, or search by number or customer.",
         "parameters": [
           {
             "name": "storeId",
@@ -4662,6 +4662,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "An order number such as 12 or #12, or part of the customer's name, email address or, from four digits, phone number. Up to 80 characters.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -5167,6 +5175,136 @@
           },
           "503": {
             "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/stores/{storeId}/orders/{orderId}/refunds/preview": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "See what a refund would give back",
+        "description": "Send what you would send to refunds. The answer is what goes back for each line, with its tax, and nothing is changed. It refuses what the refund itself would: 409 order.not_refundable or order.step_refused, and 412 when the order changed.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRefundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderRefundPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8789,6 +8927,38 @@
         "additionalProperties": false,
         "description": "A line's part of a refund."
       },
+      "OrderRefundPreviewResponse": {
+        "required": [
+          "amount",
+          "tax",
+          "tip",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "description": "All of it, tax and tip included.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "tax": {
+            "description": "The tax in it.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "tip": {
+            "description": "The tip in it.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderRefundLineResponse"
+            },
+            "description": "Each line's part of it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a refund would give back."
+      },
       "OrderRefundRequest": {
         "type": "object",
         "properties": {
@@ -8967,6 +9137,7 @@
           "readOnlyReason",
           "canDiscount",
           "canRefund",
+          "canCancel",
           "etag"
         ],
         "type": "object",
@@ -9151,6 +9322,10 @@
           "canRefund": {
             "type": "boolean",
             "description": "Whether you can give money back: some of what was paid is left, and you have the permission."
+          },
+          "canCancel": {
+            "type": "boolean",
+            "description": "Whether a full refund can cancel it: it is paid, nobody has started on it, and you have the permission. Also when all of its money went back before."
           },
           "etag": {
             "type": "string",

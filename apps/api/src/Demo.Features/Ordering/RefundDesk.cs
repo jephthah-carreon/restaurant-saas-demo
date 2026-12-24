@@ -54,14 +54,30 @@ public enum StaffRefundOutcome
     NotFound,
 }
 
-/// <summary>What became of a refund, with what could be given back when it asked too much.</summary>
-public sealed record StaffRefundResult(StaffRefundOutcome Outcome, RefundLeft? Left = null);
+/// <summary>What became of a refund, or would become of one.</summary>
+/// <param name="Outcome">What became of it.</param>
+/// <param name="Left">What could be given back, when it asked too much.</param>
+/// <param name="Plan">What it gives back; empty when it only cancels an order whose money went back before.</param>
+public sealed record StaffRefundResult(StaffRefundOutcome Outcome, RefundLeft? Left = null, RefundPlan? Plan = null);
 
 /// <summary>Gives money back for an order that was paid (D10.4).</summary>
 public sealed class RefundDesk(
     DemoDbContext db, IPaymentGateway gateway, RefundSettling settling, AuditContextHolder audit, IAuditWriter intents, TimeProvider time)
 {
     private const int Deadlock = 1205;
+
+    /// <summary>What a refund would give back. Writes nothing.</summary>
+    /// <param name="storeId">The store whose order it must be.</param>
+    /// <param name="orderId">The order.</param>
+    /// <param name="version">The row version the staff member looked at.</param>
+    /// <param name="asked">What to give back.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    public async Task<StaffRefundResult> PreviewAsync(
+        Guid storeId, Guid orderId, ReadOnlyMemory<byte> version, StaffRefund asked, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(asked);
+        return Prepare(await LoadAsync(storeId, orderId, cancellationToken), version, asked).Result;
+    }
 
     /// <summary>Records the refund with its amount held, and sends it to the provider.</summary>
     /// <param name="storeId">The store whose order it must be.</param>
@@ -74,61 +90,18 @@ public sealed class RefundDesk(
     {
         ArgumentNullException.ThrowIfNull(asked);
         var actor = audit.Current ?? throw new InvalidOperationException("A refund needs someone who gives it.");
-        var order = await db.Orders.AsTracking()
-            .Include(row => row.Lines).ThenInclude(line => line.Taxes).ThenInclude(share => share.OrderTax)
-            .Include(row => row.Payments)
-            .Include(row => row.Refunds).ThenInclude(row => row.Lines).ThenInclude(line => line.Taxes)
-            .AsSplitQuery()
-            .SingleOrDefaultAsync(row => row.Id == orderId && row.StoreId == storeId, stopping);
-        if (order is null)
+        var order = await LoadAsync(storeId, orderId, stopping);
+        var (result, payment) = Prepare(order, version, asked);
+        if (order is null || result is not { Outcome: StaffRefundOutcome.Made, Plan: { } plan })
         {
-            return new(StaffRefundOutcome.NotFound);
-        }
-
-        if (!version.Span.SequenceEqual(order.RowVersion))
-        {
-            return new(StaffRefundOutcome.ChangedMeanwhile);
+            return result;
         }
 
         var now = time.GetUtcNow().UtcDateTime;
-        if (asked.Cancel && order.Status == OrderStatus.Paid && order.RefundedMinor == order.TotalMinor)
+        if (payment is null)
         {
-            // All of the money went back before.
             order.CancelPaid(now, actor.ActorType, actor.ActorId);
-            return new(await IsSavedAsync() ? StaffRefundOutcome.Made : StaffRefundOutcome.ChangedMeanwhile);
-        }
-
-        if (order.PaymentStatus == PaymentStatus.Unpaid || order.RefundedMinor == order.TotalMinor
-            || order.Payments.Find(row => row.Status == PaymentState.Succeeded) is not { } payment)
-        {
-            return new(StaffRefundOutcome.NothingToGiveBack);
-        }
-
-        if (asked.Cancel && order.Status != OrderStatus.Paid)
-        {
-            return new(StaffRefundOutcome.AlreadyStarted);
-        }
-
-        if (payment.Provider != gateway.Provider)
-        {
-            return new(StaffRefundOutcome.OtherProvider);
-        }
-
-        var left = OrderRefunding.LeftOf(order);
-        if (Impossible(asked, left) is { } impossible)
-        {
-            return new(impossible, left);
-        }
-
-        var plan = asked.Kind switch
-        {
-            RefundKind.Full => OrderRefunding.Everything(order),
-            RefundKind.Amount when asked.AmountMinor > 0 => OrderRefunding.OfAmount(order, asked.AmountMinor, asked.TipMinor),
-            _ => OrderRefunding.OfLines(order, asked.Quantities, asked.TipMinor),
-        };
-        if (plan.AmountMinor == 0)
-        {
-            return new(asked.Kind == RefundKind.Lines ? StaffRefundOutcome.LinesNotPossible : StaffRefundOutcome.AmountNotPossible, left);
+            return await IsSavedAsync() ? result : new(StaffRefundOutcome.ChangedMeanwhile);
         }
 
         var store = await db.Stores.IncludeArchived().SingleAsync(row => row.Id == storeId, stopping);
@@ -173,7 +146,7 @@ public sealed class RefundDesk(
         }
 
         await settling.SendAsync(gateway, refund.Id, stopping);
-        return new(StaffRefundOutcome.Made);
+        return result;
 
         async Task<bool> IsSavedAsync()
         {
@@ -187,6 +160,64 @@ public sealed class RefundDesk(
                 return false;
             }
         }
+    }
+
+    private Task<Order?> LoadAsync(Guid storeId, Guid orderId, CancellationToken cancellationToken) => db.Orders.AsTracking()
+        .Include(row => row.Lines).ThenInclude(line => line.Taxes).ThenInclude(share => share.OrderTax)
+        .Include(row => row.Payments)
+        .Include(row => row.Refunds).ThenInclude(row => row.Lines).ThenInclude(line => line.Taxes)
+        .AsSplitQuery()
+        .SingleOrDefaultAsync(row => row.Id == orderId && row.StoreId == storeId, cancellationToken);
+
+    /// <summary>What to do for what was asked, and the payment it goes back to: none when all of the money went back before.</summary>
+    private (StaffRefundResult Result, Payment? Payment) Prepare(Order? order, ReadOnlyMemory<byte> version, StaffRefund asked)
+    {
+        if (order is null)
+        {
+            return (new(StaffRefundOutcome.NotFound), null);
+        }
+
+        if (!version.Span.SequenceEqual(order.RowVersion))
+        {
+            return (new(StaffRefundOutcome.ChangedMeanwhile), null);
+        }
+
+        if (asked.Cancel && order.Status == OrderStatus.Paid && order.RefundedMinor == order.TotalMinor)
+        {
+            return (new(StaffRefundOutcome.Made, Plan: new([], 0)), null);
+        }
+
+        if (order.PaymentStatus == PaymentStatus.Unpaid || order.RefundedMinor == order.TotalMinor
+            || order.Payments.Find(row => row.Status == PaymentState.Succeeded) is not { } payment)
+        {
+            return (new(StaffRefundOutcome.NothingToGiveBack), null);
+        }
+
+        if (asked.Cancel && order.Status != OrderStatus.Paid)
+        {
+            return (new(StaffRefundOutcome.AlreadyStarted), null);
+        }
+
+        if (payment.Provider != gateway.Provider)
+        {
+            return (new(StaffRefundOutcome.OtherProvider), null);
+        }
+
+        var left = OrderRefunding.LeftOf(order);
+        if (Impossible(asked, left) is { } impossible)
+        {
+            return (new(impossible, left), null);
+        }
+
+        var plan = asked.Kind switch
+        {
+            RefundKind.Full => OrderRefunding.Everything(order),
+            RefundKind.Amount when asked.AmountMinor > 0 => OrderRefunding.OfAmount(order, asked.AmountMinor, asked.TipMinor),
+            _ => OrderRefunding.OfLines(order, asked.Quantities, asked.TipMinor),
+        };
+        return plan.AmountMinor == 0
+            ? (new(asked.Kind == RefundKind.Lines ? StaffRefundOutcome.LinesNotPossible : StaffRefundOutcome.AmountNotPossible, left), null)
+            : (new(StaffRefundOutcome.Made, left, plan), payment);
     }
 
     private static StaffRefundOutcome? Impossible(StaffRefund asked, RefundLeft left)

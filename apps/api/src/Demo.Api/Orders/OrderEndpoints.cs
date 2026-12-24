@@ -32,6 +32,10 @@ internal static partial class OrderEndpoints
 {
     private const int DefaultLimit = 50;
     private const int MaxLimit = 200;
+    private const int MaxSearchLength = 80;
+
+    /// <summary>Fewer digits than this are an order number only, since they are in too many phone numbers.</summary>
+    private const int MinPhoneDigits = 4;
 
     /// <summary>More orders than a kitchen can look at; a guard, not a page.</summary>
     private const int KitchenLimit = 200;
@@ -48,7 +52,7 @@ internal static partial class OrderEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         orders.MapGet("/", ListAsync)
             .WithSummary("A store's orders")
-            .WithDescription("Newest first, 50 a page by default, unpaid and expired ones included. Filter by status, type and trading day.")
+            .WithDescription("Newest first, 50 a page by default, unpaid and expired ones included. Filter by status, type and trading day, or search by number or customer.")
             .ProducesValidationProblem();
         orders.MapGet("/kitchen", KitchenAsync)
             .ReadsByItself()
@@ -81,6 +85,16 @@ internal static partial class OrderEndpoints
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        orders.MapPost("/{orderId:guid}/refunds/preview", PreviewRefundAsync)
+            .RequirePermission(Permissions.Orders.Refund)
+            .RequiresIfMatch()
+            .WithSummary("See what a refund would give back")
+            .WithDescription("Send what you would send to refunds. The answer is what goes back for each line, with its tax, and nothing is changed. "
+                + "It refuses what the refund itself would: 409 order.not_refundable or order.step_refused, and 412 when the order changed.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         orders.MapPost("/{orderId:guid}/refunds", RefundAsync)
             .RequirePermission(Permissions.Orders.Refund)
             .RequiresIfMatch()
@@ -112,6 +126,12 @@ internal static partial class OrderEndpoints
             errors["limit"] = [$"Ask for 1 to {MaxLimit} orders."];
         }
 
+        var search = query.Search?.Trim() ?? "";
+        if (search.Length > MaxSearchLength)
+        {
+            errors["search"] = [$"Search for up to {MaxSearchLength} characters."];
+        }
+
         if (query.From > query.To)
         {
             errors["to"] = ["The last day can't be before the first."];
@@ -133,6 +153,7 @@ internal static partial class OrderEndpoints
         orders = types.Count == 0 ? orders : orders.Where(order => types.Contains(order.Type));
         orders = query.From is { } from ? orders.Where(order => order.BusinessDate >= from) : orders;
         orders = query.To is { } to ? orders.Where(order => order.BusinessDate <= to) : orders;
+        orders = search.Length == 0 ? orders : Matching(orders, search);
         if (after is var (day, number))
         {
             orders = orders.Where(order => order.BusinessDate < day || (order.BusinessDate == day && order.Number < number));
@@ -176,6 +197,22 @@ internal static partial class OrderEndpoints
             ETags.For(row.RowVersion))).ToList();
         return TypedResults.Ok(new OrderPageResponse(
             storeId, storeName, page, rows.Count > limit ? Encode(page[^1].BusinessDate, page[^1].Number) : null));
+    }
+
+    /// <summary>The orders with this number, or whose customer's phone number, name or email address has the text in it.</summary>
+    private static IQueryable<Order> Matching(IQueryable<Order> orders, string search)
+    {
+        int? number = int.TryParse(search.StartsWith('#') ? search[1..] : search, NumberStyles.None, CultureInfo.InvariantCulture, out var typed) ? typed : null;
+        var digits = string.Concat(search.Where(char.IsAsciiDigit));
+        if (digits.Length >= MinPhoneDigits && search.All(letter => char.IsAsciiDigit(letter) || "+-(). ".Contains(letter, StringComparison.Ordinal)))
+        {
+            return orders.Where(order => order.Number == number
+                || order.CustomerPhone!.Replace(" ", "").Replace("-", "").Replace("(", "").Replace(")", "").Replace(".", "").Contains(digits));
+        }
+
+        return number is null
+            ? orders.Where(order => order.CustomerName!.Contains(search) || order.CustomerEmail!.Contains(search))
+            : orders.Where(order => order.Number == number);
     }
 
     private static async Task<Results<Ok<KitchenResponse>, ProblemHttpResult>> KitchenAsync(
@@ -364,7 +401,28 @@ internal static partial class OrderEndpoints
         return (errors.Count > 0 ? null : new(request.Percent, request.AmountOff, reason), errors);
     }
 
-    private static async Task<Results<Ok<OrderResponse>, ValidationProblem, ProblemHttpResult>> RefundAsync(
+    private static Task<Results<Ok<OrderRefundPreviewResponse>, ValidationProblem, ProblemHttpResult>> PreviewRefundAsync(
+        Guid storeId,
+        Guid orderId,
+        OrderRefundRequest request,
+        DemoDbContext db,
+        RefundDesk desk,
+        IMemberAccessProvider members,
+        ITextFilter filter,
+        HttpContext context,
+        CancellationToken cancellationToken) => AnswerRefundAsync(
+            storeId, orderId, request, db, members, filter, context,
+            (version, refund) => desk.PreviewAsync(storeId, orderId, version, refund, cancellationToken),
+            (order, plan) =>
+            {
+                return new OrderRefundPreviewResponse(
+                    Of(plan.AmountMinor), Of(plan.TaxMinor), Of(plan.TipMinor), [.. plan.Lines.Select(line => new OrderRefundLineResponse(line.OrderLineId, line.Quantity, Of(line.AmountMinor)))]);
+
+                Money Of(long minor) => Money.FromMinor(minor, order.Total.Currency);
+            },
+            cancellationToken);
+
+    private static Task<Results<Ok<OrderResponse>, ValidationProblem, ProblemHttpResult>> RefundAsync(
         Guid storeId,
         Guid orderId,
         OrderRefundRequest request,
@@ -374,6 +432,27 @@ internal static partial class OrderEndpoints
         ITextFilter filter,
         IHostApplicationLifetime host,
         HttpContext context,
+        CancellationToken cancellationToken) => AnswerRefundAsync(
+            storeId, orderId, request, db, members, filter, context,
+            (version, refund) => desk.RefundAsync(storeId, orderId, version, refund, host.ApplicationStopping),
+            (order, _) =>
+            {
+                context.Response.Headers.ETag = order.Etag;
+                return order;
+            },
+            cancellationToken);
+
+    /// <summary>Checks what was sent, has <paramref name="act"/> do it or work it out, and says what became of it.</summary>
+    private static async Task<Results<Ok<T>, ValidationProblem, ProblemHttpResult>> AnswerRefundAsync<T>(
+        Guid storeId,
+        Guid orderId,
+        OrderRefundRequest request,
+        DemoDbContext db,
+        IMemberAccessProvider members,
+        ITextFilter filter,
+        HttpContext context,
+        Func<ReadOnlyMemory<byte>, StaffRefund, Task<StaffRefundResult>> act,
+        Func<OrderResponse, RefundPlan, T> answer,
         CancellationToken cancellationToken)
     {
         var member = await members.GetAsync(cancellationToken);
@@ -394,11 +473,11 @@ internal static partial class OrderEndpoints
             return ApiProblems.For(ErrorCatalogue.PreconditionRequired, "Send the order's ETag in If-Match.");
         }
 
-        var (outcome, left) = await desk.RefundAsync(storeId, orderId, version, refund, host.ApplicationStopping);
+        var (outcome, left, plan) = await act(version, refund);
         order = await ReadAsync(storeId, orderId, db, member, context, CancellationToken.None) ?? order;
         return outcome switch
         {
-            StaffRefundOutcome.Made => Made(),
+            StaffRefundOutcome.Made => TypedResults.Ok(answer(order, plan!)),
             StaffRefundOutcome.ChangedMeanwhile => ApiProblems.For(
                 ErrorCatalogue.PreconditionFailed, "The order changed since you opened it. Look at it again before you give money back."),
             StaffRefundOutcome.NothingToGiveBack => Refused(ErrorCatalogue.OrderNotRefundable, "Nothing was paid for this order, or all of it went back."),
@@ -409,12 +488,6 @@ internal static partial class OrderEndpoints
             StaffRefundOutcome.TipNotPossible => ApiProblems.Validation(nameof(request.Tip), [UpTo(left!.TipMinor)]),
             _ => NotFound(),
         };
-
-        Ok<OrderResponse> Made()
-        {
-            context.Response.Headers.ETag = order.Etag;
-            return TypedResults.Ok(order);
-        }
 
         ProblemHttpResult Refused(ErrorDefinition error, string detail) => ApiProblems.For(error, detail, [new("order", StandingOf(order))]);
 
@@ -587,6 +660,7 @@ internal static partial class OrderEndpoints
             order.Status == OrderStatus.AwaitingPayment && order.SubtotalMinor > order.DiscountMinor
                 && member?.Has(Permissions.Orders.Discount) == true && SupportAuthentication.Visit(context) is not { ChangesAllowed: false },
             order.PaymentStatus != PaymentStatus.Unpaid && order.RefundedMinor < order.TotalMinor && member?.Has(Permissions.Orders.Refund) == true,
+            order.Status == OrderStatus.Paid && member?.Has(Permissions.Orders.Refund) == true,
             ETags.For(order.RowVersion));
 
         Money Of(long minor) => Money.FromMinor(minor, order.Currency);
@@ -676,6 +750,10 @@ internal static partial class OrderEndpoints
 /// <summary>Filters and paging for a store's orders. Every filter is optional; they combine with AND.</summary>
 public sealed record OrderListQuery
 {
+    /// <summary>An order number, or part of a customer's name, email address or phone number.</summary>
+    [FromQuery(Name = "search"), Description("An order number such as 12 or #12, or part of the customer's name, email address or, from four digits, phone number. Up to 80 characters.")]
+    public string? Search { get; init; }
+
     /// <summary>Only orders with one of these statuses, separated by commas.</summary>
     [FromQuery(Name = "status"), Description("Only orders with one of these statuses, separated by commas, such as paid,preparing.")]
     public string? Status { get; init; }

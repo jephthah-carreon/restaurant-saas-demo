@@ -34,6 +34,16 @@ If-Match: {{etag}}
 
 { "percent": 10, "reason": "Waited too long" }
 
+### Find an order by its number, or by its customer's name, email address or phone number
+GET {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders?search=reyes
+
+### See what a refund would give back, with the same body as the refund: 200, and nothing changes
+POST {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders/{{orderId}}/refunds/preview
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "kind": "amount", "amount": { "amount": 500, "currency": "USD" }, "reason": "late" }
+
 ### Give back one of a line, with its discount and tax share, and some of the tip (orders.refund): 200; the last of refunds says pending, succeeded or failed
 POST {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders/{{orderId}}/refunds
 Content-Type: application/json

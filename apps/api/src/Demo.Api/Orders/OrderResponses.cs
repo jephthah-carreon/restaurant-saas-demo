@@ -130,6 +130,7 @@ public sealed record KitchenLineResponse(Guid Id, OrderLineKind Kind, Guid? Pare
 /// <param name="ReadOnlyReason">Why you can't; null when you can.</param>
 /// <param name="CanDiscount">Whether you can take something off: it isn't paid yet, and you have the permission.</param>
 /// <param name="CanRefund">Whether you can give money back: some of what was paid is left, and you have the permission.</param>
+/// <param name="CanCancel">Whether a full refund can cancel it: it is paid, nobody has started on it, and you have the permission. Also when all of its money went back before.</param>
 /// <param name="Etag">Its version, to send in If-Match when taking something off or giving money back.</param>
 public sealed record OrderResponse(
     Guid Id,
@@ -167,6 +168,7 @@ public sealed record OrderResponse(
     string? ReadOnlyReason,
     bool CanDiscount,
     bool CanRefund,
+    bool CanCancel,
     string Etag);
 
 /// <summary>Who ordered.</summary>
@@ -244,6 +246,13 @@ public sealed record OrderRefundResponse(
 /// <param name="Quantity">How many; 0 for its share of an amount.</param>
 /// <param name="Amount">What went back for it, tax included.</param>
 public sealed record OrderRefundLineResponse(Guid LineId, int Quantity, Money Amount);
+
+/// <summary>What a refund would give back.</summary>
+/// <param name="Amount">All of it, tax and tip included.</param>
+/// <param name="Tax">The tax in it.</param>
+/// <param name="Tip">The tip in it.</param>
+/// <param name="Lines">Each line's part of it.</param>
+public sealed record OrderRefundPreviewResponse(Money Amount, Money Tax, Money Tip, IReadOnlyList<OrderRefundLineResponse> Lines);
 
 /// <summary>Money to give back for a paid order.</summary>
 public sealed record OrderRefundRequest
