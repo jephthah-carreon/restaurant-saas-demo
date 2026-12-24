@@ -4,9 +4,16 @@ import { tenantUrl } from './hosts';
 const austin = { tenant: 'harbor-grill', slug: 'austin', item: 'Walnut brownie' };
 export const sydney = { tenant: 'sunrise', slug: 'sydney', item: 'Edamame' };
 
-/** Orders one thing for pickup at a store that fixtures/open-store.sql keeps open, and returns the order's number. */
-export async function orderAndPay(page: Page, { tenant, slug, item } = austin) {
-  await page.goto(`${tenantUrl(tenant)}/${slug}`);
+/**
+ * Orders one thing at a store that fixtures/open-store.sql keeps open, and returns the order's number. It is for pickup,
+ * unless `from` is the link on a table of that store.
+ */
+export async function orderAndPay(
+  page: Page,
+  { tenant, slug, item } = austin,
+  from = `${tenantUrl(tenant)}/${slug}`,
+) {
+  await page.goto(from);
   await page.getByRole('link', { name: item, exact: true }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Add to cart' }).click();
   await page.getByRole('link', { name: 'View cart, 1 item' }).click();

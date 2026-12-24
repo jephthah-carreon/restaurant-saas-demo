@@ -167,6 +167,9 @@ public static class ErrorCatalogue
     /// <summary>The pickup time is full, past or not one the store offers.</summary>
     public static ErrorDefinition CheckoutPickupTimeGone { get; } = new("checkout.pickup_time_gone", "Pickup time not available", 409);
 
+    /// <summary>The code on the table was changed or replaced, or belongs to another store.</summary>
+    public static ErrorDefinition CheckoutTableCodeInvalid { get; } = new("checkout.table_code_invalid", "Table code not valid", 409);
+
     /// <summary>The order this one would replace is paid or being paid.</summary>
     public static ErrorDefinition CheckoutAlreadyPaid { get; } = new("checkout.already_paid", "Already paid", 409);
 
@@ -200,7 +203,8 @@ public static class ErrorCatalogue
         DemoActionBlocked, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, SupportReadOnly, SupportHandoffInvalid, PlanLimitReached, FeatureOff,
         MemberLastOwner, MemberOwnershipRefused,
         MenuLimitReached, TenantCurrencyInUse,
-        CheckoutTotalChanged, CheckoutNotOrderable, CheckoutPickupTimeGone, CheckoutAlreadyPaid, CheckoutTotalTooSmall, CheckoutPaymentUnavailable,
+        CheckoutTotalChanged, CheckoutNotOrderable, CheckoutPickupTimeGone, CheckoutTableCodeInvalid, CheckoutAlreadyPaid,
+        CheckoutTotalTooSmall, CheckoutPaymentUnavailable,
         OrderMoved, OrderStepRefused, OrderPaymentStarted,
     ];
 

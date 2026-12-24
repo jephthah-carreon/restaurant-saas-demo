@@ -15,7 +15,7 @@ export interface Refusal {
   fields?: Record<string, string>;
   /** The cart's price now, when the server answered with it. */
   quote?: Quote;
-  reason?: 'totalChanged' | 'notOrderable' | 'pickupTimeGone';
+  reason?: 'totalChanged' | 'notOrderable' | 'pickupTimeGone' | 'tableCodeInvalid';
 }
 
 const lostWhilePaying =
@@ -138,6 +138,12 @@ function refusalOf(response: Response, error: unknown): Refusal {
       return { message: 'Nothing was charged.', reason: 'notOrderable', ...quote };
     case 'checkout.pickup_time_gone':
       return { message, reason: 'pickupTimeGone' };
+    case 'checkout.table_code_invalid':
+      return {
+        message:
+          'This table’s code no longer works, and nothing was charged. Scan the code on your table again.',
+        reason: 'tableCodeInvalid',
+      };
     default:
       return { message, fields: fieldErrors(error) };
   }

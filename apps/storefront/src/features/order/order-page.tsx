@@ -96,6 +96,7 @@ function OrderDetails({ order, isStale }: { order: TrackedOrder; isStale: boolea
           <ReceiptDetails
             rows={[
               { label: 'Order', value: String(order.number) },
+              ...(order.tableNumber === null ? [] : [{ label: 'Table', value: order.tableNumber }]),
               ...order.steps
                 .slice(0, 1)
                 .map(({ at }) => ({ label: 'Date', value: longDay(String(at), store.timeZone) })),

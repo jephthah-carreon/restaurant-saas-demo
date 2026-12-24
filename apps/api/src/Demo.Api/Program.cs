@@ -112,6 +112,7 @@ var routeGroups = ApiRouteGroups.Map(app);
 StorefrontEndpoints.Map(routeGroups);
 QuoteEndpoints.Map(routeGroups.Storefront);
 CheckoutEndpoints.Map(routeGroups.Storefront);
+TableEndpoints.Map(routeGroups.Restaurant);
 TrackingEndpoints.Map(routeGroups.Restaurant);
 TestPaymentEndpoints.Map(routeGroups.Storefront);
 PaymentWebhookEndpoints.Map(routeGroups.Webhooks);

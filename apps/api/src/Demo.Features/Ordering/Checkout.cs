@@ -26,8 +26,16 @@ public sealed record DeliveryAddress(string Line1, string? Line2, string City, s
 /// <param name="Address">Where it goes; only for a delivery.</param>
 /// <param name="Instructions">What they ask of the kitchen or the courier.</param>
 /// <param name="Replaces">The token of the unpaid order that this one takes the place of.</param>
+/// <param name="TableNumber">The table to bring it to; only for dine-in.</param>
 public sealed record CheckoutRequest(
-    Guid Key, Cart Cart, Money Total, CheckoutContact Contact, DeliveryAddress? Address, string? Instructions, string? Replaces);
+    Guid Key,
+    Cart Cart,
+    Money Total,
+    CheckoutContact Contact,
+    DeliveryAddress? Address,
+    string? Instructions,
+    string? Replaces,
+    string? TableNumber = null);
 
 /// <summary>How an attempt to order ended.</summary>
 public enum CheckoutOutcome
@@ -161,6 +169,7 @@ public sealed partial class Checkout(DemoDbContext db, OrderPricer pricer, IPaym
             order.CustomerEmail = request.Contact.Email;
             order.CustomerPhone = request.Contact.Phone;
             order.Instructions = request.Instructions;
+            order.TableNumber = request.TableNumber;
             order.AddressLine1 = request.Address?.Line1;
             order.AddressLine2 = request.Address?.Line2;
             order.AddressCity = request.Address?.City;

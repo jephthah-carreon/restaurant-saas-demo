@@ -11,6 +11,11 @@ export function trackMoves(router: AnyRouter) {
   });
 }
 
+/** For something that goes away when it is pressed, and would take the focus with it. */
+export function focusTitle() {
+  document.querySelector('h1')?.focus({ preventScroll: true });
+}
+
 /** For the title of a loaded page; the first page opened leaves the focus alone. */
 export function focusAfterMove(title: HTMLElement | null) {
   if (title && moved) {

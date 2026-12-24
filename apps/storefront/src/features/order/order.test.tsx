@@ -172,6 +172,18 @@ test.each(['/orders', '/orders#token=', '/orders#token=wrong'])(
   },
 );
 
+test('leaving for the menu never says there is no order', async () => {
+  open();
+  await userEvent.click(await screen.findByRole('link', { name: 'Back to the menu' }, wait));
+  const seen: string[] = [document.body.textContent];
+  const observer = new MutationObserver(() => seen.push(document.body.textContent));
+  observer.observe(document.body, { childList: true, subtree: true });
+  await waitFor(() => expect(screen.queryByText('Back to the menu')).toBeNull(), wait);
+  observer.disconnect();
+
+  expect(seen.filter((text) => text.includes('no order at this link'))).toEqual([]);
+});
+
 test('a page that did not load can be tried again', async () => {
   answer = () => new Response(null, { status: 429 });
   open();

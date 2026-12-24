@@ -17,8 +17,10 @@ import { LoadProblem, Loading, NoStore } from '../../shared/load-problem';
 import { focusAfterMove } from '../../shared/title-focus';
 import { useSettled } from '../../shared/use-settled';
 import { ItemDetails } from '../item/item-details';
-import { menuQuery, typesOffered, type StorefrontMenu } from '../menu/menu-query';
+import { firstType, menuQuery, typesOffered, type StorefrontMenu } from '../menu/menu-query';
 import { openingText } from '../menu/opening';
+import { TableNotice } from '../table/table-notice';
+import { useTable, type Table } from '../table/table-store';
 import {
   changeLine,
   limitText,
@@ -48,8 +50,8 @@ function StoreCart({ menu }: { menu: StorefrontMenu }) {
   const { restaurantName, store, items, pricesIncludeTax } = menu;
   const lines = useCart(store.slug);
   const settled = useSettled(lines);
-  const types = typesOffered(menu);
-  const orderType = types.includes('pickup') ? 'pickup' : (types[0] ?? 'pickup');
+  const table = useTable(store.slug);
+  const orderType = firstType(menu, table);
   const { data, errorUpdateCount, isError, isFetching, isPlaceholderData, isStale, refetch } =
     useQuery(quoteQuery(store.slug, orderType, settled));
   const isUpdating = settled !== lines || isPlaceholderData || (isStale && isFetching);
@@ -106,11 +108,12 @@ function StoreCart({ menu }: { menu: StorefrontMenu }) {
       <p aria-live="polite" className="sr-only">
         {announced}
       </p>
+      {table ? <TableNotice table={table} menu={menu} /> : null}
       {lines.length === 0 ? (
         <p>Your cart is empty.</p>
       ) : (
         <>
-          <StoreNotice menu={menu} />
+          <StoreNotice menu={menu} table={table} />
           <CartList>
             {lines.map((line) => {
               const { key, name, quantity } = line;
@@ -159,7 +162,9 @@ function StoreCart({ menu }: { menu: StorefrontMenu }) {
           ) : data ? null : (
             <p>Getting prices…</p>
           )}
-          {data ? <Totals quote={data.quote} isUpdating={isUpdating} /> : null}
+          {data ? (
+            <Totals quote={data.quote} isUpdating={isUpdating} isAtTable={table !== null} />
+          ) : null}
           {data?.quote.canBePlaced ? (
             <CartBar>
               <Link to="/$storeSlug/checkout" params={{ storeSlug: store.slug }}>
@@ -214,10 +219,13 @@ function StoreCart({ menu }: { menu: StorefrontMenu }) {
 }
 
 /** Why nothing can be ordered from the store now. */
-function StoreNotice({ menu }: { menu: StorefrontMenu }) {
+function StoreNotice({ menu, table }: { menu: StorefrontMenu; table: Table | null }) {
   const { store } = menu;
-  if (typesOffered(menu).length === 0) {
-    return <Banner.Warning>This store isn&rsquo;t taking online orders right now.</Banner.Warning>;
+  if (typesOffered(menu, table).length === 0) {
+    // At a table, its own notice says so.
+    return table ? null : (
+      <Banner.Warning>This store isn&rsquo;t taking online orders right now.</Banner.Warning>
+    );
   }
 
   return store.isOpen ? null : (
@@ -227,7 +235,15 @@ function StoreNotice({ menu }: { menu: StorefrontMenu }) {
   );
 }
 
-function Totals({ quote, isUpdating }: { quote: Quote; isUpdating: boolean }) {
+function Totals({
+  quote,
+  isUpdating,
+  isAtTable,
+}: {
+  quote: Quote;
+  isUpdating: boolean;
+  isAtTable: boolean;
+}) {
   const { lines, subtotal, deliveryFee, taxes, total, problems, pricesIncludeTax } = quote;
   if (lines.every(({ problem }) => problem !== null)) {
     return null;
@@ -252,7 +268,7 @@ function Totals({ quote, isUpdating }: { quote: Quote; isUpdating: boolean }) {
         ]}
         total={formatMoney(total)}
         note={
-          deliveryFee
+          deliveryFee || isAtTable
             ? 'Any tip is added at checkout.'
             : 'Any delivery fee and tip are added at checkout.'
         }
