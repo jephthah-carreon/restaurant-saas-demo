@@ -19,6 +19,16 @@ public sealed class SqlServerExpressTests(SqlServerFixture sql)
     }
 
     [Fact]
+    public async Task Reading_never_waits_for_writing()
+    {
+        await using var connection = await sql.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT is_read_committed_snapshot_on FROM sys.databases WHERE database_id = DB_ID()";
+
+        (await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)).ShouldBe(true);
+    }
+
+    [Fact]
     public async Task Ready_is_healthy_when_the_api_queries_sql_server()
     {
         var response = await sql.Api.CreateClient().GetAsync("/health/ready", TestContext.Current.CancellationToken);

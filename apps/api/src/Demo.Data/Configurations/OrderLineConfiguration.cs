@@ -21,6 +21,10 @@ internal sealed class OrderLineConfiguration : IEntityTypeConfiguration<OrderLin
         });
 
         builder.Property(line => line.Name).HasMaxLength(OrderLine.MaxNameLength);
+        // Also what the sales figures need of a line.
+        builder.HasIndex(line => new { line.TenantId, line.OrderId, line.ParentLineId })
+            .IncludeProperties(line => new { line.Kind, line.MenuItemId, line.Quantity, line.TotalMinor, line.DiscountMinor })
+            .IsCreatedOnline();
         builder.BelongsToInOrder<OrderLine, OrderLine>(nameof(OrderLine.ParentLineId));
         builder.BelongsTo<OrderLine, MenuItem>(nameof(OrderLine.MenuItemId));
         builder.Has(line => line.Options, nameof(OrderLineOption.OrderLineId));

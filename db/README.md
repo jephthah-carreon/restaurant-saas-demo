@@ -4,7 +4,7 @@ SQL that lives outside EF Core migrations: database logins and permissions, repo
 
 ## Logins and row-level security
 
-[`provision.sql`](provision.sql) creates the database, the four logins and their users, and puts each user in its role. Run it as `sa` before the migrations; locally the `sql-init` service in `docker-compose.yml` does that on every start, and the integration tests run the same file. It sets the passwords and nothing else that a migration could own.
+[`provision.sql`](provision.sql) creates the database, the four logins and their users, and puts each user in its role. Run it as `sa` before the migrations; locally the `sql-init` service in `docker-compose.yml` does that on every start, and the integration tests run the same file. It also turns on read committed snapshot isolation, as Azure SQL does by default, so a report never waits for an order that is being saved. It sets nothing that a migration could own.
 
 The migration `AddRowLevelSecurity` owns the rest: the roles, their permissions on each schema, and the row-level security policy `platform.TenantIsolation`. Rolling it back drops the roles with their members, so after migrating up again run `provision.sql` once more (locally, the next `docker compose up` does) to put the users back in their roles.
 
