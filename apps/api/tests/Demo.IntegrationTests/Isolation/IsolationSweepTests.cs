@@ -17,6 +17,7 @@ using Demo.Platform.Devices;
 using Demo.Platform.Errors;
 using Demo.Platform.Identity;
 using Demo.Platform.Menus;
+using Demo.Platform.Ordering;
 using Demo.Platform.Support;
 using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
@@ -99,6 +100,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         "PUT /api/backoffice/menu/items/{menuItemId:guid}",
         "PUT /api/backoffice/menu/modifier-groups/{modifierGroupId:guid}",
         "PUT /api/backoffice/menu/category-order",
+        "POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/refunds",
         "PUT /api/backoffice/menu/categories/{categoryId:guid}/item-order",
         "POST /api/storefront/{storeSlug}/quote/",
         "POST /api/storefront/{storeSlug}/orders/",
@@ -111,6 +113,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     {
         ["PUT /api/backoffice/stores/{storeId:guid}/taxes/receipt"] = new { title = "Receipt" },
         ["POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/discounts"] = new { percent = 10, reason = "Late" },
+        ["POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/refunds"] = new { kind = "full", reason = "late" },
         ["POST /api/storefront/{storeSlug}/orders/payment"] = new { token = "none" },
         ["POST /api/storefront/{storeSlug}/test-payments/"] = new { clientSecret = "none", approve = true },
         ["POST /api/storefront/{storeSlug}/orders/"] =
@@ -333,6 +336,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
 
         await SweepMenuBodiesAsync(swept);
         await SweepQuoteAsync(swept);
+        await SweepRefundAsync(swept);
 
         var emailsBefore = await InviteRows.QueuedEmailCountAsync(sql);
         using var anonymous = SignInRows.Browser(sql.Api, _hostB);
@@ -372,10 +376,25 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             if (ifMatch is not null)
             {
                 request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+                request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
             }
 
             return await browser.SendAsync(request, Ct);
         }
+    }
+
+    /// <summary>A line of tenant A's order in a refund of tenant B's.</summary>
+    private async Task SweepRefundAsync(HashSet<string> swept)
+    {
+        var lineOfA = await LineOfAsync(_tenantA, await AddOrderAsync(_tenantA, "main-a", number: 2));
+        var orderB = await AddOrderAsync(_tenantB, "main-b", number: 2);
+        using var browser = await SignedInOnBAsync(_ownerB);
+        var path = $"/api/backoffice/stores/{await StoreIdAsync(_tenantB, "main-b")}/orders/{orderB}";
+        var etag = (await browser.GetFromJsonAsync<JsonElement>(path, Ct)).GetProperty("etag").GetString();
+        object Of(Guid line) => new { kind = "lines", reason = "late", lines = new[] { new { lineId = line, quantity = 1 } } };
+
+        await ShouldAnswerAlikeAsync(
+            swept, browser, $"{path}/refunds", HttpStatusCode.BadRequest, "request.invalid", Of(lineOfA), Of(Guid.NewGuid()), ifMatch: etag);
     }
 
     /// <summary>A quote, alone or in a refused order, names what it can't sell, so the whole answer is compared.</summary>
@@ -647,14 +666,23 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         return tax.Id.ToString();
     }
 
-    private async Task<string> AddOrderAsync(Guid tenantId, string storeSlug)
+    private async Task<Guid> LineOfAsync(Guid tenantId, string orderId)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
+        return await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Set<OrderLine>()
+            .Where(line => line.OrderId == Guid.Parse(orderId)).Select(line => line.Id).FirstAsync(Ct);
+    }
+
+    private async Task<string> AddOrderAsync(Guid tenantId, string storeSlug, int number = 1)
     {
         var storeId = await StoreIdAsync(tenantId, storeSlug);
         await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
         var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
-        var order = db.Orders.Add(StaffOrderTests.PaidOrder(storeId, await StaffOrderTests.MenuAsync(db), 1)).Entity;
+        var order = db.Orders.Add(StaffOrderTests.PaidOrder(storeId, await StaffOrderTests.MenuAsync(db), number)).Entity;
         await db.SaveChangesAsync(Ct);
         return order.Id.ToString();
     }

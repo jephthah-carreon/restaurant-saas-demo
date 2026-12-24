@@ -231,10 +231,70 @@ public sealed class Order : IHasStandardColumns, ITenantOwned, IStoreOwned
 
         Step(to, utc, actor, actorId);
         CheckoutKey = null;
-        foreach (var payment in Payments)
+        foreach (var payment in Payments.Where(payment => payment.Status != PaymentState.Unused))
         {
             payment.Status = PaymentState.Cancelled;
         }
+    }
+
+    /// <summary>Cancels a paid order that nobody has started on. Its money goes back with <see cref="GiveBack"/>.</summary>
+    public void CancelPaid(DateTime utc, ActorType actor, Guid? actorId)
+    {
+        if (Status != OrderStatus.Paid)
+        {
+            throw new InvalidOperationException($"Only a paid order nobody has started on can be cancelled with its money back; this one is {Status}.");
+        }
+
+        Step(OrderStatus.Cancelled, utc, actor, actorId);
+        CheckoutKey = null;
+    }
+
+    /// <summary>Adds a refund and holds its amount, whatever the provider will say, so two refunds can't use the same money (D10.4 (4)).</summary>
+    public void GiveBack(Refund refund)
+    {
+        ArgumentNullException.ThrowIfNull(refund);
+        if (PaymentStatus == PaymentStatus.Unpaid || refund.AmountMinor < 1 || refund.AmountMinor > TotalMinor - RefundedMinor)
+        {
+            throw new InvalidOperationException($"{refund.AmountMinor} can't go back of an order that is {PaymentStatus}, with {RefundedMinor} of {TotalMinor} given back.");
+        }
+
+        Refunds.Add(refund);
+        RefundedMinor += refund.AmountMinor;
+    }
+
+    /// <summary>Records what the provider says of a refund: a failed one lets its amount go. Whether that is news.</summary>
+    /// <remarks>All its <see cref="Refunds"/> must be loaded.</remarks>
+    public bool Settle(Refund refund, RefundStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(refund);
+        // What is through can still fail, days later. What failed stays so, and an old message says nothing new.
+        if (status == refund.Status || status == RefundStatus.Pending || refund.Status == RefundStatus.Failed)
+        {
+            return false;
+        }
+
+        refund.Status = status;
+        if (!refund.IsOfOrder)
+        {
+            return true;
+        }
+
+        if (status == RefundStatus.Failed)
+        {
+            RefundedMinor -= refund.AmountMinor;
+        }
+
+        var through = Refunds.Where(other => other is { IsOfOrder: true, Status: RefundStatus.Succeeded }).Sum(other => other.AmountMinor);
+        PaymentStatus = through == 0 ? PaymentStatus.Paid : through < TotalMinor ? PaymentStatus.PartiallyRefunded : PaymentStatus.Refunded;
+        return true;
+    }
+
+    /// <summary>Marks a payment that pays for nothing, and starts giving all of it back.</summary>
+    public void ReturnUnused(Payment payment, DateOnly businessDate)
+    {
+        ArgumentNullException.ThrowIfNull(payment);
+        payment.Status = PaymentState.Unused;
+        Refunds.Add(new() { PaymentId = payment.Id, AmountMinor = payment.AmountMinor, Reason = RefundReason.UnusedPayment, BusinessDate = businessDate });
     }
 
     /// <summary>Takes one of the steps of <see cref="OrderSteps"/>; a delivery's job goes along with it (D25.3).</summary>

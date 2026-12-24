@@ -376,6 +376,7 @@ erDiagram
         varchar ProviderRefundId "null"
         varchar Reason
         rowversion RowVersion
+        datetime2 SentAtUtc "null"
         varchar Status
         bigint TaxMinor
         uniqueidentifier TenantId FK
@@ -390,6 +391,14 @@ erDiagram
         bigint AmountMinor
         uniqueidentifier OrderId FK
         int Quantity
+        bigint TaxMinor
+    }
+    RefundLineTax {
+        uniqueidentifier TenantId PK,FK
+        uniqueidentifier RefundId PK,FK
+        uniqueidentifier OrderLineId PK,FK
+        uniqueidentifier OrderTaxId PK,FK
+        uniqueidentifier OrderId FK
         bigint TaxMinor
     }
     Role {
@@ -894,6 +903,7 @@ erDiagram
     OrderLine ||--o{ OrderLineTax : "TenantId, OrderId, OrderLineId"
     OrderLine ||--o{ RefundLine : "TenantId, OrderId, OrderLineId"
     OrderTax ||--o{ OrderLineTax : "TenantId, OrderId, OrderTaxId"
+    OrderTax ||--o{ RefundLineTax : "TenantId, OrderId, OrderTaxId"
     Payment ||--o{ Refund : "TenantId, OrderId, PaymentId"
     Plan ||--o{ Tenant : "PlanKey"
     PlatformUser ||--o{ PlatformUserPasskey : "UserId"
@@ -901,6 +911,7 @@ erDiagram
     PlatformUser ||--o{ SupportSession : "PlatformUserId"
     PromoCode |o--o{ OrderDiscount : "TenantId, PromoCodeId"
     Refund ||--o{ RefundLine : "TenantId, OrderId, RefundId"
+    RefundLine ||--o{ RefundLineTax : "TenantId, RefundId, OrderLineId"
     Role ||--o{ Membership : "TenantId, RoleId"
     Role ||--o{ RolePermission : "TenantId, RoleId"
     Store ||--o{ Device : "TenantId, StoreId"
@@ -945,6 +956,7 @@ erDiagram
     Tenant ||--o{ PromoCode : "TenantId"
     Tenant ||--o{ Refund : "TenantId"
     Tenant ||--o{ RefundLine : "TenantId"
+    Tenant ||--o{ RefundLineTax : "TenantId"
     Tenant ||--o{ Role : "TenantId"
     Tenant ||--o{ RolePermission : "TenantId"
     Tenant ||--o{ Store : "TenantId"
@@ -970,7 +982,7 @@ erDiagram
     User ||--o{ UserLogin : "UserId"
     User ||--o{ UserPasskey : "UserId"
     User ||--o{ UserToken : "UserId"
-    class Category,CategoryItem,Customer,DeliveryJob,Device,Invite,Membership,MembershipStore,Menu,MenuImage,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Order,OrderDiscount,OrderLine,OrderLineOption,OrderLineTax,OrderStatusChange,OrderTax,Payment,PromoCode,Refund,RefundLine,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StoreOpeningPeriod,StoreOrderingSettings,StorePaymentSettings,StoreSoldOut,StoreTable,TaxCategory,TaxComponent,TaxProfile,TenantSettings app
+    class Category,CategoryItem,Customer,DeliveryJob,Device,Invite,Membership,MembershipStore,Menu,MenuImage,MenuItem,MenuItemModifierGroup,ModifierGroup,ModifierOption,Order,OrderDiscount,OrderLine,OrderLineOption,OrderLineTax,OrderStatusChange,OrderTax,Payment,PromoCode,Refund,RefundLine,RefundLineTax,Role,RolePermission,Store,StoreMenuItem,StoreModifierOption,StoreOpeningPeriod,StoreOrderingSettings,StorePaymentSettings,StoreSoldOut,StoreTable,TaxCategory,TaxComponent,TaxProfile,TenantSettings app
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class IdempotencyKey,JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops

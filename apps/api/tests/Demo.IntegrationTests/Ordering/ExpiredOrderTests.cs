@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Demo.Data;
+using Demo.Data.Payments;
 using Demo.Features.Ordering;
 using Demo.Features.Payments;
 using Demo.IntegrationTests.Auth;
@@ -177,6 +178,23 @@ public sealed class ExpiredOrderTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_replaced_payment_that_goes_back_by_itself_holds_up_nothing()
+    {
+        var id = await AddAsync("pi_1", change: order =>
+        {
+            order.Payments[0].Status = PaymentState.Unused;
+            order.Payments.Add(new() { Provider = PaymentProviders.Test, ProviderPaymentId = "pi_2", AmountMinor = 2000 });
+        });
+
+        await RunJobAsync();
+
+        var order = await OrderAsync(id);
+        order.Status.ShouldBe(OrderStatus.Expired);
+        order.Payments.Single(payment => payment.ProviderPaymentId == "pi_1").Status.ShouldBe(PaymentState.Unused);
+        _gateway.Calls.ShouldBe(["cancel pi_2"]);
+    }
+
+    [Fact]
     public async Task An_order_whose_payment_never_started_expires_without_the_provider()
     {
         var id = await AddAsync(null);
@@ -238,7 +256,7 @@ public sealed class ExpiredOrderTests(SqlServerFixture sql) : IAsyncLifetime
 
     private async Task HappenedAsync(PaymentEvent happened)
     {
-        await using var services = sql.CreateServices(TimeProvider.System, services => services.AddLogging().AddScoped<OrderEmails>().AddScoped<PaymentEvents>());
+        await using var services = sql.CreateServices(TimeProvider.System, services => services.AddLogging().AddScoped<OrderEmails>().AddScoped<RefundSettling>().AddScoped<PaymentEvents>());
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
         await scope.ServiceProvider.GetRequiredService<PaymentEvents>()

@@ -243,7 +243,7 @@ public sealed partial class OrderDesk(
             return (null, refused == OrderMoveOutcome.PaymentStarted ? StaffDiscountOutcome.PaymentStarted : StaffDiscountOutcome.PaymentUnavailable);
         }
 
-        old.ForEach(replaced => replaced.Status = PaymentState.Cancelled);
+        old.FindAll(replaced => replaced.Status != PaymentState.Unused).ForEach(replaced => replaced.Status = PaymentState.Cancelled);
         return (payment, null);
     }
 
@@ -271,7 +271,7 @@ public sealed partial class OrderDesk(
         var account = await db.PaymentAccountOfAsync(tenantId, stopping);
         try
         {
-            foreach (var payment in payments.Where(payment => payment.Status != PaymentState.Cancelled))
+            foreach (var payment in payments.Where(payment => payment.Status is not (PaymentState.Cancelled or PaymentState.Unused)))
             {
                 if (payment.ProviderPaymentId is { } id && (await gateway.CancelAsync(account, id, stopping)).State != PaymentState.Cancelled)
                 {

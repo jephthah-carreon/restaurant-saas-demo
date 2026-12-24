@@ -14,6 +14,9 @@ public enum RefundReason
     SoldOut,
     CustomerRequest,
     Other,
+
+    /// <summary>Never chosen by staff: the payment came too late or was replaced, so it paid for nothing and all of it goes back.</summary>
+    UnusedPayment,
 }
 
 /// <summary>Where a refund is at the provider.</summary>
@@ -42,6 +45,9 @@ public sealed class Refund : IHasStandardColumns, ITenantOwned
     /// <summary>The refund's id at the provider; <see langword="null"/> until the provider has made it.</summary>
     public string? ProviderRefundId { get; set; }
 
+    /// <summary>When the provider was first asked; <see langword="null"/> while nothing can have reached it.</summary>
+    public DateTime? SentAtUtc { get; set; }
+
     /// <summary>Everything given back, tip and tax included.</summary>
     public required long AmountMinor { get; init; }
 
@@ -52,6 +58,9 @@ public sealed class Refund : IHasStandardColumns, ITenantOwned
     public RefundStatus Status { get; set; } = RefundStatus.Pending;
 
     public required RefundReason Reason { get; init; }
+
+    /// <summary>Whether it gives back money that paid for the order, so the order counts it.</summary>
+    public bool IsOfOrder => Reason != RefundReason.UnusedPayment;
 
     /// <summary>More about the reason. Free text, so it can name the customer.</summary>
     [PersonalData]
@@ -70,11 +79,11 @@ public sealed class Refund : IHasStandardColumns, ITenantOwned
 
     public byte[] RowVersion { get; private set; } = [];
 
-    /// <summary>The lines given back; empty for a whole order or an amount.</summary>
+    /// <summary>Each line's part of it, charges included; empty when only a tip or an unused payment goes back.</summary>
     public List<RefundLine> Lines { get; init; } = [];
 }
 
-/// <summary>What was given back for one line, with its exact tax.</summary>
+/// <summary>What was given back for one line, with its share of the discounts and its exact tax.</summary>
 public sealed class RefundLine : ITenantOwned, IWrittenOnce
 {
     public Guid TenantId { get; init; }
@@ -85,10 +94,30 @@ public sealed class RefundLine : ITenantOwned, IWrittenOnce
 
     public required Guid OrderLineId { get; init; }
 
+    /// <summary>How many were given back; 0 for a part of an amount that is shared over the lines.</summary>
     public required int Quantity { get; init; }
 
     /// <summary>What was given back for the line, tax included.</summary>
     public required long AmountMinor { get; init; }
+
+    public required long TaxMinor { get; init; }
+
+    /// <summary>The part of each tax.</summary>
+    public List<RefundLineTax> Taxes { get; init; } = [];
+}
+
+/// <summary>The part of one tax that was given back for a line. With all refunds together, no tax gives back more than was paid.</summary>
+public sealed class RefundLineTax : ITenantOwned, IWrittenOnce
+{
+    public Guid TenantId { get; init; }
+
+    public Guid OrderId { get; init; }
+
+    public Guid RefundId { get; init; }
+
+    public Guid OrderLineId { get; init; }
+
+    public required Guid OrderTaxId { get; init; }
 
     public required long TaxMinor { get; init; }
 }

@@ -161,6 +161,7 @@ function open(path = '/chicago/checkout', lines: unknown[] = [line]) {
         subtotal: usd(1200),
         discount: usd(0),
         staffDiscount: usd(0),
+        refunded: usd(0),
         taxes: [],
         pricesIncludeTax: false,
         tip: usd(0),

@@ -22,6 +22,14 @@ internal sealed class ScriptedGateway : IPaymentGateway
     /// <summary>What the provider says of a payment that is cancelled.</summary>
     public PaymentState Cancelling { get; set; } = PaymentState.Cancelled;
 
+    public PaymentFailure? RefundFails { get; set; }
+
+    /// <summary>Runs once while money is being given back, before the answer.</summary>
+    public Func<Task>? WhileRefunding { get; set; }
+
+    /// <summary>What the provider says of a refund.</summary>
+    public RefundStatus Refunding { get; set; } = RefundStatus.Succeeded;
+
     public string Provider { get; set; } = PaymentProviders.Test;
 
     public string? PublicKeyOf(PaymentAccount account) => "public";
@@ -64,5 +72,20 @@ internal sealed class ScriptedGateway : IPaymentGateway
         return new(providerPaymentId, Cancelling);
     }
 
-    public Task<ProviderRefund> RefundAsync(PaymentAccount account, NewRefund refund, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public async Task<ProviderRefund> RefundAsync(PaymentAccount account, NewRefund refund, CancellationToken cancellationToken)
+    {
+        if (WhileRefunding is { } work)
+        {
+            WhileRefunding = null;
+            await work();
+        }
+
+        if (RefundFails is { } reason)
+        {
+            throw new PaymentProviderException(reason, "The test says so.");
+        }
+
+        Calls.Add($"refund {refund.RefundId:N} {refund.Amount.Minor} {refund.Amount.Currency}");
+        return new($"re_{refund.RefundId:N}", Refunding);
+    }
 }

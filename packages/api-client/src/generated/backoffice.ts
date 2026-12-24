@@ -4799,6 +4799,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/stores/{storeId}/orders/{orderId}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give money back
+         * @description All that is left, some lines or an amount, and the tip apart, with a reason for the audit log. A full refund can cancel an order nobody has started on, also when all of its money went back before. Needs If-Match with the order's ETag. The new refund is the last in refunds: pending until the payment provider confirms it, failed when it refused, and then nothing went back. A 409 order.not_refundable (nothing was paid, nothing is left, or a provider that isn't in use has the money) or order.step_refused (too late to cancel) has where the order is now in order. Never open to platform support.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                    /** @description A new UUID for each attempt the person makes; the same one when the app retries that attempt. */
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    storeId: string;
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrderRefundRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -6524,9 +6640,10 @@ export interface components {
          *     - `order.moved` (409): Order already moved
          *     - `order.step_refused` (409): Order can't get that status
          *     - `order.payment_started` (409): Order is being paid
+         *     - `order.not_refundable` (409): Order can't be refunded
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.table_code_invalid" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable" | "order.moved" | "order.step_refused" | "order.payment_started";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.table_code_invalid" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable" | "order.moved" | "order.step_refused" | "order.payment_started" | "order.not_refundable";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -7211,6 +7328,76 @@ export interface components {
              */
             paidAt: unknown;
         };
+        /** @description A line to give back. */
+        OrderRefundLineRequest: {
+            /**
+             * Format: uuid
+             * @description The line.
+             */
+            lineId?: string;
+            /**
+             * Format: int32
+             * @description How many, from 1 to what is left of it.
+             */
+            quantity?: number;
+        };
+        /** @description A line's part of a refund. */
+        OrderRefundLineResponse: {
+            /**
+             * Format: uuid
+             * @description The line.
+             */
+            lineId: string;
+            /**
+             * Format: int32
+             * @description How many; 0 for its share of an amount.
+             */
+            quantity: number;
+            /** @description What went back for it, tax included. */
+            amount: components["schemas"]["Money"];
+        };
+        /** @description Money to give back for a paid order. */
+        OrderRefundRequest: {
+            kind?: null | components["schemas"]["RefundKind"];
+            /** @description For `lines`: which, and how many of each. Each goes back with its discount and tax share. */
+            lines?: null | components["schemas"]["OrderRefundLineRequest"][];
+            amount?: null | components["schemas"]["Money"];
+            tip?: null | components["schemas"]["Money"];
+            reason?: null | components["schemas"]["RefundReason"];
+            /** @description More about it, in up to 160 characters. The customer doesn't see it. */
+            note?: null | string;
+            /** @description Whether to cancel the order with it: only with `full`, and before anyone started to prepare it. */
+            cancelOrder?: boolean;
+        };
+        /** @description Money given back. */
+        OrderRefundResponse: {
+            /**
+             * Format: uuid
+             * @description The refund.
+             */
+            id: string;
+            /** @description `pending` until the payment provider confirms it, and `failed` when the money stayed with the restaurant. */
+            status: components["schemas"]["RefundStatus"];
+            /** @description All of it, tax and tip included. */
+            amount: components["schemas"]["Money"];
+            /** @description The tax in it. */
+            tax: components["schemas"]["Money"];
+            /** @description The tip in it. */
+            tip: components["schemas"]["Money"];
+            /** @description Why; `unusedPayment` is a payment that came too late, which goes back by itself and isn't in the order's own refunded amount. */
+            reason: components["schemas"]["RefundReason"];
+            /** @description More about the reason. */
+            note: null | string;
+            /**
+             * Format: date-time
+             * @description When it was asked for.
+             */
+            at: unknown;
+            /** @description The staff member who gave it; null when it went back by itself. */
+            byName: null | string;
+            /** @description Each line's part of it. */
+            lines: components["schemas"]["OrderRefundLineResponse"][];
+        };
         /** @description Everything about an order. Its customer's details are null once erased. */
         OrderResponse: {
             /**
@@ -7284,6 +7471,8 @@ export interface components {
             total: components["schemas"]["Money"];
             /** @description What was given back, or is on its way back. */
             refunded: components["schemas"]["Money"];
+            /** @description What was given back, in order: the ones on their way and the ones that failed too. */
+            refunds: components["schemas"]["OrderRefundResponse"][];
             /** @description The payments made or started for it. */
             payments: components["schemas"]["OrderPaymentResponse"][];
             /** @description Every status it had, in order. */
@@ -7296,7 +7485,9 @@ export interface components {
             readOnlyReason: null | string;
             /** @description Whether you can take something off: it isn't paid yet, and you have the permission. */
             canDiscount: boolean;
-            /** @description Its version, to send in If-Match when taking something off. */
+            /** @description Whether you can give money back: some of what was paid is left, and you have the permission. */
+            canRefund: boolean;
+            /** @description Its version, to send in If-Match when taking something off or giving money back. */
             etag: string;
         };
         /**
@@ -7463,7 +7654,7 @@ export interface components {
          * @description Where a payment is at the provider.
          * @enum {unknown}
          */
-        PaymentState: "pending" | "processing" | "succeeded" | "cancelled" | "mismatched";
+        PaymentState: "pending" | "processing" | "succeeded" | "cancelled" | "mismatched" | "unused";
         /**
          * @description What has been paid for an order, and given back.
          * @enum {unknown}
@@ -7613,6 +7804,18 @@ export interface components {
             /** @description The codes; empty when the account kept the ones it had. */
             recoveryCodes: string[];
         };
+        /** @enum {unknown} */
+        RefundKind: "full" | "lines" | "amount" | null;
+        /**
+         * @description Why money was given back (D10.4 (2)).
+         * @enum {unknown}
+         */
+        RefundReason: "wrongItem" | "quality" | "late" | "soldOut" | "customerRequest" | "other" | "unusedPayment";
+        /**
+         * @description Where a refund is at the provider.
+         * @enum {unknown}
+         */
+        RefundStatus: "pending" | "succeeded" | "failed";
         /** @description An authenticator code or a recovery code, exactly one of them. */
         SecondFactorRequest: {
             /** @description The 6-digit code the authenticator app shows now. */

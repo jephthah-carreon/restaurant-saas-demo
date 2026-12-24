@@ -1,5 +1,6 @@
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
+import { formatMoney } from '@demo/ui/money';
 import {
   CheckoutSection,
   OrderSteps,
@@ -102,7 +103,16 @@ function OrderDetails({ order, isStale }: { order: TrackedOrder; isStale: boolea
             ]}
           />
         ) : null}
-        <OrderSummary order={order} note={status === 'expired' ? 'Not paid.' : ''} />
+        <OrderSummary
+          order={order}
+          note={
+            status === 'expired'
+              ? 'Not paid.'
+              : order.refunded.amount > 0
+                ? `${formatMoney(order.refunded)} goes back to you. Banks can take 5 to 10 days to show it.`
+                : ''
+          }
+        />
         {receipt ? (
           <div className="print:hidden">
             <Button variant="secondary" onClick={() => window.print()}>
@@ -128,7 +138,7 @@ const stepNames: Record<OrderStatus, string> = {
 };
 
 /** Where the order is, as its title, and what that means for the customer. */
-function about({ number, status, type }: TrackedOrder): { title: string; text: string } {
+function about({ number, status, type, refunded }: TrackedOrder): { title: string; text: string } {
   const order = `Order ${number}`;
   switch (status) {
     case 'awaitingPayment':
@@ -159,7 +169,10 @@ function about({ number, status, type }: TrackedOrder): { title: string; text: s
     case 'cancelled':
       return {
         title: `${order} is cancelled`,
-        text: 'The store won’t make it. Ask them if you have a question.',
+        text:
+          refunded.amount > 0
+            ? 'The store won’t make it, and your money goes back to you.'
+            : 'The store won’t make it. Ask them if you have a question.',
       };
     case 'expired':
       return {

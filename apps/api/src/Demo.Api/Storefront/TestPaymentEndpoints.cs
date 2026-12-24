@@ -122,5 +122,5 @@ public sealed record TestPaymentRequest
 }
 
 /// <summary>Where a test payment is.</summary>
-/// <param name="State"><c>succeeded</c>, <c>pending</c> after a decline, or <c>cancelled</c>.</param>
+/// <param name="State"><c>succeeded</c>, <c>pending</c> after a decline, <c>cancelled</c>, or <c>unused</c> when the order no longer needed it and the money goes back.</param>
 public sealed record TestPaymentResponse(PaymentState State);

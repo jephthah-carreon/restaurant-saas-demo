@@ -50,6 +50,7 @@ const paid = {
   subtotal: usd(1200),
   discount: usd(0),
   staffDiscount: usd(0),
+  refunded: usd(0),
   taxes: [{ name: 'Sales tax', amount: usd(99) }],
   pricesIncludeTax: false,
   tip: usd(0),
@@ -205,6 +206,22 @@ test('an order already shown stays when it can’t be read again', async () => {
 
   expect(await screen.findByText(/may be out of date/)).toBeVisible();
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Order 7 is placed');
+});
+
+test('money that goes back is shown under the total, and a cancelled order says so', async () => {
+  answer = () => Response.json({ ...paid, status: 'cancelled', refunded: usd(1678) });
+  open();
+
+  await heading('Order 7 is cancelled');
+  expect(screen.getByText(/won’t make it, and your money goes back/)).toBeVisible();
+  expect(screen.getByText(/^\$16.78 goes back to you/)).toBeVisible();
+});
+
+test('an order that keeps its money says nothing about refunds', async () => {
+  open();
+
+  await heading('Order 7 is placed');
+  expect(screen.queryByText(/goes back/)).not.toBeInTheDocument();
 });
 
 test('fees, a discount, a tip, included tax and a combo’s parts are all shown', async () => {

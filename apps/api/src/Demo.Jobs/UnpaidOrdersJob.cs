@@ -80,7 +80,7 @@ public sealed partial class UnpaidOrdersJob(
         var account = await tenantDb.PaymentAccountOfAsync(tenantId, cancellationToken);
         foreach (var payment in order.Payments)
         {
-            if (payment.ProviderPaymentId is not { } providerId)
+            if (payment.ProviderPaymentId is not { } providerId || payment.Status == PaymentState.Unused)
             {
                 continue;
             }

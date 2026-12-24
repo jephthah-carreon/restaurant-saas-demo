@@ -111,6 +111,7 @@ const tracked = {
   subtotal: usd(600),
   discount: usd(0),
   staffDiscount: usd(0),
+  refunded: usd(0),
   taxes: [],
   pricesIncludeTax: false,
   tip: usd(0),

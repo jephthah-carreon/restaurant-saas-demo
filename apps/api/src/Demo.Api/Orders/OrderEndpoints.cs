@@ -8,6 +8,7 @@ using Demo.Api.Access;
 using Demo.Api.Auth;
 using Demo.Api.Concurrency;
 using Demo.Api.Errors;
+using Demo.Api.Idempotency;
 using Demo.Api.OpenApi;
 using Demo.Api.Support;
 using Demo.Api.Text;
@@ -18,6 +19,7 @@ using Demo.Platform.Audit;
 using Demo.Platform.Errors;
 using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
+using Demo.Platform.Payments;
 using Demo.Platform.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -79,6 +81,19 @@ internal static partial class OrderEndpoints
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        orders.MapPost("/{orderId:guid}/refunds", RefundAsync)
+            .RequirePermission(Permissions.Orders.Refund)
+            .RequiresIfMatch()
+            .RequiresIdempotencyKey()
+            .WithSummary("Give money back")
+            .WithDescription("All that is left, some lines or an amount, and the tip apart, with a reason for the audit log. A full refund can cancel an order nobody has started on, also when all of its money went back before. "
+                + "Needs If-Match with the order's ETag. The new refund is the last in refunds: pending until the payment provider confirms it, failed when it refused, and then nothing went back. "
+                + "A 409 order.not_refundable (nothing was paid, nothing is left, or a provider that isn't in use has the money) or order.step_refused (too late to cancel) has where the order is now in order. Never open to platform support.")
+            .ReturnsETag(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
     }
 
     private static async Task<Results<Ok<OrderPageResponse>, ValidationProblem, ProblemHttpResult>> ListAsync(
@@ -280,9 +295,7 @@ internal static partial class OrderEndpoints
             return NotFound();
         }
 
-        var isShared = await db.Tenants.Where(tenant => db.Stores.Any(store => store.Id == storeId && store.TenantId == tenant.Id))
-            .Select(tenant => tenant.IsSeeded).SingleAsync(cancellationToken);
-        var (discount, errors) = Read(request, order.Total.Currency, isShared ? filter : null);
+        var (discount, errors) = Read(request, order.Total.Currency, await FilterAsync(db, storeId, filter, cancellationToken));
         if (discount is null)
         {
             return ApiProblems.Validation(errors);
@@ -342,25 +355,146 @@ internal static partial class OrderEndpoints
             errors[nameof(request.AmountOff)] = [$"Enter an amount from 0.01 in {currency}."];
         }
 
-        var reason = request.Reason?.Trim() ?? "";
-        if (!OneLine().IsMatch(reason))
+        var (reason, unfit) = ReadText(request.Reason, "a reason", filter);
+        if (unfit is not null)
         {
-            errors[nameof(request.Reason)] = [TextRules.OneLineError];
-        }
-        else if (filter is not null)
-        {
-            (reason, var unfit) = SharedText.Check(filter, reason, "a reason", SharedText.MaxNoteLength);
-            if (unfit is not null)
-            {
-                errors[nameof(request.Reason)] = [unfit];
-            }
-        }
-        else if (reason.Length is 0 or > SharedText.MaxNoteLength)
-        {
-            errors[nameof(request.Reason)] = [$"Enter a reason of up to {SharedText.MaxNoteLength} characters."];
+            errors[nameof(request.Reason)] = [unfit];
         }
 
         return (errors.Count > 0 ? null : new(request.Percent, request.AmountOff, reason), errors);
+    }
+
+    private static async Task<Results<Ok<OrderResponse>, ValidationProblem, ProblemHttpResult>> RefundAsync(
+        Guid storeId,
+        Guid orderId,
+        OrderRefundRequest request,
+        DemoDbContext db,
+        RefundDesk desk,
+        IMemberAccessProvider members,
+        ITextFilter filter,
+        IHostApplicationLifetime host,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var member = await members.GetAsync(cancellationToken);
+        if (await ReadAsync(storeId, orderId, db, member, context, cancellationToken) is not { } order)
+        {
+            return NotFound();
+        }
+
+        var (refund, errors) = Read(request, order.Total.Currency, await FilterAsync(db, storeId, filter, cancellationToken));
+        if (refund is null)
+        {
+            return ApiProblems.Validation(errors);
+        }
+
+        var (kind, version) = ETags.ReadIfMatch(context.Request);
+        if (kind == IfMatchKind.Missing)
+        {
+            return ApiProblems.For(ErrorCatalogue.PreconditionRequired, "Send the order's ETag in If-Match.");
+        }
+
+        var (outcome, left) = await desk.RefundAsync(storeId, orderId, version, refund, host.ApplicationStopping);
+        order = await ReadAsync(storeId, orderId, db, member, context, CancellationToken.None) ?? order;
+        return outcome switch
+        {
+            StaffRefundOutcome.Made => Made(),
+            StaffRefundOutcome.ChangedMeanwhile => ApiProblems.For(
+                ErrorCatalogue.PreconditionFailed, "The order changed since you opened it. Look at it again before you give money back."),
+            StaffRefundOutcome.NothingToGiveBack => Refused(ErrorCatalogue.OrderNotRefundable, "Nothing was paid for this order, or all of it went back."),
+            StaffRefundOutcome.OtherProvider => Refused(ErrorCatalogue.OrderNotRefundable, "Another payment provider took this payment, so give it back there."),
+            StaffRefundOutcome.AlreadyStarted => Refused(ErrorCatalogue.OrderStepRefused, "This order can't be cancelled any more. You can still give the money back."),
+            StaffRefundOutcome.LinesNotPossible => ApiProblems.Validation(nameof(request.Lines), ["Choose lines of this order, and no more of each than is left."]),
+            StaffRefundOutcome.AmountNotPossible => ApiProblems.Validation(nameof(request.Amount), [UpTo(left!.AmountMinor)]),
+            StaffRefundOutcome.TipNotPossible => ApiProblems.Validation(nameof(request.Tip), [UpTo(left!.TipMinor)]),
+            _ => NotFound(),
+        };
+
+        Ok<OrderResponse> Made()
+        {
+            context.Response.Headers.ETag = order.Etag;
+            return TypedResults.Ok(order);
+        }
+
+        ProblemHttpResult Refused(ErrorDefinition error, string detail) => ApiProblems.For(error, detail, [new("order", StandingOf(order))]);
+
+        string UpTo(long minor) => string.Create(
+            CultureInfo.InvariantCulture, $"Up to {Money.FromMinor(minor, order.Total.Currency).Amount:0.00} {order.Total.Currency} can still go back.");
+    }
+
+    private static (StaffRefund? Refund, Dictionary<string, string[]> Errors) Read(OrderRefundRequest request, string currency, ITextFilter? filter)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var lines = request.Lines ?? [];
+        var tip = request.Tip?.Minor ?? 0;
+        if (request.Kind is null)
+        {
+            errors[nameof(request.Kind)] = ["Choose full, lines or amount."];
+        }
+
+        if (request.Kind == RefundKind.Lines ? lines.Count == 0 && tip == 0 : lines.Count > 0)
+        {
+            errors[nameof(request.Lines)] = ["Choose at least one line, and only when you give back lines."];
+        }
+        else if (lines.Any(line => line is null) || lines.DistinctBy(line => line.LineId).Count() < lines.Count)
+        {
+            errors[nameof(request.Lines)] = ["Send each line once."];
+        }
+
+        if (request.Kind == RefundKind.Amount ? request.Amount is null && tip == 0 : request.Amount is not null)
+        {
+            errors[nameof(request.Amount)] = ["Enter an amount, and only when you give back an amount."];
+        }
+        else if (request.Amount is { } amount && (amount.Currency != currency || amount.Minor < 1))
+        {
+            errors[nameof(request.Amount)] = [$"Enter an amount from 0.01 in {currency}."];
+        }
+
+        if (request.Tip is { } part && (request.Kind == RefundKind.Full || part.Currency != currency || part.Minor < 0))
+        {
+            errors[nameof(request.Tip)] = [$"Enter an amount in {currency}, and leave it out of a full refund, which has the tip in it."];
+        }
+
+        if (request.Reason is null or RefundReason.UnusedPayment)
+        {
+            errors[nameof(request.Reason)] = ["Choose why the money goes back."];
+        }
+
+        if (request.CancelOrder && request.Kind != RefundKind.Full)
+        {
+            errors[nameof(request.CancelOrder)] = ["Cancelling gives everything back, so send full."];
+        }
+
+        var (note, unfit) = string.IsNullOrWhiteSpace(request.Note) ? (null, null) : ReadText(request.Note, "a note", filter);
+        if (unfit is not null)
+        {
+            errors[nameof(request.Note)] = [unfit];
+        }
+
+        return errors.Count > 0
+            ? (null, errors)
+            : (new(
+                request.Kind!.Value,
+                lines.ToDictionary(line => line.LineId, line => line.Quantity),
+                request.Amount?.Minor ?? 0,
+                tip,
+                request.Reason!.Value,
+                note,
+                request.CancelOrder), errors);
+    }
+
+    /// <summary>The filter for text that other visitors can read; <see langword="null"/> for a restaurant of the visitor's own.</summary>
+    private static async Task<ITextFilter?> FilterAsync(DemoDbContext db, Guid storeId, ITextFilter filter, CancellationToken cancellationToken) =>
+        await db.Tenants.Where(tenant => db.Stores.Any(store => store.Id == storeId && store.TenantId == tenant.Id))
+            .Select(tenant => tenant.IsSeeded).SingleAsync(cancellationToken) ? filter : null;
+
+    /// <summary>One line of up to <see cref="SharedText.MaxNoteLength"/> characters, or what is wrong with it.</summary>
+    private static (string Text, string? Error) ReadText(string? sent, string what, ITextFilter? filter)
+    {
+        var text = sent?.Trim() ?? "";
+        return !OneLine().IsMatch(text) ? (text, TextRules.OneLineError)
+            : filter is not null ? SharedText.Check(filter, text, what, SharedText.MaxNoteLength)
+            : (text, text.Length is 0 or > SharedText.MaxNoteLength ? $"Enter {what} of up to {SharedText.MaxNoteLength} characters." : null);
     }
 
     [GeneratedRegex($"^{TextRules.OneLine}\\z")]
@@ -383,6 +517,7 @@ internal static partial class OrderEndpoints
             .Include(row => row.Taxes)
             .Include(row => row.Discounts)
             .Include(row => row.Payments)
+            .Include(row => row.Refunds).ThenInclude(refund => refund.Lines)
             .Include(row => row.History)
             .AsSplitQuery()
             .SingleOrDefaultAsync(row => row.Id == orderId && row.StoreId == storeId, cancellationToken);
@@ -391,7 +526,8 @@ internal static partial class OrderEndpoints
             return null;
         }
 
-        var staff = order.History.Where(step => step.ActorType == ActorType.StaffMember).Select(step => step.ActorId).OfType<Guid>().Distinct().ToList();
+        var staff = order.History.Where(step => step.ActorType == ActorType.StaffMember).Select(step => step.ActorId)
+            .Concat(order.Refunds.Select(refund => refund.CreatedBy)).OfType<Guid>().Distinct().ToList();
         // People who left the restaurant still did what they did.
         var names = staff.Count == 0
             ? []
@@ -429,6 +565,18 @@ internal static partial class OrderEndpoints
             Of(order.TipMinor),
             Of(order.TotalMinor),
             Of(order.RefundedMinor),
+            [.. order.Refunds.OrderBy(refund => refund.CreatedAtUtc).Select(refund => new OrderRefundResponse(
+                refund.Id,
+                refund.Status,
+                Of(refund.AmountMinor),
+                Of(refund.TaxMinor),
+                Of(refund.TipMinor),
+                refund.Reason,
+                refund.Note,
+                Utc(refund.CreatedAtUtc),
+                refund.CreatedBy is { } by ? names.GetValueOrDefault(by) : null,
+                [.. order.Lines.OrderBy(line => line.SortOrder).Join(refund.Lines, line => line.Id, back => back.OrderLineId, (line, back) =>
+                    new OrderRefundLineResponse(line.Id, back.Quantity, Of(back.AmountMinor)))]))],
             [.. order.Payments.OrderBy(payment => payment.CreatedAtUtc).Select(payment => new OrderPaymentResponse(
                 payment.Status, Of(payment.AmountMinor), payment.Method, payment.CardBrand, payment.CardLast4, Utc(payment.PaidAtUtc)))],
             [.. order.History.OrderBy(step => step.AtUtc).ThenBy(step => step.From is null ? 0 : 1).Select(step => new OrderStepResponse(
@@ -438,6 +586,7 @@ internal static partial class OrderEndpoints
             reason,
             order.Status == OrderStatus.AwaitingPayment && order.SubtotalMinor > order.DiscountMinor
                 && member?.Has(Permissions.Orders.Discount) == true && SupportAuthentication.Visit(context) is not { ChangesAllowed: false },
+            order.PaymentStatus != PaymentStatus.Unpaid && order.RefundedMinor < order.TotalMinor && member?.Has(Permissions.Orders.Refund) == true,
             ETags.For(order.RowVersion));
 
         Money Of(long minor) => Money.FromMinor(minor, order.Currency);

@@ -4,6 +4,7 @@
 @storeId = 00000000-0000-0000-0000-000000000000
 @orderId = 00000000-0000-0000-0000-000000000000
 @etag = "AAAAAAAAAAA="
+@lineId = 00000000-0000-0000-0000-000000000000
 
 ### Newest first, 50 a page (limit 1 to 200): 200 { orders[], nextCursor }; 400 for a filter that means nothing
 GET {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders?status=paid,preparing&type=pickup&from=2026-12-01&limit=20
@@ -32,3 +33,19 @@ Content-Type: application/json
 If-Match: {{etag}}
 
 { "percent": 10, "reason": "Waited too long" }
+
+### Give back one of a line, with its discount and tax share, and some of the tip (orders.refund): 200; the last of refunds says pending, succeeded or failed
+POST {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders/{{orderId}}/refunds
+Content-Type: application/json
+If-Match: {{etag}}
+Idempotency-Key: {{$guid}}
+
+{ "kind": "lines", "lines": [{ "lineId": "{{lineId}}", "quantity": 1 }], "tip": { "amount": 100, "currency": "USD" }, "reason": "wrongItem" }
+
+### Cancel a paid order nobody has started on, with all of its money: 200; 409 order.step_refused once it is being prepared
+POST {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders/{{orderId}}/refunds
+Content-Type: application/json
+If-Match: {{etag}}
+Idempotency-Key: {{$guid}}
+
+{ "kind": "full", "reason": "soldOut", "note": "No more buns", "cancelOrder": true }

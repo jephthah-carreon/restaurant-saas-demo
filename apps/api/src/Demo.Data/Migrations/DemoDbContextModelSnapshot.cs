@@ -2604,6 +2604,9 @@ namespace Demo.Data.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<DateTime?>("SentAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -2676,7 +2679,38 @@ namespace Demo.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_RefundLine_Amounts", "[TaxMinor] >= 0 AND [AmountMinor] >= [TaxMinor]");
 
-                            t.HasCheckConstraint("CK_RefundLine_Quantity", "[Quantity] >= 1");
+                            t.HasCheckConstraint("CK_RefundLine_Quantity", "[Quantity] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Demo.Platform.Payments.RefundLineTax", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RefundId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrderLineId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrderTaxId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("TaxMinor")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TenantId", "RefundId", "OrderLineId", "OrderTaxId");
+
+                    b.HasIndex("TenantId", "OrderId", "OrderTaxId");
+
+                    b.ToTable("RefundLineTax", "app", t =>
+                        {
+                            t.HasCheckConstraint("CK_RefundLineTax_TaxMinor", "[TaxMinor] >= 0");
                         });
                 });
 
@@ -4323,6 +4357,28 @@ namespace Demo.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Demo.Platform.Payments.RefundLineTax", b =>
+                {
+                    b.HasOne("Demo.Platform.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Platform.Ordering.OrderTax", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "OrderId", "OrderTaxId")
+                        .HasPrincipalKey("TenantId", "OrderId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Platform.Payments.RefundLine", null)
+                        .WithMany("Taxes")
+                        .HasForeignKey("TenantId", "RefundId", "OrderLineId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Demo.Platform.Payments.StorePaymentSettings", b =>
                 {
                     b.HasOne("Demo.Platform.Tenancy.Tenant", null)
@@ -4586,6 +4642,11 @@ namespace Demo.Data.Migrations
             modelBuilder.Entity("Demo.Platform.Payments.Refund", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Demo.Platform.Payments.RefundLine", b =>
+                {
+                    b.Navigation("Taxes");
                 });
 #pragma warning restore 612, 618
         }

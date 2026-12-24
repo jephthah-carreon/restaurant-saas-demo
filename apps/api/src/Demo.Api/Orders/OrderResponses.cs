@@ -1,3 +1,4 @@
+using Demo.Features.Ordering;
 using Demo.Platform.Audit;
 using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
@@ -121,13 +122,15 @@ public sealed record KitchenLineResponse(Guid Id, OrderLineKind Kind, Guid? Pare
 /// <param name="Tip">The tip.</param>
 /// <param name="Total">What the customer pays.</param>
 /// <param name="Refunded">What was given back, or is on its way back.</param>
+/// <param name="Refunds">What was given back, in order: the ones on their way and the ones that failed too.</param>
 /// <param name="Payments">The payments made or started for it.</param>
 /// <param name="History">Every status it had, in order.</param>
 /// <param name="NextStatuses">The statuses it can be given next.</param>
 /// <param name="CanChange">Whether you can give it one.</param>
 /// <param name="ReadOnlyReason">Why you can't; null when you can.</param>
 /// <param name="CanDiscount">Whether you can take something off: it isn't paid yet, and you have the permission.</param>
-/// <param name="Etag">Its version, to send in If-Match when taking something off.</param>
+/// <param name="CanRefund">Whether you can give money back: some of what was paid is left, and you have the permission.</param>
+/// <param name="Etag">Its version, to send in If-Match when taking something off or giving money back.</param>
 public sealed record OrderResponse(
     Guid Id,
     Guid StoreId,
@@ -156,12 +159,14 @@ public sealed record OrderResponse(
     Money Tip,
     Money Total,
     Money Refunded,
+    IReadOnlyList<OrderRefundResponse> Refunds,
     IReadOnlyList<OrderPaymentResponse> Payments,
     IReadOnlyList<OrderStepResponse> History,
     IReadOnlyList<OrderStatus> NextStatuses,
     bool CanChange,
     string? ReadOnlyReason,
     bool CanDiscount,
+    bool CanRefund,
     string Etag);
 
 /// <summary>Who ordered.</summary>
@@ -209,6 +214,70 @@ public sealed record OrderDiscountRequest
 
     /// <summary>Why, in up to 160 characters. Required. It goes in the audit log.</summary>
     public string? Reason { get; init; }
+}
+
+/// <summary>Money given back.</summary>
+/// <param name="Id">The refund.</param>
+/// <param name="Status"><c>pending</c> until the payment provider confirms it, and <c>failed</c> when the money stayed with the restaurant.</param>
+/// <param name="Amount">All of it, tax and tip included.</param>
+/// <param name="Tax">The tax in it.</param>
+/// <param name="Tip">The tip in it.</param>
+/// <param name="Reason">Why; <c>unusedPayment</c> is a payment that came too late, which goes back by itself and isn't in the order's own refunded amount.</param>
+/// <param name="Note">More about the reason.</param>
+/// <param name="At">When it was asked for.</param>
+/// <param name="ByName">The staff member who gave it; null when it went back by itself.</param>
+/// <param name="Lines">Each line's part of it.</param>
+public sealed record OrderRefundResponse(
+    Guid Id,
+    RefundStatus Status,
+    Money Amount,
+    Money Tax,
+    Money Tip,
+    RefundReason Reason,
+    string? Note,
+    DateTimeOffset At,
+    string? ByName,
+    IReadOnlyList<OrderRefundLineResponse> Lines);
+
+/// <summary>A line's part of a refund.</summary>
+/// <param name="LineId">The line.</param>
+/// <param name="Quantity">How many; 0 for its share of an amount.</param>
+/// <param name="Amount">What went back for it, tax included.</param>
+public sealed record OrderRefundLineResponse(Guid LineId, int Quantity, Money Amount);
+
+/// <summary>Money to give back for a paid order.</summary>
+public sealed record OrderRefundRequest
+{
+    /// <summary><c>full</c> for all that is left, the tip too; <c>lines</c> or <c>amount</c> for a part. Required.</summary>
+    public RefundKind? Kind { get; init; }
+
+    /// <summary>For <c>lines</c>: which, and how many of each. Each goes back with its discount and tax share.</summary>
+    public IReadOnlyList<OrderRefundLineRequest>? Lines { get; init; }
+
+    /// <summary>For <c>amount</c>: how much, tax included and without the tip. It is shared over the lines and taxes.</summary>
+    public Money? Amount { get; init; }
+
+    /// <summary>For <c>lines</c> or <c>amount</c>: how much of the tip to give back as well. It can also go back alone.</summary>
+    public Money? Tip { get; init; }
+
+    /// <summary>Why. Required, and never <c>unusedPayment</c>.</summary>
+    public RefundReason? Reason { get; init; }
+
+    /// <summary>More about it, in up to 160 characters. The customer doesn't see it.</summary>
+    public string? Note { get; init; }
+
+    /// <summary>Whether to cancel the order with it: only with <c>full</c>, and before anyone started to prepare it.</summary>
+    public bool CancelOrder { get; init; }
+}
+
+/// <summary>A line to give back.</summary>
+public sealed record OrderRefundLineRequest
+{
+    /// <summary>The line.</summary>
+    public Guid LineId { get; init; }
+
+    /// <summary>How many, from 1 to what is left of it.</summary>
+    public int Quantity { get; init; }
 }
 
 /// <summary>A tax on the whole order.</summary>

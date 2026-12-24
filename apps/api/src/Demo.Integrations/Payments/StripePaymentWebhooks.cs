@@ -55,8 +55,22 @@ public sealed partial class StripePaymentWebhooks(IConfiguration configuration, 
             Charge { PaymentIntentId: { } id, PaymentMethodDetails: { } details } charge when sent.Type == EventTypes.ChargeSucceeded =>
                 new PaymentMethodUsed(
                     sent.Id, id, IdIn(charge.Metadata, "tenant_id"), IdIn(charge.Metadata, "order_id"), details.Type, details.Card?.Brand, details.Card?.Last4),
+            Stripe.Refund refund when sent.Type is EventTypes.RefundCreated or EventTypes.RefundUpdated or EventTypes.RefundFailed =>
+                Read(sent, refund, account.Market),
             _ => null,
         };
+    }
+
+    private PaymentRefunded? Read(Event sent, Stripe.Refund refund, Market market)
+    {
+        if (IdIn(refund.Metadata, "refund_id") is { } id && refund.PaymentIntentId is { } payment)
+        {
+            return new(
+                sent.Id, payment, IdIn(refund.Metadata, "tenant_id"), IdIn(refund.Metadata, "order_id"), id, refund.Id, StripePaymentGateway.StatusOf(refund));
+        }
+
+        LogForeignRefund(logger, refund.Id, market);
+        return null;
     }
 
     private static PaymentEvent? Read(Event sent, PaymentIntent intent)
@@ -76,6 +90,9 @@ public sealed partial class StripePaymentWebhooks(IConfiguration configuration, 
 
     private static Guid? IdIn(Dictionary<string, string>? metadata, string name) =>
         Guid.TryParse(metadata?.GetValueOrDefault(name), out var id) ? id : null;
+
+    [LoggerMessage(LogLevel.Warning, "Refund {ProviderRefundId} on the {Market} account wasn't made here, so its order doesn't show it")]
+    private static partial void LogForeignRefund(ILogger logger, string providerRefundId, Market market);
 
     [LoggerMessage(LogLevel.Warning, "The {Market} webhook sends {Version} events and the account is pinned to {Pinned}: make a new webhook on that version")]
     private static partial void LogOtherVersion(ILogger logger, Market market, string? version, string pinned);

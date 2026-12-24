@@ -28,11 +28,25 @@ internal sealed class RefundLineConfiguration : IEntityTypeConfiguration<RefundL
     {
         builder.ToTable(nameof(RefundLine), Schemas.App, table =>
         {
-            table.HasCheckConstraint("CK_RefundLine_Quantity", "[Quantity] >= 1");
+            table.HasCheckConstraint("CK_RefundLine_Quantity", "[Quantity] >= 0");
             table.HasCheckConstraint("CK_RefundLine_Amounts", "[TaxMinor] >= 0 AND [AmountMinor] >= [TaxMinor]");
         });
 
         builder.HasKey(line => new { line.TenantId, line.RefundId, line.OrderLineId });
         builder.BelongsToInOrder<RefundLine, OrderLine>(nameof(RefundLine.OrderLineId));
+        builder.HasMany(line => line.Taxes).WithOne()
+            .HasForeignKey(share => new { share.TenantId, share.RefundId, share.OrderLineId })
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}
+
+internal sealed class RefundLineTaxConfiguration : IEntityTypeConfiguration<RefundLineTax>
+{
+    public void Configure(EntityTypeBuilder<RefundLineTax> builder)
+    {
+        builder.ToTable(nameof(RefundLineTax), Schemas.App, table => table.HasCheckConstraint("CK_RefundLineTax_TaxMinor", "[TaxMinor] >= 0"));
+
+        builder.HasKey(share => new { share.TenantId, share.RefundId, share.OrderLineId, share.OrderTaxId });
+        builder.BelongsToInOrder<RefundLineTax, OrderTax>(nameof(RefundLineTax.OrderTaxId));
     }
 }

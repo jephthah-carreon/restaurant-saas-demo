@@ -117,7 +117,7 @@ public sealed partial class Checkout(
         var account = await db.PaymentAccountOfAsync(store.TenantId, cancellationToken);
         try
         {
-            foreach (var payment in earlier.SelectMany(order => order.Payments))
+            foreach (var payment in earlier.SelectMany(order => order.Payments).Where(payment => payment.Status != PaymentState.Unused))
             {
                 if (payment.ProviderPaymentId is { } id && (await gateway.CancelAsync(account, id, cancellationToken)).State != PaymentState.Cancelled)
                 {

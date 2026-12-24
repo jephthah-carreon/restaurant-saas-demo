@@ -34,10 +34,13 @@ stateDiagram-v2
 
     [*] --> Unpaid
     Unpaid --> Paid: Payment webhook
-    Paid --> PartiallyRefunded: Refund webhook, part of the total
-    Paid --> Refunded: Refund webhook, all of it
+    Paid --> PartiallyRefunded: A refund is through, part of the total
+    Paid --> Refunded: A refund is through, all of it
     PartiallyRefunded --> PartiallyRefunded: Another part
     PartiallyRefunded --> Refunded: The rest
+    Refunded --> PartiallyRefunded: A refund fails afterwards
+    PartiallyRefunded --> Paid: A refund fails afterwards
+    Refunded --> Paid: The only refund fails afterwards
 ```
 
 Rules the diagram doesn't draw:
@@ -45,6 +48,8 @@ Rules the diagram doesn't draw:
 - **The kitchen sees an order from Paid on.** A declined card leaves it awaiting payment, for another try on the same payment.
 - **Expired and cancelled orders** give back the pickup slot and the promo use. Expired ones stay out of reports.
 - **Once preparing, an order can't be cancelled,** only refunded.
+- **A refund holds its amount from the start** and lets go of it when it fails. The payment status waits until the provider says the refund is through, in its answer or in a later message. Without an answer, a job sends the same refund again for 23 hours.
+- **Money nobody asked for goes back by itself:** a payment that lands after the order ended, or after a discount replaced it, is marked unused and refunded by the same job. It never counts in the order's payment status.
 - **Every change names the status it expects.** A change that isn't in the diagram, and one that somebody else made first, each answer 409 with their own code. Asking for the status an order already has answers 200.
 - **Every change is kept** in an append-only history: from, to, when and who.
 

@@ -168,8 +168,49 @@ public sealed class PaymentWebhookTests(SqlServerFixture sql) : IAsyncLifetime
         (await SendAsync(Succeeded(order))).ShouldBe(HttpStatusCode.OK);
 
         var late = await OrderAsync(order.Id);
-        _log.Text.ShouldContain($"Order {order.Id} was paid when it was already Cancelled");
-        (late.Status, late.PaymentStatus, late.Payments[0].Status).ShouldBe((OrderStatus.Cancelled, PaymentStatus.Unpaid, PaymentState.Succeeded));
+        (late.Status, late.PaymentStatus, late.Payments[0].Status).ShouldBe((OrderStatus.Cancelled, PaymentStatus.Unpaid, PaymentState.Unused));
+        var refund = late.Refunds.ShouldHaveSingleItem();
+        (refund.AmountMinor, refund.Reason, refund.Status, refund.PaymentId).ShouldBe((Total, RefundReason.UnusedPayment, RefundStatus.Pending, late.Payments[0].Id));
+    }
+
+    [Fact]
+    public async Task What_stripe_says_of_a_refund_settles_it()
+    {
+        var order = await PlaceAsync();
+        (await SendAsync(Succeeded(order))).ShouldBe(HttpStatusCode.OK);
+        var refund = await InTenantAsync(async db =>
+        {
+            var paid = await db.Orders.AsTracking().Include(row => row.Payments).Include(row => row.Refunds).SingleAsync(Ct);
+            var added = new Refund { PaymentId = paid.Payments[0].Id, AmountMinor = Total, Reason = RefundReason.Late, BusinessDate = paid.BusinessDate };
+            paid.GiveBack(added);
+            await db.SaveChangesAsync(Ct);
+            return added.Id;
+        });
+
+        (await SendAsync(Refunded(order, refund, "refund.created", "pending"))).ShouldBe(HttpStatusCode.OK);
+        var waiting = await OrderAsync(order.Id);
+        (await SendAsync(Refunded(order, refund, "refund.updated", "succeeded"))).ShouldBe(HttpStatusCode.OK);
+        var through = await OrderAsync(order.Id);
+        (await SendAsync(Refunded(order, refund, "refund.failed", "failed"))).ShouldBe(HttpStatusCode.OK);
+        var failed = await OrderAsync(order.Id);
+
+        (waiting.Refunds[0].ProviderRefundId, waiting.PaymentStatus).ShouldBe(("re_1", PaymentStatus.Paid));
+        (through.Refunds[0].Status, through.PaymentStatus).ShouldBe((RefundStatus.Succeeded, PaymentStatus.Refunded));
+        (failed.Refunds[0].Status, failed.PaymentStatus, failed.RefundedMinor).ShouldBe((RefundStatus.Failed, PaymentStatus.Paid, 0));
+    }
+
+    [Fact]
+    public async Task A_refund_made_at_stripe_itself_is_logged_and_left_alone()
+    {
+        var order = await PlaceAsync();
+        (await SendAsync(Succeeded(order))).ShouldBe(HttpStatusCode.OK);
+
+        (await SendAsync(Refunded(order, null, "refund.created", "succeeded"))).ShouldBe(HttpStatusCode.OK);
+        (await SendAsync(Refunded(order, Guid.NewGuid(), "refund.updated", "succeeded"))).ShouldBe(HttpStatusCode.OK);
+
+        _log.Text.ShouldContain("Refund re_1 on the US account wasn't made here");
+        _log.Text.ShouldContain($"order {order.Id} has no such refund");
+        (await OrderAsync(order.Id)).PaymentStatus.ShouldBe(PaymentStatus.Paid);
     }
 
     [Fact]
@@ -311,6 +352,18 @@ public sealed class PaymentWebhookTests(SqlServerFixture sql) : IAsyncLifetime
         metadata = new { tenant_id = order.TenantId, order_id = order.Id },
     });
 
+    private static string Refunded(Placed order, Guid? refundId, string type, string status) => Event(order, type, null, new
+    {
+        id = "re_1",
+        @object = "refund",
+        amount = Total,
+        payment_intent = order.ProviderPaymentId,
+        status,
+        metadata = refundId is { } id
+            ? new Dictionary<string, string> { ["tenant_id"] = $"{order.TenantId}", ["order_id"] = $"{order.Id}", ["refund_id"] = $"{id}" }
+            : [],
+    });
+
     private static string Charged(Placed order) => Event(order, "charge.succeeded", null, new
     {
         id = "ch_1",
@@ -376,7 +429,7 @@ public sealed class PaymentWebhookTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     private Task<Order> OrderAsync(Guid id) =>
-        InTenantAsync(db => db.Orders.Include(order => order.Payments).Include(order => order.History).AsSplitQuery().SingleAsync(order => order.Id == id, Ct));
+        InTenantAsync(db => db.Orders.Include(order => order.Payments).Include(order => order.Refunds).Include(order => order.History).AsSplitQuery().SingleAsync(order => order.Id == id, Ct));
 
     private async Task NothingHappenedAsync(Guid id)
     {
