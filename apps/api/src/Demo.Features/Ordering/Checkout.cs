@@ -54,6 +54,9 @@ public enum CheckoutOutcome
     TotalTooSmall,
     PaymentUnavailable,
 
+    /// <summary>A visitor's demo restaurant has had all the orders it takes in a day.</summary>
+    LimitReached,
+
     /// <summary>Another request changed the same orders at the same moment.</summary>
     Interrupted,
 }
@@ -75,6 +78,9 @@ public sealed record PlacedOrder(int Number, string Token, ProviderPayment Payme
 public sealed partial class Checkout(
     DemoDbContext db, OrderPricer pricer, PromoCodeUses promos, IPaymentGateway gateway, TimeProvider time, ILogger<Checkout> logger)
 {
+    /// <summary>How many orders a visitor's own demo restaurant takes in a day (D21.2 (5)). A few more can come in at the same moment.</summary>
+    public const int VisitorOrdersPerDay = 500;
+
     /// <summary>Who takes the payments, one of <see cref="PaymentProviders"/>.</summary>
     public string Provider => gateway.Provider;
 
@@ -114,15 +120,17 @@ public sealed partial class Checkout(
             return new(CheckoutOutcome.PickupTimeGone, quote);
         }
 
+        if (await IsFullAsync(store.TenantId, utc, cancellationToken))
+        {
+            return new(CheckoutOutcome.LimitReached, quote);
+        }
+
         var account = await db.PaymentAccountOfAsync(store.TenantId, cancellationToken);
         try
         {
-            foreach (var payment in earlier.SelectMany(order => order.Payments).Where(payment => payment.Status != PaymentState.Unused))
+            if (await gateway.StopAsync(account, earlier.SelectMany(order => order.Payments), cancellationToken) is not null)
             {
-                if (payment.ProviderPaymentId is { } id && (await gateway.CancelAsync(account, id, cancellationToken)).State != PaymentState.Cancelled)
-                {
-                    return new(CheckoutOutcome.AlreadyPaid, quote);
-                }
+                return new(CheckoutOutcome.AlreadyPaid, quote);
             }
 
             return await PlaceAsync(store, terms, request, quote, earlier, account, utc, cancellationToken);
@@ -132,7 +140,7 @@ public sealed partial class Checkout(
             LogPaymentFailed(logger, exception.Reason, exception.Message);
             return new(CheckoutOutcome.PaymentUnavailable, quote);
         }
-        catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException || IsSameRequest(exception))
+        catch (Exception exception) when (exception.IsLostRace() || IsSameRequest(exception))
         {
             return new(CheckoutOutcome.Interrupted, quote);
         }
@@ -229,9 +237,9 @@ public sealed partial class Checkout(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (Exception exception) when (exception.IsLostRace())
         {
-            // The order was cancelled meanwhile, so this payment must not be paid.
+            // The order was cancelled meanwhile, or can't be saved now, so this payment must not be paid.
             await gateway.CancelAsync(account, started.ProviderPaymentId, cancellationToken);
             throw;
         }
@@ -247,6 +255,13 @@ public sealed partial class Checkout(
             .Where(order => order.CheckoutKey == request.Key || (replaced != null && order.TrackingTokenHash == replaced))
             .Where(order => order.Status != OrderStatus.Cancelled && order.Status != OrderStatus.Expired)
             .ToListAsync(cancellationToken);
+    }
+
+    private async Task<bool> IsFullAsync(Guid tenantId, DateTime utc, CancellationToken cancellationToken)
+    {
+        var since = utc.AddDays(-1);
+        return await db.Tenants.AnyAsync(tenant => tenant.Id == tenantId && tenant.VisitorId != null, cancellationToken)
+            && await db.Orders.CountAsync(order => order.PlacedAtUtc > since, cancellationToken) >= VisitorOrdersPerDay;
     }
 
     private async Task<bool> HasRoomAsync(
@@ -280,8 +295,8 @@ public sealed partial class Checkout(
     }).Entity.Id;
 
     /// <summary>Whether the same request, sent again after its key was let go, saved its order first.</summary>
-    private static bool IsSameRequest(DbUpdateException exception) =>
-        exception.InnerException is SqlException { Number: 2601 } sql && sql.Message.Contains(nameof(Order.CheckoutKey), StringComparison.Ordinal);
+    private static bool IsSameRequest(Exception exception) =>
+        exception is DbUpdateException { InnerException: SqlException { Number: 2601 } sql } && sql.Message.Contains(nameof(Order.CheckoutKey), StringComparison.Ordinal);
 
     [LoggerMessage(LogLevel.Error, "The payment provider couldn't be used at checkout ({Reason}): {Detail}")]
     private static partial void LogPaymentFailed(ILogger logger, PaymentFailure reason, string detail);

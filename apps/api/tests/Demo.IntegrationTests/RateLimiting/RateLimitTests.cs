@@ -225,6 +225,20 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
         await ShouldBeRateLimitedAsync(second, maxRetryAfterSeconds);
     }
 
+    [Fact]
+    public async Task Refunds_and_their_previews_share_a_limit()
+    {
+        var api = Api(("RateLimits:RefundsPerIpPerMinute", "1"));
+        using var client = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), ClientIp);
+        var refunds = $"/api/backoffice/stores/{Guid.NewGuid()}/orders/{Guid.NewGuid()}/refunds";
+
+        using var first = await client.PostAsJsonAsync($"{refunds}/preview", new { }, Ct);
+        using var second = await client.PostAsJsonAsync(refunds, new { }, Ct);
+
+        first.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
+        await ShouldBeRateLimitedAsync(second, maxRetryAfterSeconds: 60);
+    }
+
     [Theory]
     [InlineData("PerIpPerMinute")]
     [InlineData("SignInPerIpPerMinute")]
@@ -235,6 +249,7 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData("QuotesPerIpPerMinute")]
     [InlineData("CheckoutPerIpPerMinute")]
     [InlineData("CheckoutPerIpPerHour")]
+    [InlineData("RefundsPerIpPerMinute")]
     [InlineData("LiveConnectionsPerIp")]
     [InlineData("LiveConnections")]
     public void A_limit_below_one_stops_the_api_from_starting(string setting)

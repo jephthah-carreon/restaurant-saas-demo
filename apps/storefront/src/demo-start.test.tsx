@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { App } from './App';
 import { createAppRouter } from './router';
@@ -59,7 +59,7 @@ test('the page signs in as the persona through the API client, token first, then
 
   open('/demo/start?persona=manager&next=%2Fmanage%2Forders');
 
-  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/manage/orders'));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/manage/orders'));
   expect(sent).toEqual(['GET /api/auth/csrf-token', 'POST /api/auth/demo/manager']);
 });
 
@@ -68,7 +68,7 @@ test('a next that leaves the host goes to the back office instead', async () => 
 
   open('/demo/start?persona=owner&next=https%3A%2F%2Fevil.example%2F');
 
-  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/manage/'));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/manage/'));
 });
 
 test('a persona the restaurant does not have shows a message and stays', async () => {

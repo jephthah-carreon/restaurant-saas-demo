@@ -10,7 +10,7 @@ A multi-tenant restaurant ordering and back-office SaaS, built as a portfolio de
 
 ## Run locally
 
-`cp .env.example .env`, set `MSSQL_SA_PASSWORD`, then `docker compose up -d --wait`. On Windows, run `powershell -ExecutionPolicy Bypass -File deploy\trust-local-ca.ps1` once so browsers trust the local HTTPS hosts. Details, hosts and ports: [deploy/README.md](deploy/README.md).
+`cp .env.example .env`, set the seven values listed in [deploy/README.md](deploy/README.md#run-locally), then `docker compose up -d --wait`. On Windows, run `powershell -ExecutionPolicy Bypass -File deploy\trust-local-ca.ps1` once so browsers trust the local HTTPS hosts. Details, hosts and ports: [deploy/README.md](deploy/README.md).
 
 ## Tracking
 
@@ -25,4 +25,4 @@ A multi-tenant restaurant ordering and back-office SaaS, built as a portfolio de
 ## Notes
 
 - All restaurants, brands and people in this project are fictional.
-- Only test keys are used (Stripe test mode); no real payments are taken.
+- No real payments are taken: the default is a built-in test provider, and Stripe is only used in test mode, with test keys.

@@ -1,5 +1,6 @@
 using Demo.Platform.Monetary;
 using Demo.Platform.Payments;
+using Demo.Platform.Tenancy;
 
 namespace Demo.UnitTests.Payments;
 
@@ -52,6 +53,16 @@ public abstract class PaymentGatewayContractTests
             Gateway.RefundAsync(StripeCalls.Account(), new(Guid.NewGuid(), Payment.OrderId, Payment.TenantId, "pi_1", money), Ct));
 
         (payment.Reason, refund.Reason).ShouldBe((reason, reason));
+    }
+
+    [Theory]
+    [InlineData("AUD")]
+    [InlineData("NZD")]
+    public async Task The_australian_account_takes_new_zealand_dollars_too(string currency)
+    {
+        var started = await Gateway.StartAsync(StripeCalls.Account(Market.AU), Payment with { Amount = new(12.50m, currency) }, Ct);
+
+        started.State.ShouldBe(PaymentState.Pending);
     }
 
     [Fact]

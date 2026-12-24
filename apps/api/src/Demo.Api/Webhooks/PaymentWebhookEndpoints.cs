@@ -8,7 +8,6 @@ using Demo.Platform.Payments;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Demo.Api.Webhooks;
@@ -23,9 +22,6 @@ internal sealed partial class PaymentWebhookEndpoints
 
     /// <summary>How often to try when other events or requests change the same order at the same moment.</summary>
     private const int Tries = 5;
-
-    /// <summary>SQL Server's error for the one it stopped of two that waited for each other.</summary>
-    private const int Deadlock = 1205;
 
     public static void Map(RouteGroupBuilder webhooks) =>
         webhooks.MapPost("/{provider}/{market}", ReceiveAsync)
@@ -98,7 +94,7 @@ internal sealed partial class PaymentWebhookEndpoints
                     .HandleAsync($"{provider}-{place.ToString().ToLowerInvariant()}", provider, happened, payload, cancellationToken);
                 return TypedResults.Ok();
             }
-            catch (Exception exception) when (attempt < Tries && IsConflict(exception))
+            catch (Exception exception) when (attempt < Tries && exception.IsLostRace())
             {
                 // Read it again as it is now.
             }
@@ -114,9 +110,6 @@ internal sealed partial class PaymentWebhookEndpoints
         return await PaymentEvents.OwnerAsync(
             scope.ServiceProvider.GetRequiredService<DemoDbContext>(), provider, happened.ProviderPaymentId, cancellationToken);
     }
-
-    private static bool IsConflict(Exception exception) =>
-        exception is DbUpdateConcurrencyException || (exception as SqlException ?? exception.InnerException as SqlException)?.Number == Deadlock;
 
     [LoggerMessage(LogLevel.Warning, "Refused a {Provider} {Market} webhook: {Reason}")]
     private static partial void LogRefused(ILogger logger, string provider, Market market, string reason);

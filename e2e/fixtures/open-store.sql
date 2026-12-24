@@ -1,7 +1,8 @@
 -- Keeps Harbor Grill's two stores and Sunrise Noodle Bar Sydney open day and night, so the specs that place orders
 -- (support/ordering.ts) work whatever the time is. Chicago closes for the last ten minutes of Monday, which leaves
 -- tests/backoffice/hours.spec.ts room to add hours. Sydney also has a holiday surcharge around today, since nobody can
--- change a shared restaurant's settings from the back office.
+-- change a shared restaurant's settings from the back office. Orders of earlier runs are taken off the kitchen board, which
+-- shows only its 200 oldest.
 -- Safe to run again. Run as sa against a seeded Demo database; docs/agent-checks.md has the command.
 
 SET NOCOUNT ON;
@@ -35,6 +36,10 @@ BEGIN
             SurchargeDates = (SELECT CONCAT(N'[', STRING_AGG(CONCAT(N'"', CONVERT(nvarchar(10), DATEADD(day, Days, SYSUTCDATETIME()), 23), N'"'), N','), N']')
                 FROM (VALUES (-1), (0), (1), (2), (3), (4), (5), (6), (7)) AS around (Days))
         WHERE StoreId = @StoreId;
+
+    UPDATE app.[Order] SET Status = IIF(Type = 'Delivery', 'Delivered', 'Completed'), UpdatedAtUtc = SYSUTCDATETIME()
+    WHERE StoreId = @StoreId AND Status IN ('Paid', 'Preparing', 'Ready', 'OutForDelivery')
+        AND PlacedAtUtc < DATEADD(minute, -10, SYSUTCDATETIME());
 
     COMMIT;
 

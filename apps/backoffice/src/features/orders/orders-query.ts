@@ -47,8 +47,8 @@ export function unpaidQuery(storeId: string) {
     queryKey: [...ordersKey(storeId), 'unpaid'] as const,
     queryFn: async () =>
       read(
-        await backoffice.GET('/api/backoffice/stores/{storeId}/orders', {
-          params: { path: { storeId }, query: { status: 'awaitingPayment' } },
+        await backoffice.GET('/api/backoffice/stores/{storeId}/orders/unpaid', {
+          params: { path: { storeId } },
         }),
       ),
     refetchInterval: 30_000,
@@ -93,8 +93,11 @@ export function orderQuery(storeId: string, orderId: string, version: string | u
       ),
     networkMode: 'always',
     placeholderData: keepPreviousData,
-    // The provider confirms a refund a little later, and no other change of the order tells.
+    // The provider confirms a refund a little later, and no other change of the order tells. One that takes longer than
+    // about ten minutes isn't asked about any more, or a forgotten dialog would keep the session open.
     refetchInterval: ({ state }) =>
-      state.data?.refunds.some(({ status }) => status === 'pending') ? 10_000 : false,
+      state.dataUpdateCount < 60 && state.data?.refunds.some(({ status }) => status === 'pending')
+        ? 10_000
+        : false,
   });
 }

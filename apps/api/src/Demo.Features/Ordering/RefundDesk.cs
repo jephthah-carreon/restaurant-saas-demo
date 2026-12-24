@@ -3,7 +3,6 @@ using Demo.Data.Payments;
 using Demo.Platform.Audit;
 using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Demo.Features.Ordering;
@@ -64,8 +63,6 @@ public sealed record StaffRefundResult(StaffRefundOutcome Outcome, RefundLeft? L
 public sealed class RefundDesk(
     DemoDbContext db, IPaymentGateway gateway, RefundSettling settling, AuditContextHolder audit, IAuditWriter intents, TimeProvider time)
 {
-    private const int Deadlock = 1205;
-
     /// <summary>What a refund would give back. Writes nothing.</summary>
     /// <param name="storeId">The store whose order it must be.</param>
     /// <param name="orderId">The order.</param>
@@ -101,6 +98,7 @@ public sealed class RefundDesk(
         if (payment is null)
         {
             order.CancelPaid(now, actor.ActorType, actor.ActorId);
+            intents.Record(new("order.cancelled", nameof(Order), order.Id.ToString("D"), asked.Reason.ToString(), new { order.Number }));
             return await IsSavedAsync() ? result : new(StaffRefundOutcome.ChangedMeanwhile);
         }
 
@@ -155,7 +153,7 @@ public sealed class RefundDesk(
                 await db.SaveChangesAsync(CancellationToken.None);
                 return true;
             }
-            catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException || exception.InnerException is SqlException { Number: Deadlock })
+            catch (Exception exception) when (exception.IsLostRace())
             {
                 return false;
             }

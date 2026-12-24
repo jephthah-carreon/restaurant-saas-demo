@@ -46,6 +46,8 @@ export function TakeOff({ order }: { order: Order }) {
   const { id, storeId, total, etag, canDiscount } = order;
   const queryClient = useQueryClient();
   const [said, setSaid] = useState('');
+  /** The version staff started from. The live board brings newer ones, and what was typed isn't meant for those. */
+  const [from, setFrom] = useState<string | null>(null);
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: empty });
   const { save, stale, reload } = useSave(form, {
     formField: (field) => formFields[field],
@@ -61,7 +63,7 @@ export function TakeOff({ order }: { order: Order }) {
     return save(
       () =>
         backoffice.POST('/api/backoffice/stores/{storeId}/orders/{orderId}/discounts', {
-          params: { path: { storeId, orderId: id }, header: { 'If-Match': etag } },
+          params: { path: { storeId, orderId: id }, header: { 'If-Match': from ?? etag } },
           body: {
             percent: isPercent ? Number(off) : null,
             amountOff: isPercent
@@ -74,6 +76,7 @@ export function TakeOff({ order }: { order: Order }) {
         queryClient.setQueryData(orderQuery(storeId, id, saved.etag).queryKey, saved);
         await queryClient.invalidateQueries({ queryKey: ordersKey(storeId) });
         form.reset(empty);
+        setFrom(null);
         setSaid(`The customer now pays ${formatMoney(saved.total)}.`);
       },
     );
@@ -82,6 +85,7 @@ export function TakeOff({ order }: { order: Order }) {
   function show(fresh: Order) {
     queryClient.setQueryData(orderQuery(storeId, id, fresh.etag).queryKey, fresh);
     void queryClient.invalidateQueries({ queryKey: ordersKey(storeId) });
+    setFrom(fresh.etag);
     return true;
   }
 
@@ -95,6 +99,7 @@ export function TakeOff({ order }: { order: Order }) {
         <form
           noValidate
           aria-labelledby="take-off"
+          onChange={() => setFrom(from ?? etag)}
           onSubmit={(event) => void submit(event)}
           className="border-border flex flex-col gap-4 border-t pt-4"
         >

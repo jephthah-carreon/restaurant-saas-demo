@@ -12,7 +12,7 @@ stateDiagram-v2
 
     [*] --> AwaitingPayment: Customer taps Pay (holds the pickup slot and promo use)
     AwaitingPayment --> Paid: Payment webhook, amount and currency match
-    AwaitingPayment --> Expired: Job, unpaid after 30 minutes
+    AwaitingPayment --> Expired: Job, unpaid after 30 minutes or at its pickup time
     AwaitingPayment --> Cancelled: Staff, the customer pays for a changed cart, or the payment could not be started
     Paid --> Preparing: Kitchen starts
     Paid --> Cancelled: Staff, with a full refund
@@ -57,4 +57,4 @@ Rules the diagram doesn't draw:
 
 - All of the above. [`OrderSteps`](../../apps/api/src/Demo.Platform/Ordering/OrderSteps.cs) has the steps staff can take, and [`Order`](../../apps/api/src/Demo.Platform/Ordering/Order.cs) refuses every other one. [E4](e4-checkout-and-payment.md) shows how an order gets paid, and [E6](e6-refunds.md) how money goes back.
 - A paid order that gets a wrong amount or currency stays awaiting payment, with its payment marked as mismatched, until staff look at it.
-- The back office has no button yet to cancel an unpaid order. The API can do it.
+- Staff cancel an unpaid order from its details on the board. A paid one is cancelled with its refund.

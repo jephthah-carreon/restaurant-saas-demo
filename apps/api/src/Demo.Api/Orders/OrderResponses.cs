@@ -92,8 +92,10 @@ public sealed record KitchenOrderResponse(
 /// <param name="ParentLineId">The combo a part belongs to.</param>
 /// <param name="Name">Its name when it was sold.</param>
 /// <param name="Quantity">How many.</param>
+/// <param name="GivenBack">How many of them the customer got the money back for.</param>
 /// <param name="Options">The choices made for it.</param>
-public sealed record KitchenLineResponse(Guid Id, OrderLineKind Kind, Guid? ParentLineId, string Name, int Quantity, IReadOnlyList<string> Options);
+public sealed record KitchenLineResponse(
+    Guid Id, OrderLineKind Kind, Guid? ParentLineId, string Name, int Quantity, int GivenBack, IReadOnlyList<string> Options);
 
 /// <summary>Everything about an order. Its customer's details are null once erased.</summary>
 /// <param name="Id">The order.</param>

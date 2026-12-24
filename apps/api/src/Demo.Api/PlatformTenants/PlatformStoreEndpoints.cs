@@ -328,7 +328,7 @@ internal static class PlatformStoreEndpoints
         {
             errors[nameof(AddStoreRequest.TaxMarket)] = ["Choose US or AU."];
         }
-        else if (!TenantRules.CurrenciesFor(taxMarket).Contains(currency))
+        else if (!taxMarket.Currencies().Contains(currency))
         {
             errors[nameof(AddStoreRequest.TaxMarket)] = [$"This restaurant's prices are in {currency}, which doesn't fit this tax market."];
         }

@@ -22,6 +22,7 @@ internal static class RateLimits
     public const string Quotes = "quotes";
     public const string Checkout = "checkout";
     public const string VisitorRestaurants = "visitor-restaurants";
+    public const string Refunds = "refunds";
     public const string LiveConnections = "live-connections";
 
     private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
@@ -54,6 +55,8 @@ internal static class RateLimits
             limiter.AddPolicy(Checkout, context => RateLimitPartition.Get(ClientAddress(context), _ => new OwnedChainedLimiter(
                 new FixedWindowRateLimiter(Window(limits.CheckoutPerIpPerMinute, _minute)),
                 new FixedWindowRateLimiter(Window(limits.CheckoutPerIpPerHour, _hour)))));
+            limiter.AddPolicy(Refunds, context => RateLimitPartition.GetFixedWindowLimiter(
+                ClientAddress(context), _ => Window(limits.RefundsPerIpPerMinute, _minute)));
             // A connection holds its permit for as long as it is open: its request ends with it. Staff have their own places
             // next to the guests on the restaurant's network.
             limiter.AddPolicy(LiveConnections, context => RateLimitPartition.GetConcurrencyLimiter(

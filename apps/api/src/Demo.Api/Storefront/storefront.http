@@ -10,7 +10,8 @@ GET {{baseUrl}}/api/storefront/stores
 ### Menu: 200 { restaurantName, store, orderTypes[], currency, pricesIncludeTax, categories[], items[] }
 GET {{baseUrl}}/api/storefront/{{storeSlug}}/menu
 
-### Price a cart: 200 { lines[], subtotal, deliveryFee, tip, taxes[], tax, total, problems[], canBePlaced }; 400 by field; 60 a minute.
+### Price a cart: 200 { lines[], subtotal, deliveryFee, surcharge, promo, tip, tipPercentages, takesPromoCodes,
+### taxes[], tax, total, problems[], canBePlaced }; 400 by field; 60 a minute.
 ### Needs Origin and X-XSRF-TOKEN, like every write, but creates nothing
 POST {{baseUrl}}/api/storefront/{{storeSlug}}/quote
 Content-Type: application/json
@@ -23,7 +24,8 @@ X-XSRF-TOKEN: {{csrfToken}}
   "tip": { "percent": 15 }
 }
 
-### What to choose at checkout: 200 { pickupTimes[], sample, instructions }. A shared demo restaurant takes only the sample details
+### What to choose at checkout: 200 { pickupTimes[], sample, instructions, takesOwnDetails, payment { provider, publicKey } }.
+### A demo restaurant takes only the sample details
 GET {{baseUrl}}/api/storefront/{{storeSlug}}/checkout
 
 ### Place an order: 201 { number, token, total, payment }; 409 checkout.total_changed and checkout.not_orderable have the new quote;
@@ -51,6 +53,22 @@ X-XSRF-TOKEN: {{csrfToken}}
 
 ### What pays an order placed earlier, by its token: 200 { provider, clientSecret, publicKey }; 400 for any other token
 POST {{baseUrl}}/api/storefront/{{storeSlug}}/orders/payment
+Content-Type: application/json
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+{ "token": "the token the order was answered with" }
+
+### Pay with the test provider: 200 { state }; "approve": false declines, null only asks; 404 where Stripe takes the payments
+POST {{baseUrl}}/api/storefront/{{storeSlug}}/test-payments
+Content-Type: application/json
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+{ "clientSecret": "payment.clientSecret the order was answered with", "approve": true }
+
+### Where an order is, by the token of its private link: 200 without any personal details; 404 for any other token
+POST {{baseUrl}}/api/storefront/orders/tracking
 Content-Type: application/json
 Origin: {{baseUrl}}
 X-XSRF-TOKEN: {{csrfToken}}

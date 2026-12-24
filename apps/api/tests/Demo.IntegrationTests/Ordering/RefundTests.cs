@@ -177,6 +177,42 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Cancelling_after_all_of_the_money_went_back_keeps_the_reason()
+    {
+        (await RefundAsync(new { kind = "full", reason = "late" })).Dispose();
+
+        using var cancelled = await RefundAsync(new { kind = "full", reason = "soldOut", note = "Ana called", cancelOrder = true });
+
+        cancelled.StatusCode.ShouldBe(HttpStatusCode.OK, await cancelled.Content.ReadAsStringAsync(Ct));
+        var entry = await InTenantAsync(db => db.AuditLog.SingleAsync(row => row.Action == "order.cancelled", Ct));
+        (entry.EntityKey, entry.Reason, entry.ActorId).ShouldBe((_order.ToString("D"), "SoldOut", _owner));
+        entry.Changes!.ShouldNotContain("Ana called");
+    }
+
+    [Fact]
+    public async Task The_kitchen_sees_how_many_of_a_dish_were_given_back()
+    {
+        _gateway.RefundFails = PaymentFailure.Refused;
+        (await RefundAsync(Lines(2))).Dispose();
+        (await GivenBackAsync()).ShouldBe((2, 0), "a refund that failed gave nothing back");
+        _gateway.RefundFails = null;
+
+        using var made = await RefundAsync(Lines(1));
+
+        made.StatusCode.ShouldBe(HttpStatusCode.OK, await made.Content.ReadAsStringAsync(Ct));
+        (await GivenBackAsync()).ShouldBe((2, 1));
+
+        object Lines(int quantity) => new { kind = "lines", lines = new[] { new { lineId = _line, quantity } }, reason = "soldOut" };
+
+        async Task<(int, int)> GivenBackAsync()
+        {
+            using var kitchen = await _staff.GetAsync($"/api/backoffice/stores/{_store}/orders/kitchen", Ct);
+            var line = (await BodyAsync(kitchen)).GetProperty("orders")[0].GetProperty("lines")[0];
+            return (line.GetProperty("quantity").GetInt32(), line.GetProperty("givenBack").GetInt32());
+        }
+    }
+
+    [Fact]
     public async Task Cancelling_an_order_nobody_started_gives_everything_back()
     {
         using var made = await RefundAsync(new { kind = "full", reason = "soldOut", cancelOrder = true });
@@ -536,24 +572,63 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task Money_for_an_order_that_ended_goes_back_by_itself()
     {
-        using var placed = await PlaceAsync();
-        var late = await InTenantAsync(async db =>
-        {
-            var order = await db.Orders.AsTracking().Include(row => row.Payments).SingleAsync(row => row.PaymentStatus == PaymentStatus.Unpaid, Ct);
-            order.CancelUnpaid(DateTime.UtcNow, ActorType.System);
-            await db.SaveChangesAsync(Ct);
-            return order;
-        });
-        await HappenedAsync(new PaymentSucceeded("evt_late", late.Payments[0].ProviderPaymentId!, _tenant, late.Id, 3356, "USD", DateTime.UtcNow));
+        var late = await PaidLateAsync();
 
         await RunJobAsync(after: TimeSpan.FromMinutes(2));
 
-        var order = await InTenantAsync(db => db.Orders.Include(row => row.Payments).Include(row => row.Refunds).SingleAsync(row => row.Id == late.Id, Ct));
+        var order = await InTenantAsync(db => db.Orders.Include(row => row.Payments).Include(row => row.Refunds).SingleAsync(row => row.Id == late, Ct));
         (order.Status, order.PaymentStatus, order.RefundedMinor, order.Payments[0].Status).ShouldBe((OrderStatus.Cancelled, PaymentStatus.Unpaid, 0, PaymentState.Unused));
         var refund = order.Refunds.ShouldHaveSingleItem();
         (refund.Status, refund.Reason, refund.AmountMinor).ShouldBe((RefundStatus.Succeeded, RefundReason.UnusedPayment, 3356));
         _gateway.Calls.ShouldContain($"refund {refund.Id:N} 3356 USD");
         (await MailAsync()).ShouldHaveSingleItem().TextBody.ShouldContain("came when the order no longer needed it");
+    }
+
+    [Fact]
+    public async Task Money_the_provider_refuses_to_send_back_for_an_order_that_ended_is_left_to_staff()
+    {
+        var late = await PaidLateAsync();
+        _gateway.RefundFails = PaymentFailure.Refused;
+
+        await RunJobAsync(after: TimeSpan.FromMinutes(2));
+        _gateway.RefundFails = null;
+        await RunJobAsync(after: TimeSpan.FromMinutes(4));
+
+        var order = await InTenantAsync(db => db.Orders.Include(row => row.Payments).Include(row => row.Refunds).SingleAsync(row => row.Id == late, Ct));
+        (order.Payments[0].Status, order.RefundedMinor).ShouldBe((PaymentState.Unused, 0));
+        var refund = order.Refunds.ShouldHaveSingleItem();
+        refund.Status.ShouldBe(RefundStatus.Failed);
+        _gateway.Calls.ShouldNotContain(call => call.StartsWith("refund", StringComparison.Ordinal), "a refusal is final");
+        (await MailAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task One_refund_that_cannot_be_sent_does_not_hold_up_the_others()
+    {
+        await PaidLateAsync();
+        await PaidLateAsync();
+        var ids = await InTenantAsync(db => db.Set<Refund>().OrderBy(refund => refund.CreatedAtUtc).Select(refund => refund.Id).ToListAsync(Ct));
+        _gateway.BreaksOn = ids[0];
+
+        await RunJobAsync(after: TimeSpan.FromMinutes(2));
+
+        var refunds = await InTenantAsync(db => db.Set<Refund>().ToDictionaryAsync(refund => refund.Id, refund => refund.Status, Ct));
+        (refunds[ids[0]], refunds[ids[1]]).ShouldBe((RefundStatus.Pending, RefundStatus.Succeeded));
+    }
+
+    /// <summary>An order that was paid after it had ended.</summary>
+    private async Task<Guid> PaidLateAsync()
+    {
+        using var placed = await PlaceAsync();
+        var late = await InTenantAsync(async db =>
+        {
+            var order = await db.Orders.AsTracking().Include(row => row.Payments).SingleAsync(row => row.Status == OrderStatus.AwaitingPayment, Ct);
+            order.CancelUnpaid(DateTime.UtcNow, ActorType.System);
+            await db.SaveChangesAsync(Ct);
+            return order;
+        });
+        await HappenedAsync(new PaymentSucceeded($"evt_{late.Id:N}", late.Payments[0].ProviderPaymentId!, _tenant, late.Id, 3356, "USD", DateTime.UtcNow));
+        return late.Id;
     }
 
     private static object Usd(long minor) => new { amount = minor, currency = "USD" };

@@ -58,6 +58,19 @@ public sealed class ExpiredOrderTests(SqlServerFixture sql) : IAsyncLifetime
             && message.MessageType == OrderChanged.MessageType && message.Payload.Contains(old.ToString()), Ct))).ShouldBe(2, "open pages hear of it: once new, once expired");
     }
 
+    [Theory]
+    [InlineData(10, 0, OrderStatus.Expired)]
+    [InlineData(10, 1, OrderStatus.AwaitingPayment)]
+    [InlineData(4, 0, OrderStatus.AwaitingPayment)]
+    public async Task An_order_for_a_later_time_is_paid_before_it_or_never(int minutesAgo, int pickupIn, OrderStatus expected)
+    {
+        var id = await AddAsync("pi_1", minutesAgo, change: order => order.PickupAtUtc = _now.UtcDateTime.AddMinutes(pickupIn));
+
+        await RunJobAsync();
+
+        (await OrderAsync(id)).Status.ShouldBe(expected);
+    }
+
     [Fact]
     public async Task An_expired_order_gives_back_its_pickup_time()
     {

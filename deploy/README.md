@@ -6,7 +6,7 @@ Caddyfile, Docker Compose overrides and infrastructure-as-code for hosting. The 
 
 **Prerequisites:** Docker Desktop on WSL 2 (or Docker Engine on Linux; the CA trust step below is Windows-only).
 
-1. `cp .env.example .env` and set `MSSQL_SA_PASSWORD` and the four `DEMO_*_PASSWORD` values.
+1. `cp .env.example .env` and set the seven values Compose needs: `MSSQL_SA_PASSWORD`, the four `DEMO_*_PASSWORD` values, and the two keys `AUDIT_CHAIN_KEY` and `TABLE_LINK_KEY` (`openssl rand -base64 32` makes one).
 2. `docker compose up -d --wait`
 
 | Service          | From this machine            | From other containers                                   |
@@ -25,7 +25,9 @@ Every port is published on `127.0.0.1` only, so nothing is reachable from the ne
 
 **Seeded accounts:** Harbor Grill (`harbor-grill`, US: Chicago and Austin stores) and Sunrise Noodle Bar (`sunrise`, AU: Sydney store) get demo personas with no password (`{persona}@{slug}.example.test`, signed in through the demo handoff) and, when `SEED_US_OWNER_PASSWORD` and `SEED_PLATFORM_ADMIN_PASSWORD` are set in `.env`, two real-path test accounts: `us-owner@test-accounts.example.test` (Harbor Grill Owner) and `admin@test-accounts.example.test` (platform staff, which sets up MFA at its first sign-in). Names are placeholders (D1.7b). The seed only adds what is missing, so unlike the `DEMO_*_PASSWORD` values, changing a `SEED_*` password or `APP_BASE_DOMAIN` later doesn't change rows it already added.
 
-**Rate limits:** the API limits requests per client address (D21.2): 300 a minute overall, 10 a minute at each sign-in step, demo persona sign-in 10 a minute and 30 an hour, demo admin sign-in 3 an hour, one demo restaurant of their own a day, photo uploads 20 a minute. Past a limit it answers 429 `request.rate_limited` with `Retry-After`. Those are the code defaults; this Compose file sets 10 times as many (`RateLimits__*` on `api`) so repeated end-to-end runs from one machine don't trip them. The counters are in memory and reset when the API restarts.
+**Rate limits:** the API limits requests per client address (D21.2): 300 a minute overall, 10 a minute at each sign-in step, demo persona sign-in 10 a minute and 30 an hour, demo admin sign-in 3 an hour, one demo restaurant of their own a day, photo uploads 20 a minute, cart prices 60 a minute, orders 5 a minute and 30 an hour, refunds 10 a minute, and 20 live connections open at once on each hub, 500 in all. Past a limit it answers 429 `request.rate_limited` with `Retry-After`. Those are the code defaults; this Compose file sets 10 times as many, 100 restaurants a day, and the same 500 live connections (`RateLimits__*` on `api`) so repeated end-to-end runs from one machine don't trip them. The counters are in memory and reset when the API restarts.
+
+**Payments:** the stack uses the built-in test provider, which takes no money and needs no keys. To use Stripe's test mode, set `PAYMENTS_PROVIDER=Stripe` and the six `STRIPE_*` values; [`.env.example`](../.env.example) says where each comes from and which webhook addresses to register. With the test provider the API and the worker only start in demo mode (`DEMO_ENABLED=true`).
 
 **Cookie keys:** the API's Data Protection keys, which encrypt the session, second-step and antiforgery cookies, are kept in the `api-keys` volume (`DataProtection__KeysPath`), so rebuilding or recreating the `api` container keeps everyone signed in. Removing the volume signs everyone out. Production (M6) also needs the keys protected at rest.
 

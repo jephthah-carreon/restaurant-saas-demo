@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { trackConsoleErrors } from '../../support/console';
-import { tenantUrl } from '../../support/hosts';
+import { placeUnpaid } from '../../support/ordering';
 import { signInAsPersona } from '../../support/personas';
 
 test('staff take something off an unpaid order and its customer pays the new total', async ({
@@ -12,22 +12,9 @@ test('staff take something off an unpaid order and its customer pays the new tot
   const errors = trackConsoleErrors(page);
   const context = await browser.newContext();
   const customer = await context.newPage();
-  await customer.goto(`${tenantUrl('harbor-grill')}/austin`);
-  await customer.getByRole('link', { name: 'Walnut brownie', exact: true }).first().click();
-  await customer.getByRole('dialog').getByRole('button', { name: 'Add to cart' }).click();
-  await customer.getByRole('link', { name: 'View cart, 1 item' }).click();
-  await customer.getByRole('link', { name: 'Go to checkout' }).click();
-  await customer.getByRole('radio', { name: /declined/ }).check();
+  const number = await placeUnpaid(customer);
   const pay = customer.getByRole('button', { name: /^Pay \$/ });
   const before = await pay.textContent();
-  const answered = customer.waitForResponse(
-    (response) => response.request().method() === 'POST' && response.url().endsWith('/orders'),
-  );
-  await pay.click();
-  const { number } = (await (await answered).json()) as { number: number };
-  await expect(customer.getByRole('alert')).toContainText('Nothing was charged.', {
-    timeout: 20_000,
-  });
 
   await signInAsPersona(page, 'harbor-grill', 'owner');
   await page.getByRole('link', { name: 'Orders', exact: true }).click();

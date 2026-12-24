@@ -100,6 +100,8 @@ let paid: (sent: { clientSecret: string; approve: boolean | null }) => Answer;
 let found: (token: string) => Answer;
 let tracked: () => object;
 let hasPaid: boolean;
+/** Holds the payment's answer back until it is resolved. */
+let slowPayment: Promise<void> | undefined;
 let orders: (Order & { key: string | null })[];
 let payments: { clientSecret: string; approve: boolean | null }[];
 
@@ -107,6 +109,7 @@ beforeEach(() => {
   orders = [];
   payments = [];
   hasPaid = false;
+  slowPayment = undefined;
   tracked = () => ({});
   orderTypes = ['pickup', 'delivery'];
   options = {
@@ -184,6 +187,7 @@ function open(path = '/chicago/checkout', lines: unknown[] = [line]) {
     if (pathname.endsWith('/test-payments')) {
       const sent = (await request.json()) as (typeof payments)[number];
       payments.push(sent);
+      await slowPayment;
       const answer = paid(sent);
       hasPaid ||= 'state' in answer && answer.state === 'succeeded';
       return respond(answer);
@@ -920,6 +924,113 @@ test('an unpaid order the store took something off is paid as it is', async () =
   expect(payments).toEqual([{ clientSecret: 'secret-new', approve: true }]);
   expect(orders).toHaveLength(1);
   expect(cart()).toEqual([]);
+});
+
+test.each([
+  ['succeeded', 'Order 1 is placed'],
+  ['processing', 'Order 1 is waiting for your payment'],
+])(
+  'what was added to the cart after an order stays when its payment is %s',
+  async (state, title) => {
+    const { refresh } = await declinedThenDiscounted();
+    const tea = { ...line, key: 's2:', menuItemId: 's2', name: 'Tea', quantity: 1 };
+    act(() => {
+      localStorage.setItem(
+        'storefront-cart:chicago',
+        JSON.stringify([{ ...line, quantity: line.quantity + 1 }, tea]),
+      );
+      window.dispatchEvent(new StorageEvent('storage', { key: 'storefront-cart:chicago' }));
+    });
+    await refresh();
+    await heading('Pay order 1');
+    paid = () => ({ state });
+    await pay('$9.22');
+
+    await heading(title);
+    expect(cart()).toEqual([{ ...line, quantity: 1 }, tea]);
+  },
+);
+
+test('an order that is heard to be paid twice leaves the cart once', async () => {
+  const { refresh } = await declinedThenDiscounted();
+  localStorage.setItem('storefront-cart:chicago', JSON.stringify([{ ...line, quantity: 5 }]));
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'storefront-cart:chicago' }));
+  });
+  await refresh();
+  await heading('Pay order 1');
+  let answer = () => {};
+  paid = () => ({ state: 'succeeded' });
+  slowPayment = new Promise((resolve) => (answer = resolve));
+  await pay('$9.22');
+  await waitFor(() => expect(payments).toHaveLength(1));
+  const discounted = tracked();
+  tracked = () => ({ ...discounted, status: 'paid' });
+  await refresh();
+  await heading('Order 1 is placed');
+  await act(async () => {
+    answer();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+
+  expect(cart()).toEqual([{ ...line, quantity: 3 }]);
+});
+
+test('a slow payment that fails puts its dishes back next to what was left', async () => {
+  const { refresh } = await declinedThenDiscounted();
+  const tea = { ...line, key: 's2:', menuItemId: 's2', name: 'Tea', quantity: 1 };
+  localStorage.setItem('storefront-cart:chicago', JSON.stringify([line, tea]));
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'storefront-cart:chicago' }));
+  });
+  await refresh();
+  await heading('Pay order 1');
+  paid = () => ({ state: 'processing' });
+  await pay('$9.22');
+  await heading('Order 1 is waiting for your payment');
+  expect(cart()).toEqual([tea]);
+  paid = () => ({ state: 'pending' });
+  await refresh();
+
+  await waitFor(() => expect(cart()).toEqual([line, tea]), wait);
+});
+
+test('an order that is paid after its first payment failed leaves the cart again', async () => {
+  const { refresh } = await declinedThenDiscounted();
+  await refresh();
+  await heading('Pay order 1');
+  paid = () => ({ state: 'processing' });
+  await pay('$9.22');
+  await heading('Order 1 is waiting for your payment');
+  paid = () => ({ state: 'pending' });
+  await refresh();
+  await waitFor(() => expect(cart()).toEqual([line]), wait);
+  await heading('Pay order 1');
+  paid = () => ({ state: 'succeeded' });
+  await pay('$9.22');
+  await heading('Order 1 is placed');
+
+  expect(cart()).toEqual([]);
+});
+
+test('what another tab already did with the cart is not done again', async () => {
+  const { refresh } = await declinedThenDiscounted();
+  await refresh();
+  await heading('Pay order 1');
+  paid = () => ({ state: 'processing' });
+  await pay('$9.22');
+  await heading('Order 1 is waiting for your payment');
+  const stored = JSON.parse(localStorage.getItem('storefront-order:chicago')!) as object;
+  localStorage.setItem('storefront-order:chicago', JSON.stringify({ ...stored, state: 'open' }));
+  localStorage.setItem('storefront-cart:chicago', JSON.stringify([line]));
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'storefront-cart:chicago' }));
+  });
+  paid = () => ({ state: 'pending' });
+  await refresh();
+  await heading('Pay order 1');
+
+  expect(cart()).toEqual([line]);
 });
 
 test('paying at the moment the price goes down shows the new price first', async () => {

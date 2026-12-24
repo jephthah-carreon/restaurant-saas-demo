@@ -83,16 +83,25 @@ export function removeLine(storeSlug: string, key: string) {
   );
 }
 
-/** Empties the cart once its order is placed. */
-export function clearCart(storeSlug: string) {
-  write(storeSlug, []);
+/** Takes what was ordered out of the cart, so that what was added since stays. */
+export function takeOrdered(storeSlug: string, ordered: CartLine[]) {
+  const quantities = new Map(ordered.map(({ key, quantity }) => [key, quantity]));
+  write(
+    storeSlug,
+    read(storeSlug)
+      .map((line) => ({ ...line, quantity: line.quantity - (quantities.get(line.key) ?? 0) }))
+      .filter(({ quantity }) => quantity > 0),
+  );
 }
 
-/** Gives back the cart of an order that wasn't paid after all, unless the customer has started another. */
-export function restoreCart(storeSlug: string, lines: CartLine[]) {
-  if (read(storeSlug).length === 0) {
-    write(storeSlug, lines);
-  }
+/** Gives back what an order that wasn't paid after all took out of the cart, as far as a cart can hold it. */
+export function restoreCart(storeSlug: string, ordered: CartLine[]) {
+  write(
+    storeSlug,
+    joined([...ordered, ...read(storeSlug)])
+      .slice(0, maxLines)
+      .map((line) => ({ ...line, quantity: within(line.quantity) })),
+  );
 }
 
 export const isCart = (value: unknown): value is CartLine[] =>

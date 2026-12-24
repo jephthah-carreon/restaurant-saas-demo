@@ -73,7 +73,7 @@ sequenceDiagram
 - **The total has to be the one the customer saw.** Any difference is a refusal with the new price, never a charge.
 - **One request makes one order.** The idempotency key gives a repeated request its first successful answer again, and the order keeps the key as a second guard.
 - **The provider is asked after the order is saved,** outside the transaction, so a slow answer doesn't hold up the other orders of the store.
-- **Nobody pays within 30 minutes:** a job stops the payment at the provider and then expires the order. If the payment went through just before, it wins.
+- **Nobody pays within 30 minutes:** a job stops the payment at the provider and then expires the order. If the payment went through just before, it wins. An order for a later pickup time expires at that time when it comes first, but never within 5 minutes of placing it.
 - **Any answer but 200 makes the provider send the event again,** for days. Two events at the same moment are done one after the other.
 - **The private token opens the order** for whoever holds it. Only its hash is stored. The link in the confirmation email has a token of its own.
 

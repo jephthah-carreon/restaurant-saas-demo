@@ -1,5 +1,6 @@
 using Demo.Platform.Monetary;
 using Demo.Platform.Payments;
+using Demo.Platform.Tenancy;
 
 namespace Demo.Integrations.Payments;
 
@@ -13,10 +14,10 @@ internal static class PaymentChecks
             throw new PaymentProviderException(PaymentFailure.AmountTooSmall, "The amount must be more than zero.");
         }
 
-        if (amount.Currency != account.Currency)
+        if (!account.Market.Currencies().Contains(amount.Currency))
         {
             throw new PaymentProviderException(
-                PaymentFailure.NotSetUp, $"The {account.Market} account takes {account.Currency}, not {amount.Currency}.");
+                PaymentFailure.NotSetUp, $"The {account.Market} account takes {string.Join(" and ", account.Market.Currencies())}, not {amount.Currency}.");
         }
     }
 }

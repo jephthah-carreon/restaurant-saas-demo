@@ -47,6 +47,10 @@ public sealed class RateLimitOptions
     [Range(1, int.MaxValue)]
     public int CheckoutPerIpPerHour { get; set; } = 30;
 
+    /// <summary>Refunds given or looked at beforehand per minute from one client address.</summary>
+    [Range(1, int.MaxValue)]
+    public int RefundsPerIpPerMinute { get; set; } = 10;
+
     /// <summary>Live connections open at once from one client address: a restaurant's screens and its guests can share one.</summary>
     [Range(1, int.MaxValue)]
     public int LiveConnectionsPerIp { get; set; } = 20;

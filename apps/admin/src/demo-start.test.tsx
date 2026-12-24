@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { App } from './App';
 import { createAppRouter } from './router';
@@ -55,7 +55,7 @@ test('the page signs in as a demo admin through the platform client, token first
 
   open('/demo/start?next=%2Ftenants');
 
-  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/tenants'), { timeout: 10_000 });
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/tenants'));
   expect(sent).toEqual(['GET /api/platform/auth/csrf-token', 'POST /api/platform/auth/demo']);
 });
 
@@ -64,7 +64,7 @@ test('a next that leaves the host goes to the admin home instead', async () => {
 
   open('/demo/start?next=%2F%2Fevil.example%2F');
 
-  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
 });
 
 test('with demo sign-in off the page shows a message and stays', async () => {

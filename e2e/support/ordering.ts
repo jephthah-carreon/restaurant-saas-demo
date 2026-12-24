@@ -38,6 +38,23 @@ export async function orderAndPay(
   return /\d+/.exec((await heading.textContent()) ?? '')?.[0] ?? '';
 }
 
+/** Orders at Austin with a card that is declined, and returns the order's number. */
+export async function placeUnpaid(page: Page) {
+  await page.goto(`${tenantUrl(austin.tenant)}/${austin.slug}`);
+  await page.getByRole('link', { name: austin.item, exact: true }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add to cart' }).click();
+  await page.getByRole('link', { name: 'View cart, 1 item' }).click();
+  await page.getByRole('link', { name: 'Go to checkout' }).click();
+  await page.getByRole('radio', { name: /declined/ }).check();
+  const answered = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/orders'),
+  );
+  await page.getByRole('button', { name: /^Pay \$/ }).click();
+  const { number } = (await (await answered).json()) as { number: number };
+  await expect(page.getByRole('alert')).toContainText('Nothing was charged.', { timeout: 20_000 });
+  return number;
+}
+
 /** Presses a button by keyboard once the move before it is done, since the board holds its buttons until then. */
 export async function pressOnBoard(page: Page, name: string) {
   const button = page.getByRole('button', { name, exact: true });

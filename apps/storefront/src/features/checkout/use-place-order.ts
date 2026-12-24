@@ -3,6 +3,7 @@ import { fieldErrors, problemMessage, unreachableMessage } from '@demo/api-clien
 import type { StorefrontSchemas } from '@demo/api-client/storefront';
 import { useRef } from 'react';
 import { storefront } from '../../shared/api';
+import type { CartLine } from '../cart/cart-store';
 import type { Quote } from '../cart/quote-query';
 import { usePayment, type PaymentResult } from '../../lib/payments/payment';
 import {
@@ -61,7 +62,7 @@ export function usePlaceOrder(
     return result.state === 'paid' || result.state === 'processing';
   }
 
-  async function place(body: OrderBody): Promise<PlacedOrder | Refusal | null> {
+  async function place(body: OrderBody, cart: CartLine[]): Promise<PlacedOrder | Refusal | null> {
     const text = JSON.stringify(body);
     if (placed.current?.text === text) {
       return placed.current.order;
@@ -87,6 +88,7 @@ export function usePlaceOrder(
         token,
         total,
         state: 'open',
+        cart,
       } as const;
       rememberSecret(order, payment.clientSecret);
       saveOrder(storeSlug, order);
@@ -105,10 +107,10 @@ export function usePlaceOrder(
   }
 
   /** Answers why the order isn't paid; null once it is, or is on its way. */
-  async function payFor(body: OrderBody): Promise<Refusal | null> {
+  async function payFor(body: OrderBody, cart: CartLine[]): Promise<Refusal | null> {
     let order;
     try {
-      order = await place(body);
+      order = await place(body, cart);
     } catch {
       return { message: unreachableMessage };
     }

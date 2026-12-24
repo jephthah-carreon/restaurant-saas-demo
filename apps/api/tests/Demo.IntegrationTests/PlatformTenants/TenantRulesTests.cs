@@ -47,7 +47,7 @@ public sealed class TenantRulesTests
     [InlineData(Market.AU, "NZD", true)]
     [InlineData(Market.AU, "USD", false)]
     public void A_market_takes_only_its_own_currencies(Market market, string currency, bool allowed) =>
-        TenantRules.CurrenciesFor(market).Contains(currency).ShouldBe(allowed);
+        market.Currencies().Contains(currency).ShouldBe(allowed);
 
     [Theory]
     [InlineData("America/New_York", true)]

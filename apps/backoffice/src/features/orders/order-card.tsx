@@ -62,6 +62,9 @@ export function OrderCard({
             <span className="font-medium">
               {line.quantity} × {line.name}
             </span>
+            {line.givenBack > 0 ? (
+              <strong className="ml-2 text-sm text-red-700">{line.givenBack} refunded</strong>
+            ) : null}
             {line.options.length > 0 ? (
               <span className="text-muted-foreground block pl-4 text-sm">
                 {line.options.join(', ')}

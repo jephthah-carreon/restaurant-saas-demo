@@ -1,5 +1,4 @@
 using System.Buffers;
-using Demo.Platform.Tenancy;
 
 namespace Demo.Api.PlatformTenants;
 
@@ -47,14 +46,6 @@ internal static class TenantRules
 
         return _reserved.Contains(slug) || IsDemoPoolSlug(slug) ? ["This slug is reserved."] : [];
     }
-
-    /// <summary>The currencies a market's prices can be in (D9.3): the AU market covers Australia and New Zealand.</summary>
-    public static IReadOnlyList<string> CurrenciesFor(Market market) => market switch
-    {
-        Market.US => ["USD"],
-        Market.AU => ["AUD", "NZD"],
-        _ => throw new ArgumentOutOfRangeException(nameof(market), market, null),
-    };
 
     /// <summary>Whether the id names an IANA time zone this server knows, such as <c>Australia/Sydney</c>.</summary>
     public static bool IsTimeZone(string id) =>

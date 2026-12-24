@@ -15,6 +15,7 @@ using Demo.Platform.Payments;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -224,6 +225,35 @@ public sealed class StaffOrderTests(SqlServerFixture sql) : IAsyncLifetime
         Text(await OrderAsync(id), "status").ShouldBe("awaitingPayment");
     }
 
+    [Theory]
+    [InlineData(PaymentProviders.Test, PaymentProviders.Stripe, HttpStatusCode.OK)]
+    [InlineData(PaymentProviders.Stripe, PaymentProviders.Test, HttpStatusCode.ServiceUnavailable)]
+    public async Task Another_provider_never_says_that_a_payment_stopped(string took, string now, HttpStatusCode expected)
+    {
+        _gateway.Provider = now;
+        var id = await AddAsync(Unpaid(1, order =>
+        {
+            order.Payments.Clear();
+            order.Payments.Add(new() { Provider = took, ProviderPaymentId = "pi_1", AmountMinor = 3000 });
+        }));
+
+        using var answer = await MoveAsync(id, "awaitingPayment", "cancelled");
+
+        answer.StatusCode.ShouldBe(expected, await answer.Content.ReadAsStringAsync(Ct));
+        Text(await OrderAsync(id), "status").ShouldBe(expected == HttpStatusCode.OK ? "cancelled" : "awaitingPayment");
+        _gateway.Calls.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Orders_that_wait_for_their_payment_have_their_own_list()
+    {
+        await AddAsync(Unpaid(1));
+        await AddAsync(Unpaid(2));
+        await AddAsync(PaidOrder(_austin, await MenuAsync(), 3));
+
+        Numbers(await GetAsync($"{Orders(_austin)}/unpaid")).ShouldBe([2, 1]);
+    }
+
     [Fact]
     public async Task A_paid_order_is_not_cancelled_or_marked_paid_by_hand()
     {
@@ -327,6 +357,54 @@ public sealed class StaffOrderTests(SqlServerFixture sql) : IAsyncLifetime
 
         cancelled.StatusCode.ShouldBe(HttpStatusCode.OK, await cancelled.Content.ReadAsStringAsync(Ct));
         _gateway.Calls.ShouldBe(["cancel pi_1", "cancel pi_1"]);
+    }
+
+    [Fact]
+    public async Task A_cancel_that_loses_a_deadlock_is_done_again()
+    {
+        var id = await AddAsync(Unpaid(1));
+        await using var other = await sql.OpenAsync();
+        Task? rival = null;
+        _meanwhile.OnUpdate(async () =>
+        {
+            // The cancel takes the order's row next, and then waits for the payment's.
+            await ExecuteAsync($"""
+                SET DEADLOCK_PRIORITY HIGH;
+                DECLARE @tenant uniqueidentifier = '{_tenant}';
+                EXEC sys.sp_set_session_context N'TenantId', @tenant;
+                BEGIN TRANSACTION;
+                UPDATE app.Payment SET UpdatedAtUtc = UpdatedAtUtc WHERE OrderId = '{id}';
+                """);
+            rival = Task.Run(async () =>
+            {
+                await using var watcher = await sql.OpenAsync();
+                await WaitUntilBlockedAsync(watcher, other.ServerProcessId);
+                await ExecuteAsync($"UPDATE app.[Order] SET UpdatedAtUtc = UpdatedAtUtc WHERE Id = '{id}'; ROLLBACK;");
+            }, Ct);
+        });
+
+        using var cancelled = await MoveAsync(id, "awaitingPayment", "cancelled");
+
+        cancelled.StatusCode.ShouldBe(HttpStatusCode.OK, await cancelled.Content.ReadAsStringAsync(Ct));
+        await rival.ShouldNotBeNull();
+        _gateway.Calls.ShouldBe(["cancel pi_1", "cancel pi_1"], "it began again");
+
+        async Task ExecuteAsync(string statement)
+        {
+            await using var command = new SqlCommand(statement, other);
+            await command.ExecuteNonQueryAsync(Ct);
+        }
+
+        static async Task WaitUntilBlockedAsync(SqlConnection watcher, int blocker)
+        {
+            await using var command = new SqlCommand("SELECT COUNT(*) FROM sys.dm_exec_requests WHERE blocking_session_id = @blocker", watcher);
+            command.Parameters.AddWithValue("@blocker", blocker);
+            for (var tries = 0; (int)(await command.ExecuteScalarAsync(Ct))! == 0; tries++)
+            {
+                tries.ShouldBeLessThan(200, "the cancel never waited for the other one");
+                await Task.Delay(50, Ct);
+            }
+        }
     }
 
     [Fact]
@@ -693,10 +771,14 @@ public sealed class StaffOrderTests(SqlServerFixture sql) : IAsyncLifetime
     private sealed class MeanwhileInterceptor : DbCommandInterceptor
     {
         private Func<Task>? _work;
+        private Func<Task>? _update;
 
         public bool Ran { get; private set; }
 
         public void Once(Func<Task> work) => _work = work;
+
+        /// <summary>Does something once, right before the order is saved.</summary>
+        public void OnUpdate(Func<Task> work) => _update = work;
 
         public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
@@ -707,6 +789,12 @@ public sealed class StaffOrderTests(SqlServerFixture sql) : IAsyncLifetime
                 _work = null;
                 await work();
                 Ran = true;
+            }
+
+            if (_update is { } update && command.CommandText.Contains("UPDATE [app].[Order]", StringComparison.Ordinal))
+            {
+                _update = null;
+                await update();
             }
 
             return result;

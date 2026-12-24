@@ -1,0 +1,15 @@
+# What Stripe calls. A real event needs Stripe's own signature, so use the Stripe CLI to send one:
+# stripe listen --forward-to https://demo.localhost/api/webhooks/stripe/us
+@baseUrl = https://demo.localhost
+
+### Not signed: 400, or 503 while the stack has no webhook secret for this market
+POST {{baseUrl}}/api/webhooks/stripe/us
+Content-Type: application/json
+
+{ "id": "evt_1" }
+
+### A provider or market that doesn't exist: 404
+POST {{baseUrl}}/api/webhooks/stripe/nz
+Content-Type: application/json
+
+{ "id": "evt_1" }

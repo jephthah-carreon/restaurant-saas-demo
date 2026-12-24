@@ -4,7 +4,6 @@ using Demo.Platform.Email;
 using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -20,8 +19,6 @@ public sealed partial class RefundSettling(
 {
     /// <summary>How often it looks again when something else about the order changes at the same moment.</summary>
     private const int Attempts = 5;
-
-    private const int Deadlock = 1205;
 
     /// <summary>Sends a saved refund that the provider hasn't confirmed. Without an answer it stays pending, and its amount stays held.</summary>
     /// <param name="gateway">Who takes the payments now.</param>
@@ -110,8 +107,7 @@ public sealed partial class RefundSettling(
                 await db.SaveChangesAsync(CancellationToken.None);
                 return;
             }
-            catch (DbUpdateException exception) when (attempt < Attempts
-                && (exception is DbUpdateConcurrencyException || exception.InnerException is SqlException { Number: Deadlock }))
+            catch (Exception exception) when (attempt < Attempts && exception.IsLostRace())
             {
                 // Something changed the order since it was read, perhaps the provider's own message about this refund.
             }
