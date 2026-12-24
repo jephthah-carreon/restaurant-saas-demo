@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { formatMoney, majorUnits, parseMinorUnits } from './money';
+import { formatMoney, formatMoneyShort, majorUnits, parseMinorUnits } from './money';
 
 test.each([
   [1250, 'USD', '$12.50'],
@@ -9,6 +9,18 @@ test.each([
   [0, 'USD', '$0.00'],
 ])('%i minor units of %s read as %s', (amount, currency, text) => {
   expect(formatMoney({ amount, currency })).toBe(text);
+});
+
+test.each([
+  [0, 'USD', '$0'],
+  [95000, 'USD', '$950'],
+  [8640, 'USD', '$86.40'],
+  [-250, 'NZD', '-$2.50'],
+  [1250000, 'AUD', '$12.5K'],
+  [-250000, 'USD', '-$2.5K'],
+  [123456789, 'NZD', '$1.2M'],
+])('%i minor units of %s fit an axis as %s', (amount, currency, text) => {
+  expect(formatMoneyShort({ amount, currency })).toBe(text);
 });
 
 test('an amount fills a price field without a symbol or separators', () => {

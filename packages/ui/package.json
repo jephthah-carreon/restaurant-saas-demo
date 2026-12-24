@@ -16,6 +16,7 @@
     "./money": "./src/money/money.ts",
     "./storefront": "./src/storefront/storefront.tsx",
     "./audit-log": "./src/audit-log/audit-log.tsx",
+    "./lib/charts/column-chart": "./src/lib/charts/column-chart.tsx",
     "./lib/realtime/live-connection": "./src/lib/realtime/live-connection.ts",
     "./lib/realtime/when-loaded": "./src/lib/realtime/when-loaded.ts"
   },
@@ -27,7 +28,8 @@
     "@base-ui/react": "1.9.0",
     "@demo/config": "workspace:*",
     "@microsoft/signalr": "10.0.11",
-    "@tanstack/react-table": "9.3.1"
+    "@tanstack/react-table": "9.3.1",
+    "recharts": "3.11.3"
   },
   "devDependencies": {
     "@testing-library/dom": "10.4.2",

@@ -66,3 +66,32 @@ const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'short', timeZone:
 export function clockHour(hour: number) {
   return clock.format(Date.UTC(2000, 0, 1, hour));
 }
+
+const calendarMonth = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** The month of an API date, such as "Dec 2026". */
+export function shortMonth(value: string) {
+  return calendarMonth.format(new Date(value));
+}
+
+const month = new Intl.DateTimeFormat(undefined, { month: 'short', timeZone: 'UTC' });
+
+/** As `shortMonth`, without the year. */
+export function monthOnly(value: string) {
+  return month.format(new Date(value));
+}
+
+const monthDay = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** As `shortDay`, without the year. */
+export function dayOfMonth(value: string) {
+  return monthDay.format(new Date(value));
+}
