@@ -140,7 +140,7 @@ namespace Demo.Data.Migrations
                     SELECT SUM(every.[TaxMinor]) AS [TaxMinor]
                     FROM [app].[OrderLineTax] AS share WITH (FORCESEEK)
                     JOIN [app].[OrderLineTax] AS every WITH (FORCESEEK) ON every.[TenantId] = share.[TenantId] AND every.[OrderLineId] = share.[OrderLineId]
-                    WHERE o.[PricesIncludeTax] = 1 AND share.[TenantId] = tax.[TenantId] AND share.[OrderTaxId] = tax.[Id]
+                    WHERE o.[PricesIncludeTax] = 1 AND share.[TenantId] = tax.[TenantId] AND share.[OrderId] = tax.[OrderId] AND share.[OrderTaxId] = tax.[Id]
                 ) AS inside
                 WHERE tax.[TaxableMinor] > 0 AND {Counts}
                 UNION ALL
