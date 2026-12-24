@@ -59,7 +59,12 @@ public sealed partial class EmailDeliveryJob(
         await using var scope = scopes.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
         var tenantDb = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
-        var email = await tenantDb.OutgoingEmails.SingleAsync(row => row.Id == id, cancellationToken);
+        if (await tenantDb.OutgoingEmails.SingleOrDefaultAsync(row => row.Id == id, cancellationToken) is not { } email)
+        {
+            // A visitor's restaurant was cleared since the list was read.
+            return;
+        }
+
         await SendAsync(email, cancellationToken);
         await tenantDb.SaveChangesAsync(CancellationToken.None);
     }

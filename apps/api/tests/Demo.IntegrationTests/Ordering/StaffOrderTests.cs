@@ -224,6 +224,35 @@ public sealed class StaffOrderTests(SqlServerFixture sql) : IAsyncLifetime
         Text(await OrderAsync(id), "status").ShouldBe("awaitingPayment");
     }
 
+    [Theory]
+    [InlineData(PaymentProviders.Test, PaymentProviders.Stripe, HttpStatusCode.OK)]
+    [InlineData(PaymentProviders.Stripe, PaymentProviders.Test, HttpStatusCode.ServiceUnavailable)]
+    public async Task Another_provider_never_says_that_a_payment_stopped(string took, string now, HttpStatusCode expected)
+    {
+        _gateway.Provider = now;
+        var id = await AddAsync(Unpaid(1, order =>
+        {
+            order.Payments.Clear();
+            order.Payments.Add(new() { Provider = took, ProviderPaymentId = "pi_1", AmountMinor = 3000 });
+        }));
+
+        using var answer = await MoveAsync(id, "awaitingPayment", "cancelled");
+
+        answer.StatusCode.ShouldBe(expected, await answer.Content.ReadAsStringAsync(Ct));
+        Text(await OrderAsync(id), "status").ShouldBe(expected == HttpStatusCode.OK ? "cancelled" : "awaitingPayment");
+        _gateway.Calls.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Orders_that_wait_for_their_payment_have_their_own_list()
+    {
+        await AddAsync(Unpaid(1));
+        await AddAsync(Unpaid(2));
+        await AddAsync(PaidOrder(_austin, await MenuAsync(), 3));
+
+        Numbers(await GetAsync($"{Orders(_austin)}/unpaid")).ShouldBe([2, 1]);
+    }
+
     [Fact]
     public async Task A_paid_order_is_not_cancelled_or_marked_paid_by_hand()
     {

@@ -1,0 +1,20 @@
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace Demo.Data;
+
+public static class LostRaces
+{
+    private const int Deadlock = 1205;
+
+    /// <summary>
+    /// Whether something else changed the same rows at the same moment, so that nothing was saved and the work can be done
+    /// again from a fresh read.
+    /// </summary>
+    public static bool IsLostRace(this Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception is DbUpdateConcurrencyException
+            || (exception as SqlException ?? exception.InnerException as SqlException)?.Number == Deadlock;
+    }
+}

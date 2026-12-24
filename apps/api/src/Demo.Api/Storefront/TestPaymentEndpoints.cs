@@ -76,7 +76,7 @@ internal static class TestPaymentEndpoints
 
                     break;
                 }
-                catch (DbUpdateConcurrencyException) when (attempt < Tries)
+                catch (Exception exception) when (attempt < Tries && exception.IsLostRace())
                 {
                     db.ChangeTracker.Clear();
                     if ((await FindAsync(db, store.Id, request.ClientSecret!, cancellationToken))?.State != PaymentState.Pending)
@@ -84,7 +84,7 @@ internal static class TestPaymentEndpoints
                         break;
                     }
                 }
-                catch (DbUpdateConcurrencyException)
+                catch (Exception exception) when (exception.IsLostRace())
                 {
                     return ApiProblems.For(ErrorCatalogue.Conflict, "The order was changed by another request. Try again.");
                 }

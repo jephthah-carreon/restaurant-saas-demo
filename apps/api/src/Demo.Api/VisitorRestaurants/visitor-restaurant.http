@@ -1,0 +1,26 @@
+# A visitor's own demo restaurant. Sign in first with platform-auth.http on the admin host, as a demo admin (POST
+# /api/platform/auth/demo). Works only in demo mode.
+@adminUrl = https://admin.demo.localhost
+@restaurantUrl = https://demo-01.demo.localhost
+@csrfToken = from-the-cookie-that-GET-/api/auth/csrf-token-sets
+
+### Whether this visitor can make one, how many places are free, and the one they have: 200 { canCreate, freePlaces, restaurant }
+GET {{adminUrl}}/api/platform/visitor-restaurant
+
+### Make it: 201 { tenantId, name, host, status, isReady, endsAt }; 409 when all places are taken or this visitor had one today
+POST {{adminUrl}}/api/platform/visitor-restaurant
+Content-Type: application/json
+Origin: {{adminUrl}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+{ "name": "Corner Table", "market": "us" }
+
+### A link into it, good for one minute: 200 { url }, with the code after #code=
+POST {{adminUrl}}/api/platform/visitor-restaurant/link
+Origin: {{adminUrl}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+### Swap the code for the cookie that opens the restaurant: 204; 404 for a used or old code
+POST {{restaurantUrl}}/api/auth/visit
+Origin: {{restaurantUrl}}
+X-Visit-Code: the-code

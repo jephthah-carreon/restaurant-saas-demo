@@ -182,6 +182,9 @@ public static class ErrorCatalogue
     /// <summary>The total is under the least a card payment can be.</summary>
     public static ErrorDefinition CheckoutTotalTooSmall { get; } = new("checkout.total_too_small", "Total too small", 409);
 
+    /// <summary>A visitor's own demo restaurant has had all the orders it takes in a day.</summary>
+    public static ErrorDefinition CheckoutOrderLimitReached { get; } = new("checkout.order_limit_reached", "No more orders today", 409);
+
     /// <summary>The payment provider couldn't be used. Nothing was charged.</summary>
     public static ErrorDefinition CheckoutPaymentUnavailable { get; } = new("checkout.payment_unavailable", "Payments not available", 503);
 
@@ -213,7 +216,7 @@ public static class ErrorCatalogue
         MemberLastOwner, MemberOwnershipRefused,
         MenuLimitReached, TenantCurrencyInUse,
         CheckoutTotalChanged, CheckoutNotOrderable, CheckoutPickupTimeGone, CheckoutTableCodeInvalid, CheckoutAlreadyPaid,
-        CheckoutTotalTooSmall, CheckoutPaymentUnavailable,
+        CheckoutTotalTooSmall, CheckoutPaymentUnavailable, CheckoutOrderLimitReached,
         OrderMoved, OrderStepRefused, OrderPaymentStarted, OrderNotRefundable,
     ];
 

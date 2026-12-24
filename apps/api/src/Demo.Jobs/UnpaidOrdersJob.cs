@@ -20,6 +20,9 @@ public sealed partial class UnpaidOrdersJob(
 {
     public static readonly TimeSpan TimeToPay = TimeSpan.FromMinutes(30);
 
+    /// <summary>An order for a later time ends at that time, but not before its customer had this long to pay.</summary>
+    public static readonly TimeSpan LeastTimeToPay = TimeSpan.FromMinutes(5);
+
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         if (audit.Current is not AuditContext actor)
@@ -58,9 +61,10 @@ public sealed partial class UnpaidOrdersJob(
     /// <summary>Unpaid for too long, and no money came in for it.</summary>
     private IQueryable<Order> Due(IQueryable<Order> orders)
     {
-        var placedBy = timeProvider.GetUtcNow().UtcDateTime - TimeToPay;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var (placedBy, latest) = (now - TimeToPay, now - LeastTimeToPay);
         return orders.Where(order => order.Status == OrderStatus.AwaitingPayment
-            && order.PlacedAtUtc <= placedBy
+            && (order.PlacedAtUtc <= placedBy || (order.PickupAtUtc <= now && order.PlacedAtUtc <= latest))
             && !order.Payments.Any(payment => payment.Status == PaymentState.Succeeded || payment.Status == PaymentState.Mismatched));
     }
 
@@ -78,32 +82,11 @@ public sealed partial class UnpaidOrdersJob(
         }
 
         var account = await tenantDb.PaymentAccountOfAsync(tenantId, cancellationToken);
-        foreach (var payment in order.Payments)
+        if (await gateway.StopAsync(account, order.Payments, cancellationToken) is { } state)
         {
-            if (payment.ProviderPaymentId is not { } providerId || payment.Status == PaymentState.Unused)
-            {
-                continue;
-            }
-
-            if (payment.Provider != gateway.Provider)
-            {
-                // Only its own provider can stop it. The test provider's payments never hold money.
-                if (payment.Provider == PaymentProviders.Test)
-                {
-                    continue;
-                }
-
-                LogOtherProvider(logger, id, payment.Provider);
-                return false;
-            }
-
-            var state = (await gateway.CancelAsync(account, providerId, cancellationToken)).State;
-            if (state != PaymentState.Cancelled)
-            {
-                // Not saved: the provider's own messages do that, and a later one may have come already.
-                LogStillPaid(logger, id, state);
-                return false;
-            }
+            // Not saved: the provider's own messages do that, and a later one may have come already.
+            LogStillPaid(logger, id, state);
+            return false;
         }
 
         order.ExpireUnpaid(timeProvider.GetUtcNow().UtcDateTime);
@@ -116,9 +99,6 @@ public sealed partial class UnpaidOrdersJob(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Order {OrderId} ran out of time, but its payment is {State}, so it stays")]
     private static partial void LogStillPaid(ILogger logger, Guid orderId, PaymentState state);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Order {OrderId} ran out of time, but {Provider}, which isn't in use now, has its payment, so it stays")]
-    private static partial void LogOtherProvider(ILogger logger, Guid orderId, string provider);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Order {OrderId} couldn't be expired, so it stays until the next run")]
     private static partial void LogFailed(ILogger logger, Exception exception, Guid orderId);

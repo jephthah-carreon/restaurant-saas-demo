@@ -4,7 +4,6 @@ using Demo.Platform.Audit;
 using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -68,8 +67,6 @@ public sealed partial class OrderDesk(
     /// <summary>How often it looks again when something else about the order changes at the same moment.</summary>
     private const int Attempts = 5;
 
-    private const int Deadlock = 1205;
-
     /// <param name="storeId">The store whose order it must be.</param>
     /// <param name="orderId">The order.</param>
     /// <param name="to">The status to give it.</param>
@@ -114,7 +111,7 @@ public sealed partial class OrderDesk(
                 await db.SaveChangesAsync(stopping);
                 return OrderMoveOutcome.Moved;
             }
-            catch (DbUpdateConcurrencyException) when (attempt < Attempts)
+            catch (DbUpdateException exception) when (attempt < Attempts && exception.IsLostRace())
             {
                 // Something changed it since it was read. What that was decides: look again.
             }
@@ -203,8 +200,7 @@ public sealed partial class OrderDesk(
                 await db.SaveChangesAsync(CancellationToken.None);
                 return StaffDiscountOutcome.Given;
             }
-            catch (DbUpdateException exception) when (attempt < Attempts
-                && (exception is DbUpdateConcurrencyException || exception.InnerException is SqlException { Number: Deadlock }))
+            catch (DbUpdateException exception) when (attempt < Attempts && exception.IsLostRace())
             {
                 // Something changed it since it was read. What that was decides: look again.
                 await DropAsync(order, payment!, stopping);
@@ -271,15 +267,7 @@ public sealed partial class OrderDesk(
         var account = await db.PaymentAccountOfAsync(tenantId, stopping);
         try
         {
-            foreach (var payment in payments.Where(payment => payment.Status is not (PaymentState.Cancelled or PaymentState.Unused)))
-            {
-                if (payment.ProviderPaymentId is { } id && (await gateway.CancelAsync(account, id, stopping)).State != PaymentState.Cancelled)
-                {
-                    return OrderMoveOutcome.PaymentStarted;
-                }
-            }
-
-            return null;
+            return await gateway.StopAsync(account, payments, stopping) is null ? null : OrderMoveOutcome.PaymentStarted;
         }
         catch (PaymentProviderException exception)
         {

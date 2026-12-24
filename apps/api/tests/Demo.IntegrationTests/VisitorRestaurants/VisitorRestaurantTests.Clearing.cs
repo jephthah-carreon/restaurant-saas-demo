@@ -123,8 +123,12 @@ public sealed partial class VisitorRestaurantTests
         }
 
         var run = RunJobAsync();
-        await Task.Delay(TimeSpan.FromSeconds(2), Ct);
-        run.IsCompleted.ShouldBeFalse();
+        while (await CountAsync("SELECT COUNT(*) FROM sys.dm_tran_locks WHERE resource_type = 'APPLICATION' AND request_status = 'WAIT'") == 0)
+        {
+            run.IsCompleted.ShouldBeFalse();
+            await Task.Delay(TimeSpan.FromMilliseconds(50), Ct);
+        }
+
         (await CountAsync("SELECT COUNT(*) FROM platform.Tenant")).ShouldBe(1);
 
         await transaction.CommitAsync(Ct);
@@ -262,15 +266,21 @@ public sealed partial class VisitorRestaurantTests
         return await Should.ThrowAsync<SqlException>(() => command.ExecuteNonQueryAsync(Ct));
     }
 
-    private static async Task OrderAndPayAsync(HttpClient guest)
+    private const string Path = "/api/storefront/main";
+
+    private static async Task<HttpResponseMessage> OrderAsync(HttpClient guest)
     {
-        const string Path = "/api/storefront/main";
         var menu = await BodyAsync(await guest.GetAsync($"{Path}/menu", Ct));
         var item = menu.GetProperty("items").EnumerateArray().First(row => row.GetProperty("modifierGroups").GetArrayLength() == 0);
         var cart = new { orderType = "pickup", lines = new[] { new { menuItemId = item.GetProperty("id").GetGuid(), quantity = 1 } } };
         var total = (await BodyAsync(await guest.PostAsJsonAsync($"{Path}/quote", cart, Ct))).GetProperty("total");
         var contact = (await BodyAsync(await guest.GetAsync($"{Path}/checkout", Ct))).GetProperty("sample").GetProperty("contact");
-        var order = await BodyAsync(await PlaceAsync(guest, Path, new { cart, total, contact }));
+        return await PlaceAsync(guest, Path, new { cart, total, contact });
+    }
+
+    private static async Task OrderAndPayAsync(HttpClient guest)
+    {
+        var order = await BodyAsync(await OrderAsync(guest));
         var clientSecret = order.GetProperty("payment").GetProperty("clientSecret").GetString();
         var paid = await BodyAsync(await guest.PostAsJsonAsync($"{Path}/test-payments", new { clientSecret, approve = true }, Ct));
         paid.GetProperty("state").GetString().ShouldBe("succeeded");

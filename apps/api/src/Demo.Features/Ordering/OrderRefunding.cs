@@ -89,6 +89,14 @@ public static class OrderRefunding
     /// <summary>The refunds that hold or gave back money of the order.</summary>
     private static IEnumerable<Refund> Counted(Order order) => order.Refunds.Where(refund => refund.IsOfOrder && refund.Status != RefundStatus.Failed);
 
+    /// <summary>How many of each line were given back, by its id; lines without any are left out.</summary>
+    public static IReadOnlyDictionary<Guid, int> GivenBack(Order order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        return Counted(order).SelectMany(refund => refund.Lines).Where(line => line.Quantity > 0)
+            .GroupBy(line => line.OrderLineId).ToDictionary(lines => lines.Key, lines => lines.Sum(line => line.Quantity));
+    }
+
     private static List<LineLeft> LinesLeft(Order order)
     {
         ArgumentNullException.ThrowIfNull(order);

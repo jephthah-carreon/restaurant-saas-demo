@@ -82,6 +82,31 @@ public sealed partial class VisitorRestaurantTests(SqlServerFixture sql) : IAsyn
     }
 
     [Fact]
+    public async Task It_takes_500_orders_a_day()
+    {
+        var admin = await VisitorAsync();
+        var tenant = (await CreatedAsync(admin)).GetProperty("tenantId").GetGuid();
+        var guest = await EnterAsync(admin);
+        (await OrderAsync(guest)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        await ExecuteAsync($"""
+            EXEC sp_set_session_context N'TenantId', '{tenant}';
+            DECLARE @columns nvarchar(max) = (
+                SELECT STRING_AGG(CAST(QUOTENAME(name) AS nvarchar(max)), ',') FROM sys.columns
+                WHERE object_id = OBJECT_ID('app.[Order]') AND is_computed = 0 AND system_type_id <> 189
+                    AND name NOT IN ('Id', 'Number', 'CheckoutKey', 'TrackingTokenHash', 'EmailTokenHash'));
+            EXEC ('INSERT INTO app.[Order] (Id, Number, ' + @columns + ') SELECT NEWID(), value, ' + @columns + ' FROM app.[Order], GENERATE_SERIES(2, 499)');
+            """);
+
+        using var last = await OrderAsync(guest);
+        using var refused = await OrderAsync(guest);
+
+        last.StatusCode.ShouldBe(HttpStatusCode.Created, await last.Content.ReadAsStringAsync(Ct));
+        await ShouldBeProblemAsync(refused, HttpStatusCode.Conflict, "checkout.order_limit_reached");
+        _time.Advance(TimeSpan.FromHours(1));
+        (await OrderAsync(guest)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
     public async Task Its_creator_manages_it_as_the_owner()
     {
         var admin = await VisitorAsync();

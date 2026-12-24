@@ -204,6 +204,8 @@ internal static partial class CheckoutEndpoints
         CheckoutOutcome.AlreadyPaid => ApiProblems.For(ErrorCatalogue.CheckoutAlreadyPaid, "The earlier order is paid or being paid."),
         CheckoutOutcome.TotalTooSmall => ApiProblems.For(ErrorCatalogue.CheckoutTotalTooSmall, "The total is too small to pay by card. Add something, or order without the promo code if you used one."),
         CheckoutOutcome.PaymentUnavailable => ApiProblems.For(ErrorCatalogue.CheckoutPaymentUnavailable, "Nothing was charged. Try again in a moment."),
+        CheckoutOutcome.LimitReached => ApiProblems.For(
+            ErrorCatalogue.CheckoutOrderLimitReached, $"This demo restaurant takes {Checkout.VisitorOrdersPerDay} orders a day, and it has had them. Nothing was charged."),
         _ => ApiProblems.For(ErrorCatalogue.Conflict, "The order was changed by another request."),
     };
 

@@ -24,6 +24,9 @@ internal sealed class ScriptedGateway : IPaymentGateway
 
     public PaymentFailure? RefundFails { get; set; }
 
+    /// <summary>The refund that fails in a way nobody thought of.</summary>
+    public Guid? BreaksOn { get; set; }
+
     /// <summary>Runs once while money is being given back, before the answer.</summary>
     public Func<Task>? WhileRefunding { get; set; }
 
@@ -78,6 +81,11 @@ internal sealed class ScriptedGateway : IPaymentGateway
         {
             WhileRefunding = null;
             await work();
+        }
+
+        if (refund.RefundId == BreaksOn)
+        {
+            throw new InvalidOperationException("Something nobody thought of.");
         }
 
         if (RefundFails is { } reason)

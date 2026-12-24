@@ -10,6 +10,7 @@ using Demo.Api.Concurrency;
 using Demo.Api.Errors;
 using Demo.Api.Idempotency;
 using Demo.Api.OpenApi;
+using Demo.Api.RateLimiting;
 using Demo.Api.Support;
 using Demo.Api.Text;
 using Demo.Data;
@@ -58,6 +59,10 @@ internal static partial class OrderEndpoints
             .ReadsByItself()
             .WithSummary("The orders a store has work on")
             .WithDescription("Paid and not with the customer yet, the first paid first. An order nobody has paid for is never here.");
+        orders.MapGet("/unpaid", UnpaidAsync)
+            .ReadsByItself()
+            .WithSummary("The orders that wait for their payment")
+            .WithDescription("Newest first, the first 50. For the board, which reads them by itself; the list above has the rest.");
         orders.MapGet("/{orderId:guid}", GetAsync)
             .WithSummary("One order")
             .WithDescription("What was sold, its payments and every status it had.")
@@ -86,6 +91,7 @@ internal static partial class OrderEndpoints
             .ProducesProblem(StatusCodes.Status428PreconditionRequired)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         orders.MapPost("/{orderId:guid}/refunds/preview", PreviewRefundAsync)
+            .WithRateLimit(RateLimits.Refunds)
             .RequirePermission(Permissions.Orders.Refund)
             .RequiresIfMatch()
             .WithSummary("See what a refund would give back")
@@ -96,6 +102,7 @@ internal static partial class OrderEndpoints
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         orders.MapPost("/{orderId:guid}/refunds", RefundAsync)
+            .WithRateLimit(RateLimits.Refunds)
             .RequirePermission(Permissions.Orders.Refund)
             .RequiresIfMatch()
             .RequiresIdempotencyKey()
@@ -215,6 +222,10 @@ internal static partial class OrderEndpoints
             : orders.Where(order => order.Number == number);
     }
 
+    private static Task<Results<Ok<OrderPageResponse>, ValidationProblem, ProblemHttpResult>> UnpaidAsync(
+        Guid storeId, DemoDbContext db, IMemberAccessProvider members, CancellationToken cancellationToken) =>
+        ListAsync(storeId, new() { Status = "awaitingPayment" }, db, members, cancellationToken);
+
     private static async Task<Results<Ok<KitchenResponse>, ProblemHttpResult>> KitchenAsync(
         Guid storeId, DemoDbContext db, IMemberAccessProvider members, HttpContext context, CancellationToken cancellationToken)
     {
@@ -230,6 +241,7 @@ internal static partial class OrderEndpoints
             .Take(KitchenLimit + 1)
             .Include(order => order.History)
             .Include(order => order.Lines.Where(line => _toMake.Contains(line.Kind))).ThenInclude(line => line.Options)
+            .Include(order => order.Refunds).ThenInclude(refund => refund.Lines)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
         var reason = ReadOnlyReason(member, context);
@@ -676,6 +688,7 @@ internal static partial class OrderEndpoints
     private static KitchenOrderResponse ToKitchen(Order order)
     {
         var steps = order.History.OrderBy(step => step.AtUtc).ToList();
+        var givenBack = OrderRefunding.GivenBack(order);
         return new(
             order.Id,
             order.Number,
@@ -690,7 +703,7 @@ internal static partial class OrderEndpoints
             order.TableNumber,
             order.Instructions,
             [.. order.Lines.OrderBy(line => line.SortOrder).Select(line =>
-                new KitchenLineResponse(line.Id, line.Kind, line.ParentLineId, line.Name, line.Quantity, Options(line)))],
+                new KitchenLineResponse(line.Id, line.Kind, line.ParentLineId, line.Name, line.Quantity, givenBack.GetValueOrDefault(line.Id), Options(line)))],
             OrderSteps.After(order.Status, order.Type),
             ETags.For(order.RowVersion));
     }

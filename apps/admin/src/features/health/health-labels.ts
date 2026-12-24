@@ -18,6 +18,7 @@ export const limitNames: Record<string, string> = {
   uploads: 'Photo uploads',
   quotes: 'Cart prices',
   checkout: 'Orders placed',
+  refunds: 'Refunds',
   'live-connections': 'Live connections',
 };
 

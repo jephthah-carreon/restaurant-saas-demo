@@ -7,6 +7,7 @@ using Demo.IntegrationTests.Sql;
 using Demo.Jobs;
 using Demo.Platform.Email;
 using Demo.Platform.Tenancy;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -166,6 +167,41 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
         later.Attempts.ShouldBe(0);
     }
 
+    [Fact]
+    public async Task A_restaurant_cleared_during_a_run_does_not_hold_up_the_others()
+    {
+        var cleared = await TenantRows.AddPlacedTenantAsync(sql, "cleared");
+        await QueueAsync(new EmailMessage("first@bean.test", "First", "Body."));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await QueueAsync(new EmailMessage("gone@cleared.test", "Gone", "Body."), cleared);
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await QueueAsync(new EmailMessage("last@bean.test", "Last", "Body."));
+        var sender = new ClearingSender(sql, cleared);
+
+        await RunJobAsync([], sender: sender);
+
+        sender.Sent.ShouldBe(["first@bean.test", "last@bean.test"]);
+        (await EmailsAsync()).ShouldAllBe(email => email.Status == EmailStatus.Sent);
+    }
+
+    /// <summary>A mail server so slow that a restaurant is cleared while it takes the first email.</summary>
+    private sealed class ClearingSender(SqlServerFixture sql, Guid tenant) : IEmailSender
+    {
+        public string Name => "test";
+
+        public List<string> Sent { get; } = [];
+
+        public async Task<EmailSent> SendAsync(EmailMessage message, CancellationToken cancellationToken)
+        {
+            Sent.Add(message.To);
+            await using var connection = await sql.OpenAsync();
+            await using var command = new SqlCommand("EXEC sp_set_session_context N'TenantId', @t; DELETE FROM ops.OutgoingEmail WHERE TenantId = @t", connection);
+            command.Parameters.AddWithValue("@t", tenant);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+            return new(Name, "id");
+        }
+    }
+
     private Dictionary<string, string?> MailpitSenders() => new()
     {
         ["Email:Provider"] = "Mailpit",
@@ -192,11 +228,16 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
         });
     }
 
-    private async Task RunJobAsync(Dictionary<string, string?> settings, TimeProvider? at = null)
+    private async Task RunJobAsync(Dictionary<string, string?> settings, TimeProvider? at = null, IEmailSender? sender = null)
     {
         await using var services = sql.CreateServices(at ?? _time, services =>
         {
             services.AddEmailSenders(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+            if (sender is not null)
+            {
+                services.AddSingleton(sender);
+            }
+
             services.AddLogging();
             services.AddScoped<EmailDeliveryJob>();
         }, login: DbLogin.Jobs);

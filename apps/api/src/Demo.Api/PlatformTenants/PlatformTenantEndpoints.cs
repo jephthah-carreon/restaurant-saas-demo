@@ -501,9 +501,9 @@ internal static class PlatformTenantEndpoints
         {
             errors[nameof(CreateTenantRequest.Market)] = ["Choose US or AU."];
         }
-        else if (!TenantRules.CurrenciesFor(market).Contains(currency))
+        else if (!market.Currencies().Contains(currency))
         {
-            errors[nameof(CreateTenantRequest.Currency)] = [$"Use {string.Join(" or ", TenantRules.CurrenciesFor(market))} for this market."];
+            errors[nameof(CreateTenantRequest.Currency)] = [$"Use {string.Join(" or ", market.Currencies())} for this market."];
         }
 
         if (!TenantRules.IsTimeZone(timeZone))
