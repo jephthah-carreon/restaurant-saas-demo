@@ -251,7 +251,7 @@ jobs:
           done
 
       - name: Start the stack, serving the built apps
-        run: docker compose -f docker-compose.yml -f deploy/docker-compose.static.yml up -d --wait caddy
+        run: docker compose -f docker-compose.yml -f deploy/docker-compose.static.yml up -d --wait caddy worker
 
       - name: Seed the smoke tenants and keep a store open
         env:
