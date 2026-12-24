@@ -1,6 +1,4 @@
-using Demo.Platform.Access;
 using Demo.Platform.Ordering;
-using Demo.Platform.Tenancy;
 
 namespace Demo.Platform.Reporting;
 
@@ -23,56 +21,10 @@ public sealed class SalesHour : SalesAmounts
 }
 
 /// <summary>What a store sold of an item on a trading day, added up from its <see cref="ProductEntry"/> rows.</summary>
-public sealed class ProductDay : ITenantOwned, IStoreOwned
-{
-    public Guid TenantId { get; private set; }
-
-    public Guid StoreId { get; private set; }
-
-    public DateOnly BusinessDate { get; private set; }
-
-    public Guid MenuItemId { get; private set; }
-
-    public string Currency { get; private set; } = string.Empty;
-
-    public int Quantity { get; private set; }
-
-    public int RefundedQuantity { get; private set; }
-
-    public long GrossMinor { get; private set; }
-
-    public long DiscountMinor { get; private set; }
-
-    public long RefundMinor { get; private set; }
-}
+public sealed class ProductDay : ProductAmounts;
 
 /// <summary>What a store charged of a tax on a trading day, added up from its <see cref="TaxEntry"/> rows.</summary>
-public sealed class TaxDay : ITenantOwned, IStoreOwned
-{
-    public Guid TenantId { get; private set; }
-
-    public Guid StoreId { get; private set; }
-
-    public DateOnly BusinessDate { get; private set; }
-
-    public string Code { get; private set; } = string.Empty;
-
-    /// <summary>The rate as a fraction. A tax whose rate changed has a row for each.</summary>
-    public decimal Rate { get; private set; }
-
-    /// <summary>What receipts called it.</summary>
-    public string Name { get; private set; } = string.Empty;
-
-    public string Currency { get; private set; } = string.Empty;
-
-    public long TaxableMinor { get; private set; }
-
-    public long TaxMinor { get; private set; }
-
-    public long TaxableRefundMinor { get; private set; }
-
-    public long TaxRefundMinor { get; private set; }
-}
+public sealed class TaxDay : TaxAmounts;
 
 /// <summary>How far the summaries are: one row for all restaurants, once the first run is done.</summary>
 public sealed class SummaryProgress

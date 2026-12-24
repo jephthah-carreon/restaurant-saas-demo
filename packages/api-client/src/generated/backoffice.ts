@@ -5124,6 +5124,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/reports/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sales of a period
+         * @description The figures, their trend, and the sales by source, order type, store, hour and tax. With compare=true also the figures of the days before: today against the same weekday last week up to this hour, yesterday and the last 7 days against a week earlier, months against the month before, 12 months against the 12 before. They are null while the summaries don't have those days yet. A custom period can't be compared and answers 400. Answers can be 30 seconds old.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description true for the figures of the days before too. */
+                    compare?: boolean;
+                    /** @description today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out. */
+                    period?: string;
+                    /** @description The first trading day of a custom period. */
+                    from?: string;
+                    /** @description The last trading day of a custom period, itself included. Up to 366 days. */
+                    to?: string;
+                    /** @description The ids of the stores, separated by commas. All of your stores when left out. */
+                    stores?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DashboardResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/reports/top-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What sold the most in a period
+         * @description By net sales or by quantity, 10 for each currency by default. Answers can be 30 seconds old.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description netSales or quantity. netSales when left out. */
+                    by?: string;
+                    /** @description Products for each currency, 1 to 100; 10 when left out. */
+                    limit?: number;
+                    /** @description today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out. */
+                    period?: string;
+                    /** @description The first trading day of a custom period. */
+                    from?: string;
+                    /** @description The last trading day of a custom period, itself included. Up to 366 days. */
+                    to?: string;
+                    /** @description The ids of the stores, separated by commas. All of your stores when left out. */
+                    stores?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TopProductsResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -6757,6 +6931,48 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        /** @description The sales in one currency. */
+        CurrencySalesResponse: {
+            /** @description Its ISO 4217 code. */
+            currency: string;
+            /** @description All of the period. */
+            figures: components["schemas"]["SalesFiguresResponse"];
+            before: null | components["schemas"]["SalesFiguresResponse"];
+            /** @description Every step of the period so far, also those without sales. */
+            trend: components["schemas"]["TrendPointResponse"][];
+            /** @description For each source that sold something. */
+            bySource: components["schemas"]["SourceSalesResponse"][];
+            /** @description For each order type that was sold. */
+            byType: components["schemas"]["TypeSalesResponse"][];
+            /** @description For each store, also those without sales. */
+            byStore: components["schemas"]["StoreSalesResponse"][];
+            /** @description For each hour of a weekday with sales; an hour that isn't here had none. */
+            byHour: components["schemas"]["HourSalesResponse"][];
+            /** @description For each tax at each rate. */
+            taxes: components["schemas"]["TaxSalesResponse"][];
+        };
+        /** @description What the dashboard shows for a period and stores. */
+        DashboardResponse: {
+            /**
+             * Format: date
+             * @description The first trading day.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last trading day.
+             */
+            to: string;
+            /**
+             * Format: date-time
+             * @description Up to when changes to orders are counted. Null when the older days aren't added up yet, which happens once, after an update.
+             */
+            changesUpTo: unknown;
+            /** @description How long a step of the trend is. */
+            trendStep: components["schemas"]["TrendStep"];
+            /** @description The sales, apart for each currency; amounts in two currencies are never added up. The restaurant's own is always there. */
+            currencies: components["schemas"]["CurrencySalesResponse"][];
+        };
         /** @enum {unknown} */
         DayOfWeek: "sunday" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday";
         /** @description How many devices count against the plan. */
@@ -6911,6 +7127,23 @@ export interface components {
          * @enum {string}
          */
         ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "demo.restaurants_full" | "demo.restaurant_used" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.table_code_invalid" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable" | "checkout.order_limit_reached" | "order.moved" | "order.step_refused" | "order.payment_started" | "order.not_refundable";
+        /** @description What was sold in one hour of a weekday. */
+        HourSalesResponse: {
+            /** @description The weekday of the trading day, so an hour after midnight can belong to the day before. */
+            weekday: components["schemas"]["DayOfWeek"];
+            /**
+             * Format: int32
+             * @description The hour on the store's clock, 0 to 23.
+             */
+            hour: number;
+            /** @description Its net sales. */
+            netSales: components["schemas"]["Money"];
+            /**
+             * Format: int32
+             * @description Its paid orders.
+             */
+            orders: number;
+        };
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -7994,6 +8227,23 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        /** @description What was sold of one item. */
+        ProductSalesResponse: {
+            /**
+             * Format: uuid
+             * @description The item.
+             */
+            menuItemId: string;
+            /** @description Its name now. */
+            name: string;
+            /**
+             * Format: int32
+             * @description How many were sold, less how many were given back.
+             */
+            quantity: number;
+            /** @description Gross sales less discounts and refunds, without tax. */
+            netSales: components["schemas"]["Money"];
+        };
         /** @description What a promo code is and asks for. */
         PromoCodeRequest: {
             /** @description 3 to 40 letters, digits and hyphens. Required. */
@@ -8103,6 +8353,36 @@ export interface components {
          * @enum {unknown}
          */
         RefundStatus: "pending" | "succeeded" | "failed";
+        /** @description The sales figures. Every amount but Tax and Collected is without tax. */
+        SalesFiguresResponse: {
+            /**
+             * Format: int32
+             * @description Paid orders. Cancelled and expired ones don't count.
+             */
+            orders: number;
+            /** @description The items with their choices, before discounts. */
+            grossSales: components["schemas"]["Money"];
+            /** @description What was taken off. */
+            discounts: components["schemas"]["Money"];
+            /** @description What was given back for items, on the day it was given back. */
+            refunds: components["schemas"]["Money"];
+            /**
+             * Format: int32
+             * @description How many times money was given back.
+             */
+            refundCount: number;
+            /** @description Gross sales less discounts and refunds. */
+            netSales: components["schemas"]["Money"];
+            /** @description The tax, less what of it was given back. */
+            tax: components["schemas"]["Money"];
+            /** @description The tips, less what of them was given back. */
+            tips: components["schemas"]["Money"];
+            /** @description Delivery fees and surcharges, less what of them was given back. */
+            fees: components["schemas"]["Money"];
+            /** @description Net sales, tax, tips and fees together. */
+            collected: components["schemas"]["Money"];
+            averageOrder: null | components["schemas"]["Money"];
+        };
         /** @description An authenticator code or a recovery code, exactly one of them. */
         SecondFactorRequest: {
             /** @description The 6-digit code the authenticator app shows now. */
@@ -8222,6 +8502,13 @@ export interface components {
             until: unknown;
             /** @description The name of the member who marked it; null for platform support. */
             setBy: null | string;
+        };
+        /** @description What was sold through one source. */
+        SourceSalesResponse: {
+            source: components["schemas"]["OrderSource"];
+            netSales: components["schemas"]["Money"];
+            /** Format: int32 */
+            orders: number;
         };
         /** @description A store's whole week and its closeout hour; send both. */
         StoreHoursRequest: {
@@ -8478,6 +8765,15 @@ export interface components {
             /** @description When it closes, as HH:mm. It is the next day when it isn't after the opening time, so equal times are 24 hours. */
             closesAt: string;
         };
+        /** @description What one store sold. */
+        StoreSalesResponse: {
+            /** Format: uuid */
+            storeId: string;
+            name: string;
+            netSales: components["schemas"]["Money"];
+            /** Format: int32 */
+            orders: number;
+        };
         /** @description A surcharge on Sundays, listed holidays or both. */
         StoreSurchargeRequest: {
             /** @description What customers and receipts see, up to 40 characters. Required. */
@@ -8638,6 +8934,74 @@ export interface components {
              * @description When it was last compared with its source; null when the restaurant entered it.
              */
             checkedOn: null | string;
+        };
+        /** @description What was charged of one tax, less what was given back. */
+        TaxSalesResponse: {
+            /** @description Which tax it is. */
+            code: string;
+            /** @description What receipts call it. */
+            name: string;
+            /**
+             * Format: double
+             * @description The rate as a fraction.
+             */
+            rate: number;
+            /** @description The tax. */
+            tax: components["schemas"]["Money"];
+        };
+        /** @description What sold the most in a period. */
+        TopProductsResponse: {
+            /**
+             * Format: date
+             * @description The first trading day.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last trading day.
+             */
+            to: string;
+            /**
+             * Format: date-time
+             * @description Up to when changes to orders are counted. Null when the older days aren't added up yet.
+             */
+            changesUpTo: unknown;
+            /** @description The items, the most first, for one currency after the other. */
+            products: components["schemas"]["ProductSalesResponse"][];
+        };
+        /** @description One step of the trend. */
+        TrendPointResponse: {
+            /**
+             * Format: date
+             * @description Its first trading day.
+             */
+            start: string;
+            /**
+             * Format: int32
+             * @description The hour on the store's clock, 0 to 23, when the steps are hours. They come in the order of the trading day.
+             */
+            hour: null | number;
+            /** @description The step isn't over yet, or the period has only a part of it. */
+            isPartial: boolean;
+            /** @description Its net sales. */
+            netSales: components["schemas"]["Money"];
+            /**
+             * Format: int32
+             * @description Its paid orders.
+             */
+            orders: number;
+        };
+        /**
+         * @description How long a step of the trend is.
+         * @enum {unknown}
+         */
+        TrendStep: "hour" | "day" | "month";
+        /** @description What was sold as one order type. */
+        TypeSalesResponse: {
+            type: components["schemas"]["OrderType"];
+            netSales: components["schemas"]["Money"];
+            /** Format: int32 */
+            orders: number;
         };
         /** @description A device's name and settings. Each field is required; they are nullable so an unknown device answers 404 first. */
         UpdateDeviceRequest: {
