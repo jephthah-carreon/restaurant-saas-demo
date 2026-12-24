@@ -13,11 +13,13 @@ import { statusNames } from './order-names';
 import {
   kitchenQuery,
   ordersKey,
+  unpaidQuery,
   type Kitchen,
   type KitchenOrder,
   type OrderStatus,
 } from './orders-query';
 import { useLiveOrders } from './use-live-orders';
+import { UnpaidOrders } from './unpaid-orders';
 import { useNow } from './use-now';
 
 const columns = [
@@ -34,7 +36,8 @@ export function LiveBoard({ kitchen }: { kitchen: Kitchen }) {
   const now = useNow() - kitchen.clockAhead;
   const { me } = useSession();
   const { isRefetchError, dataUpdatedAt } = useQuery(kitchenQuery(storeId));
-  const changes = useChanges<KitchenOrder>(ordersKey(storeId));
+  const { data: unpaid } = useQuery(unpaidQuery(storeId));
+  const changes = useChanges<Pick<KitchenOrder, 'id' | 'number'>>(ordersKey(storeId));
   const [firstSeen] = useState(() => new Set(orders.map(({ id }) => id)));
   const [sound, setSound] = useState(false);
   const arrivals = useArrivals(orders, sound);
@@ -144,13 +147,23 @@ export function LiveBoard({ kitchen }: { kitchen: Kitchen }) {
         })}
       </div>
       {kitchen.hasMore ? <p>There are more orders than fit here. The oldest are shown.</p> : null}
+      {unpaid && unpaid.orders.length > 0 ? (
+        <UnpaidOrders
+          orders={unpaid.orders}
+          hasMore={unpaid.nextCursor !== null}
+          onDetails={changes.open}
+        />
+      ) : null}
       {changes.dialog(
         changes.opened ? (
           <OrderDetails
             storeId={storeId}
             orderId={changes.opened.id}
             number={changes.opened.number}
-            version={orders.find(({ id }) => id === changes.opened?.id)?.etag}
+            version={
+              [...orders, ...(unpaid?.orders ?? [])].find(({ id }) => id === changes.opened?.id)
+                ?.etag
+            }
           />
         ) : null,
       )}

@@ -6,12 +6,12 @@ import { storefront } from '../../shared/api';
 import type { Quote } from '../cart/quote-query';
 import { usePayment, type PaymentResult } from '../../lib/payments/payment';
 import {
+  askPayment,
   forgetAttempt,
   openOrder,
   rememberAttempt,
   rememberSecret,
   saveOrder,
-  secretOf,
   type PlacedOrder,
 } from './placed-order';
 
@@ -26,7 +26,7 @@ export interface Refusal {
   reason?: 'totalChanged' | 'notOrderable' | 'pickupTimeGone' | 'tableCodeInvalid';
 }
 
-const lostWhilePaying =
+export const lostWhilePaying =
   'The connection was lost while you paid. This page keeps checking whether you did. You can also pay again: you are never charged twice for this order.';
 
 /**
@@ -95,7 +95,7 @@ export function usePlaceOrder(
     }
 
     if (problemCode(error) === 'checkout.already_paid' && earlier) {
-      const now = await actions.check(await secretOf(storeSlug, earlier));
+      const now = await askPayment(storeSlug, earlier, actions.check);
       return settle(earlier, now)
         ? null
         : { message: 'Your earlier order is still being paid. Wait a moment, then try again.' };
@@ -118,7 +118,7 @@ export function usePlaceOrder(
     }
 
     try {
-      const result = await actions.pay(await secretOf(storeSlug, order));
+      const result = await askPayment(storeSlug, order, actions.pay);
       if (settle(order, result)) {
         return null;
       }
@@ -127,7 +127,7 @@ export function usePlaceOrder(
         message:
           result.state === 'cancelled'
             ? 'The time to pay ran out, and nothing was charged. Pay again to order anew.'
-            : `${result.message ?? 'Your card was declined.'} Nothing was charged. Try again or pay another way.`,
+            : notPaidMessage(result),
       };
     } catch {
       onUnsure(order);
@@ -137,6 +137,10 @@ export function usePlaceOrder(
 
   return { payFor };
 }
+
+/** Why an order that can still be paid isn't. */
+export const notPaidMessage = ({ message }: PaymentResult) =>
+  `${message ?? 'Your card was declined.'} Nothing was charged. Try again or pay another way.`;
 
 function refusalOf(response: Response, error: unknown): Refusal {
   const quote = quoteOf(error);

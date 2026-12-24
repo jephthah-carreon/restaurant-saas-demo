@@ -3,12 +3,14 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Demo.Api.Access;
 using Demo.Api.Auth;
 using Demo.Api.Concurrency;
 using Demo.Api.Errors;
 using Demo.Api.OpenApi;
 using Demo.Api.Support;
+using Demo.Api.Text;
 using Demo.Data;
 using Demo.Features.Ordering;
 using Demo.Platform.Access;
@@ -16,6 +18,7 @@ using Demo.Platform.Audit;
 using Demo.Platform.Errors;
 using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
+using Demo.Platform.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +26,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Demo.Api.Orders;
 
 /// <summary>A store's orders for its staff: the lists, one order, and moving it along (D9.4 (5), D5.2).</summary>
-internal static class OrderEndpoints
+internal static partial class OrderEndpoints
 {
     private const int DefaultLimit = 50;
     private const int MaxLimit = 200;
@@ -62,6 +65,19 @@ internal static class OrderEndpoints
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        orders.MapPost("/{orderId:guid}/discounts", DiscountAsync)
+            .RequirePermission(Permissions.Orders.Discount)
+            .RequiresIfMatch()
+            .WithSummary("Take something off an unpaid order")
+            .WithDescription("Send a percent or an amount, and a reason for the audit log. It comes off the items as they are now, then the tax is worked out again "
+                + "and the customer pays the new total. Needs If-Match with the order's ETag. A 409 order.moved (it no longer waits for its payment) or "
+                + "order.payment_started has where the order is now in order; checkout.total_too_small means too little would be left to pay by card.")
+            .ReturnsETag(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
     }
 
@@ -246,6 +262,110 @@ internal static class OrderEndpoints
             error, detail, [new("order", StandingOf(order))]);
     }
 
+    private static async Task<Results<Ok<OrderResponse>, ValidationProblem, ProblemHttpResult>> DiscountAsync(
+        Guid storeId,
+        Guid orderId,
+        OrderDiscountRequest request,
+        DemoDbContext db,
+        OrderDesk desk,
+        IMemberAccessProvider members,
+        ITextFilter filter,
+        IHostApplicationLifetime host,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var member = await members.GetAsync(cancellationToken);
+        if (await ReadAsync(storeId, orderId, db, member, context, cancellationToken) is not { } order)
+        {
+            return NotFound();
+        }
+
+        var isShared = await db.Tenants.Where(tenant => db.Stores.Any(store => store.Id == storeId && store.TenantId == tenant.Id))
+            .Select(tenant => tenant.IsSeeded).SingleAsync(cancellationToken);
+        var (discount, errors) = Read(request, order.Total.Currency, isShared ? filter : null);
+        if (discount is null)
+        {
+            return ApiProblems.Validation(errors);
+        }
+
+        var (kind, version) = ETags.ReadIfMatch(context.Request);
+        if (kind == IfMatchKind.Missing)
+        {
+            return ApiProblems.For(ErrorCatalogue.PreconditionRequired, "Send the order's ETag in If-Match.");
+        }
+
+        var outcome = await desk.DiscountAsync(storeId, orderId, version, discount, host.ApplicationStopping);
+        order = await ReadAsync(storeId, orderId, db, member, context, cancellationToken) ?? order;
+        switch (outcome)
+        {
+            case StaffDiscountOutcome.Given:
+                context.Response.Headers.ETag = order.Etag;
+                return TypedResults.Ok(order);
+            case StaffDiscountOutcome.ChangedMeanwhile:
+                return ApiProblems.For(ErrorCatalogue.PreconditionFailed, "The order changed since you opened it. Look at it again before you take something off.");
+            case StaffDiscountOutcome.NotUnpaid:
+                return Refused(ErrorCatalogue.OrderMoved, "This order no longer waits for its payment, so its price stays.");
+            case StaffDiscountOutcome.PaymentStarted:
+                return Refused(ErrorCatalogue.OrderPaymentStarted, "The customer has paid, or is paying right now, so the price stays.");
+            case StaffDiscountOutcome.AmountNotPossible:
+                var left = order.Subtotal - order.Discount;
+                return ApiProblems.Validation(
+                    request.Percent is null ? nameof(request.AmountOff) : nameof(request.Percent),
+                    [string.Create(CultureInfo.InvariantCulture, $"The items come to {left.Amount:0.00} {left.Currency} now, so take off between 0.01 and that.")]);
+            case StaffDiscountOutcome.TotalTooSmall:
+                return ApiProblems.For(ErrorCatalogue.CheckoutTotalTooSmall, "Too little would be left to pay by card. Take less off.");
+            case StaffDiscountOutcome.PaymentUnavailable:
+                return ApiProblems.For(ErrorCatalogue.CheckoutPaymentUnavailable, "The payment couldn't be changed, so the price stays. Try again.");
+            default:
+                return NotFound();
+        }
+
+        ProblemHttpResult Refused(ErrorDefinition error, string detail) => ApiProblems.For(error, detail, [new("order", StandingOf(order))]);
+    }
+
+    /// <param name="request">What was sent.</param>
+    /// <param name="currency">The order's currency.</param>
+    /// <param name="filter">Checks a reason that other visitors can read; <see langword="null"/> for a restaurant of the visitor's own.</param>
+    private static (StaffDiscount? Discount, Dictionary<string, string[]> Errors) Read(OrderDiscountRequest request, string currency, ITextFilter? filter)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (request.Percent is null == request.AmountOff is null)
+        {
+            errors[nameof(request.Percent)] = ["Send a percent or an amount."];
+        }
+        else if (request.Percent is < 1 or > 100)
+        {
+            errors[nameof(request.Percent)] = ["Enter a whole number from 1 to 100."];
+        }
+        else if (request.AmountOff is { } amount && (amount.Currency != currency || amount.Minor < 1))
+        {
+            errors[nameof(request.AmountOff)] = [$"Enter an amount from 0.01 in {currency}."];
+        }
+
+        var reason = request.Reason?.Trim() ?? "";
+        if (!OneLine().IsMatch(reason))
+        {
+            errors[nameof(request.Reason)] = [TextRules.OneLineError];
+        }
+        else if (filter is not null)
+        {
+            (reason, var unfit) = SharedText.Check(filter, reason, "a reason", SharedText.MaxNoteLength);
+            if (unfit is not null)
+            {
+                errors[nameof(request.Reason)] = [unfit];
+            }
+        }
+        else if (reason.Length is 0 or > SharedText.MaxNoteLength)
+        {
+            errors[nameof(request.Reason)] = [$"Enter a reason of up to {SharedText.MaxNoteLength} characters."];
+        }
+
+        return (errors.Count > 0 ? null : new(request.Percent, request.AmountOff, reason), errors);
+    }
+
+    [GeneratedRegex($"^{TextRules.OneLine}\\z")]
+    private static partial Regex OneLine();
+
     private static OrderStandingResponse StandingOf(OrderResponse order) => order.History is [.., var last]
         ? new(order.Status, last.At, last.ActorName, order.Etag)
         : new(order.Status, order.PlacedAt, null, order.Etag);
@@ -316,6 +436,8 @@ internal static class OrderEndpoints
             OrderSteps.After(order.Status, order.Type),
             reason is null,
             reason,
+            order.Status == OrderStatus.AwaitingPayment && order.SubtotalMinor > order.DiscountMinor
+                && member?.Has(Permissions.Orders.Discount) == true && SupportAuthentication.Visit(context) is not { ChangesAllowed: false },
             ETags.For(order.RowVersion));
 
         Money Of(long minor) => Money.FromMinor(minor, order.Currency);

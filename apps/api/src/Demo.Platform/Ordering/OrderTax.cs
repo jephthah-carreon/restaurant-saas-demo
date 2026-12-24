@@ -22,10 +22,10 @@ public sealed class OrderTax : ITenantOwned, IWrittenOnce
     public required decimal Rate { get; init; }
 
     /// <summary>The amounts it applied to, added up.</summary>
-    public required long TaxableMinor { get; init; }
+    public required long TaxableMinor { get; set; }
 
     /// <summary>The tax, rounded once for the whole order.</summary>
-    public required long TaxMinor { get; init; }
+    public required long TaxMinor { get; set; }
 
     public required int SortOrder { get; init; }
 }
@@ -44,7 +44,7 @@ public sealed class OrderLineTax : ITenantOwned, IWrittenOnce
     /// <summary>The tax; a query must include it.</summary>
     public required OrderTax OrderTax { get; init; }
 
-    public required long TaxableMinor { get; init; }
+    public required long TaxableMinor { get; set; }
 
-    public required long TaxMinor { get; init; }
+    public required long TaxMinor { get; set; }
 }

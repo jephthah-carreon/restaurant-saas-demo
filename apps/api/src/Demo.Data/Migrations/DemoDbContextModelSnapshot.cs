@@ -2011,7 +2011,7 @@ namespace Demo.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_OrderDiscount_AmountMinor", "[AmountMinor] >= 0");
 
-                            t.HasCheckConstraint("CK_OrderDiscount_Kind", "([Kind] = 'PromoCode' AND [Code] IS NOT NULL) OR ([Kind] = 'Comp' AND [Reason] IS NOT NULL AND [MembershipId] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_OrderDiscount_Kind", "([Kind] = 'PromoCode' AND [Code] IS NOT NULL) OR ([Kind] = 'Comp' AND [Reason] IS NOT NULL)");
                         });
                 });
 

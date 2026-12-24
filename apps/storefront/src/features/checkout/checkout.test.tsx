@@ -98,12 +98,16 @@ let priced: (cart: Cart) => Answer;
 let ordered: (order: Order) => Answer;
 let paid: (sent: { clientSecret: string; approve: boolean | null }) => Answer;
 let found: (token: string) => Answer;
+let tracked: () => object;
+let hasPaid: boolean;
 let orders: (Order & { key: string | null })[];
 let payments: { clientSecret: string; approve: boolean | null }[];
 
 beforeEach(() => {
   orders = [];
   payments = [];
+  hasPaid = false;
+  tracked = () => ({});
   orderTypes = ['pickup', 'delivery'];
   options = {
     pickupTimes: [noon],
@@ -150,16 +154,18 @@ function open(path = '/chicago/checkout', lines: unknown[] = [line]) {
         store: { slug: 'chicago', name: 'Harbor Grill Chicago', timeZone: 'America/Chicago' },
         number: Number(token.slice(-1)),
         type: 'pickup',
-        status: 'paid',
+        status: hasPaid ? 'paid' : 'awaitingPayment',
         pickupAt: null,
         steps: [],
         lines: [],
         subtotal: usd(1200),
         discount: usd(0),
+        staffDiscount: usd(0),
         taxes: [],
         pricesIncludeTax: false,
         tip: usd(0),
         total: usd(1222),
+        ...tracked(),
       });
     }
 
@@ -177,7 +183,9 @@ function open(path = '/chicago/checkout', lines: unknown[] = [line]) {
     if (pathname.endsWith('/test-payments')) {
       const sent = (await request.json()) as (typeof payments)[number];
       payments.push(sent);
-      return respond(paid(sent));
+      const answer = paid(sent);
+      hasPaid ||= 'state' in answer && answer.state === 'succeeded';
+      return respond(answer);
     }
 
     if (pathname.endsWith('/checkout')) {
@@ -672,11 +680,13 @@ test('an order that was paid elsewhere is not paid again', async () => {
 
 test('an order whose time ran out is placed anew', async () => {
   paid = () => ({ state: 'cancelled' });
+  tracked = () => ({ status: 'expired' });
   open();
   await pay();
   expect(await screen.findByRole('alert')).toHaveTextContent('The time to pay ran out');
 
   paid = () => ({ state: 'succeeded' });
+  tracked = () => ({});
   await pay();
   await heading('Order 2 is placed');
   expect(orders[1]?.replaces).toBeNull();
@@ -742,12 +752,14 @@ test('an order of another tab is not forgotten with this one', async () => {
   const other = { ...(JSON.parse(localStorage.getItem(stored)!) as object), token: 'other-tab' };
   localStorage.setItem(stored, JSON.stringify(other));
   paid = () => ({ state: 'cancelled' });
+  tracked = () => ({ status: 'expired' });
   await pay();
   await waitFor(() =>
     expect(screen.getByRole('alert')).toHaveTextContent('The time to pay ran out'),
   );
 
   paid = () => ({ state: 'succeeded' });
+  tracked = () => ({});
   await pay();
   await heading('Order 2 is placed');
   expect(orders.at(-1)?.replaces).toBe('other-tab');
@@ -861,4 +873,124 @@ test('an empty cart has nothing to pay', async () => {
 
   expect(await screen.findByText('Your cart is empty.', {}, wait)).toBeVisible();
   expect(within(screen.getByRole('main')).queryByRole('button')).not.toBeInTheDocument();
+});
+
+/** Orders with a card that is declined; then the store takes something off that order, which gets a new payment. */
+async function declinedThenDiscounted() {
+  const page = open();
+  await userEvent.click(await screen.findByRole('radio', { name: /declined/ }, wait));
+  await pay();
+  await screen.findByRole('alert');
+  found = () => ({ provider: 'test', clientSecret: 'secret-new', publicKey: null });
+  paid = ({ clientSecret, approve }) =>
+    clientSecret === 'secret-new'
+      ? { state: approve ? 'succeeded' : 'pending' }
+      : { state: 'cancelled' };
+  tracked = () => ({
+    lines: [
+      {
+        id: 'l1',
+        kind: 'item',
+        parentLineId: null,
+        name: 'Soup',
+        quantity: 2,
+        options: [],
+        total: usd(1200),
+      },
+    ],
+    discount: usd(300),
+    staffDiscount: usd(300),
+    total: usd(922),
+  });
+  payments = [];
+  return page;
+}
+
+test('an unpaid order the store took something off is paid as it is', async () => {
+  const { refresh } = await declinedThenDiscounted();
+  await refresh();
+
+  await heading('Pay order 1');
+  expect(screen.getByText('Discount from the store')).toBeVisible();
+  expect(screen.getByText('-$3.00')).toBeVisible();
+  await pay('$9.22');
+
+  await heading('Order 1 is placed');
+  expect(payments).toEqual([{ clientSecret: 'secret-new', approve: true }]);
+  expect(orders).toHaveLength(1);
+  expect(cart()).toEqual([]);
+});
+
+test('paying at the moment the price goes down shows the new price first', async () => {
+  await declinedThenDiscounted();
+  await pay();
+
+  await heading('Pay order 1');
+  expect(orders).toHaveLength(1);
+  expect(
+    payments.every(({ clientSecret, approve }) => clientSecret === 'secret-1' && approve === false),
+  ).toBe(true);
+});
+
+test('a page opened again still pays the order with its discount', async () => {
+  const { unmount } = await declinedThenDiscounted();
+  unmount();
+  open();
+
+  await heading('Pay order 1');
+  await userEvent.click(screen.getByRole('radio', { name: /declined/ }));
+  await pay('$9.22');
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Your card was declined. Nothing was charged.',
+  );
+  await userEvent.click(screen.getByRole('radio', { name: /approved/ }));
+  await pay('$9.22');
+  await heading('Order 1 is placed');
+});
+
+test('a new payment that is known a moment later is waited for', async () => {
+  await declinedThenDiscounted();
+  let asked = 0;
+  const renewed = found;
+  found = (token) => (++asked > 1 ? renewed(token) : placed(1).payment);
+  await pay();
+
+  await heading('Pay order 1');
+  expect(orders).toHaveLength(1);
+});
+
+test('a lost answer while paying the cheaper order is checked, and the outcome said', async () => {
+  const { refresh } = await declinedThenDiscounted();
+  await refresh();
+  await heading('Pay order 1');
+  paid = ({ approve }) => (approve ? lost() : { state: 'pending' });
+  await pay('$9.22');
+
+  expect(await screen.findByText(/Order 1 isn’t paid, and nothing was charged/)).toBeVisible();
+  expect(screen.queryByText(/keeps checking/)).not.toBeInTheDocument();
+});
+
+test('changing the order instead gives the discount up, and can be undone', async () => {
+  const { refresh } = await declinedThenDiscounted();
+  await refresh();
+  await heading('Pay order 1');
+  await userEvent.click(screen.getByRole('button', { name: 'Change the order' }));
+
+  expect(await heading('Checkout')).toHaveFocus();
+  expect(screen.getByText(/took \$3.00 off order 1/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Pay order 1' }));
+  expect(await heading('Pay order 1')).toHaveFocus();
+});
+
+test('an order with a discount that was cancelled leads back to the cart', async () => {
+  const { refresh } = await declinedThenDiscounted();
+  await refresh();
+  await heading('Pay order 1');
+  const discounted = tracked();
+  tracked = () => ({ ...discounted, status: 'cancelled' });
+  await refresh();
+
+  await heading('Checkout');
+  expect(screen.getByText('Order 1 isn’t paid, and nothing was charged for it.')).toBeVisible();
+  expect(localStorage.getItem('storefront-order:chicago')).toBeNull();
 });

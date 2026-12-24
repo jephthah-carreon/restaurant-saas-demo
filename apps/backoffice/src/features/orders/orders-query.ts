@@ -31,6 +31,21 @@ export function kitchenQuery(storeId: string) {
   });
 }
 
+/** The orders that wait for their payment, newest first. The kitchen gets them once they are paid. */
+export function unpaidQuery(storeId: string) {
+  return queryOptions({
+    queryKey: [...ordersKey(storeId), 'unpaid'] as const,
+    queryFn: async () =>
+      read(
+        await backoffice.GET('/api/backoffice/stores/{storeId}/orders', {
+          params: { path: { storeId }, query: { status: 'awaitingPayment' } },
+        }),
+      ),
+    refetchInterval: 30_000,
+    networkMode: 'always',
+  });
+}
+
 /** One order. `version` is what the board shows of it, so that another version is read again. */
 export function orderQuery(storeId: string, orderId: string, version: string | undefined) {
   return queryOptions({

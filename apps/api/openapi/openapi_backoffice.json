@@ -5030,6 +5030,154 @@
         }
       }
     },
+    "/api/backoffice/stores/{storeId}/orders/{orderId}/discounts": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Take something off an unpaid order",
+        "description": "Send a percent or an amount, and a reason for the audit log. It comes off the items as they are now, then the tax is worked out again and the customer pays the new total. Needs If-Match with the order's ETag. A 409 order.moved (it no longer waits for its payment) or order.payment_started has where the order is now in order; checkout.total_too_small means too little would be left to pay by card.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderDiscountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The version to send in If-Match when changing the resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -8224,6 +8372,39 @@
         ],
         "description": "Where a discount comes from (D1.10)."
       },
+      "OrderDiscountRequest": {
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The percent off what the items come to now, from 1 to 100. Send this or an amount.",
+            "format": "int32"
+          },
+          "amountOff": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The amount off the items, before tax where the tax comes on top. Send this or a percent.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why, in up to 160 characters. Required. It goes in the audit log."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Something to take off an unpaid order."
+      },
       "OrderDiscountResponse": {
         "required": [
           "kind",
@@ -8450,6 +8631,7 @@
           "nextStatuses",
           "canChange",
           "readOnlyReason",
+          "canDiscount",
           "etag"
         ],
         "type": "object",
@@ -8620,9 +8802,13 @@
             ],
             "description": "Why you can't; null when you can."
           },
+          "canDiscount": {
+            "type": "boolean",
+            "description": "Whether you can take something off: it isn't paid yet, and you have the permission."
+          },
           "etag": {
             "type": "string",
-            "description": "Its version."
+            "description": "Its version, to send in If-Match when taking something off."
           }
         },
         "additionalProperties": false,

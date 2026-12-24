@@ -94,6 +94,14 @@ public sealed partial class PaymentEvents(
             return;
         }
 
+        if (order.Status == OrderStatus.AwaitingPayment && payment.AmountMinor != order.TotalMinor)
+        {
+            // A payment that a staff discount replaced: the order waits for its new one.
+            payment.Status = PaymentState.Mismatched;
+            LogMismatch(logger, order.Id, success.ReceivedMinor, success.Currency, order.TotalMinor, order.Currency);
+            return;
+        }
+
         payment.Status = PaymentState.Succeeded;
         if (order.Status != OrderStatus.AwaitingPayment)
         {

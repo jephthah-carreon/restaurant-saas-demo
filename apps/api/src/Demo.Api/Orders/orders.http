@@ -3,6 +3,7 @@
 @baseUrl = https://demo-tenant.demo.localhost
 @storeId = 00000000-0000-0000-0000-000000000000
 @orderId = 00000000-0000-0000-0000-000000000000
+@etag = "AAAAAAAAAAA="
 
 ### Newest first, 50 a page (limit 1 to 200): 200 { orders[], nextCursor }; 400 for a filter that means nothing
 GET {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders?status=paid,preparing&type=pickup&from=2026-12-01&limit=20
@@ -24,3 +25,10 @@ POST {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders/{{orderId}}/status
 Content-Type: application/json
 
 { "status": "cancelled", "expectedStatus": "awaitingPayment" }
+
+### Take something off an order nobody paid for (orders.discount): 200 with the new total; 409 order.moved once it is paid
+POST {{baseUrl}}/api/backoffice/stores/{{storeId}}/orders/{{orderId}}/discounts
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "percent": 10, "reason": "Waited too long" }

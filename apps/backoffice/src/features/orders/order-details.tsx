@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { shortDateTime, zonedDateTime } from '../../shared/dates';
 import { statusNames, typeNames } from './order-names';
 import { orderQuery, type Order } from './orders-query';
+import { TakeOff } from './take-off';
 
 /** Everything about one order, inside a dialog. */
 export function OrderDetails({
@@ -25,7 +26,12 @@ export function OrderDetails({
   return (
     <>
       <Dialog.Title>Order {number}</Dialog.Title>
-      {data ? <Details order={data} /> : null}
+      {data ? (
+        <>
+          <Details order={data} />
+          <TakeOff key={orderId} order={data} />
+        </>
+      ) : null}
       {!data && !isError ? <p role="status">Loading…</p> : null}
       {!data && isError ? (
         <>
@@ -35,7 +41,7 @@ export function OrderDetails({
           </Button>
         </>
       ) : null}
-      <Dialog.Close render={<Button variant="secondary" className="self-end" />}>
+      <Dialog.Close render={<Button variant="secondary" className="shrink-0 self-end" />}>
         Close
       </Dialog.Close>
     </>
@@ -84,8 +90,8 @@ function Details({ order }: { order: Order }) {
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 [&>dd]:text-right">
         <Fact name="Subtotal">{formatMoney(order.subtotal)}</Fact>
         {order.charges.amount > 0 ? <Fact name="Charges">{formatMoney(order.charges)}</Fact> : null}
-        {order.discounts.map(({ code, amount }, index) => (
-          <Fact key={index} name={code ? `Discount (${code})` : 'Discount'}>
+        {order.discounts.map(({ code, reason, amount }, index) => (
+          <Fact key={index} name={code || reason ? `Discount (${code ?? reason})` : 'Discount'}>
             −{formatMoney(amount)}
           </Fact>
         ))}

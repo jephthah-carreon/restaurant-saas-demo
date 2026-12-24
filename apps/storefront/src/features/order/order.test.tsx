@@ -49,6 +49,7 @@ const paid = {
   lines: [line({ options: ['Large'] })],
   subtotal: usd(1200),
   discount: usd(0),
+  staffDiscount: usd(0),
   taxes: [{ name: 'Sales tax', amount: usd(99) }],
   pricesIncludeTax: false,
   tip: usd(0),
@@ -215,6 +216,7 @@ test('fees, a discount, a tip, included tax and a combo’s parts are all shown'
       store: { ...paid.store, slug: null },
       pricesIncludeTax: true,
       discount: usd(200),
+      staffDiscount: usd(50),
       tip: usd(300),
       lines: [
         line({ id: 'c1', kind: 'combo', name: 'Lunch deal', quantity: 1 }),
@@ -227,7 +229,9 @@ test('fees, a discount, a tip, included tax and a combo’s parts are all shown'
   await heading('Order 7 is on its way');
   expect(screen.getByText('1 × Tea')).toBeVisible();
   expect(screen.getByText('Includes Sales tax')).toBeVisible();
-  expect(screen.getByText('-$2.00')).toBeVisible();
+  expect(screen.getByText('-$1.50')).toBeVisible();
+  expect(screen.getByText('Discount from the store')).toBeVisible();
+  expect(screen.getByText('-$0.50')).toBeVisible();
   expect(screen.getByText('$3.00')).toBeVisible();
   expect(screen.getByText('$4.99')).toBeVisible();
   expect(screen.queryByText(/Delivery fee ×|× Delivery fee/)).not.toBeInTheDocument();
