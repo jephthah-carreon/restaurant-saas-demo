@@ -105,7 +105,7 @@ public sealed partial class PaymentEvents(
         if (order.Status != OrderStatus.AwaitingPayment || payment.AmountMinor != order.TotalMinor)
         {
             var store = await db.Stores.IncludeArchived().SingleAsync(row => row.Id == order.StoreId, cancellationToken);
-            order.ReturnUnused(payment, store.TradingDayAt(time.GetUtcNow().UtcDateTime).BusinessDate);
+            order.ReturnUnused(payment, store.TradingDayAt(time.GetUtcNow().UtcDateTime));
             LogUnused(logger, payment.Id, order.Id, order.Status);
             return;
         }

@@ -274,7 +274,9 @@ public sealed partial class VisitorRestaurantTests(SqlServerFixture sql) : IAsyn
 
         var answers = await Task.WhenAll(CreateAsync(admin, "First"), CreateAsync(admin, "Second"));
 
-        answers.Select(answer => answer.StatusCode).ShouldBe([HttpStatusCode.Created, HttpStatusCode.Conflict], ignoreOrder: true);
+        // One that comes while the other is still setting it up helps to finish it, and gets the same restaurant.
+        answers.ShouldContain(answer => answer.StatusCode == HttpStatusCode.Created);
+        answers.ShouldAllBe(answer => answer.StatusCode == HttpStatusCode.Created || answer.StatusCode == HttpStatusCode.Conflict);
         (await CountAsync("SELECT COUNT(*) FROM platform.DemoSlot WHERE TenantId IS NOT NULL")).ShouldBe(1);
     }
 

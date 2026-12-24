@@ -103,6 +103,7 @@ public sealed class RefundDesk(
         }
 
         var store = await db.Stores.IncludeArchived().SingleAsync(row => row.Id == storeId, stopping);
+        var day = store.TradingDayAt(now);
         var refund = new Refund
         {
             PaymentId = payment.Id,
@@ -111,7 +112,8 @@ public sealed class RefundDesk(
             TaxMinor = plan.TaxMinor,
             Reason = asked.Reason,
             Note = asked.Note,
-            BusinessDate = store.TradingDayAt(now).BusinessDate,
+            BusinessDate = day.BusinessDate,
+            LocalHour = day.LocalHour,
             Lines = [.. plan.Lines],
         };
         order.GiveBack(refund);

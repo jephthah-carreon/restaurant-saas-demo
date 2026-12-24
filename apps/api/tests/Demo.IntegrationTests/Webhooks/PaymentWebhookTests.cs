@@ -171,6 +171,7 @@ public sealed class PaymentWebhookTests(SqlServerFixture sql) : IAsyncLifetime
         (late.Status, late.PaymentStatus, late.Payments[0].Status).ShouldBe((OrderStatus.Cancelled, PaymentStatus.Unpaid, PaymentState.Unused));
         var refund = late.Refunds.ShouldHaveSingleItem();
         (refund.AmountMinor, refund.Reason, refund.Status, refund.PaymentId).ShouldBe((Total, RefundReason.UnusedPayment, RefundStatus.Pending, late.Payments[0].Id));
+        refund.LocalHour.ShouldBe((await InTenantAsync(db => db.Stores.SingleAsync(Ct))).TradingDayAt(refund.CreatedAtUtc).LocalHour);
     }
 
     [Fact]
@@ -181,7 +182,7 @@ public sealed class PaymentWebhookTests(SqlServerFixture sql) : IAsyncLifetime
         var refund = await InTenantAsync(async db =>
         {
             var paid = await db.Orders.AsTracking().Include(row => row.Payments).Include(row => row.Refunds).SingleAsync(Ct);
-            var added = new Refund { PaymentId = paid.Payments[0].Id, AmountMinor = Total, Reason = RefundReason.Late, BusinessDate = paid.BusinessDate };
+            var added = new Refund { PaymentId = paid.Payments[0].Id, AmountMinor = Total, Reason = RefundReason.Late, BusinessDate = paid.BusinessDate, LocalHour = paid.LocalHour };
             paid.GiveBack(added);
             await db.SaveChangesAsync(Ct);
             return added.Id;

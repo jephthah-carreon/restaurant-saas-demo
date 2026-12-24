@@ -290,11 +290,11 @@ public sealed class Order : IHasStandardColumns, ITenantOwned, IStoreOwned
     }
 
     /// <summary>Marks a payment that pays for nothing, and starts giving all of it back.</summary>
-    public void ReturnUnused(Payment payment, DateOnly businessDate)
+    public void ReturnUnused(Payment payment, TradingDay day)
     {
         ArgumentNullException.ThrowIfNull(payment);
         payment.Status = PaymentState.Unused;
-        Refunds.Add(new() { PaymentId = payment.Id, AmountMinor = payment.AmountMinor, Reason = RefundReason.UnusedPayment, BusinessDate = businessDate });
+        Refunds.Add(new() { PaymentId = payment.Id, AmountMinor = payment.AmountMinor, Reason = RefundReason.UnusedPayment, BusinessDate = day.BusinessDate, LocalHour = day.LocalHour });
     }
 
     /// <summary>Takes one of the steps of <see cref="OrderSteps"/>; a delivery's job goes along with it (D25.3).</summary>

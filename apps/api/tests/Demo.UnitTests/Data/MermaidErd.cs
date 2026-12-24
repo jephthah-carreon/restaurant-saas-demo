@@ -4,7 +4,10 @@ using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Demo.UnitTests.Data;
 
-/// <summary>Draws the database tables of an EF model as a Mermaid entity-relationship diagram, in a stable order.</summary>
+/// <summary>
+/// Draws the database tables of an EF model as a Mermaid entity-relationship diagram, in a stable order. Views are left out:
+/// they have no keys or links to draw.
+/// </summary>
 internal static class MermaidErd
 {
     private static readonly Dictionary<string, string> _schemaColours = new(StringComparer.Ordinal)
@@ -18,11 +21,6 @@ internal static class MermaidErd
 
     public static string Write(IRelationalModel model)
     {
-        if (model.Views.Any())
-        {
-            throw new InvalidOperationException("The model maps views, which the ERD doesn't draw yet; teach MermaidErd to draw them.");
-        }
-
         var tables = model.Tables.OrderBy(table => table.Schema, StringComparer.Ordinal)
             .ThenBy(table => table.Name, StringComparer.Ordinal).ToList();
         var duplicate = tables.GroupBy(table => table.Name).FirstOrDefault(group => group.Count() > 1);

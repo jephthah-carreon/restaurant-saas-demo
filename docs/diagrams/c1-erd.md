@@ -370,6 +370,7 @@ erDiagram
         date BusinessDate
         datetime2 CreatedAtUtc
         uniqueidentifier CreatedBy "null"
+        int LocalHour
         nvarchar Note "null"
         uniqueidentifier OrderId FK
         uniqueidentifier PaymentId FK

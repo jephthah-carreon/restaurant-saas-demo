@@ -98,6 +98,8 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         var saved = (await SavedAsync()).Refunds.ShouldHaveSingleItem();
         _gateway.Calls.ShouldBe([$"refund {saved.Id:N} {Total} USD"]);
         saved.ProviderRefundId.ShouldBe($"re_{saved.Id:N}");
+        var store = await InTenantAsync(db => db.Stores.SingleAsync(Ct));
+        new TradingDay(saved.BusinessDate, saved.LocalHour).ShouldBe(store.TradingDayAt(saved.CreatedAtUtc));
     }
 
     [Fact]

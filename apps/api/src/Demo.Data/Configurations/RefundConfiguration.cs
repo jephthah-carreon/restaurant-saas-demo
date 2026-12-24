@@ -10,8 +10,11 @@ internal sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
     public void Configure(EntityTypeBuilder<Refund> builder)
     {
         builder.ToTable(nameof(Refund), Schemas.App, table =>
+        {
             table.HasCheckConstraint(
-                "CK_Refund_Amounts", "[AmountMinor] > 0 AND [TipMinor] >= 0 AND [TaxMinor] >= 0 AND [TipMinor] + [TaxMinor] <= [AmountMinor]"));
+                "CK_Refund_Amounts", "[AmountMinor] > 0 AND [TipMinor] >= 0 AND [TaxMinor] >= 0 AND [TipMinor] + [TaxMinor] <= [AmountMinor]");
+            table.HasCheckConstraint("CK_Refund_LocalHour", "[LocalHour] BETWEEN 0 AND 23");
+        });
 
         builder.Property(refund => refund.ProviderRefundId).HasMaxLength(Payment.MaxProviderPaymentIdLength).IsUnicode(false);
         builder.Property(refund => refund.Note).HasMaxLength(Refund.MaxNoteLength);
