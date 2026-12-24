@@ -5,7 +5,15 @@ import { useRef } from 'react';
 import { storefront } from '../../shared/api';
 import type { Quote } from '../cart/quote-query';
 import { usePayment, type PaymentResult } from '../../lib/payments/payment';
-import { openOrder, rememberSecret, saveOrder, secretOf, type PlacedOrder } from './placed-order';
+import {
+  forgetAttempt,
+  openOrder,
+  rememberAttempt,
+  rememberSecret,
+  saveOrder,
+  secretOf,
+  type PlacedOrder,
+} from './placed-order';
 
 type OrderBody = Omit<StorefrontSchemas['PlaceOrderRequest'], 'replaces'>;
 
@@ -66,11 +74,13 @@ export function usePlaceOrder(
       sent.current = { text: requestText, key: crypto.randomUUID() };
     }
 
+    rememberAttempt(storeSlug, sent.current.key);
     const { data, error, response } = await storefront.POST('/api/storefront/{storeSlug}/orders', {
       params: { path: { storeSlug }, header: { 'Idempotency-Key': sent.current.key } },
       body: request,
     });
     if (data) {
+      forgetAttempt(storeSlug);
       const { number, token, total, payment } = data;
       const order = {
         number,

@@ -236,7 +236,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["CartRequest"];
+                    "application/json": components["schemas"]["QuoteRequest"];
                 };
             };
             responses: {
@@ -2068,6 +2068,8 @@ export interface components {
             /** @description 1 to 20 lines. Required. */
             lines?: null | components["schemas"]["CartLineRequest"][];
             tip?: null | components["schemas"]["CartTipRequest"];
+            /** @description A promo code, in any case; null for none. One that can't be used stops the order, and the quote says why. */
+            promoCode?: null | string;
         };
         /** @description A tip: a percentage the store offers, or an amount. */
         CartTipRequest: {
@@ -2320,7 +2322,7 @@ export interface components {
          * @description Why the order as a whole can't be placed.
          * @enum {unknown}
          */
-        OrderProblem: "storeClosed" | "orderTypeOff" | "cartTooLarge" | "tipNotOffered";
+        OrderProblem: "storeClosed" | "orderTypeOff" | "cartTooLarge" | "tipNotOffered" | "promoCodeNotUsable";
         /**
          * @description Where an order is on its way to the customer. The payment has a status of its own (D9.4 (5)).
          * @enum {unknown}
@@ -2389,6 +2391,8 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        /** @enum {unknown} */
+        PromoProblem: "notFound" | "notStarted" | "ended" | "usedUp" | "belowMinimum" | null;
         /** @description A line of the cart at the store's prices. */
         QuoteLineResponse: {
             /**
@@ -2425,6 +2429,31 @@ export interface components {
             /** @description Whether it is sold out, which stops the line. */
             isSoldOut: boolean;
         };
+        /** @description A promo code on the order. */
+        QuotePromoResponse: {
+            /** @description The code. */
+            code: string;
+            /** @description What it takes off the items; zero when it can't be used. */
+            discount: components["schemas"]["Money"];
+            minimum: null | components["schemas"]["Money"];
+            problem: null | components["schemas"]["PromoProblem"];
+        };
+        /** @description A cart to price. */
+        QuoteRequest: {
+            /** @description The token of an unpaid order that the cart will take the place of, so its use of the promo code can be used again. */
+            replaces?: null | string;
+            /**
+             * Format: uuid
+             * @description The Idempotency-Key of an order that was sent and never answered: it may be placed and hold the code's use.
+             */
+            attempt?: null | string;
+            orderType?: null | components["schemas"]["OrderType"];
+            /** @description 1 to 20 lines. Required. */
+            lines?: null | components["schemas"]["CartLineRequest"][];
+            tip?: null | components["schemas"]["CartTipRequest"];
+            /** @description A promo code, in any case; null for none. One that can't be used stops the order, and the quote says why. */
+            promoCode?: null | string;
+        };
         /** @description What a cart costs now. */
         QuoteResponse: {
             /** @description Whether the tax is inside the amounts, not on top of them. */
@@ -2433,6 +2462,7 @@ export interface components {
             lines: components["schemas"]["QuoteLineResponse"][];
             /** @description The lines that can be ordered, added up. */
             subtotal: components["schemas"]["Money"];
+            promo: null | components["schemas"]["QuotePromoResponse"];
             deliveryFee: null | components["schemas"]["Money"];
             surcharge: null | components["schemas"]["QuoteSurchargeResponse"];
             /** @description The tip. */
@@ -2449,6 +2479,8 @@ export interface components {
             canBePlaced: boolean;
             /** @description The tips the store offers; empty when it takes none. */
             tipPercentages: number[];
+            /** @description Whether the restaurant has promo codes to enter. */
+            takesPromoCodes: boolean;
         };
         /** @description A day or holiday surcharge on the order. */
         QuoteSurchargeResponse: {

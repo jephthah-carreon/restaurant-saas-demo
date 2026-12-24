@@ -14,6 +14,8 @@ internal static class OrderableStore
 {
     public const string Slug = "austin";
 
+    public const string TwinSlug = "austin-2";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Adds it to the scope's tenant, which needs its menu first, and gives the burger's id.</summary>
@@ -41,5 +43,19 @@ internal static class OrderableStore
         db.StoreOrderingSettings.Add(new StoreOrderingSettings { StoreId = store.Id, WebDelivery = true, OrdersPerSlot = 1 });
         await db.SaveChangesAsync(Ct);
         return burger.Id;
+    }
+
+    /// <summary>Adds a second store just like it, which sells the same burger.</summary>
+    public static async Task<Guid> AddTwinAsync(DemoDbContext db)
+    {
+        var first = await db.Stores.SingleAsync(store => store.Slug == Slug, Ct);
+        var twin = db.Stores.Add(new Store { Slug = TwinSlug, Name = "Austin 2", TimeZone = first.TimeZone, TaxMarket = first.TaxMarket }).Entity;
+        db.StoreMenuItems.Add(new StoreMenuItem { StoreId = twin.Id, MenuItemId = await db.MenuItems.Select(item => item.Id).SingleAsync(Ct) });
+        db.StoreOpeningPeriods.AddRange(Enum.GetValues<DayOfWeek>().Select(day =>
+            new StoreOpeningPeriod { StoreId = twin.Id, Day = day, OpensAt = new(0, 0), ClosesAt = new(0, 0) }));
+        db.TaxProfiles.Add(TaxPresets.Austin.ProfileFor(twin.Id));
+        db.TaxComponents.AddRange(TaxPresets.Austin.ComponentsFor(twin.Id));
+        await db.SaveChangesAsync(Ct);
+        return twin.Id;
     }
 }

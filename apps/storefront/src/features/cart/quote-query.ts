@@ -1,6 +1,7 @@
 import type { StorefrontSchemas } from '@demo/api-client/storefront';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { read, storefront } from '../../shared/api';
+import { openOrder, unansweredAttempt } from '../checkout/placed-order';
 import type { CartLine } from './cart-store';
 
 export type Quote = StorefrontSchemas['QuoteResponse'];
@@ -8,11 +9,24 @@ export type QuoteLine = StorefrontSchemas['QuoteLineResponse'];
 export type OrderType = StorefrontSchemas['OrderType'];
 export type Tip = StorefrontSchemas['CartTipRequest'];
 
+/** What a customer adds to the cart at checkout. */
+export interface Extras {
+  tip: Tip | null;
+  promoCode: string | null;
+}
+
+const noExtras: Extras = { tip: null, promoCode: null };
+
 /** The cart as the API takes it. */
-export const cartRequest = (orderType: OrderType, cart: CartLine[], tip: Tip | null = null) => ({
+export const cartRequest = (
+  orderType: OrderType,
+  cart: CartLine[],
+  { tip, promoCode }: Extras = noExtras,
+) => ({
   orderType,
   lines: cart.map(({ menuItemId, quantity, optionIds }) => ({ menuItemId, quantity, optionIds })),
   ...(tip ? { tip } : {}),
+  ...(promoCode ? { promoCode } : {}),
 });
 
 /** A quote with the prices of the cart's lines by their key. */
@@ -26,9 +40,9 @@ export function quoteQuery(
   storeSlug: string,
   orderType: OrderType,
   cart: CartLine[],
-  tip: Tip | null = null,
+  extras: Extras = noExtras,
 ) {
-  const body = cartRequest(orderType, cart, tip);
+  const body = cartRequest(orderType, cart, extras);
   return queryOptions({
     queryKey: ['quote', storeSlug, body],
     queryFn: async () =>
@@ -37,7 +51,14 @@ export function quoteQuery(
         read(
           await storefront.POST('/api/storefront/{storeSlug}/quote', {
             params: { path: { storeSlug } },
-            body,
+            // The use of the code that their own unpaid order holds is theirs to use again.
+            body: body.promoCode
+              ? {
+                  ...body,
+                  replaces: openOrder(storeSlug)?.token ?? null,
+                  attempt: unansweredAttempt(storeSlug),
+                }
+              : body,
           }),
         ),
       ),

@@ -25,7 +25,10 @@ public sealed record SeedRole(string? SystemKey, string Name)
 /// <param name="StoreSlug">The one store it works in; <see langword="null"/> for every store.</param>
 public sealed record SeedPersona(string Key, string DisplayName, SeedRole Role, string? StoreSlug = null);
 
-/// <summary>A seeded tenant with its stores, personas, menu and whether the US Owner test account is one of its members.</summary>
+/// <summary>A promo code for the checkout: a percent off, or an amount off orders that come to a minimum.</summary>
+public sealed record SeedPromoCode(string Code, int? Percent = null, long? AmountMinor = null, long? MinimumMinor = null);
+
+/// <summary>A seeded tenant with its stores, personas, menu, promo code and whether the US Owner test account is one of its members.</summary>
 public sealed record SeedTenant(
     string Slug,
     string Name,
@@ -34,6 +37,7 @@ public sealed record SeedTenant(
     IReadOnlyList<SeedStore> Stores,
     IReadOnlyList<SeedPersona> Personas,
     SeedMenu Menu,
+    SeedPromoCode PromoCode,
     bool HasUsOwnerTestAccount = false)
 {
     public string PersonaEmail(SeedPersona persona) => $"{persona.Key}@{Slug}.example.test";
@@ -88,6 +92,7 @@ public static class DemoSeedData
             new("auditor", "Sam Okafor", SeedRole.Custom(CustomRoleTemplates.Auditor)),
         ],
         DemoMenus.HarborGrill,
+        new("WELCOME10", Percent: 10),
         HasUsOwnerTestAccount: true);
 
     public static SeedTenant Sunrise { get; } = new(
@@ -97,7 +102,8 @@ public static class DemoSeedData
         "AUD",
         [new("sydney", "Sunrise Noodle Bar Sydney", "Australia/Sydney", _noodleBarHours, TaxPresets.Sydney, SydneyAbn)],
         [new("owner", "Olivia Nguyen", SeedRole.System(SystemRoles.Owner))],
-        DemoMenus.Sunrise);
+        DemoMenus.Sunrise,
+        new("NOODLES5", AmountMinor: 500, MinimumMinor: 3000));
 
     public static IReadOnlyList<SeedTenant> Tenants { get; } = [HarborGrill, Sunrise];
 }

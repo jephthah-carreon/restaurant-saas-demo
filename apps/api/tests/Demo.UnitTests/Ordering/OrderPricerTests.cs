@@ -21,6 +21,7 @@ public sealed class OrderPricerTests
     private readonly StorePaymentSettings _payments = new() { TipsEnabled = true, DeliveryFeeMinor = 499 };
     private TaxPreset _preset = TaxPresets.Austin;
     private StoreSurcharge? _surcharge;
+    private EnteredPromo? _promo;
     private IReadOnlyList<TaxComponent>? _taxes;
     private bool _isOpen = true;
 
@@ -92,6 +93,84 @@ public sealed class OrderPricerTests
         _surcharge = new("Sunday surcharge", 10);
 
         (await PriceAsync(OrderType.Pickup, null, Line(Item("Soup", 6m, _food, isSoldOut: true), 1))).Surcharge.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_promo_code_comes_off_the_items_before_surcharge_tip_and_tax()
+    {
+        _surcharge = new("Sunday surcharge", 10);
+        _promo = Promo(percent: 20);
+
+        var order = await PriceAsync(OrderType.Delivery, new CartTip(20, null), Line(Item("Pie", 10m, _food), 2));
+
+        (order.Subtotal.Amount, order.Promo!.Discount.Amount, order.Promo.Problem).ShouldBe((20m, 4m, null));
+        (order.Surcharge!.Amount.Amount, order.Tip.Amount, order.DeliveryFee!.Amount).ShouldBe((1.60m, 3.20m, 4.99m));
+        order.Taxes.ShouldHaveSingleItem().Taxable.Amount.ShouldBe(22.59m);
+        (order.Tax.Amount, order.Total.Amount).ShouldBe((1.86m, 27.65m));
+        order.CanBePlaced.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_discount_is_shared_by_what_each_part_costs_and_only_taxed_parts_save_tax()
+    {
+        _preset = TaxPresets.Austin;
+        _promo = Promo(percent: 20);
+        var bread = Group("Bread", 1, 1, 0, Option("To take home", 5m, _untaxed));
+
+        var order = await PriceAsync(OrderType.Pickup, null, Line(Item("Meal", 20m, _food, bread), 1, bread.Options[0]), Line(Item("Flour", 5.03m, _untaxed), 1));
+
+        order.Promo!.Discount.Amount.ShouldBe(6.01m);
+        order.Lines.Select(line => line.Discount.Amount).ShouldBe([5m, 1.01m]);
+        order.Taxes.ShouldHaveSingleItem().Taxable.Amount.ShouldBe(16m);
+        (order.Tax.Amount, order.Total.Amount).ShouldBe((1.32m, 25.34m));
+    }
+
+    [Fact]
+    public async Task An_amount_off_lowers_the_tax_inside_the_price()
+    {
+        _preset = TaxPresets.Sydney;
+        _promo = Promo(amountMinor: 550);
+
+        var order = await PriceAsync(OrderType.Pickup, null, Line(Item("Pie", 11m, _food), 1));
+
+        (order.Promo!.Discount.Amount, order.Tax.Amount, order.Total.Amount).ShouldBe((5.50m, 0.50m, 5.50m));
+    }
+
+    [Fact]
+    public async Task A_discount_never_takes_the_items_below_zero()
+    {
+        _promo = Promo(amountMinor: 5000);
+
+        var order = await PriceAsync(OrderType.Delivery, new CartTip(20, null), Line(Item("Pie", 10m, _food), 1), Line(Item("Cola", 3m, _softDrink), 1));
+
+        (order.Promo!.Discount.Amount, order.Tip.Amount).ShouldBe((13m, 0m));
+        order.Taxes.ShouldHaveSingleItem().Taxable.Amount.ShouldBe(4.99m);
+        order.Total.Amount.ShouldBe(5.40m);
+    }
+
+    [Theory]
+    [InlineData(1000, null)]
+    [InlineData(1001, PromoProblem.BelowMinimum)]
+    public async Task A_code_can_ask_for_a_minimum_order(long minimumMinor, PromoProblem? problem)
+    {
+        _promo = Promo(percent: 10, minimumMinor: minimumMinor);
+
+        var order = await PriceAsync(OrderType.Delivery, null, Line(Item("Pie", 10m, _food), 1));
+
+        (order.Promo!.Problem, order.Promo.Minimum!.Minor, order.Promo.Discount.Amount).ShouldBe((problem, minimumMinor, problem is null ? 1m : 0m));
+        order.Problems.ShouldBe(problem is null ? [] : [OrderProblem.PromoCodeNotUsable]);
+    }
+
+    [Fact]
+    public async Task A_code_that_cant_be_used_takes_nothing_off_and_stops_the_order()
+    {
+        _promo = new("sprnig", null, PromoProblem.NotFound);
+
+        var order = await PriceAsync(OrderType.Pickup, null, Line(Item("Pie", 10m, _food), 1));
+
+        order.Promo.ShouldBe(new PricedPromo(null, "sprnig", Usd(0m), null, PromoProblem.NotFound));
+        (order.Subtotal.Amount, order.Total.Amount).ShouldBe((10m, 10.83m));
+        order.Problems.ShouldBe([OrderProblem.PromoCodeNotUsable]);
     }
 
     [Fact]
@@ -209,12 +288,13 @@ public sealed class OrderPricerTests
         var kind = AnyOf(_food, _softDrink, _untaxed);
         var group = Gen.Select(Gen.Int[0, 3], Gen.Select(price, kind).Array[0, 5]);
         var line = Gen.Select(price, kind, Gen.Int[1, 9], group.Array[0, 3], AnyOf(false, false, false, true));
-        var cart = Gen.Select(line.Array[1, 20], AnyOf([.. TaxPresets.All]), AnyOf(Enum.GetValues<OrderType>()), AnyOf(0, 10, 15, 20), Gen.Select(Gen.Int[0, 10_000], Gen.Int[0, 2_500]));
+        var cart = Gen.Select(line.Array[1, 20], AnyOf([.. TaxPresets.All]), AnyOf(Enum.GetValues<OrderType>()), AnyOf(0, 10, 15, 20), Gen.Select(Gen.Int[0, 10_000], Gen.Int[0, 2_500], Gen.Int[-99, 9_000]));
 
         cart.Sample((lines, preset, type, tip, charges) =>
         {
-            var (fee, surcharge) = charges;
+            var (fee, surcharge, off) = charges;
             var tests = new OrderPricerTests { _preset = preset, _surcharge = surcharge == 0 ? null : new("Surcharge", surcharge / 100m) };
+            tests._promo = off == 0 ? null : off < 0 ? tests.Promo(percent: -off) : tests.Promo(amountMinor: off);
             tests._payments.DeliveryFeeMinor = fee;
             var cartLines = lines.Select(row =>
             {
@@ -227,15 +307,22 @@ public sealed class OrderPricerTests
             order.Lines.Select(row => row.Problem is null).ShouldBe(lines.Select(row => !row.Item5));
             order.Lines.ShouldAllBe(row => row.Total.Minor == row.UnitPrice.Minor * row.Quantity);
             order.Subtotal.Minor.ShouldBe(order.Lines.Where(row => row.Problem is null).Sum(row => row.Total.Minor));
+            var discount = order.Promo?.Discount.Minor ?? 0;
+            discount.ShouldBeInRange(0, order.Subtotal.Minor);
+            order.Lines.Sum(row => row.Discount.Minor).ShouldBe(discount);
+            order.Lines.ShouldAllBe(row => row.Discount.Minor >= 0 && row.Discount.Minor <= row.Total.Minor);
             order.Tax.Minor.ShouldBe(order.Taxes.Sum(tax => tax.Tax.Minor));
             order.Taxes.ShouldAllBe(tax => tax.Tax.Minor == tax.ByLine.Sum(share => share.Tax.Minor));
             (order.DeliveryFee is null).ShouldBe(type != OrderType.Delivery);
             order.Total.Minor.ShouldBe(
-                order.Subtotal.Minor + (order.DeliveryFee?.Minor ?? 0) + (order.Surcharge?.Amount.Minor ?? 0) + order.Tip.Minor + (order.PricesIncludeTax ? 0 : order.Tax.Minor));
+                order.Subtotal.Minor - discount + (order.DeliveryFee?.Minor ?? 0) + (order.Surcharge?.Amount.Minor ?? 0) + order.Tip.Minor + (order.PricesIncludeTax ? 0 : order.Tax.Minor));
         }, iter: 500);
     }
 
     private static Gen<T> AnyOf<T>(params T[] values) => Gen.Int[0, values.Length - 1].Select(index => values[index]);
+
+    private EnteredPromo Promo(int? percent = null, long? amountMinor = null, long? minimumMinor = null) => new(
+        "SPRING", new() { Id = Guid.NewGuid(), Code = "SPRING", Percent = percent, AmountMinor = amountMinor, MinimumMinor = minimumMinor, Currency = _preset.Currency }, null);
 
     private static Money Usd(decimal amount) => new(amount, "USD");
 
@@ -273,5 +360,6 @@ public sealed class OrderPricerTests
                 _preset.Market == Platform.Tenancy.Market.AU,
                 _preset.Currency),
             new Cart(OrderSource.Web, type, lines, tip),
+            _promo,
             Ct);
 }

@@ -11,9 +11,18 @@ public sealed record Cart(OrderSource Source, OrderType Type, IReadOnlyList<Cart
     /// <summary>When it is to be picked up; <see langword="null"/> for as soon as possible.</summary>
     public DateTime? PickupAtUtc { get; init; }
 
+    /// <summary>The promo code they entered, as typed; <see langword="null"/> for none.</summary>
+    public string? PromoCode { get; init; }
+
     /// <summary>The most a cart can hold before delivery, tip and tax (D21.2).</summary>
     public static Money MaxSubtotal(string currency) => new(currency == "USD" ? 500 : 750, currency);
 }
+
+/// <summary>A promo code as a customer entered it, looked up at one moment.</summary>
+/// <param name="Text">What they typed.</param>
+/// <param name="Code">The restaurant's code; <see langword="null"/> when it has none like it.</param>
+/// <param name="Problem">Why it can't be used, whatever the cart holds; <see langword="null"/> when nothing stops it.</param>
+public sealed record EnteredPromo(string Text, PromoCode? Code, PromoProblem? Problem);
 
 /// <summary>An item with its choices.</summary>
 public sealed record CartLine(Guid MenuItemId, int Quantity, IReadOnlyList<Guid> OptionIds)

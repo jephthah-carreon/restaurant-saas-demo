@@ -202,7 +202,7 @@ internal static partial class CheckoutEndpoints
         CheckoutOutcome.TotalChanged => ApiProblems.For(ErrorCatalogue.CheckoutTotalChanged, "Nothing was charged.", Quote(result, terms)),
         CheckoutOutcome.PickupTimeGone => ApiProblems.For(ErrorCatalogue.CheckoutPickupTimeGone, "Choose another pickup time."),
         CheckoutOutcome.AlreadyPaid => ApiProblems.For(ErrorCatalogue.CheckoutAlreadyPaid, "The earlier order is paid or being paid."),
-        CheckoutOutcome.TotalTooSmall => ApiProblems.For(ErrorCatalogue.CheckoutTotalTooSmall, "Add something to the order to pay by card."),
+        CheckoutOutcome.TotalTooSmall => ApiProblems.For(ErrorCatalogue.CheckoutTotalTooSmall, "The total is too small to pay by card. Add something, or order without the promo code if you used one."),
         CheckoutOutcome.PaymentUnavailable => ApiProblems.For(ErrorCatalogue.CheckoutPaymentUnavailable, "Nothing was charged. Try again in a moment."),
         _ => ApiProblems.For(ErrorCatalogue.Conflict, "The order was changed by another request."),
     };

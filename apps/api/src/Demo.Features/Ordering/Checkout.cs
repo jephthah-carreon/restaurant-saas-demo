@@ -72,7 +72,8 @@ public sealed record PlacedOrder(int Number, string Token, ProviderPayment Payme
 }
 
 /// <summary>Turns a cart into an order that waits for its payment (D10.3 (3), (7)).</summary>
-public sealed partial class Checkout(DemoDbContext db, OrderPricer pricer, IPaymentGateway gateway, TimeProvider time, ILogger<Checkout> logger)
+public sealed partial class Checkout(
+    DemoDbContext db, OrderPricer pricer, PromoCodeUses promos, IPaymentGateway gateway, TimeProvider time, ILogger<Checkout> logger)
 {
     /// <summary>Who takes the payments, one of <see cref="PaymentProviders"/>.</summary>
     public string Provider => gateway.Provider;
@@ -83,7 +84,10 @@ public sealed partial class Checkout(DemoDbContext db, OrderPricer pricer, IPaym
         ArgumentNullException.ThrowIfNull(terms);
         ArgumentNullException.ThrowIfNull(request);
         var utc = time.GetUtcNow().UtcDateTime;
-        var quote = await pricer.PriceAsync(terms, request.Cart, cancellationToken);
+        // Priced, like the pickup time below, as if the orders being replaced were gone.
+        var earlier = await EarlierOrdersAsync(request, cancellationToken);
+        IReadOnlyList<Guid> replaced = [.. earlier.Select(order => order.Id)];
+        var quote = await PriceAsync(store, terms, request.Cart, utc, replaced, cancellationToken);
         if (!quote.CanBePlaced)
         {
             return new(CheckoutOutcome.NotOrderable, quote);
@@ -99,14 +103,13 @@ public sealed partial class Checkout(DemoDbContext db, OrderPricer pricer, IPaym
             return new(CheckoutOutcome.TotalTooSmall, quote);
         }
 
-        var earlier = await EarlierOrdersAsync(request, cancellationToken);
         if (earlier.Exists(order => order.Status is not OrderStatus.AwaitingPayment))
         {
             return new(CheckoutOutcome.AlreadyPaid, quote);
         }
 
         // Looked at before anything is cancelled, as if the orders being replaced were gone.
-        if (!await HasRoomAsync(store, terms, request.Cart, utc, [.. earlier.Select(order => order.Id)], cancellationToken))
+        if (!await HasRoomAsync(store, terms, request.Cart, utc, replaced, cancellationToken))
         {
             return new(CheckoutOutcome.PickupTimeGone, quote);
         }
@@ -152,6 +155,11 @@ public sealed partial class Checkout(DemoDbContext db, OrderPricer pricer, IPaym
             var number = await db.NextOrderNumberAsync(store.Id, store.TradingDayAt(utc).BusinessDate, cancellationToken);
             // Found, or its lock taken, before the first save: that save locks the audit log, which always comes last.
             var customerId = await FindCustomerAsync(store.TenantId, request.Contact, cancellationToken);
+            if (quote.Promo?.PromoCodeId is { } promoCodeId)
+            {
+                await promos.LockAsync(promoCodeId, cancellationToken);
+            }
+
             earlier.ForEach(old => old.CancelUnpaid(utc, ActorType.Customer));
             await db.SaveChangesAsync(cancellationToken);
             if (!await HasRoomAsync(store, terms, request.Cart, utc, [], cancellationToken))
@@ -159,6 +167,14 @@ public sealed partial class Checkout(DemoDbContext db, OrderPricer pricer, IPaym
                 // Someone took the time just now. The earlier order stays cancelled, since its payment is.
                 await transaction.CommitAsync(cancellationToken);
                 return new(CheckoutOutcome.PickupTimeGone, quote);
+            }
+
+            if (quote.Promo is not null
+                && await PriceAsync(store, terms, request.Cart, utc, [], cancellationToken) is { CanBePlaced: false } now)
+            {
+                // Its last use went just now.
+                await transaction.CommitAsync(cancellationToken);
+                return new(CheckoutOutcome.NotOrderable, now);
             }
 
             order = OrderSnapshot.Of(store, terms, request.Cart, quote, number, utc);
@@ -184,6 +200,10 @@ public sealed partial class Checkout(DemoDbContext db, OrderPricer pricer, IPaym
         // Not inside the transaction: the provider can take seconds, and every other order of the store waits for it.
         return await StartPaymentAsync(order, token, quote, account, cancellationToken);
     }
+
+    private async Task<PricedOrder> PriceAsync(
+        Store store, StoreTerms terms, Cart cart, DateTime utc, IReadOnlyList<Guid> ignoring, CancellationToken cancellationToken) =>
+        await pricer.PriceAsync(terms, cart, await promos.FindAsync(store, terms, cart.PromoCode, utc, ignoring, cancellationToken), cancellationToken);
 
     private async Task<CheckoutResult> StartPaymentAsync(
         Order order, string token, PricedOrder quote, PaymentAccount account, CancellationToken cancellationToken)

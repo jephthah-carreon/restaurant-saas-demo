@@ -1,0 +1,30 @@
+@baseUrl = https://harbor-grill.demo.localhost
+@promoCodeId = 00000000-0000-0000-0000-000000000000
+@menuItemId = 00000000-0000-0000-0000-000000000000
+@etag = "AAAAAAAAAAA="
+
+### List: 200 { promoCodes[{ id, code, percent, amountOff, minimumOrder, startsOn, endsOn, maxUses, used, canChange, etag }], currency, canChange, readOnlyReason }
+GET {{baseUrl}}/api/backoffice/promo-codes
+
+### Add: 201 + ETag; 400 by field; 403 for a member of only some stores; 409 when there are 20
+POST {{baseUrl}}/api/backoffice/promo-codes
+Content-Type: application/json
+
+{ "code": "SPRING", "percent": 15, "minimumOrder": { "amount": 2000, "currency": "USD" }, "startsOn": "2027-03-01", "endsOn": "2027-03-31", "maxUses": 100 }
+
+### Change: 200 + ETag; what is left out no longer applies; 403 for a code that came with a shared demo restaurant
+PUT {{baseUrl}}/api/backoffice/promo-codes/{{promoCodeId}}
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "code": "SPRING", "amountOff": { "amount": 500, "currency": "USD" } }
+
+### Archive: 204; it stops working at once
+DELETE {{baseUrl}}/api/backoffice/promo-codes/{{promoCodeId}}
+If-Match: {{etag}}
+
+### Use it: the quote has promo { code, discount, minimum, problem }
+POST {{baseUrl}}/api/storefront/chicago/quote
+Content-Type: application/json
+
+{ "orderType": "pickup", "lines": [{ "menuItemId": "{{menuItemId}}", "quantity": 1 }], "promoCode": "spring" }

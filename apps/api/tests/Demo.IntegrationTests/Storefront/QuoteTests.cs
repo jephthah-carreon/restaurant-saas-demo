@@ -69,6 +69,69 @@ public sealed class QuoteTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_promo_code_is_priced_however_it_is_typed()
+    {
+        (await QuoteAsync(Cart())).GetProperty("takesPromoCodes").GetBoolean().ShouldBeFalse("the restaurant has none");
+        await AddCodeAsync(code => (code.Percent, code.MinimumMinor, code.StartsOn, code.EndsOn) = (10, 1550, Today(), Today()));
+
+        var quote = await QuoteAsync(new
+        {
+            orderType = "delivery",
+            lines = new[] { new { menuItemId = _burger, quantity = 1, optionIds = Array.Empty<Guid>() } },
+            tip = new { percent = 20 },
+            promoCode = " spring ",
+        });
+
+        quote.GetProperty("takesPromoCodes").GetBoolean().ShouldBeTrue();
+        var promo = quote.GetProperty("promo");
+        (promo.GetProperty("code").GetString(), Minor(promo, "discount"), Minor(promo, "minimum"), Problem(quote)).ShouldBe(("SPRING", 155, 1550, null));
+        // 13.95 + 4.99 taxed at 8.25%, and a tip on 13.95.
+        (Minor(quote, "subtotal"), Minor(quote, "tip"), Minor(quote, "tax"), Minor(quote, "total")).ShouldBe((1550, 279, 156, 2329));
+        quote.GetProperty("canBePlaced").GetBoolean().ShouldBeTrue();
+        (await QuoteAsync(Cart(" "))).GetProperty("promo").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Theory]
+    [InlineData("other", "notFound")]
+    [InlineData("shape", "notFound")]
+    [InlineData("archived", "notFound")]
+    [InlineData("off", "notFound")]
+    [InlineData("tomorrow", "notStarted")]
+    [InlineData("yesterday", "ended")]
+    [InlineData("minimum", "belowMinimum")]
+    public async Task A_code_that_cant_be_used_says_why(string scenario, string problem)
+    {
+        await AddCodeAsync(code =>
+        {
+            code.Percent = 10;
+            code.ArchivedAtUtc = scenario == "archived" ? DateTime.UtcNow : null;
+            code.StartsOn = scenario == "tomorrow" ? Today().AddDays(1) : null;
+            code.EndsOn = scenario == "yesterday" ? Today().AddDays(-1) : null;
+            code.MinimumMinor = scenario == "minimum" ? 1551 : null;
+        });
+        if (scenario == "off")
+        {
+            await using var connection = await sql.OpenAsync(DbLogin.Migrator);
+            await using var command = connection.CreateCommand();
+            command.CommandText = """UPDATE platform.Tenant SET DisabledFeatures = '["promo-codes"]' WHERE Id = @tenant""";
+            command.Parameters.AddWithValue("@tenant", _tenant);
+            (await command.ExecuteNonQueryAsync(Ct)).ShouldBe(1);
+        }
+
+        var quote = await QuoteAsync(Cart(scenario switch { "other" => "SUMMER", "shape" => "50% off", _ => "SPRING" }));
+
+        Problem(quote).ShouldBe(problem);
+        (Minor(quote.GetProperty("promo"), "discount"), Minor(quote, "total")).ShouldBe((0, 1678));
+        quote.GetProperty("problems").EnumerateArray().Select(row => row.GetString()).ShouldBe(["promoCodeNotUsable"]);
+        quote.GetProperty("takesPromoCodes").GetBoolean().ShouldBe(scenario is not ("off" or "archived"));
+        quote.GetProperty("canBePlaced").GetBoolean().ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_code_is_never_longer_than_one_can_be() =>
+        (await ErrorFieldsAsync(Cart(new string('A', 41)))).ShouldBe(["PromoCode"]);
+
+    [Fact]
     public async Task A_store_nobody_has_set_up_is_priced_from_the_defaults_and_is_closed()
     {
         var quote = await QuoteAsync(Cart(), "bare");
@@ -182,7 +245,20 @@ public sealed class QuoteTests(SqlServerFixture sql) : IAsyncLifetime
         }
     }
 
-    private object Cart() => new { orderType = "pickup", lines = new[] { new { menuItemId = _burger, quantity = 1, optionIds = Array.Empty<Guid>() } } };
+    private object Cart(string? promoCode = null) =>
+        new { orderType = "pickup", lines = new[] { new { menuItemId = _burger, quantity = 1, optionIds = Array.Empty<Guid>() } }, promoCode };
+
+    private static string? Problem(JsonElement quote) => quote.GetProperty("promo").GetProperty("problem").GetString();
+
+    /// <summary>The date at the store, which is in New York.</summary>
+    private static DateOnly Today() =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/New_York")));
+
+    private Task<int> AddCodeAsync(Action<PromoCode> change) => InTenantAsync(db =>
+    {
+        change(db.PromoCodes.Add(new() { Code = "SPRING", Currency = "USD" }).Entity);
+        return db.SaveChangesAsync(Ct);
+    });
 
     private static long Minor(JsonElement element, string name) => element.GetProperty(name).GetProperty("amount").GetInt64();
 

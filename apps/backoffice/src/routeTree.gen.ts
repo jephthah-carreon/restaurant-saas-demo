@@ -23,6 +23,7 @@ import { Route as AppMenuRouteImport } from './routes/_app/menu'
 import { Route as AppNoticesRouteImport } from './routes/_app/notices'
 import { Route as AppOrderingRouteImport } from './routes/_app/ordering'
 import { Route as AppOrdersRouteImport } from './routes/_app/orders'
+import { Route as AppPromoCodesRouteImport } from './routes/_app/promo-codes'
 import { Route as AppTablesRouteImport } from './routes/_app/tables'
 import { Route as AppMenuIndexRouteImport } from './routes/_app/menu.index'
 import { Route as AppMenuModifiersRouteImport } from './routes/_app/menu.modifiers'
@@ -100,6 +101,11 @@ const AppOrdersRoute = AppOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPromoCodesRoute = AppPromoCodesRouteImport.update({
+  id: '/promo-codes',
+  path: '/promo-codes',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTablesRoute = AppTablesRouteImport.update({
   id: '/tables',
   path: '/tables',
@@ -150,6 +156,7 @@ export interface FileRoutesByFullPath {
   '/notices': typeof AppNoticesRoute
   '/ordering': typeof AppOrderingRoute
   '/orders': typeof AppOrdersRoute
+  '/promo-codes': typeof AppPromoCodesRoute
   '/tables': typeof AppTablesRoute
   '/menu/modifiers': typeof AppMenuModifiersRoute
   '/menu/store': typeof AppMenuStoreRoute
@@ -170,6 +177,7 @@ export interface FileRoutesByTo {
   '/notices': typeof AppNoticesRoute
   '/ordering': typeof AppOrderingRoute
   '/orders': typeof AppOrdersRoute
+  '/promo-codes': typeof AppPromoCodesRoute
   '/tables': typeof AppTablesRoute
   '/': typeof AppIndexRoute
   '/menu/modifiers': typeof AppMenuModifiersRoute
@@ -194,6 +202,7 @@ export interface FileRoutesById {
   '/_app/notices': typeof AppNoticesRoute
   '/_app/ordering': typeof AppOrderingRoute
   '/_app/orders': typeof AppOrdersRoute
+  '/_app/promo-codes': typeof AppPromoCodesRoute
   '/_app/tables': typeof AppTablesRoute
   '/_app/': typeof AppIndexRoute
   '/_app/menu/modifiers': typeof AppMenuModifiersRoute
@@ -219,6 +228,7 @@ export interface FileRouteTypes {
     | '/notices'
     | '/ordering'
     | '/orders'
+    | '/promo-codes'
     | '/tables'
     | '/menu/modifiers'
     | '/menu/store'
@@ -239,6 +249,7 @@ export interface FileRouteTypes {
     | '/notices'
     | '/ordering'
     | '/orders'
+    | '/promo-codes'
     | '/tables'
     | '/'
     | '/menu/modifiers'
@@ -262,6 +273,7 @@ export interface FileRouteTypes {
     | '/_app/notices'
     | '/_app/ordering'
     | '/_app/orders'
+    | '/_app/promo-codes'
     | '/_app/tables'
     | '/_app/'
     | '/_app/menu/modifiers'
@@ -379,6 +391,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOrdersRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/promo-codes': {
+      id: '/_app/promo-codes'
+      path: '/promo-codes'
+      fullPath: '/promo-codes'
+      preLoaderRoute: typeof AppPromoCodesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/tables': {
       id: '/_app/tables'
       path: '/tables'
@@ -456,6 +475,7 @@ interface AppRouteChildren {
   AppNoticesRoute: typeof AppNoticesRoute
   AppOrderingRoute: typeof AppOrderingRoute
   AppOrdersRoute: typeof AppOrdersRoute
+  AppPromoCodesRoute: typeof AppPromoCodesRoute
   AppTablesRoute: typeof AppTablesRoute
   AppIndexRoute: typeof AppIndexRoute
   AppSettingsPaymentsRoute: typeof AppSettingsPaymentsRoute
@@ -473,6 +493,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppNoticesRoute: AppNoticesRoute,
   AppOrderingRoute: AppOrderingRoute,
   AppOrdersRoute: AppOrdersRoute,
+  AppPromoCodesRoute: AppPromoCodesRoute,
   AppTablesRoute: AppTablesRoute,
   AppIndexRoute: AppIndexRoute,
   AppSettingsPaymentsRoute: AppSettingsPaymentsRoute,

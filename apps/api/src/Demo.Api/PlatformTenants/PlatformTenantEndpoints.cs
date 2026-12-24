@@ -5,6 +5,7 @@ using Demo.Api.Errors;
 using Demo.Api.OpenApi;
 using Demo.Api.PlatformAuth;
 using Demo.Api.PlatformUsers;
+using Demo.Api.PromoCodes;
 using Demo.Data;
 using Demo.Data.Access;
 using Demo.Data.Audit;
@@ -232,6 +233,14 @@ internal static class PlatformTenantEndpoints
             {
                 return ApiProblems.For(
                     ErrorCatalogue.TenantCurrencyInUse, $"A store already has taxes set up for {tenant.Currency}, so the currency can't change.");
+            }
+
+            await db.LockUntilCommitAsync(PromoCodeEndpoints.LockName(id), cancellationToken);
+            if (await db.PromoCodes.IgnoreTenantFilter()
+                .AnyAsync(code => code.TenantId == id && (code.AmountMinor != null || code.MinimumMinor != null), cancellationToken))
+            {
+                return ApiProblems.For(
+                    ErrorCatalogue.TenantCurrencyInUse, $"A promo code has an amount in {tenant.Currency}. The restaurant has to archive it first.");
             }
         }
 

@@ -293,7 +293,7 @@ public sealed class OrderTableTests(SqlServerFixture sql) : IAsyncLifetime
         await using var transaction = await db.Database.BeginTransactionAsync(Ct);
         var store = await StoreAsync(db, slug);
         var (terms, cart) = await TermsAsync(db, store, utc);
-        var priced = await new OrderPricer(new TaxCalculator()).PriceAsync(terms, cart, Ct);
+        var priced = await new OrderPricer(new TaxCalculator()).PriceAsync(terms, cart, null, Ct);
         var number = await db.NextOrderNumberAsync(store.Id, store.TradingDayAt(utc).BusinessDate, Ct);
         var order = OrderSnapshot.Of(store, terms, cart, priced, number, utc);
         (order.CustomerName, order.CustomerEmail, order.CustomerPhone) = ("Casey Probe", "casey.probe@example.test", "5550100");

@@ -192,7 +192,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CartRequest"
+                "$ref": "#/components/schemas/QuoteRequest"
               }
             }
           },
@@ -1831,6 +1831,13 @@
                 "$ref": "#/components/schemas/CartTipRequest"
               }
             ]
+          },
+          "promoCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A promo code, in any case; null for none. One that can't be used stops the order, and the quote says why."
           }
         },
         "additionalProperties": false,
@@ -2461,7 +2468,8 @@
           "storeClosed",
           "orderTypeOff",
           "cartTooLarge",
-          "tipNotOffered"
+          "tipNotOffered",
+          "promoCodeNotUsable"
         ],
         "description": "Why the order as a whole can't be placed."
       },
@@ -2692,6 +2700,16 @@
         },
         "additionalProperties": false
       },
+      "PromoProblem": {
+        "enum": [
+          "notFound",
+          "notStarted",
+          "ended",
+          "usedUp",
+          "belowMinimum",
+          null
+        ]
+      },
       "QuoteLineResponse": {
         "required": [
           "menuItemId",
@@ -2781,11 +2799,117 @@
         "additionalProperties": false,
         "description": "A choice on a line."
       },
+      "QuotePromoResponse": {
+        "required": [
+          "code",
+          "discount",
+          "minimum",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code."
+          },
+          "discount": {
+            "description": "What it takes off the items; zero when it can't be used.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "minimum": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the items must come to; null when it asks for nothing.",
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why it can't be used; null when it can.",
+                "$ref": "#/components/schemas/PromoProblem"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "A promo code on the order."
+      },
+      "QuoteRequest": {
+        "type": "object",
+        "properties": {
+          "replaces": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The token of an unpaid order that the cart will take the place of, so its use of the promo code can be used again."
+          },
+          "attempt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The Idempotency-Key of an order that was sent and never answered: it may be placed and hold the code's use.",
+            "format": "uuid"
+          },
+          "orderType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How the customer gets the food. Required.",
+                "$ref": "#/components/schemas/OrderType"
+              }
+            ]
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CartLineRequest"
+            },
+            "description": "1 to 20 lines. Required."
+          },
+          "tip": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "A tip; null for none.",
+                "$ref": "#/components/schemas/CartTipRequest"
+              }
+            ]
+          },
+          "promoCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A promo code, in any case; null for none. One that can't be used stops the order, and the quote says why."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A cart to price."
+      },
       "QuoteResponse": {
         "required": [
           "pricesIncludeTax",
           "lines",
           "subtotal",
+          "promo",
           "deliveryFee",
           "surcharge",
           "tip",
@@ -2794,7 +2918,8 @@
           "total",
           "problems",
           "canBePlaced",
-          "tipPercentages"
+          "tipPercentages",
+          "takesPromoCodes"
         ],
         "type": "object",
         "properties": {
@@ -2812,6 +2937,17 @@
           "subtotal": {
             "description": "The lines that can be ordered, added up.",
             "$ref": "#/components/schemas/Money"
+          },
+          "promo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The promo code entered and what it takes off the items; null without one.",
+                "$ref": "#/components/schemas/QuotePromoResponse"
+              }
+            ]
           },
           "deliveryFee": {
             "oneOf": [
@@ -2872,6 +3008,10 @@
               "format": "int32"
             },
             "description": "The tips the store offers; empty when it takes none."
+          },
+          "takesPromoCodes": {
+            "type": "boolean",
+            "description": "Whether the restaurant has promo codes to enter."
           }
         },
         "additionalProperties": false,

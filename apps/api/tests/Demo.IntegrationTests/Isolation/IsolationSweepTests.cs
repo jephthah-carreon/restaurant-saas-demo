@@ -56,6 +56,8 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         ["GET /api/backoffice/notices/"] = "reads the host's tenant",
         ["GET /api/backoffice/audit"] = "reads the host's tenant",
         ["GET /api/backoffice/devices/"] = "lists the host's tenant's devices in the member's stores",
+        ["GET /api/backoffice/promo-codes/"] = "lists the host's tenant's codes",
+        ["POST /api/backoffice/promo-codes/"] = "a code and what it takes off",
         ["GET /api/backoffice/menu/"] = "reads the host's tenant's menu",
         ["GET /api/backoffice/menu/preset-dishes"] = "a list in code, marked with the host's tenant's items",
         ["POST /api/backoffice/menu/categories/"] = "a name",
@@ -169,6 +171,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["modifierOptionId"] = menu.Option.ToString(),
             ["taxComponentId"] = await AddTaxAsync(_tenantA, "main-a"),
             ["tableId"] = await AddTableAsync(_tenantA, "main-a"),
+            ["promoCodeId"] = await AddPromoCodeAsync(_tenantA),
             ["orderId"] = await AddOrderAsync(_tenantA, "main-a"),
         };
     }
@@ -261,6 +264,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["modifierOptionId"] = menu.Option.ToString(),
             ["taxComponentId"] = await AddTaxAsync(_tenantB, "main-b"),
             ["tableId"] = await AddTableAsync(_tenantB, "main-b"),
+            ["promoCodeId"] = await AddPromoCodeAsync(_tenantB),
             ["orderId"] = await AddOrderAsync(_tenantB, "main-b"),
         };
         idsOfB.Keys.ShouldBe(_idsOfA.Keys, ignoreOrder: true, "Give tenant B an ID for every route ID tenant A has.");
@@ -604,6 +608,17 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         var device = db.Devices.Add(new Device { StoreId = storeId, Type = DeviceType.Pos, Name = "Sweep" }).Entity;
         await db.SaveChangesAsync(Ct);
         return device.Id.ToString();
+    }
+
+    private async Task<string> AddPromoCodeAsync(Guid tenantId)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var code = db.PromoCodes.Add(new() { Code = "SPRING", Percent = 10, Currency = "USD" }).Entity;
+        await db.SaveChangesAsync(Ct);
+        return code.Id.ToString();
     }
 
     private async Task<string> AddTableAsync(Guid tenantId, string storeSlug)

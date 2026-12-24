@@ -28,6 +28,7 @@ public sealed class OrderSnapshotTests
     private readonly MenuItem _meal = new() { Id = Guid.NewGuid(), Name = "Meal", BasePrice = 20m, TaxCategoryId = _food };
     private readonly ModifierOption _cola = new() { Id = Guid.NewGuid(), Name = "Canned cola", TaxCategoryId = _softDrink };
     private StoreSurcharge? _surcharge;
+    private EnteredPromo? _promo;
     private readonly Category _mains = new() { Id = Guid.NewGuid(), MenuId = Guid.NewGuid(), Name = "Mains" };
 
     [Fact]
@@ -85,6 +86,22 @@ public sealed class OrderSnapshotTests
     }
 
     [Fact]
+    public async Task A_promo_code_is_kept_with_each_lines_share()
+    {
+        var code = new PromoCode { Id = Guid.NewGuid(), Code = "SPRING", Percent = 25, Currency = "USD" };
+        _promo = new("spring", code, null);
+
+        var order = await OrderAsync(OrderType.Delivery, TaxPresets.Chicago);
+
+        var discount = order.Discounts.ShouldHaveSingleItem();
+        (discount.Kind, discount.Code, discount.PromoCodeId, discount.AmountMinor, discount.CreatedAtUtc)
+            .ShouldBe((OrderDiscountKind.PromoCode, "SPRING", code.Id, 1100, _placedAt));
+        (order.SubtotalMinor, order.DiscountMinor, order.TipMinor).ShouldBe((4400, 1100, 330));
+        order.TotalMinor.ShouldBe(4400 - 1100 + 499 + 330 + order.TaxMinor);
+        order.Lines.Select(line => (line.Kind, line.TotalMinor, line.DiscountMinor)).ShouldBe([(OrderLineKind.Item, 4400, 1100), (OrderLineKind.DeliveryFee, 499, 0)]);
+    }
+
+    [Fact]
     public async Task A_line_taxed_in_two_kinds_keeps_both_in_one_share_per_tax()
     {
         var order = await OrderAsync(OrderType.Pickup, TaxPresets.Chicago);
@@ -139,6 +156,6 @@ public sealed class OrderSnapshotTests
             pricesIncludeTax,
             currency);
         var cart = new Cart(OrderSource.Web, type, [new CartLine(_meal.Id, 2, [_cola.Id])], new CartTip(10, null));
-        return (terms, cart, await new OrderPricer(new TaxCalculator()).PriceAsync(terms, cart, TestContext.Current.CancellationToken));
+        return (terms, cart, await new OrderPricer(new TaxCalculator()).PriceAsync(terms, cart, _promo, TestContext.Current.CancellationToken));
     }
 }
