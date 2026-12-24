@@ -190,6 +190,15 @@ test('a blocked tab leaves a link, and a refusal its reason', async () => {
   expect(own.queryByRole('link')).toBeNull();
 });
 
+test('after deleting it, another can follow in a minute', async () => {
+  serve({ ...demo, [mine]: Response.json({ canCreate: false, freePlaces: 11, restaurant: null }) });
+  open('/');
+  const own = within(await section());
+
+  expect(await own.findByText(/^Your last restaurant is being cleared away\./)).toBeVisible();
+  expect(own.queryByRole('button', { name: 'Make it' })).toBeNull();
+});
+
 test('a suspended one has no way in', async () => {
   serve({
     ...demo,

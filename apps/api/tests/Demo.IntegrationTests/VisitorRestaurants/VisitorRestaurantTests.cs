@@ -20,7 +20,7 @@ namespace Demo.IntegrationTests.VisitorRestaurants;
 /// visitor who made it. Its text keeps to the demo's rules (D21.1 (2)).
 /// </summary>
 [Collection(SqlServerCollectionDefinition.Name)]
-public sealed class VisitorRestaurantTests(SqlServerFixture sql) : IAsyncLifetime
+public sealed partial class VisitorRestaurantTests(SqlServerFixture sql) : IAsyncLifetime
 {
     private const string Mine = "/api/platform/visitor-restaurant";
     private const string Stores = "/api/storefront/stores";

@@ -25,6 +25,7 @@ builder.Services.AddEmailSenders(builder.Configuration);
 builder.Services.AddScheduledJob<EmailDeliveryJob>(builder.Configuration, TimeSpan.FromSeconds(15));
 builder.Services.AddPaymentGateway(builder.Configuration, builder.Environment);
 builder.Services.AddScheduledJob<UnpaidOrdersJob>(builder.Configuration, TimeSpan.FromMinutes(1));
+builder.Services.AddScheduledJob<VisitorRestaurantsJob>(builder.Configuration, TimeSpan.FromMinutes(1));
 // Customers' mail stays in the app unless this deployment says it isn't a demo.
 builder.Services.Configure<OrderEmailOptions>(options => options.StayInApp = builder.Configuration.GetValue("Demo:Enabled", defaultValue: true));
 builder.Services.AddScoped<RefundSettling>();

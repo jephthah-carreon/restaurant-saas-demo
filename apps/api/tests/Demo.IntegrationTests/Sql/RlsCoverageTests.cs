@@ -57,12 +57,12 @@ public sealed class RlsCoverageTests(SqlServerFixture sql)
     }
 
     [Fact]
-    public async Task Only_the_platform_api_jobs_and_migrator_logins_are_in_the_cross_tenant_role()
+    public async Task Only_the_platform_api_jobs_migrator_and_visitor_cleanup_are_in_the_cross_tenant_role()
     {
         await using var connection = await sql.OpenAsync();
 
         var members = await ColumnAsync(connection, null, $"""
-            SELECT member.name
+            SELECT CONCAT(member.name, IIF(member.authentication_type_desc = 'NONE', ' (no login)', ''))
             FROM sys.database_role_members AS link
             JOIN sys.database_principals AS member ON member.principal_id = link.member_principal_id
             WHERE link.role_principal_id = DATABASE_PRINCIPAL_ID(N'{TenantRls.CrossTenantRole}')
@@ -73,6 +73,7 @@ public sealed class RlsCoverageTests(SqlServerFixture sql)
             SqlServerFixture.LoginName(DbLogin.Jobs),
             SqlServerFixture.LoginName(DbLogin.Migrator),
             SqlServerFixture.LoginName(DbLogin.PlatformApi),
+            "visitor_cleanup (no login)",
         ]);
     }
 

@@ -37,6 +37,7 @@ using Demo.Api.Webhooks;
 using Demo.Data;
 using Demo.Data.Messaging;
 using Demo.Data.Payments;
+using Demo.Data.Tenancy;
 using Demo.Features.DemoRestaurants;
 using Demo.Features.Menus;
 using Demo.Features.Ordering;
@@ -63,6 +64,7 @@ builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOpt
 builder.Services.AddScoped<DemoStaffCleanup>();
 builder.Services.AddScoped<DemoRestaurantSetup>();
 builder.Services.AddSingleton<VisitorPasses>();
+builder.Services.AddSingleton<VisitorRestaurantUse>();
 builder.Services.AddSingleton<VisitorRestaurantLimit>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDemoData();

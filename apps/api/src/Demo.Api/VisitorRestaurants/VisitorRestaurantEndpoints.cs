@@ -44,7 +44,7 @@ internal static class VisitorRestaurantEndpoints
         mine.MapPost("/", CreateAsync)
             .WithSummary("Make a demo restaurant of your own")
             .WithDescription("Takes a free place, demo-01 to demo-20, and sets up a store that is open day and night, with a menu and taxes. "
-                + "One for each visitor, and it lasts up to 24 hours. When an earlier try stopped halfway, sending this again finishes that "
+                + "One at a time for each visitor. It lasts up to 24 hours, or until nobody has had it open for two. When an earlier try stopped halfway, sending this again finishes that "
                 + "restaurant and leaves its name and market as they are.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -95,6 +95,7 @@ internal static class VisitorRestaurantEndpoints
         VisitorRestaurantLimit limit,
         TenantLoginScopes scopes,
         ITenantHostLookup hosts,
+        VisitorRestaurantUse use,
         IOptions<AppOptions> options,
         TimeProvider time,
         HttpContext context,
@@ -128,7 +129,7 @@ internal static class VisitorRestaurantEndpoints
             await db.LockUntilCommitAsync(DemoSlot.LockName, cancellationToken);
             if (await db.Tenants.AnyAsync(tenant => tenant.VisitorId == visitorId, cancellationToken))
             {
-                return Used();
+                return Used(isDeleted: false);
             }
 
             var slot = await db.DemoSlots.AsTracking()
@@ -139,7 +140,7 @@ internal static class VisitorRestaurantEndpoints
             if (slot is null)
             {
                 return ApiProblems.For(
-                    ErrorCatalogue.DemoRestaurantsFull, "Every place is taken. One comes free when a restaurant's day ends, so try again later.");
+                    ErrorCatalogue.DemoRestaurantsFull, "Every place is taken. One comes free when another visitor's restaurant ends, so try again later.");
             }
 
             var seed = VisitorRestaurant.For(slot.Slug, name, market);
@@ -155,7 +156,7 @@ internal static class VisitorRestaurantEndpoints
             db.Tenants.Add(tenant);
             db.TenantHosts.Add(new TenantHost { TenantId = tenant.Id, Host = $"{slot.Slug}.{options.Value.BaseDomain}", IsPrimary = true });
             db.TenantPlacements.Add(new TenantPlacement { TenantId = tenant.Id, DatabaseKey = DatabaseKeys.Main, Region = options.Value.Region });
-            (slot.TenantId, slot.ClaimedAtUtc) = (tenant.Id, time.GetUtcNow().UtcDateTime);
+            (slot.TenantId, slot.ClaimedAtUtc, slot.LastUsedAtUtc) = (tenant.Id, time.GetUtcNow().UtcDateTime, time.GetUtcNow().UtcDateTime);
             audit.Record(new AuditIntent(
                 "tenant.created", nameof(Tenant), tenant.Id.ToString("D"), Details: new { tenant.Slug, Market = market.ToString(), tenant.Currency }));
             await db.SaveChangesAsync(cancellationToken);
@@ -171,7 +172,12 @@ internal static class VisitorRestaurantEndpoints
 
         if (mine is not { CanFinish: true, Tenant: var restaurant })
         {
-            return Used();
+            return Used(mine?.Tenant.Status == TenantStatus.Deleted);
+        }
+
+        if (!await use.NoteAsync(restaurant.Id, cancellationToken))
+        {
+            return ApiProblems.For(ErrorCatalogue.Conflict, "Your unfinished restaurant was cleared away. Make a new one.");
         }
 
         await SetUpAsync(scopes, restaurant);
@@ -192,13 +198,20 @@ internal static class VisitorRestaurantEndpoints
     });
 
     private static async Task<Results<Ok<VisitorRestaurantLinkResponse>, ProblemHttpResult>> LinkAsync(
-        DemoDbContext db, UserManager<PlatformUser> users, VisitorPasses passes, TimeProvider time, HttpContext context, CancellationToken cancellationToken) =>
+        DemoDbContext db,
+        UserManager<PlatformUser> users,
+        VisitorPasses passes,
+        VisitorRestaurantUse use,
+        TimeProvider time,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
         await FindAsync(db, VisitorRestaurantFilter.VisitorOf(users, context), cancellationToken) switch
         {
             null or { Tenant.Status: TenantStatus.Deleted } => ApiProblems.For(ErrorCatalogue.NotFound, "You have no restaurant."),
             { IsReady: false } => ApiProblems.For(ErrorCatalogue.Conflict, "Your restaurant isn't set up yet. Finish that first."),
             { Tenant.Status: not TenantStatus.Active } => ApiProblems.For(ErrorCatalogue.Conflict, "Your restaurant is suspended."),
             var mine when mine.EndsAt <= time.GetUtcNow() => ApiProblems.For(ErrorCatalogue.Conflict, "Your restaurant's day is over."),
+            var mine when !await use.NoteAsync(mine.Tenant.Id, cancellationToken) => ApiProblems.For(ErrorCatalogue.NotFound, "You have no restaurant."),
             var mine => TypedResults.Ok(new VisitorRestaurantLinkResponse($"https://{mine.Host}/visit#code={passes.CodeFor(mine.Tenant.Id, mine.EndsAt)}")),
         };
 
@@ -234,8 +247,9 @@ internal static class VisitorRestaurantEndpoints
     private static VisitorRestaurantResponse Respond(Restaurant mine) => new(
         mine.Tenant.Id, mine.Tenant.Name, mine.Host, mine.Tenant.Status, mine.IsReady, mine.EndsAt);
 
-    private static ProblemHttpResult Used() =>
-        ApiProblems.For(ErrorCatalogue.DemoRestaurantUsed, "You've already made your restaurant. Each visitor gets one.");
+    private static ProblemHttpResult Used(bool isDeleted) => ApiProblems.For(ErrorCatalogue.DemoRestaurantUsed, isDeleted
+        ? "Your last restaurant is still being cleared away. Try again in a minute."
+        : "You've already made your restaurant. Each visitor gets one at a time.");
 
     private sealed record Restaurant(Tenant Tenant, string Host, DateTimeOffset EndsAt, bool IsReady)
     {
@@ -245,7 +259,7 @@ internal static class VisitorRestaurantEndpoints
 }
 
 /// <summary>What a demo admin can do about a restaurant of their own.</summary>
-/// <param name="CanCreate">Whether sending a new one would work: a place is free and you haven't had one, or yours isn't finished.</param>
+/// <param name="CanCreate">Whether sending a new one would work: a place is free and you have none, or yours isn't finished.</param>
 /// <param name="FreePlaces">How many of the demo's places are free.</param>
 /// <param name="Restaurant">Yours; null when you have none.</param>
 public sealed record VisitorRestaurantStatusResponse(bool CanCreate, int FreePlaces, VisitorRestaurantResponse? Restaurant);
@@ -256,7 +270,7 @@ public sealed record VisitorRestaurantStatusResponse(bool CanCreate, int FreePla
 /// <param name="Host">Its address, which opens only through a link from here.</param>
 /// <param name="Status">Active or suspended.</param>
 /// <param name="IsReady">Whether its set-up is finished.</param>
-/// <param name="EndsAt">When it is deleted at the latest.</param>
+/// <param name="EndsAt">When it is deleted at the latest: two hours without a visit end it sooner.</param>
 public sealed record VisitorRestaurantResponse(Guid TenantId, string Name, string Host, TenantStatus Status, bool IsReady, DateTimeOffset EndsAt);
 
 /// <summary>A way into a visitor's own restaurant.</summary>

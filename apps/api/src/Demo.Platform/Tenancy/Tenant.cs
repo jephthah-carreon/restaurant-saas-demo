@@ -28,7 +28,7 @@ public sealed class Tenant : IHasStandardColumns
     /// <summary>The <see cref="TenantFeatures"/> switched off for the tenant.</summary>
     public List<string> DisabledFeatures { get; set; } = [];
 
-    /// <summary>When the tenant was deleted; its row stays for the record and its slug stays taken.</summary>
+    /// <summary>When the tenant was deleted; its row stays for the record and its slug stays taken, but a visitor's own restaurant goes for good (D21.1 (4)).</summary>
     public DateTime? DeletedAtUtc { get; set; }
 
     /// <summary>One of the demo's own tenants, which visitors can't suspend, delete or move to another market.</summary>

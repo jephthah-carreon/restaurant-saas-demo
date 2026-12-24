@@ -17,7 +17,7 @@ flowchart LR
     subgraph logins[Four SQL logins]
         l1[Tenant API<br/>app and identity read and write<br/>ops without DELETE<br/>audit INSERT and SELECT only<br/>no schema changes]:::login
         l2[Platform API - in rls_cross_tenant<br/>reads across tenants;<br/>writes platform tables;<br/>audit INSERT and SELECT only;<br/>ends a tenant's sessions by procedure]:::login
-        l3[Jobs - in rls_cross_tenant<br/>email delivery, session cleanup,<br/>retention; ends support sessions<br/>at their limit, adds notices]:::login
+        l3[Jobs - in rls_cross_tenant<br/>email delivery, session cleanup,<br/>retention; ends support sessions<br/>at their limit, adds notices;<br/>clears a visitor's restaurant<br/>away by procedure]:::login
         l4[Migrations - in rls_cross_tenant<br/>schema changes and data steps,<br/>migration bundle only]:::login
     end
     ctx[On connection open:<br/>sp_set_session_context TenantId,<br/>read_only = 1]:::ours
@@ -48,3 +48,7 @@ flowchart LR
 - A support session on the tenant's host runs on the tenant API login, like the tenant's own staff ([`SupportHandoff`](../../apps/api/src/Demo.Data/Migrations/20261222010000_SupportHandoff.cs)). That login can read its own tenant's support sessions and change only their one-time handoff code and when they were last seen; the changes a session tries and is refused are recorded on the tenant's chain with the session's id. Once its admin allows changes (M2-B3), its writes covered by the Platform Support set go through as any member's would, on the same login and chain. The tenant login may also mark its own notices read and nothing else on them ([`SupportChangesAndNotices`](../../apps/api/src/Demo.Data/Migrations/20261223010000_SupportChangesAndNotices.cs)).
 - Locking an account, resetting its MFA or signing it out ends the person's sessions in every tenant through [`ops.EndUserSessions`](../../apps/api/src/Demo.Data/Migrations/20261218040000_EndUserSessions.cs). Staff changes to tenant and account rows (Owner invites and changes, a new tenant's roles, lock and MFA reset) go through the tenant API login in a scope of their own (`TenantLoginScopes`), with the tenant in `SESSION_CONTEXT` where there is one, the way support sessions act (D6.5 (4)); the platform API login itself still writes only platform tables and the named procedures.
 - The platform API login still may not read `ops.OutgoingEmail`, which holds live links. The health page counts emails through the view [`ops.OutgoingEmailState`](../../apps/api/src/Demo.Data/Migrations/20261220030000_JobRuns.cs), which has only each email's status and queue time, and the same migration lets the login read the list of applied migrations.
+
+## As built at M4
+
+- The worker clears a visitor's own demo restaurant away through [`ops.DeleteVisitorRestaurant`](../../apps/api/src/Demo.Data/Migrations/20261229120000_ClearVisitorRestaurants.cs). It is the only thing that deletes audit entries, always a whole chain, and it runs as `visitor_cleanup`, a database user nobody can sign in as. The jobs login may only execute it.

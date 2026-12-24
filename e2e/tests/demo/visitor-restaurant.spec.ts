@@ -9,8 +9,8 @@ test('a visitor makes a restaurant, orders in it and runs it, and nobody else ca
 }, testInfo) => {
   // One a run: the demo has twenty places.
   test.skip(testInfo.project.name !== 'desktop');
-  // Three tabs and a checkout: close to the usual limit on a busy machine.
-  test.slow();
+  // Three tabs, a checkout, and up to a minute until the job clears the restaurant away.
+  test.setTimeout(180_000);
   const errors = trackConsoleErrors(page);
   const name = 'Corner Bistro';
 
@@ -64,8 +64,21 @@ test('a visitor makes a restaurant, orders in it and runs it, and nobody else ca
     await stranger.close();
   }
 
-  expect(errors).toEqual([]);
   expect(tabErrors.flat()).toEqual([]);
+  await guest.close();
+  await backOffice.close();
+
+  // Gives the place back: the job clears it away within a minute.
+  await page.getByRole('table', { name: 'Tenants' }).getByRole('link', { name }).click();
+  await page.getByRole('button', { name: 'Delete tenant' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete tenant' }).click();
+  await expect(page.getByRole('table', { name: 'Tenants' })).toBeVisible();
+  await expect(async () => {
+    await page.reload();
+    await expect(own.getByRole('button', { name: 'Make it' })).toBeEnabled({ timeout: 5_000 });
+  }).toPass({ timeout: 90_000 });
+
+  expect(errors).toEqual([]);
 });
 
 test('an ordinary restaurant has no private link to open', async ({ page }) => {

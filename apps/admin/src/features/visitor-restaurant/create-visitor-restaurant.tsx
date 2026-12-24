@@ -84,7 +84,8 @@ export function CreateVisitorRestaurant({
     <>
       <p>
         Make a restaurant that only you can open, with a store, a menu and taxes ready to order
-        from. It lasts up to 24 hours, and each visitor gets one.
+        from. It lasts up to 24 hours, or until nobody has had it open for two. Each visitor gets
+        one at a time.
       </p>
       {status.canCreate && errors.root?.message ? (
         <Banner.Danger>{errors.root.message}</Banner.Danger>
@@ -92,8 +93,8 @@ export function CreateVisitorRestaurant({
       {!status.canCreate ? (
         <Banner.Info>
           {status.freePlaces === 0
-            ? 'Every place is taken right now. One comes free when a restaurant’s day ends, so look again later.'
-            : 'You’ve already had your restaurant.'}
+            ? 'Every place is taken right now. One comes free when another visitor’s restaurant ends, so look again later.'
+            : 'Your last restaurant is being cleared away. Refresh the page in a minute to make another.'}
         </Banner.Info>
       ) : (
         <form

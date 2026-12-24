@@ -388,6 +388,22 @@ test.each([
   },
 );
 
+test("deleting a visitor's own restaurant says that it goes for good", async () => {
+  serve({
+    ...session,
+    'GET /api/platform/tenants/t1': Response.json({ ...tenant, isVisitors: true }),
+  });
+  open('/tenants/t1');
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete tenant' }, wait));
+
+  const dialog = await screen.findByRole('dialog', { name: 'Delete Harbor North?' });
+  expect(dialog).toHaveTextContent(
+    'It is cleared away for good, with its orders, menu and history.',
+  );
+  expect(dialog).not.toHaveTextContent('can’t be used again');
+});
+
 test('demo admins see no way to create a tenant', async () => {
   serve({
     'GET /api/platform/auth/session': Response.json({ ...fullSession, isDemo: true }),

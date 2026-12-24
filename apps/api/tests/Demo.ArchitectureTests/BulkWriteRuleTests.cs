@@ -27,6 +27,7 @@ public sealed class BulkWriteRuleTests
         "Demo.Api.DemoSignIn.DemoStaffCleanup",
         "Demo.Data.Support.SupportVisits",
         "Demo.Data.Support.TenantNoticeReads",
+        "Demo.Data.Tenancy.VisitorRestaurantUse",
         "Demo.Jobs.ExpiredSessionsJob",
         "Demo.Jobs.JobRunRetentionJob",
         "Demo.Jobs.MessagingRetentionJob",

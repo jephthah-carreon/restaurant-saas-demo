@@ -86,6 +86,7 @@ internal static class PlatformTenantEndpoints
             .RequireRecentMfa()
             .WithSummary("Delete a tenant")
             .WithDescription("A soft delete: the tenant leaves every list, its hosts stop being served, its sessions end and its slug stays taken. "
+                + "A visitor's own restaurant is cleared away for good within a minute, which frees its slug. "
                 + "Needs If-Match and MFA in the last 5 minutes.")
             .RequiresIfMatch()
             .ProducesProblem(StatusCodes.Status404NotFound)

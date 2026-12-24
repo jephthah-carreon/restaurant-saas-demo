@@ -131,7 +131,7 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         await ExecuteAsync(connection, "ALTER SECURITY POLICY platform.TenantIsolation WITH (STATE = OFF);");
         try
         {
-            await ExecuteAsync(connection, "UPDATE platform.DemoSlot SET TenantId = NULL, ClaimedAtUtc = NULL, ReleasedAtUtc = NULL;");
+            await ExecuteAsync(connection, "UPDATE platform.DemoSlot SET TenantId = NULL, ClaimedAtUtc = NULL, LastUsedAtUtc = NULL, ReleasedAtUtc = NULL;");
             await _respawner!.ResetAsync(connection);
         }
         finally

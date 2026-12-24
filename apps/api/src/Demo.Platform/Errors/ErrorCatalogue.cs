@@ -125,7 +125,7 @@ public static class ErrorCatalogue
     /// <summary>The demo doesn't allow it: a demo account asked, or it would change a restaurant all visitors share (D21.1 (7)).</summary>
     public static ErrorDefinition DemoActionBlocked { get; } = new("demo.action_blocked", "Not available in the demo", 403);
 
-    /// <summary>Another tenant already has this slug; slugs stay taken after a tenant is deleted.</summary>
+    /// <summary>Another tenant already has this slug; slugs stay taken after a tenant is deleted, except a visitor's restaurant's.</summary>
     public static ErrorDefinition TenantSlugTaken { get; } = new("tenant.slug_taken", "Slug taken", 409);
 
     /// <summary>Another store of the tenant already has this slug; an archived store keeps its slug.</summary>

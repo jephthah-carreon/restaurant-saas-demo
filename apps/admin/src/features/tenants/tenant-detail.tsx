@@ -385,8 +385,9 @@ function TenantActions({
             <>
               <Dialog.Title>Delete {tenant.name}?</Dialog.Title>
               <Dialog.Description>
-                It leaves the tenant list, its hosts stop working and everyone signed in is signed
-                out. Its slug, {tenant.slug}, can&rsquo;t be used again.
+                {tenant.isVisitors
+                  ? 'It is cleared away for good, with its orders, menu and history.'
+                  : `It leaves the tenant list, its hosts stop working and everyone signed in is signed out. Its slug, ${tenant.slug}, can’t be used again.`}
               </Dialog.Description>
               <div className="flex justify-end gap-3">
                 <Dialog.Close render={<Button variant="ghost" />}>Cancel</Dialog.Close>

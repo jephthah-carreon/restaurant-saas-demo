@@ -28,7 +28,7 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
     /// <summary>Whether the request came to a visitor's own restaurant.</summary>
     public static bool IsPrivate(HttpContext context) => context.Items.ContainsKey(_privateKey);
 
-    public async Task InvokeAsync(HttpContext context, ITenantHostLookup lookup, TenantContext tenant, DatabaseLoginContext login, VisitorPasses passes)
+    public async Task InvokeAsync(HttpContext context, ITenantHostLookup lookup, TenantContext tenant, DatabaseLoginContext login, VisitorPasses passes, VisitorRestaurantUse use)
     {
         // Request.Host decodes punycode, and throws on a malformed label; the raw header keeps the ASCII form stored.
         var host = RequestHost.Classify(new HostString(context.Request.Headers.Host.ToString()).Host, _baseDomain);
@@ -57,12 +57,19 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
                 return;
             }
 
-            tenant.Use(found.Id);
-            context.Items[_tenantKey] = found.Id;
             if (found.IsPrivate)
             {
+                if (!await use.NoteAsync(found.Id, context.RequestAborted))
+                {
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return;
+                }
+
                 context.Items[_privateKey] = true;
             }
+
+            tenant.Use(found.Id);
+            context.Items[_tenantKey] = found.Id;
         }
 
         await next(context);
