@@ -13,12 +13,13 @@ test('a Chicago manager prices a dish for the store and marks it sold out', asyn
     page.getByRole('heading', { level: 1, name: 'Menu at Harbor Grill Chicago' }),
   ).toBeVisible();
 
-  // Each project works on its own dish, since they share one database and run side by side.
+  // Each project works on its own dish, since they share one database and run side by side. No other
+  // spec reads or edits these two.
+  const name = test.info().project.name === 'mobile-360' ? 'Smokehouse burger' : 'Fish and chips';
   const row = page
     .getByRole('region', { name: 'Items' })
     .getByRole('listitem')
-    .nth(test.info().project.name === 'mobile-360' ? 1 : 0);
-  const name = (await row.getByRole('heading').textContent()) ?? '';
+    .filter({ has: page.getByRole('heading', { name, exact: true }) });
   const dialog = page.getByRole('dialog');
   const price = dialog.getByLabel('Price here (USD)');
   await expect(row.getByText(/^Base price \$/)).toBeVisible();
@@ -50,6 +51,8 @@ test('a Chicago manager prices a dish for the store and marks it sold out', asyn
     await row.getByRole('button', { name: `Edit ${name}` }).click();
     await price.clear();
     await dialog.getByRole('button', { name: 'Save' }).click();
+    // The open dialog hides the row, so only this says that the save arrived.
+    await expect(page.getByText(`${name} saved.`)).toBeFocused();
     await expect(row.getByText('$19.75 here')).toHaveCount(0);
   }
 

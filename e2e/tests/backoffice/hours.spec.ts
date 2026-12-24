@@ -18,18 +18,19 @@ test('a Chicago manager adds hours to a day and takes them away again', async ({
   const save = page.getByRole('button', { name: 'Save opening hours' });
   const added = page.getByRole('group', { name: 'Monday, hours 2' });
 
+  // fixtures/open-store.sql has this store open all week, except for the last ten minutes of Monday.
   try {
     await page.getByRole('button', { name: 'Add hours on Monday' }).click();
     await added.getByLabel('Opens').fill('21:00');
-    await added.getByLabel('Closes').fill('23:30');
+    await added.getByLabel('Closes').fill('23:58');
     await save.click();
     await expect(added.getByText('The store is already open then.')).toBeVisible();
 
-    await added.getByLabel('Opens').fill('22:30');
+    await added.getByLabel('Opens').fill('23:55');
     await save.click();
     await expect(page.getByText('Opening hours saved.')).toBeFocused();
     await page.reload();
-    await expect(added.getByLabel('Closes')).toHaveValue('23:30');
+    await expect(added.getByLabel('Closes')).toHaveValue('23:58');
   } finally {
     await page.reload();
     await expect(save).toBeVisible();

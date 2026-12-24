@@ -77,7 +77,7 @@ SQLCMDPASSWORD="$(sed -n 's/^MSSQL_SA_PASSWORD=//p' .env | tr -d '\r' | sed -E "
 
 ### Stores that are always open
 
-The specs that place orders use Harbor Grill Austin and Sunrise Noodle Bar Sydney, whose seeded hours leave them closed at night. Keep them open with the command above and `e2e/fixtures/open-store.sql` as its file. It also gives Sydney a holiday surcharge for the next seven days, so run it again on an older database. It replaces those stores' settings, so use it only on a stack for tests.
+The specs that place orders use Harbor Grill's two stores and Sunrise Noodle Bar Sydney, whose seeded hours leave them closed at night. Keep them open with the command above and `e2e/fixtures/open-store.sql` as its file. It also gives Sydney a holiday surcharge for the next seven days, so run it again on an older database. It replaces those stores' settings, so use it only on a stack for tests.
 
 ## Evidence
 
