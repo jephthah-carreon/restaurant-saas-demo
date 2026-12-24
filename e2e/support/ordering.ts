@@ -1,22 +1,35 @@
 import { expect, type Page } from '@playwright/test';
 import { tenantUrl } from './hosts';
+import type { SeededTenant } from './personas';
 
-const austin = { tenant: 'harbor-grill', slug: 'austin', item: 'Walnut brownie' };
-export const sydney = { tenant: 'sunrise', slug: 'sydney', item: 'Edamame' };
+interface Order {
+  tenant: SeededTenant;
+  slug: string;
+  item: string;
+  /** A second dish for the same cart. */
+  extra?: string;
+}
+
+const austin: Order = { tenant: 'harbor-grill', slug: 'austin', item: 'Walnut brownie' };
+export const sydney: Order = { tenant: 'sunrise', slug: 'sydney', item: 'Edamame' };
 
 /**
- * Orders one thing at a store that fixtures/open-store.sql keeps open, and returns the order's number. It is for pickup,
- * unless `from` is the link on a table of that store.
+ * Orders at a store that fixtures/open-store.sql keeps open, and returns the order's number. It is for pickup, unless `from` is the link on a table of that store.
  */
 export async function orderAndPay(
   page: Page,
-  { tenant, slug, item } = austin,
+  { tenant, slug, item, extra }: Order = austin,
   from = `${tenantUrl(tenant)}/${slug}`,
 ) {
   await page.goto(from);
-  await page.getByRole('link', { name: item, exact: true }).first().click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Add to cart' }).click();
-  await page.getByRole('link', { name: 'View cart, 1 item' }).click();
+  const dishes = extra ? [item, extra] : [item];
+  for (const dish of dishes) {
+    await page.getByRole('link', { name: dish, exact: true }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Add to cart' }).click();
+  }
+  await page
+    .getByRole('link', { name: extra ? 'View cart, 2 items' : 'View cart, 1 item' })
+    .click();
   await page.getByRole('link', { name: 'Go to checkout' }).click();
   await page.getByRole('radio', { name: /approved/ }).check();
   await page.getByRole('button', { name: /^Pay \$/ }).click();
