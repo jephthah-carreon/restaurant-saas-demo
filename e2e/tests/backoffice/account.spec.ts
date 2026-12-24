@@ -16,6 +16,8 @@ test('a demo persona reads its MFA, session and security settings but changes no
   await expect(
     page.getByRole('checkbox', { name: /Require a second sign-in step/ }),
   ).toBeDisabled();
-  await expect(page.getByText(/shared demo restaurant/)).toBeVisible();
+  await expect(
+    page.getByText(/^This is a demo restaurant, so its security settings/),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });

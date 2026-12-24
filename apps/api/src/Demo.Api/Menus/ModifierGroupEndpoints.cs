@@ -1,6 +1,7 @@
 using Demo.Api.Access;
 using Demo.Api.Errors;
 using Demo.Api.OpenApi;
+using Demo.Api.Text;
 using Demo.Data;
 using Demo.Platform.Access;
 using Demo.Platform.Menus;
@@ -266,9 +267,11 @@ internal static class ModifierGroupEndpoints
 public sealed record ModifierGroupRequest
 {
     /// <summary>What customers see, such as Choose a side; up to 60 characters. Required.</summary>
+    [VisitorText("a name")]
     public string? Name { get; init; }
 
     /// <summary>What the kitchen sees; up to 60 characters, or empty to use the name.</summary>
+    [VisitorText("a name")]
     public string? KitchenName { get; init; }
 
     /// <summary>The fewest options to choose; above 0 makes a choice required. Required.</summary>
@@ -291,6 +294,7 @@ public sealed record ModifierOptionRequest
     public Guid? Id { get; init; }
 
     /// <summary>What customers see, such as Onion rings; up to 60 characters. Required.</summary>
+    [VisitorText("a name")]
     public string? Name { get; init; }
 
     /// <summary>What it adds to the item's price, from 0 to 10,000. Required.</summary>

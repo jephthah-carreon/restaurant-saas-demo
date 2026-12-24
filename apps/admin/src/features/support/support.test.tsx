@@ -14,6 +14,7 @@ const tenant = {
   timeZone: 'America/New_York',
   status: 'active',
   isSeeded: false,
+  isVisitors: false,
   storeCount: 1,
   hosts: [{ host: 'olive.demo.localhost', isPrimary: true }],
   etag: '"AAAAAAAAB9E="',

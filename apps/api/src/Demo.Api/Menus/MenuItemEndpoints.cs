@@ -1,6 +1,7 @@
 using Demo.Api.Access;
 using Demo.Api.Errors;
 using Demo.Api.OpenApi;
+using Demo.Api.Text;
 using Demo.Data;
 using Demo.Platform.Access;
 using Demo.Platform.Errors;
@@ -358,9 +359,11 @@ internal static class MenuItemEndpoints
 public sealed record MenuItemRequest
 {
     /// <summary>What customers see; up to 100 characters. Required.</summary>
+    [VisitorText("a name")]
     public string? Name { get; init; }
 
     /// <summary>What it is; up to 500 characters, or empty for none.</summary>
+    [VisitorText("a description", 160)]
     public string? Description { get; init; }
 
     /// <summary>The price before modifiers, in the restaurant's currency, from 0 to 10,000. Required.</summary>

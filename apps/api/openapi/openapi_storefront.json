@@ -1642,6 +1642,40 @@
           }
         }
       }
+    },
+    "/api/auth/visit": {
+      "post": {
+        "tags": [
+          "Demo"
+        ],
+        "summary": "Open a visitor's own restaurant in this browser",
+        "description": "Swaps the code from the admin app's link, sent in X-Visit-Code, for a cookie. 404 for a code that is wrong, over a minute old or for another restaurant, as at an address nobody has.",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2135,6 +2169,8 @@
           "permission.grant_refused",
           "password.reset_invalid",
           "demo.action_blocked",
+          "demo.restaurants_full",
+          "demo.restaurant_used",
           "tenant.slug_taken",
           "store.slug_taken",
           "staff.own_account",
@@ -2160,7 +2196,7 @@
           "order.not_refundable"
         ],
         "type": "string",
-        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `idempotency.key_required` (400): Send an idempotency key\n- `idempotency.key_reused` (409): Key already used for another request\n- `idempotency.in_progress` (409): Still working on this request\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `feature.off` (409): Feature switched off\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership\n- `menu.limit_reached` (409): Menu limit reached\n- `tenant.currency_in_use` (409): Currency in use\n- `checkout.total_changed` (409): Total changed\n- `checkout.not_orderable` (409): Order can't be placed\n- `checkout.pickup_time_gone` (409): Pickup time not available\n- `checkout.table_code_invalid` (409): Table code not valid\n- `checkout.already_paid` (409): Already paid\n- `checkout.total_too_small` (409): Total too small\n- `checkout.payment_unavailable` (503): Payments not available\n- `order.moved` (409): Order already moved\n- `order.step_refused` (409): Order can't get that status\n- `order.payment_started` (409): Order is being paid\n- `order.not_refundable` (409): Order can't be refunded"
+        "description": "The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:\n\n- `request.malformed_json` (400): The request body is not valid JSON for this endpoint.\n- `request.invalid` (400): One or more fields are invalid\n- `request.unauthenticated` (401): Sign in required\n- `request.forbidden` (403): Forbidden\n- `request.not_found` (404): Not found\n- `request.conflict` (409): Change failed\n- `request.rate_limited` (429): Too many requests\n- `request.rejected` (400): Request not accepted\n- `server.error` (500): Something went wrong\n- `request.precondition_required` (428): Send the version you changed\n- `request.precondition_failed` (412): Changed by someone else\n- `idempotency.key_required` (400): Send an idempotency key\n- `idempotency.key_reused` (409): Key already used for another request\n- `idempotency.in_progress` (409): Still working on this request\n- `permission.denied` (403): Permission denied\n- `permission.all_stores_required` (403): All stores required\n- `auth.sign_in_failed` (401): Sign-in failed\n- `auth.second_factor_failed` (401): Sign-in failed\n- `auth.mfa_setup_required` (403): Set up MFA first\n- `auth.step_up_required` (403): Confirm it's you\n- `auth.demo_persona` (403): Not available for demo accounts\n- `mfa.demo_persona` (403): Not available for demo accounts\n- `mfa.authenticator_on` (409): Authenticator already on\n- `mfa.code_invalid` (400): Code not accepted\n- `mfa.off` (409): MFA is off\n- `mfa.required_by_tenant` (409): MFA required\n- `mfa.passkey_limit` (409): Passkey limit reached\n- `mfa.passkey_invalid` (400): Passkey not added\n- `csrf.origin_refused` (403): Request refused\n- `csrf.token_invalid` (403): Request refused\n- `invite.invalid` (400): Invite not valid\n- `invite.wrong_account` (403): Invite is for another account\n- `invite.already_member` (409): Already a member\n- `invite.pending` (409): Invite already sent\n- `permission.grant_refused` (403): Can't give that access\n- `password.reset_invalid` (400): Reset link not valid\n- `demo.action_blocked` (403): Not available in the demo\n- `demo.restaurants_full` (409): All demo places are in use\n- `demo.restaurant_used` (409): You've had your restaurant\n- `tenant.slug_taken` (409): Slug taken\n- `store.slug_taken` (409): Slug taken\n- `staff.own_account` (409): Not on your own account\n- `support.session_active` (409): Support session already open\n- `support.read_only` (403): Support session is read-only\n- `support.handoff_invalid` (400): Support link no longer works\n- `plan.limit_reached` (409): Plan limit reached\n- `feature.off` (409): Feature switched off\n- `member.last_owner` (409): Last Owner\n- `member.ownership_refused` (409): Can't change ownership\n- `menu.limit_reached` (409): Menu limit reached\n- `tenant.currency_in_use` (409): Currency in use\n- `checkout.total_changed` (409): Total changed\n- `checkout.not_orderable` (409): Order can't be placed\n- `checkout.pickup_time_gone` (409): Pickup time not available\n- `checkout.table_code_invalid` (409): Table code not valid\n- `checkout.already_paid` (409): Already paid\n- `checkout.total_too_small` (409): Total too small\n- `checkout.payment_unavailable` (503): Payments not available\n- `order.moved` (409): Order already moved\n- `order.step_refused` (409): Order can't get that status\n- `order.payment_started` (409): Order is being paid\n- `order.not_refundable` (409): Order can't be refunded"
       },
       "FindOrderPaymentRequest": {
         "required": [

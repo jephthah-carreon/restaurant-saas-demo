@@ -39,6 +39,7 @@ public sealed class MigrationTests(SqlServerFixture sql)
             "TimeZone varchar(64) NOT NULL",
             "DisabledFeatures nvarchar(-1) NOT NULL",
             "PlanKey varchar(32) NOT NULL",
+            "VisitorId uniqueidentifier NULL",
         ]);
     }
 
@@ -63,14 +64,14 @@ public sealed class MigrationTests(SqlServerFixture sql)
     }
 
     [Fact]
-    public async Task Tenant_slugs_are_unique()
+    public async Task Tenant_slugs_and_visitors_are_unique()
     {
         var indexes = await ReadAsync("""
             SELECT i.name FROM sys.indexes AS i
             WHERE i.object_id = OBJECT_ID('platform.Tenant') AND i.is_unique = 1 AND i.is_primary_key = 0
             """);
 
-        indexes.ShouldBe(["IX_Tenant_Slug"]);
+        indexes.ShouldBe(["IX_Tenant_Slug", "IX_Tenant_VisitorId"]);
     }
 
     [Fact]

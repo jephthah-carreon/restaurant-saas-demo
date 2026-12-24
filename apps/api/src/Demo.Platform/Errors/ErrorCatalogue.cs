@@ -71,6 +71,12 @@ public static class ErrorCatalogue
     /// <summary>The action needs MFA in the last 5 minutes: step up first (D7.3 (3)).</summary>
     public static ErrorDefinition StepUpRequired { get; } = new("auth.step_up_required", "Confirm it's you", 403);
 
+    /// <summary>Every place for a visitor's own restaurant is taken (D10.2).</summary>
+    public static ErrorDefinition DemoRestaurantsFull { get; } = new("demo.restaurants_full", "All demo places are in use", 409);
+
+    /// <summary>The visitor has already made a restaurant of their own.</summary>
+    public static ErrorDefinition DemoRestaurantUsed { get; } = new("demo.restaurant_used", "You've had your restaurant", 409);
+
     /// <summary>Demo personas are shared, so they can't act on other visitors' sessions.</summary>
     public static ErrorDefinition DemoPersona { get; } = new("auth.demo_persona", "Not available for demo accounts", 403);
 
@@ -203,7 +209,7 @@ public static class ErrorCatalogue
         CsrfOriginRefused, CsrfTokenInvalid,
         InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, GrantRefused,
         PasswordResetInvalid,
-        DemoActionBlocked, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, SupportReadOnly, SupportHandoffInvalid, PlanLimitReached, FeatureOff,
+        DemoActionBlocked, DemoRestaurantsFull, DemoRestaurantUsed, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, SupportReadOnly, SupportHandoffInvalid, PlanLimitReached, FeatureOff,
         MemberLastOwner, MemberOwnershipRefused,
         MenuLimitReached, TenantCurrencyInUse,
         CheckoutTotalChanged, CheckoutNotOrderable, CheckoutPickupTimeGone, CheckoutTableCodeInvalid, CheckoutAlreadyPaid,

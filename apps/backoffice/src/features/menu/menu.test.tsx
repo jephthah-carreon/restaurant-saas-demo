@@ -53,6 +53,7 @@ const menu = (extra: Record<string, unknown> = {}) =>
     canChange: true,
     readOnlyReason: null,
     textLocked: false,
+    canUploadPhotos: true,
     taxCategories: [
       { id: 't-food', kind: 'preparedFood', name: 'Prepared food' },
       { id: 't-drink', kind: 'softDrink', name: 'Soft drinks' },
@@ -442,11 +443,14 @@ test('items show their image, or a placeholder without one', async () => {
   expect(loose.querySelector('li svg')).not.toBeNull();
 });
 
-test('a shared demo restaurant swaps a photo for a preset image, and gets no upload', async () => {
+test.each([
+  ['a shared demo restaurant', true],
+  ["a visitor's own restaurant", false],
+])('%s swaps a photo for a preset image, and gets no upload', async (_, textLocked) => {
   const user = userEvent.setup();
   const sent = serve({
     ...me,
-    [`GET ${path}`]: menu({ textLocked: true }),
+    [`GET ${path}`]: menu({ textLocked, canUploadPhotos: false }),
     [`PUT ${path}/items/i1`]: Response.json(burger),
   });
   const dialog = await editBurger(user);

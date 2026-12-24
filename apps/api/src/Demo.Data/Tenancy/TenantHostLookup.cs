@@ -27,7 +27,7 @@ public sealed class TenantHostLookup(HybridCache cache, IServiceScopeFactory sco
         LocalCacheExpiration = UnknownHostLifetime,
     };
 
-    public async ValueTask<Guid?> FindTenantAsync(string host, CancellationToken cancellationToken)
+    public async ValueTask<HostTenant?> FindTenantAsync(string host, CancellationToken cancellationToken)
     {
         if (host.Length is 0 or > TenantHost.MaxHostLength)
         {
@@ -38,7 +38,7 @@ public sealed class TenantHostLookup(HybridCache cache, IServiceScopeFactory sco
         // lifetime; the caller whose load ran then stores a known host again, for longer and under its tenant's tag.
         var key = HostKey(host);
         var loaded = false;
-        var tenantId = await cache.GetOrCreateAsync(
+        var tenant = await cache.GetOrCreateAsync(
             key,
             async token =>
             {
@@ -48,12 +48,12 @@ public sealed class TenantHostLookup(HybridCache cache, IServiceScopeFactory sco
             _unknownHost,
             cancellationToken: cancellationToken);
 
-        if (loaded && tenantId is { } id)
+        if (loaded && tenant is not null)
         {
-            await cache.SetAsync(key, tenantId, _knownHost, [TenantTag(id)], cancellationToken);
+            await cache.SetAsync(key, tenant, _knownHost, [TenantTag(tenant.Id)], cancellationToken);
         }
 
-        return tenantId;
+        return tenant;
     }
 
     public ValueTask ForgetTenantAsync(Guid tenantId, CancellationToken cancellationToken) =>
@@ -66,15 +66,18 @@ public sealed class TenantHostLookup(HybridCache cache, IServiceScopeFactory sco
 
     internal static string TenantTag(Guid tenantId) => $"tenant:{tenantId:N}";
 
-    private async Task<Guid?> LoadAsync(string host, CancellationToken cancellationToken)
+    private async Task<HostTenant?> LoadAsync(string host, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
         // Suspended and deleted tenants aren't served on any host (D1.2g).
         return await db.TenantHosts
             .Where(row => row.Host == host)
-            .Where(row => db.Tenants.Any(tenant => tenant.Id == row.TenantId && tenant.Status == TenantStatus.Active))
-            .Select(row => (Guid?)row.TenantId)
+            .Join(
+                db.Tenants.Where(tenant => tenant.Status == TenantStatus.Active),
+                row => row.TenantId,
+                tenant => tenant.Id,
+                (_, tenant) => new HostTenant(tenant.Id, tenant.VisitorId != null))
             .SingleOrDefaultAsync(cancellationToken);
     }
 }

@@ -290,5 +290,6 @@ public sealed record StoreTableResponse(Guid Id, string Name, string Link, strin
 public sealed record StoreTableRequest
 {
     /// <summary>What the table says; up to 20 characters, and no other table of the store has it. Required.</summary>
+    [VisitorText("a name")]
     public string? Name { get; init; }
 }

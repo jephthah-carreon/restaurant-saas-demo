@@ -57,6 +57,10 @@ const limitColumns = limitHelper.columns([
     header: 'Per hour',
     cell: (info) => info.getValue() ?? 'No limit',
   }),
+  limitHelper.accessor('perDay', {
+    header: 'Per day',
+    cell: (info) => info.getValue() ?? 'No limit',
+  }),
   limitHelper.accessor('atOnce', {
     header: 'At once',
     cell: (info) => info.getValue() ?? 'No limit',

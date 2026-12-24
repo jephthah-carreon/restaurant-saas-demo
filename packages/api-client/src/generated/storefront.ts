@@ -2012,6 +2012,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/visit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a visitor's own restaurant in this browser
+         * @description Swaps the code from the admin app's link, sent in X-Visit-Code, for a cookie. 404 for a code that is wrong, over a minute old or for another restaurant, as at an address nobody has.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2180,6 +2235,8 @@ export interface components {
          *     - `permission.grant_refused` (403): Can't give that access
          *     - `password.reset_invalid` (400): Reset link not valid
          *     - `demo.action_blocked` (403): Not available in the demo
+         *     - `demo.restaurants_full` (409): All demo places are in use
+         *     - `demo.restaurant_used` (409): You've had your restaurant
          *     - `tenant.slug_taken` (409): Slug taken
          *     - `store.slug_taken` (409): Slug taken
          *     - `staff.own_account` (409): Not on your own account
@@ -2205,7 +2262,7 @@ export interface components {
          *     - `order.not_refundable` (409): Order can't be refunded
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.table_code_invalid" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable" | "order.moved" | "order.step_refused" | "order.payment_started" | "order.not_refundable";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "demo.restaurants_full" | "demo.restaurant_used" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.table_code_invalid" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable" | "order.moved" | "order.step_refused" | "order.payment_started" | "order.not_refundable";
         /** @description Asks how to pay an order placed earlier. */
         FindOrderPaymentRequest: {
             /** @description The order's token, as placing it was answered with. Required. */

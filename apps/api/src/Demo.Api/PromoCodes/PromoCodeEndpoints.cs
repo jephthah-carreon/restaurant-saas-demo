@@ -276,6 +276,7 @@ public sealed record PromoCodeResponse(
 public sealed record PromoCodeRequest
 {
     /// <summary>3 to 40 letters, digits and hyphens. Required.</summary>
+    [VisitorText("a code")]
     public string? Code { get; init; }
 
     /// <summary>The percent off, from 1 to 99. Send this or an amount.</summary>

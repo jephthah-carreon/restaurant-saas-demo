@@ -17,6 +17,7 @@ const tenant = {
   timeZone: 'America/New_York',
   status: 'active',
   isSeeded: false,
+  isVisitors: false,
   storeCount: 1,
   hosts: [{ host: 'harbor-north.demo.localhost', isPrimary: true }],
   createdAt: '2026-12-18T01:00:00Z',
@@ -367,6 +368,25 @@ test('renaming a shared demo restaurant sends its own market and currency', asyn
     timeZone: 'America/New_York',
   });
 });
+
+test.each([
+  ['its visitor', true, 0],
+  ['staff', false, 1],
+])(
+  "%s on a visitor's own restaurant: delete, and suspend only as staff",
+  async (_, isDemo, count) => {
+    serve({
+      'GET /api/platform/auth/session': Response.json({ ...fullSession, isDemo }),
+      'GET /api/platform/tenants/t1': Response.json({ ...tenant, isVisitors: true }),
+    });
+    open('/tenants/t1');
+
+    expect(await screen.findByRole('button', { name: 'Delete tenant' }, wait)).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryAllByRole('button', { name: 'Suspend tenant' })).toHaveLength(count),
+    );
+  },
+);
 
 test('demo admins see no way to create a tenant', async () => {
   serve({

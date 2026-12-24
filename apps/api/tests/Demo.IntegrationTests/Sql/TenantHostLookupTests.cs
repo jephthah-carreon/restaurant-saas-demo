@@ -153,7 +153,7 @@ public sealed class TenantHostLookupTests(SqlServerFixture sql) : IAsyncLifetime
     private static ITenantHostLookup Lookup(IServiceProvider services) => services.GetRequiredService<ITenantHostLookup>();
 
     private static async Task<Guid?> FindAsync(IServiceProvider services, string host) =>
-        await Lookup(services).FindTenantAsync(host, TestContext.Current.CancellationToken);
+        (await Lookup(services).FindTenantAsync(host, TestContext.Current.CancellationToken))?.Id;
 
     private async Task DeleteHostsAsync(Guid tenantId)
     {

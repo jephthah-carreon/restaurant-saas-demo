@@ -13,6 +13,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { platform } from '../../shared/api';
+import { platformSessionQuery } from '../../shared/session';
 import { useStepUp } from '../../shared/step-up';
 import { TenantSupport } from '../support/tenant-support';
 import { TenantMembers } from '../users/tenant-members';
@@ -246,6 +247,7 @@ function TenantActions({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const stepUp = useStepUp();
+  const session = useQuery(platformSessionQuery());
   const heading = useRef<HTMLHeadingElement>(null);
   const [confirming, setConfirming] = useState<'suspend' | 'delete' | null>(null);
   const [running, setRunning] = useState<Action | null>(null);
@@ -326,8 +328,10 @@ function TenantActions({
       }
     });
 
-  const canSuspend = tenant.status === 'active' && !tenant.isSeeded;
-  const canReactivate = tenant.status === 'suspended';
+  // Staff stop a visitor's restaurant, so its visitor can't start it again.
+  const staffOnly = tenant.isVisitors && session.data?.isDemo !== false;
+  const canSuspend = tenant.status === 'active' && !tenant.isSeeded && !staffOnly;
+  const canReactivate = tenant.status === 'suspended' && !staffOnly;
   const canDelete = !tenant.isSeeded;
   if (!canSuspend && !canReactivate && !canDelete) {
     return null;

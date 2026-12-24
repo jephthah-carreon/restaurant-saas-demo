@@ -14,6 +14,7 @@ const tenant = {
   timeZone: 'America/Chicago',
   status: 'active',
   isSeeded: false,
+  isVisitors: false,
   storeCount: 2,
   hosts: [{ host: 'harbor-north.demo.localhost', isPrimary: true }],
   createdAt: '2026-12-18T01:00:00Z',

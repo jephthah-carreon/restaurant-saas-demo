@@ -104,6 +104,7 @@ services:
       RateLimits__DemoSignInPerIpPerMinute: 100
       RateLimits__DemoSignInPerIpPerHour: 300
       RateLimits__DemoAdminPerIpPerHour: 30
+      RateLimits__VisitorRestaurantsPerIpPerDay: 100
       RateLimits__UploadsPerIpPerMinute: 200
       RateLimits__QuotesPerIpPerMinute: 600
       RateLimits__CheckoutPerIpPerMinute: 50

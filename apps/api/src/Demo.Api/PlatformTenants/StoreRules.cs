@@ -6,7 +6,7 @@ internal static class StoreRules
     private static readonly HashSet<string> _pages =
     [
         "accept-invite", "account", "cart", "checkout", "demo", "hubs", "menu", "orders", "reset-password", "sign-in",
-        "table",
+        "table", "visit",
     ];
 
     /// <summary>Why the slug can't be used; empty when it can.</summary>

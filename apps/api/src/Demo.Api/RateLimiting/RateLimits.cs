@@ -21,6 +21,7 @@ internal static class RateLimits
     public const string Uploads = "uploads";
     public const string Quotes = "quotes";
     public const string Checkout = "checkout";
+    public const string VisitorRestaurants = "visitor-restaurants";
     public const string LiveConnections = "live-connections";
 
     private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
@@ -72,7 +73,7 @@ internal static class RateLimits
         new() { PermitLimit = permits, Window = window, QueueLimit = 0, AutoReplenishment = true };
 
     // Behind the trusted proxy this is the visitor's address (UseForwardedHeaders runs first).
-    private static string ClientAddress(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    public static string ClientAddress(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
     private static async ValueTask RejectAsync(OnRejectedContext rejected, CancellationToken cancellationToken)
     {

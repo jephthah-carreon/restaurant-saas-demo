@@ -211,9 +211,14 @@ internal static class SupportSessionEndpoints
 
         var tenant = await db.Tenants.AsNoTracking()
             .SingleOrDefaultAsync(row => row.Id == request.TenantId && row.Status != TenantStatus.Deleted, cancellationToken);
-        if (tenant is null)
+        if (tenant is null || (PlatformSession.IsDemo(context.User) && tenant.VisitorId is { } visitor && visitor != me.Id))
         {
             return ApiProblems.For(ErrorCatalogue.NotFound, "There's no such tenant.");
+        }
+
+        if (tenant.VisitorId is not null)
+        {
+            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, "This is a visitor's own restaurant, which only they can open.");
         }
 
         if (PlatformSession.IsDemo(context.User) && !tenant.IsSeeded)

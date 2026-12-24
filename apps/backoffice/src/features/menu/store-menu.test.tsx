@@ -19,6 +19,7 @@ const manager = {
     canChange: false,
     readOnlyReason: 'The menu covers every store, and you work in only some of them.',
     textLocked: false,
+    canUploadPhotos: true,
     taxCategories: [],
     categories: [],
     items: [],

@@ -40,7 +40,7 @@ internal static class MenuEndpoints
     {
         var restaurant = await db.Tenants
             .Where(row => row.Id == tenant.TenantId)
-            .Select(row => new { row.Currency, row.IsSeeded })
+            .Select(row => new { row.Currency, row.IsSeeded, IsVisitors = row.VisitorId != null })
             .SingleAsync(cancellationToken);
         var taxCategories = await db.TaxCategories.AsNoTracking().ToListAsync(cancellationToken);
 
@@ -74,6 +74,7 @@ internal static class MenuEndpoints
             readOnlyReason is null,
             readOnlyReason,
             restaurant.IsSeeded,
+            !restaurant.IsSeeded && !restaurant.IsVisitors,
             [.. taxCategories.OrderBy(category => category.Kind).Select(category => new TaxCategoryResponse(category.Id, category.Kind, category.Name))],
             [.. categories.Select(category => CategoryResponse.From(category, itemsIn[category.Id]))],
             [.. items.Select(item => MenuItemResponse.From(item, restaurant.Currency, categories.Select(category => category.Id).Where(categoriesOf[item.Id].Contains), groupLinks[item.Id], media.Of(item, images.GetValueOrDefault(item.ImageId ?? Guid.Empty))))],

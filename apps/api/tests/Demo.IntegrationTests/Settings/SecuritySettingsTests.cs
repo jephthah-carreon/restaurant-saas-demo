@@ -97,7 +97,7 @@ public sealed class SecuritySettingsTests(SqlServerFixture sql) : IAsyncLifetime
 
         settings.GetProperty("canChange").GetBoolean().ShouldBeFalse();
         settings.GetProperty("readOnlyReason").GetString()
-            .ShouldBe("This is a shared demo restaurant, so its security settings can't be changed.");
+            .ShouldBe("This is a demo restaurant, so its security settings can't be changed.");
         await ShouldBeProblemAsync(response, HttpStatusCode.Forbidden, "demo.action_blocked");
         (await GetAsync(owner)).GetProperty("requireStaffMfa").GetBoolean().ShouldBeFalse();
     }

@@ -29,7 +29,10 @@ internal static class CsrfDefences
     public static IApplicationBuilder UseCsrfDefences(this IApplicationBuilder app) =>
         app.UseMiddleware<CsrfDefencesMiddleware>();
 
-    /// <summary>For endpoints called cross-site by design, such as signed webhooks; never for a browser app's writes.</summary>
+    /// <summary>
+    /// For endpoints called cross-site by design, such as signed webhooks, and one that needs a header no other site can send;
+    /// never for a browser app's other writes.
+    /// </summary>
     public static TBuilder DisableCsrfDefences<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(new CsrfDefencesDisabled());

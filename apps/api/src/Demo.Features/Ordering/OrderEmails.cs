@@ -27,7 +27,7 @@ public sealed class OrderEmails(DemoDbContext db, IEmailOutbox outbox, IOptions<
             .Select(row => new { row.Name, row.TimeZone })
             .SingleAsync(cancellationToken);
         var tenant = await db.Tenants.Where(row => row.Id == order.TenantId)
-            .Select(row => new { row.Name, row.IsSeeded })
+            .Select(row => new { row.Name, IsDemo = row.IsSeeded || row.VisitorId != null })
             .SingleAsync(cancellationToken);
         var host = await db.TenantHosts.Where(row => row.TenantId == order.TenantId)
             .OrderByDescending(row => row.IsPrimary).ThenBy(row => row.CreatedAtUtc)
@@ -57,6 +57,6 @@ public sealed class OrderEmails(DemoDbContext db, IEmailOutbox outbox, IOptions<
         body.Append(CultureInfo.InvariantCulture, $"Follow your order: https://{host}/orders#token={token}\n\n")
             .Append("Anyone with this link can see the order, so keep it to yourself.");
         // Only the number: a name can be too long for a subject, and nothing here may stop the payment from being saved.
-        outbox.Enqueue(new(email, $"Order {order.Number} is confirmed", body.ToString(), Demo: options.Value.StayInApp || tenant.IsSeeded));
+        outbox.Enqueue(new(email, $"Order {order.Number} is confirmed", body.ToString(), Demo: options.Value.StayInApp || tenant.IsDemo));
     }
 }

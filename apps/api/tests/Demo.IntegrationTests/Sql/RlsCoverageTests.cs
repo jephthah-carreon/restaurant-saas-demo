@@ -12,7 +12,7 @@ public sealed class RlsCoverageTests(SqlServerFixture sql)
     /// which the dispatcher reads across tenants: its payloads are prompts with no personal data (D11.1 (4)).
     /// </summary>
     private static readonly string[] _outsideThePolicy =
-        ["[ops].[OutboxMessage]", "[platform].[TenantHost]", "[platform].[TenantPlacement]"];
+        ["[ops].[OutboxMessage]", "[platform].[DemoSlot]", "[platform].[TenantHost]", "[platform].[TenantPlacement]"];
 
     private const string TablesOutsideThePolicy = """
         SELECT QUOTENAME(s.name) + N'.' + QUOTENAME(t.name)

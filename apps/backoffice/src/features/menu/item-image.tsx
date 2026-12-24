@@ -101,7 +101,7 @@ export function ItemImage({
           </Field.Select>
           <Field.Error />
         </Field.Root>
-        {menu.textLocked ? null : (
+        {!menu.canUploadPhotos ? null : (
           <Field.Root error={upload.message}>
             <Field.Label>Upload a photo</Field.Label>
             <Field.Control

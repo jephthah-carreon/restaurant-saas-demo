@@ -20,7 +20,7 @@ internal static class MenuImageEndpoints
     private const int MaxUnused = 100;
 
     private const string Field = "Image";
-    private const string SharedReason = "This is a shared demo restaurant, so its photos come from the preset images.";
+    private const string SharedReason = "This is a demo restaurant, so its photos come from the preset images.";
 
     public static void Map(RouteGroupBuilder menu) =>
         menu.MapPost("/images", UploadAsync)
@@ -44,7 +44,7 @@ internal static class MenuImageEndpoints
         TimeProvider time,
         CancellationToken cancellationToken)
     {
-        if (await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.IsSeeded).SingleAsync(cancellationToken))
+        if (await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.IsSeeded || row.VisitorId != null).SingleAsync(cancellationToken))
         {
             return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SharedReason);
         }

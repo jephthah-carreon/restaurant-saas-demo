@@ -389,10 +389,12 @@ public sealed record SetReceiptRequest
 {
     /// <summary>Their title, up to 40 characters on one line. Required.</summary>
     [Required, MaxLength(TaxProfile.MaxReceiptTitleLength), RegularExpression(TextRules.OneLine, ErrorMessage = TextRules.OneLineError)]
+    [VisitorText("a title")]
     public string? Title { get; init; }
 
     /// <summary>The tax number, with or without spaces; null or blank for none.</summary>
     [MaxLength(TaxProfile.MaxTaxIdLength)]
+    [VisitorText("a tax number", IsNumber = true)]
     public string? TaxId { get; init; }
 }
 

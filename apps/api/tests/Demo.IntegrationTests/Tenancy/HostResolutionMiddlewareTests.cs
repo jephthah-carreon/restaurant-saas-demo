@@ -1,8 +1,10 @@
 using Demo.Api.Configuration;
 using Demo.Api.Tenancy;
+using Demo.Api.VisitorRestaurants;
 using Demo.Data.Connections;
 using Demo.Data.Tenancy;
 using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 
@@ -66,7 +68,7 @@ public sealed class HostResolutionMiddlewareTests
         var middleware = new HostResolutionMiddleware(
             _ => Task.CompletedTask, Options.Create(new AppOptions { BaseDomain = "demo.localhost" }));
 
-        await middleware.InvokeAsync(context, _lookup, new TenantContext(), _login);
+        await middleware.InvokeAsync(context, _lookup, new TenantContext(), _login, new VisitorPasses(new EphemeralDataProtectionProvider(), TimeProvider.System));
         return context;
     }
 
@@ -76,10 +78,10 @@ public sealed class HostResolutionMiddlewareTests
 
         public List<string> Hosts { get; } = [];
 
-        public ValueTask<Guid?> FindTenantAsync(string host, CancellationToken cancellationToken)
+        public ValueTask<HostTenant?> FindTenantAsync(string host, CancellationToken cancellationToken)
         {
             Hosts.Add(host);
-            return ValueTask.FromResult<Guid?>(host == "xn--caf-dma.demo.localhost" ? Tenant : null);
+            return ValueTask.FromResult(host == "xn--caf-dma.demo.localhost" ? new HostTenant(Tenant, IsPrivate: false) : null);
         }
 
         public ValueTask ForgetTenantAsync(Guid tenantId, CancellationToken cancellationToken) => ValueTask.CompletedTask;
