@@ -23,3 +23,8 @@ export function focusAfterMove(title: HTMLElement | null) {
     title.focus({ preventScroll: true });
   }
 }
+
+/** For the title of a view that takes another's place on the same page. */
+export function focusNow(title: HTMLElement | null) {
+  title?.focus({ preventScroll: true });
+}

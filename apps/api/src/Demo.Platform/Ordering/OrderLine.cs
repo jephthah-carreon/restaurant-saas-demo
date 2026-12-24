@@ -44,12 +44,12 @@ public sealed class OrderLine : ITenantOwned, IWrittenOnce
     public required int Quantity { get; init; }
 
     /// <summary>The price of one, with its choices.</summary>
-    public required long UnitPriceMinor { get; init; }
+    public required long UnitPriceMinor { get; set; }
 
-    public required long TotalMinor { get; init; }
+    public required long TotalMinor { get; set; }
 
     /// <summary>The line's share of the order's discounts, taken off before tax (D1.10).</summary>
-    public long DiscountMinor { get; init; }
+    public long DiscountMinor { get; set; }
 
     public required int SortOrder { get; init; }
 

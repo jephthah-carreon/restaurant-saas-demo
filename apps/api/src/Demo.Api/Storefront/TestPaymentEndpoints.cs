@@ -79,6 +79,10 @@ internal static class TestPaymentEndpoints
                 catch (DbUpdateConcurrencyException) when (attempt < Tries)
                 {
                     db.ChangeTracker.Clear();
+                    if ((await FindAsync(db, store.Id, request.ClientSecret!, cancellationToken))?.State != PaymentState.Pending)
+                    {
+                        break;
+                    }
                 }
                 catch (DbUpdateConcurrencyException)
                 {

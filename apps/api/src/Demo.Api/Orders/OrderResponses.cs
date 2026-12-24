@@ -126,7 +126,8 @@ public sealed record KitchenLineResponse(Guid Id, OrderLineKind Kind, Guid? Pare
 /// <param name="NextStatuses">The statuses it can be given next.</param>
 /// <param name="CanChange">Whether you can give it one.</param>
 /// <param name="ReadOnlyReason">Why you can't; null when you can.</param>
-/// <param name="Etag">Its version.</param>
+/// <param name="CanDiscount">Whether you can take something off: it isn't paid yet, and you have the permission.</param>
+/// <param name="Etag">Its version, to send in If-Match when taking something off.</param>
 public sealed record OrderResponse(
     Guid Id,
     Guid StoreId,
@@ -160,6 +161,7 @@ public sealed record OrderResponse(
     IReadOnlyList<OrderStatus> NextStatuses,
     bool CanChange,
     string? ReadOnlyReason,
+    bool CanDiscount,
     string Etag);
 
 /// <summary>Who ordered.</summary>
@@ -195,6 +197,19 @@ public sealed record OrderLineResponse(
 /// <param name="Reason">Why a staff member gave it.</param>
 /// <param name="Amount">The amount off.</param>
 public sealed record OrderDiscountResponse(OrderDiscountKind Kind, string? Code, string? Reason, Money Amount);
+
+/// <summary>Something to take off an unpaid order.</summary>
+public sealed record OrderDiscountRequest
+{
+    /// <summary>The percent off what the items come to now, from 1 to 100. Send this or an amount.</summary>
+    public int? Percent { get; init; }
+
+    /// <summary>The amount off the items, before tax where the tax comes on top. Send this or a percent.</summary>
+    public Money? AmountOff { get; init; }
+
+    /// <summary>Why, in up to 160 characters. Required. It goes in the audit log.</summary>
+    public string? Reason { get; init; }
+}
 
 /// <summary>A tax on the whole order.</summary>
 /// <param name="Name">Its name on the receipt.</param>

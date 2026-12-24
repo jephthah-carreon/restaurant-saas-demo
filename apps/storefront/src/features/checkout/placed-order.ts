@@ -1,4 +1,5 @@
 import type { Money } from '@demo/ui/money';
+import type { PaymentResult } from '../../lib/payments/payment';
 import { read, storefront } from '../../shared/api';
 import { isCart, type CartLine } from '../cart/cart-store';
 
@@ -99,6 +100,49 @@ export async function secretOf(storeSlug: string, { token }: PlacedOrder) {
   );
   secrets.set(token, clientSecret ?? '');
   return clientSecret ?? '';
+}
+
+/** For an order that may have another payment by now, so that it is asked for again. */
+export function forgetSecret({ token }: PlacedOrder) {
+  secrets.delete(token);
+}
+
+/**
+ * Pays an order or asks where its payment is. When the store takes something off an unpaid order, a new payment takes the
+ * place of the one this page knows, so a cancelled payment doesn't have to mean that the order is over.
+ */
+export async function askPayment(
+  storeSlug: string,
+  order: PlacedOrder,
+  ask: (clientSecret: string) => Promise<PaymentResult>,
+): Promise<PaymentResult> {
+  const secret = await secretOf(storeSlug, order);
+  const result = await ask(secret);
+  if (result.state !== 'cancelled') {
+    return result;
+  }
+
+  for (let tries = 1; ; tries++) {
+    forgetSecret(order);
+    const current = await secretOf(storeSlug, order);
+    if (current !== secret && current !== '') {
+      return { state: 'open', message: 'The store took something off your order.' };
+    }
+
+    if (tries === 4 || !(await isWaiting(order))) {
+      return result;
+    }
+
+    // The old payment is cancelled a moment before the new one is known.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+async function isWaiting({ token }: PlacedOrder) {
+  const { status } = read(
+    await storefront.POST('/api/storefront/orders/tracking', { body: { token } }),
+  );
+  return status === 'awaitingPayment';
 }
 
 function isOrder(value: unknown): value is PlacedOrder {

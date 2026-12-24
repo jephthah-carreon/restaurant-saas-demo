@@ -8,13 +8,17 @@ internal static class SharedText
     /// <summary>The longest name or reason.</summary>
     public const int MaxLength = 40;
 
+    /// <summary>The longest note on an order.</summary>
+    public const int MaxNoteLength = 160;
+
     /// <summary>The text to store, or what is wrong with it.</summary>
-    public static (string Text, string? Error) Check(ITextFilter filter, string text, string what)
+    public static (string Text, string? Error) Check(ITextFilter filter, string text, string what, int maxLength = MaxLength)
     {
         var check = filter.Check(text);
         return (check.Text, check switch
         {
-            { Text.Length: 0 or > MaxLength } => $"Enter {what} of up to {MaxLength} characters.",
+            { Text.Length: 0 } => $"Enter {what} of up to {maxLength} characters.",
+            _ when check.Text.Length > maxLength => $"Enter {what} of up to {maxLength} characters.",
             { Problem: TextProblem.Link } => "Other visitors can read this, so leave out links.",
             { Problem: TextProblem.ContactDetails } => "Other visitors can read this, so leave out contact details.",
             { Problem: TextProblem.Markup } => "Other visitors can read this, so use plain text.",

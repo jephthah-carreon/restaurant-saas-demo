@@ -110,6 +110,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
     private static readonly Dictionary<string, object> _bodies = new(StringComparer.Ordinal)
     {
         ["PUT /api/backoffice/stores/{storeId:guid}/taxes/receipt"] = new { title = "Receipt" },
+        ["POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/discounts"] = new { percent = 10, reason = "Late" },
         ["POST /api/storefront/{storeSlug}/orders/payment"] = new { token = "none" },
         ["POST /api/storefront/{storeSlug}/test-payments/"] = new { clientSecret = "none", approve = true },
         ["POST /api/storefront/{storeSlug}/orders/"] =

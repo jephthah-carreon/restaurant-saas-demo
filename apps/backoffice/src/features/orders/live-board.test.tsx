@@ -33,6 +33,7 @@ const chime = vi.hoisted(() => vi.fn());
 vi.mock('./chime', () => ({ chime }));
 
 const kitchenPath = `GET /api/backoffice/stores/${austin.id}/orders/kitchen`;
+const listPath = `GET /api/backoffice/stores/${austin.id}/orders`;
 const me = {
   ...owner,
   permissions: ['orders.read', 'orders.manage'],
@@ -68,6 +69,69 @@ const order = (number: number, change: Partial<KitchenOrder> = {}): KitchenOrder
   ...change,
 });
 
+const usd = (amount: number) => ({ amount, currency: 'USD' });
+const details: BackofficeSchemas['OrderResponse'] = {
+  id: 'order-12',
+  storeId: austin.id,
+  storeName: austin.name,
+  number: 12,
+  businessDate: '2026-12-24',
+  placedAt: minutesAgo(13),
+  source: 'web',
+  type: 'delivery',
+  status: 'paid',
+  paymentStatus: 'paid',
+  pickupAt: null,
+  tableNumber: null,
+  customer: { name: 'Sam Diaz', email: 'sam@example.test', phone: '555 0100' },
+  address: { line1: '1 Main St', line2: null, city: 'Austin', region: 'TX', postalCode: '78701' },
+  instructions: 'Ring twice',
+  detailsErased: false,
+  lines: [
+    {
+      id: 'l1',
+      kind: 'item',
+      parentLineId: null,
+      name: 'Classic burger',
+      quantity: 2,
+      options: ['No onion'],
+      unitPrice: usd(1000),
+      total: usd(2000),
+      discount: usd(0),
+    },
+  ],
+  discounts: [{ kind: 'promoCode', code: 'SPRING', reason: null, amount: usd(200) }],
+  taxes: [{ name: 'Sales tax', rate: 0.0825, amount: usd(165) }],
+  pricesIncludeTax: false,
+  subtotal: usd(2000),
+  charges: usd(0),
+  discount: usd(200),
+  tax: usd(165),
+  tip: usd(300),
+  total: usd(2465),
+  refunded: usd(0),
+  payments: [
+    {
+      state: 'succeeded',
+      amount: usd(2465),
+      method: 'card',
+      cardBrand: 'visa',
+      cardLast4: '4242',
+      paidAt: minutesAgo(12),
+    },
+  ],
+  history: [
+    { to: 'awaitingPayment', at: minutesAgo(13), actorType: 'customer', actorName: null },
+    { to: 'paid', at: minutesAgo(12), actorType: 'system', actorName: null },
+    { to: 'preparing', at: minutesAgo(5), actorType: 'staffMember', actorName: 'Alex Kim' },
+  ],
+  nextStatuses: ['preparing'],
+  canChange: true,
+  readOnlyReason: null,
+  canDiscount: false,
+  etag: '"12"',
+};
+
 const kitchen = (orders: KitchenOrder[], change: Partial<Kitchen> = {}): Kitchen => ({
   storeId: austin.id,
   storeName: austin.name,
@@ -82,6 +146,7 @@ function board(replies: Kitchen[], routes: Parameters<typeof serve>[0] = {}) {
   const sent = serve({
     'GET /api/backoffice/me': Response.json(me),
     [kitchenPath]: replies.map((reply) => Response.json(reply)),
+    [listPath]: Response.json(page([])),
     ...routes,
   });
   open('/manage/orders');
@@ -347,67 +412,6 @@ test('without the right to change orders the board only shows them, and says why
 });
 
 test('the details show the customer, the amounts and who moved the order', async () => {
-  const usd = (amount: number) => ({ amount, currency: 'USD' });
-  const details: BackofficeSchemas['OrderResponse'] = {
-    id: 'order-12',
-    storeId: austin.id,
-    storeName: austin.name,
-    number: 12,
-    businessDate: '2026-12-24',
-    placedAt: minutesAgo(13),
-    source: 'web',
-    type: 'delivery',
-    status: 'paid',
-    paymentStatus: 'paid',
-    pickupAt: null,
-    tableNumber: null,
-    customer: { name: 'Sam Diaz', email: 'sam@example.test', phone: '555 0100' },
-    address: { line1: '1 Main St', line2: null, city: 'Austin', region: 'TX', postalCode: '78701' },
-    instructions: 'Ring twice',
-    detailsErased: false,
-    lines: [
-      {
-        id: 'l1',
-        kind: 'item',
-        parentLineId: null,
-        name: 'Classic burger',
-        quantity: 2,
-        options: ['No onion'],
-        unitPrice: usd(1000),
-        total: usd(2000),
-        discount: usd(0),
-      },
-    ],
-    discounts: [{ kind: 'promoCode', code: 'SPRING', reason: null, amount: usd(200) }],
-    taxes: [{ name: 'Sales tax', rate: 0.0825, amount: usd(165) }],
-    pricesIncludeTax: false,
-    subtotal: usd(2000),
-    charges: usd(0),
-    discount: usd(200),
-    tax: usd(165),
-    tip: usd(300),
-    total: usd(2465),
-    refunded: usd(0),
-    payments: [
-      {
-        state: 'succeeded',
-        amount: usd(2465),
-        method: 'card',
-        cardBrand: 'visa',
-        cardLast4: '4242',
-        paidAt: minutesAgo(12),
-      },
-    ],
-    history: [
-      { to: 'awaitingPayment', at: minutesAgo(13), actorType: 'customer', actorName: null },
-      { to: 'paid', at: minutesAgo(12), actorType: 'system', actorName: null },
-      { to: 'preparing', at: minutesAgo(5), actorType: 'staffMember', actorName: 'Alex Kim' },
-    ],
-    nextStatuses: ['preparing'],
-    canChange: true,
-    readOnlyReason: null,
-    etag: '"12"',
-  };
   board([kitchen([order(12)])], {
     [`GET /api/backoffice/stores/${austin.id}/orders/order-12`]: Response.json(details),
   });
@@ -473,4 +477,165 @@ test('the navigation shows orders to those who may see them', async () => {
   expect(await screen.findByRole('navigation', { name: 'Back office' })).toBeVisible();
   expect(screen.queryByRole('link', { name: 'Orders' })).not.toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'New' })).not.toBeInTheDocument();
+});
+
+const page = (orders: BackofficeSchemas['OrderSummaryResponse'][]) => ({
+  storeId: austin.id,
+  storeName: austin.name,
+  orders,
+  nextCursor: null,
+});
+const summary = (number: number, etag: string, total = 2465) => ({
+  id: `order-${number}`,
+  number,
+  businessDate: '2026-12-24',
+  placedAt: minutesAgo(3),
+  source: 'web' as const,
+  type: 'pickup' as const,
+  status: 'awaitingPayment' as const,
+  paymentStatus: 'unpaid' as const,
+  customerName: 'Sam Diaz',
+  tableNumber: null,
+  pickupAt: null,
+  total: usd(total),
+  etag,
+});
+const unpaid = {
+  ...details,
+  status: 'awaitingPayment' as const,
+  paymentStatus: 'unpaid' as const,
+  payments: [],
+  discounts: [],
+  discount: usd(0),
+  history: details.history.slice(0, 1),
+  canDiscount: true,
+};
+const detailsPath = `GET /api/backoffice/stores/${austin.id}/orders/order-12`;
+const discountPath = `POST /api/backoffice/stores/${austin.id}/orders/order-12/discounts`;
+
+async function openUnpaid() {
+  const waiting = await column('Waiting for payment');
+  await userEvent.click(waiting.getByRole('button', { name: 'Details of order 12' }));
+  return within(await screen.findByRole('dialog', { name: 'Order 12' }));
+}
+
+test('orders that wait for their payment are listed under the board as they come', async () => {
+  board([kitchen([])], {
+    [listPath]: [
+      Response.json(page([summary(12, '"12"')])),
+      Response.json(page([summary(12, '"12"'), summary(13, '"13"')])),
+      Response.json(page([])),
+    ],
+  });
+
+  const waiting = await column('Waiting for payment');
+  expect(waiting.getByText('$24.65')).toBeInTheDocument();
+  act(() => live.change({ orderId: 'order-13', status: 'awaitingPayment', etag: '"13"' }));
+  expect(await waiting.findByRole('button', { name: 'Details of order 13' })).toBeVisible();
+  act(() => live.change({ orderId: 'order-12', status: 'paid', etag: '"14"' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('region', { name: 'Waiting for payment' })).not.toBeInTheDocument(),
+  );
+});
+
+test('staff take a percent off an unpaid order and say why', async () => {
+  const cheaper = {
+    ...unpaid,
+    discounts: [{ kind: 'comp' as const, code: null, reason: 'Waited too long', amount: usd(200) }],
+    total: usd(2248),
+    etag: '"13"',
+  };
+  const headers: (string | null)[] = [];
+  const sent = board([kitchen([])], {
+    [listPath]: [
+      Response.json(page([summary(12, '"12"')])),
+      Response.json(page([summary(12, '"13"', 2248)])),
+    ],
+    [detailsPath]: [Response.json(unpaid), Response.json(cheaper)],
+    [discountPath]: (request) => {
+      headers.push(request.headers.get('If-Match'));
+      return Response.json(cheaper);
+    },
+  });
+  const dialog = await openUnpaid();
+
+  await userEvent.click(await dialog.findByRole('button', { name: 'Take it off' }));
+  expect(await dialog.findByText('Enter a whole number from 1 to 100.')).toBeVisible();
+  expect(dialog.getByText('Say why, in up to 160 characters.')).toBeVisible();
+  await userEvent.type(dialog.getByLabelText('Percent off'), '10');
+  await userEvent.type(dialog.getByLabelText('Reason'), 'Waited too long');
+  await userEvent.click(dialog.getByRole('button', { name: 'Take it off' }));
+
+  expect(await dialog.findByText('The customer now pays $22.48.')).toBeVisible();
+  expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({
+    percent: 10,
+    amountOff: null,
+    reason: 'Waited too long',
+  });
+  expect(headers).toEqual(['"12"']);
+  expect(dialog.getByText('Discount (Waited too long)')).toBeVisible();
+  expect(dialog.getByLabelText('Percent off')).toHaveValue('');
+});
+
+test('staff take an amount off', async () => {
+  const sent = board([kitchen([])], {
+    [listPath]: Response.json(page([summary(12, '"12"')])),
+    [detailsPath]: Response.json(unpaid),
+    [discountPath]: Response.json(unpaid),
+  });
+  const dialog = await openUnpaid();
+  await userEvent.click(await dialog.findByRole('radio', { name: 'An amount' }));
+  await userEvent.type(dialog.getByLabelText('Amount off (USD)'), '5.50');
+  await userEvent.type(dialog.getByLabelText('Reason'), 'Cold food{Enter}');
+
+  await waitFor(() =>
+    expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({
+      percent: null,
+      amountOff: usd(550),
+      reason: 'Cold food',
+    }),
+  );
+});
+
+test('an order that was paid meanwhile keeps its price, and says so', async () => {
+  board([kitchen([])], {
+    [listPath]: [Response.json(page([summary(12, '"12"')])), Response.json(page([]))],
+    [detailsPath]: [Response.json(unpaid), Response.json({ ...details, etag: '"13"' })],
+    [discountPath]: problem(409, 'order.moved', {
+      detail: 'This order no longer waits for its payment, so its price stays.',
+    }),
+  });
+  const dialog = await openUnpaid();
+  await userEvent.type(await dialog.findByLabelText('Percent off'), '10');
+  await userEvent.type(dialog.getByLabelText('Reason'), 'Late{Enter}');
+
+  await waitFor(() => expect(dialog.queryByLabelText('Percent off')).not.toBeInTheDocument());
+  expect(dialog.getByText(/so its price stays/)).toBeVisible();
+});
+
+test('a change since the order was opened is looked at first', async () => {
+  board([kitchen([])], {
+    [listPath]: Response.json(page([summary(12, '"12"')])),
+    [detailsPath]: [Response.json(unpaid), Response.json({ ...unpaid, etag: '"13"' })],
+    [discountPath]: problem(412, 'request.precondition_failed'),
+  });
+  const dialog = await openUnpaid();
+  await userEvent.type(await dialog.findByLabelText('Percent off'), '10');
+  await userEvent.type(dialog.getByLabelText('Reason'), 'Late{Enter}');
+
+  await userEvent.click(await dialog.findByRole('button', { name: 'Reload' }));
+  await waitFor(() =>
+    expect(dialog.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument(),
+  );
+  expect(dialog.getByRole('button', { name: 'Take it off' })).toBeEnabled();
+});
+
+test('without the permission nothing can be taken off', async () => {
+  board([kitchen([])], {
+    [listPath]: Response.json(page([summary(12, '"12"')])),
+    [detailsPath]: Response.json({ ...unpaid, canDiscount: false }),
+  });
+  const dialog = await openUnpaid();
+  expect(await dialog.findByText('555 0100')).toBeVisible();
+  expect(dialog.queryByRole('button', { name: 'Take it off' })).not.toBeInTheDocument();
 });

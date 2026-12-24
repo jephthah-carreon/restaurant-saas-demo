@@ -14,7 +14,7 @@ internal sealed class OrderDiscountConfiguration : IEntityTypeConfiguration<Orde
             table.HasCheckConstraint("CK_OrderDiscount_AmountMinor", "[AmountMinor] >= 0");
             table.HasCheckConstraint(
                 "CK_OrderDiscount_Kind",
-                "([Kind] = 'PromoCode' AND [Code] IS NOT NULL) OR ([Kind] = 'Comp' AND [Reason] IS NOT NULL AND [MembershipId] IS NOT NULL)");
+                "([Kind] = 'PromoCode' AND [Code] IS NOT NULL) OR ([Kind] = 'Comp' AND [Reason] IS NOT NULL)");
         });
 
         builder.Property(discount => discount.Code).HasMaxLength(OrderDiscount.MaxCodeLength);

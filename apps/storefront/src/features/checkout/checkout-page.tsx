@@ -2,24 +2,27 @@ import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { formatMoney } from '@demo/ui/money';
 import { StorefrontPage, StorefrontTitle } from '@demo/ui/storefront';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate } from '@tanstack/react-router';
 import { useState, type ComponentProps } from 'react';
 import type { PaymentResult } from '../../lib/payments/payment';
 import { LoadProblem, Loading, NoStore } from '../../shared/load-problem';
-import { focusAfterMove } from '../../shared/title-focus';
+import { focusAfterMove, focusNow } from '../../shared/title-focus';
 import { useSettled } from '../../shared/use-settled';
 import { clearCart, restoreCart, useCart, type CartLine } from '../cart/cart-store';
 import { quoteQuery, type OrderType, type Quote, type Tip } from '../cart/quote-query';
 import { firstType, menuQuery, type StorefrontMenu } from '../menu/menu-query';
 import { openingText } from '../menu/opening';
+import { orderQuery } from '../order/order-query';
+import { useLiveOrder } from '../order/use-live-order';
 import { readTable } from '../table/table-store';
 import { CheckoutForm } from './checkout-form';
 import { checkoutQuery, type CheckoutOptions } from './checkout-query';
 import { appliedCode, noPromo } from './promo-code-field';
 import { PaymentProvider } from '../../lib/payments/payment-form';
 import { OrderCheck } from './order-check';
-import { forgetOrder, readOrder, updateOrder, type PlacedOrder } from './placed-order';
+import { PayOrder } from './pay-order';
+import { forgetOrder, openOrder, readOrder, updateOrder, type PlacedOrder } from './placed-order';
 
 /** Where a customer says how they get their order, and pays for it. */
 export function CheckoutPage({ storeSlug }: { storeSlug: string }) {
@@ -52,6 +55,15 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
   const lines = useCart(slug);
   const [order, setOrder] = useState(() => readOrder(slug));
   const [notice, setNotice] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  /** The order that still waits to be paid. The store can make it cheaper. */
+  const [unpaid, setUnpaid] = useState(() => openOrder(slug));
+  /** The unpaid order whose discount the customer leaves, to change what they order. */
+  const [left, setLeft] = useState<string | null>(null);
+  const tracked = useQuery({ ...orderQuery(unpaid?.token ?? ''), enabled: unpaid !== null });
+  useLiveOrder(unpaid?.token ?? '', unpaid !== null);
+  const cheaper =
+    unpaid && tracked.data && tracked.data.staffDiscount.amount > 0 ? tracked.data : null;
 
   function onResult(paid: PlacedOrder, { state }: PaymentResult) {
     if (state === 'paid' || state === 'processing') {
@@ -59,6 +71,9 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
       const settled = { ...paid, state, cart };
       updateOrder(slug, settled);
       setOrder(settled);
+      setUnpaid(null);
+      // The order's own page starts from where the order is now.
+      queryClient.removeQueries({ queryKey: orderQuery(paid.token).queryKey });
       setNotice(null);
       if (paid.state === 'open') {
         clearCart(slug);
@@ -67,16 +82,27 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
       return;
     }
 
-    const unpaid = { ...paid, state: 'open', cart: undefined } as const;
+    const open = { ...paid, state: 'open', cart: undefined } as const;
     if (state === 'cancelled') {
       forgetOrder(slug, paid);
+      setUnpaid(null);
     } else {
-      updateOrder(slug, unpaid);
+      updateOrder(slug, open);
+      setUnpaid(open);
+      void queryClient.invalidateQueries({ queryKey: orderQuery(open.token).queryKey });
     }
 
     setOrder(null);
     if (paid.state === 'processing') {
       restoreCart(slug, paid.cart ?? []);
+    }
+  }
+
+  /** For an order that this page didn't just try to pay from the cart, so where it is needs saying. */
+  function onEnd(checked: PlacedOrder, result: PaymentResult) {
+    onResult(checked, result);
+    if (result.state === 'open' || result.state === 'cancelled') {
+      setNotice(`Order ${checked.number} isn’t paid, and nothing was charged for it.`);
     }
   }
 
@@ -87,12 +113,7 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
         storeSlug={slug}
         payment={options.payment}
         order={order}
-        onResult={(checked, result) => {
-          onResult(checked, result);
-          if (result.state === 'open' || result.state === 'cancelled') {
-            setNotice(`Order ${checked.number} isn’t paid, and nothing was charged for it.`);
-          }
-        }}
+        onResult={onEnd}
       />
     ) : null;
 
@@ -109,6 +130,25 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
     );
   }
 
+  if (options.payment && unpaid && cheaper && left !== unpaid.token) {
+    return (
+      <>
+        {check}
+        <PayOrder
+          key={unpaid.token}
+          storeSlug={slug}
+          payment={options.payment}
+          placed={unpaid}
+          order={cheaper}
+          isChecking={check !== null}
+          onEnd={onEnd}
+          onUnsure={setOrder}
+          onChange={lines.length > 0 ? () => setLeft(unpaid.token) : undefined}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       {check}
@@ -121,10 +161,21 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
         }
       >
         <title>{`Checkout · ${store.name}`}</title>
-        <StorefrontTitle title="Checkout" titleRef={focusAfterMove}>
+        <StorefrontTitle title="Checkout" titleRef={cheaper ? focusNow : focusAfterMove}>
           <p>{store.name}</p>
         </StorefrontTitle>
-        {notice ? <Banner.Info>{notice}</Banner.Info> : null}
+        {cheaper?.status === 'awaitingPayment' ? (
+          <Banner.Info>
+            <p>
+              {`The store took ${formatMoney(cheaper.staffDiscount)} off order ${cheaper.number}. A new order doesn’t have that discount.`}
+            </p>
+            <Button variant="secondary" onClick={() => setLeft(null)}>
+              {`Pay order ${cheaper.number}`}
+            </Button>
+          </Banner.Info>
+        ) : notice ? (
+          <Banner.Info>{notice}</Banner.Info>
+        ) : null}
         {lines.length > 0 ? (
           <Checkout
             menu={menu}

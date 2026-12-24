@@ -3677,6 +3677,7 @@
           "lines",
           "subtotal",
           "discount",
+          "staffDiscount",
           "taxes",
           "pricesIncludeTax",
           "tip",
@@ -3737,6 +3738,10 @@
           },
           "discount": {
             "description": "All discounts together.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "staffDiscount": {
+            "description": "The part of it that the store's staff gave after the order was placed.",
             "$ref": "#/components/schemas/Money"
           },
           "taxes": {

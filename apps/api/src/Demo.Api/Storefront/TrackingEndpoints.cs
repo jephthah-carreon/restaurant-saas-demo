@@ -27,7 +27,7 @@ internal static class TrackingEndpoints
         context.Response.Headers.CacheControl = "no-store";
         if (string.IsNullOrEmpty(request.Token)
             || await db.Orders.WithToken(request.Token)
-                .Include(row => row.Lines).ThenInclude(line => line.Options).Include(row => row.Taxes).Include(row => row.History)
+                .Include(row => row.Lines).ThenInclude(line => line.Options).Include(row => row.Taxes).Include(row => row.Discounts).Include(row => row.History)
                 .AsSplitQuery().SingleOrDefaultAsync(cancellationToken) is not { } order)
         {
             return ApiProblems.For(ErrorCatalogue.NotFound, "There's no order for this link.");
@@ -59,6 +59,7 @@ public sealed record TrackOrderRequest
 /// <param name="Lines">What was sold, charges such as the delivery fee included.</param>
 /// <param name="Subtotal">The items, before charges, discounts, tax and tip.</param>
 /// <param name="Discount">All discounts together.</param>
+/// <param name="StaffDiscount">The part of it that the store's staff gave after the order was placed.</param>
 /// <param name="Taxes">Each tax on the whole order that isn't zero.</param>
 /// <param name="PricesIncludeTax">Whether the taxes are inside the amounts, not on top.</param>
 /// <param name="Tip">The tip.</param>
@@ -76,6 +77,7 @@ public sealed record TrackedOrderResponse(
     IReadOnlyList<TrackedLineResponse> Lines,
     Money Subtotal,
     Money Discount,
+    Money StaffDiscount,
     IReadOnlyList<TrackedTaxResponse> Taxes,
     bool PricesIncludeTax,
     Money Tip,
@@ -104,6 +106,7 @@ public sealed record TrackedOrderResponse(
                 Of(line.TotalMinor)))],
             Of(order.SubtotalMinor),
             Of(order.DiscountMinor),
+            Of(order.Discounts.Where(discount => discount.Kind == OrderDiscountKind.Comp).Sum(discount => discount.AmountMinor)),
             [.. order.Taxes.Where(tax => tax.TaxMinor > 0).OrderBy(tax => tax.SortOrder).Select(tax => new TrackedTaxResponse(tax.Name, Of(tax.TaxMinor)))],
             order.PricesIncludeTax,
             Of(order.TipMinor),

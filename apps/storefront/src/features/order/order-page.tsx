@@ -1,10 +1,7 @@
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
-import { formatMoney } from '@demo/ui/money';
 import {
-  CartTotals,
   CheckoutSection,
-  OrderLines,
   OrderSteps,
   ReceiptDetails,
   StorefrontMessage,
@@ -17,6 +14,7 @@ import { clock, longDay } from '../../shared/clock';
 import { LoadProblem, Loading } from '../../shared/load-problem';
 import { focusAfterMove } from '../../shared/title-focus';
 import { isFinished, orderQuery, type OrderStatus, type TrackedOrder } from './order-query';
+import { OrderSummary } from './order-summary';
 import { useLiveOrder } from './use-live-order';
 
 /** Where an order is, for whoever has its private link. */
@@ -53,8 +51,6 @@ export function NoOrder() {
 function OrderDetails({ order, isStale }: { order: TrackedOrder; isStale: boolean }) {
   const { restaurantName, store, status, type, receipt } = order;
   const { title, text } = about(order);
-  const fees = order.lines.filter(({ kind }) => kind === 'deliveryFee' || kind === 'surcharge');
-  const items = order.lines.filter(({ kind }) => kind === 'item' || kind === 'combo');
   return (
     <StorefrontPage
       restaurant={restaurantName}
@@ -106,41 +102,7 @@ function OrderDetails({ order, isStale }: { order: TrackedOrder; isStale: boolea
             ]}
           />
         ) : null}
-        <OrderLines
-          lines={items.map(({ id, name, quantity, options, total }) => ({
-            id,
-            name: `${quantity} × ${name}`,
-            details: [
-              ...(options.length > 0 ? [options.join(', ')] : []),
-              ...order.lines
-                .filter(({ parentLineId }) => parentLineId === id)
-                .map((part) => [`${part.quantity} × ${part.name}`, ...part.options].join(', ')),
-            ],
-            total: formatMoney(total),
-          }))}
-        />
-        <CartTotals
-          isUpdating={false}
-          rows={[
-            { label: 'Items', amount: formatMoney(order.subtotal) },
-            ...(order.discount.amount > 0
-              ? [
-                  {
-                    label: 'Discount',
-                    amount: formatMoney({ ...order.discount, amount: -order.discount.amount }),
-                  },
-                ]
-              : []),
-            ...fees.map(({ name, total }) => ({ label: name, amount: formatMoney(total) })),
-            ...order.taxes.map(({ name, amount }) => ({
-              label: order.pricesIncludeTax ? `Includes ${name}` : name,
-              amount: formatMoney(amount),
-            })),
-            ...(order.tip.amount > 0 ? [{ label: 'Tip', amount: formatMoney(order.tip) }] : []),
-          ]}
-          total={formatMoney(order.total)}
-          note={status === 'expired' ? 'Not paid.' : ''}
-        />
+        <OrderSummary order={order} note={status === 'expired' ? 'Not paid.' : ''} />
         {receipt ? (
           <div className="print:hidden">
             <Button variant="secondary" onClick={() => window.print()}>

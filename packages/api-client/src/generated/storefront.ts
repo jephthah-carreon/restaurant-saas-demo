@@ -2777,6 +2777,8 @@ export interface components {
             subtotal: components["schemas"]["Money"];
             /** @description All discounts together. */
             discount: components["schemas"]["Money"];
+            /** @description The part of it that the store's staff gave after the order was placed. */
+            staffDiscount: components["schemas"]["Money"];
             /** @description Each tax on the whole order that isn't zero. */
             taxes: components["schemas"]["TrackedTaxResponse"][];
             /** @description Whether the taxes are inside the amounts, not on top. */

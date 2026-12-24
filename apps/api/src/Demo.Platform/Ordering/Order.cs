@@ -132,17 +132,17 @@ public sealed class Order : IHasStandardColumns, ITenantOwned, IStoreOwned
     public required long SubtotalMinor { get; init; }
 
     /// <summary>What the store charges besides the food, such as delivery.</summary>
-    public required long ChargesMinor { get; init; }
+    public required long ChargesMinor { get; set; }
 
-    public long DiscountMinor { get; init; }
+    public long DiscountMinor { get; set; }
 
-    public required long TaxMinor { get; init; }
+    public required long TaxMinor { get; set; }
 
     /// <summary>The tip, never taxed.</summary>
     public required long TipMinor { get; init; }
 
     /// <summary>What the customer pays.</summary>
-    public required long TotalMinor { get; init; }
+    public required long TotalMinor { get; set; }
 
     /// <summary>What was given back or is on its way back; never more than <see cref="TotalMinor"/>.</summary>
     public long RefundedMinor { get; private set; }

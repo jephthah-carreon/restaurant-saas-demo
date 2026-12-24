@@ -37,7 +37,7 @@ public sealed class OrderDiscount : ITenantOwned
     /// <summary>The amount off, in minor units of the order's currency.</summary>
     public required long AmountMinor { get; init; }
 
-    /// <summary>The staff member who gave it.</summary>
+    /// <summary>The staff member who gave it; <see langword="null"/> for a promo code, and when platform support did, as the audit log says.</summary>
     public Guid? MembershipId { get; init; }
 
     public required DateTime CreatedAtUtc { get; init; }

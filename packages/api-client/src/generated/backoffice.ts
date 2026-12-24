@@ -4676,6 +4676,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/stores/{storeId}/orders/{orderId}/discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take something off an unpaid order
+         * @description Send a percent or an amount, and a reason for the audit log. It comes off the items as they are now, then the tax is worked out again and the customer pays the new total. Needs If-Match with the order's ETag. A 409 order.moved (it no longer waits for its payment) or order.payment_started has where the order is now in order; checkout.total_too_small means too little would be left to pay by card.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path: {
+                    storeId: string;
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrderDiscountRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -6999,6 +7122,17 @@ export interface components {
          * @enum {unknown}
          */
         OrderDiscountKind: "promoCode" | "comp";
+        /** @description Something to take off an unpaid order. */
+        OrderDiscountRequest: {
+            /**
+             * Format: int32
+             * @description The percent off what the items come to now, from 1 to 100. Send this or an amount.
+             */
+            percent?: null | number;
+            amountOff?: null | components["schemas"]["Money"];
+            /** @description Why, in up to 160 characters. Required. It goes in the audit log. */
+            reason?: null | string;
+        };
         /** @description A discount on an order. */
         OrderDiscountResponse: {
             /** @description Where it comes from. */
@@ -7160,7 +7294,9 @@ export interface components {
             canChange: boolean;
             /** @description Why you can't; null when you can. */
             readOnlyReason: null | string;
-            /** @description Its version. */
+            /** @description Whether you can take something off: it isn't paid yet, and you have the permission. */
+            canDiscount: boolean;
+            /** @description Its version, to send in If-Match when taking something off. */
             etag: string;
         };
         /**
