@@ -53,7 +53,8 @@ namespace Demo.Data.Migrations
             // has no share of its own, so its tax is worked out from the rates, and gross follows from the other two.
             migrationBuilder.Sql($"""
                 CREATE VIEW [rpt].[SoldLine] AS
-                SELECT o.[TenantId], o.[StoreId], o.[BusinessDate], o.[Currency], l.[OrderId], l.[Id] AS [OrderLineId], l.[MenuItemId], l.[Quantity],
+                SELECT o.[TenantId], o.[StoreId], o.[BusinessDate], o.[LocalHour], o.[Source], o.[Type], o.[Currency], o.[TaxMinor], o.[TipMinor],
+                    l.[OrderId], l.[Id] AS [OrderLineId], l.[MenuItemId], l.[Quantity],
                     CAST(IIF({IsCharge}, 1, 0) AS bit) AS [IsCharge],
                     paid.[NetMinor] + given.[DiscountMinor] AS [GrossMinor],
                     given.[DiscountMinor],
@@ -62,7 +63,8 @@ namespace Demo.Data.Migrations
                 JOIN [app].[OrderLine] AS l ON l.[TenantId] = o.[TenantId] AND l.[OrderId] = o.[Id]
                 OUTER APPLY (
                     SELECT SUM(share.[TaxMinor]) AS [TaxMinor], SUM(tax.[Rate]) AS [Rate], SUM(share.[TaxableMinor] * tax.[Rate]) AS [RatedMinor]
-                    FROM [app].[OrderLineTax] AS share
+                    -- Without the hint the server reads the taxes of every restaurant, also for one day of one store.
+                    FROM [app].[OrderLineTax] AS share WITH (FORCESEEK)
                     JOIN [app].[OrderTax] AS tax ON tax.[TenantId] = share.[TenantId] AND tax.[Id] = share.[OrderTaxId]
                     WHERE o.[PricesIncludeTax] = 1 AND share.[TenantId] = l.[TenantId] AND share.[OrderLineId] = l.[Id]
                 ) AS inside
@@ -81,21 +83,15 @@ namespace Demo.Data.Migrations
 
             migrationBuilder.Sql($"""
                 CREATE VIEW [rpt].[SalesEntry] AS
-                SELECT o.[TenantId], o.[StoreId], o.[BusinessDate], o.[LocalHour], o.[Id] AS [OrderId], o.[Source], o.[Type], o.[Currency],
+                SELECT l.[TenantId], l.[StoreId], l.[BusinessDate], l.[LocalHour], l.[OrderId], l.[Source], l.[Type], l.[Currency],
                     1 AS [Orders], 0 AS [Refunds],
-                    sold.[GrossMinor], sold.[DiscountMinor], CAST(0 AS bigint) AS [RefundMinor],
-                    o.[TaxMinor], CAST(0 AS bigint) AS [TaxRefundMinor],
-                    o.[TipMinor], CAST(0 AS bigint) AS [TipRefundMinor],
-                    sold.[FeeMinor], CAST(0 AS bigint) AS [FeeRefundMinor]
-                FROM [app].[Order] AS o
-                CROSS APPLY (
-                    SELECT ISNULL(SUM(IIF(l.[IsCharge] = 0, l.[GrossMinor], 0)), 0) AS [GrossMinor],
-                        ISNULL(SUM(IIF(l.[IsCharge] = 0, l.[DiscountMinor], 0)), 0) AS [DiscountMinor],
-                        ISNULL(SUM(IIF(l.[IsCharge] = 1, l.[NetMinor], 0)), 0) AS [FeeMinor]
-                    FROM [rpt].[SoldLine] AS l
-                    WHERE l.[TenantId] = o.[TenantId] AND l.[OrderId] = o.[Id]
-                ) AS sold
-                WHERE {Counts}
+                    SUM(IIF(l.[IsCharge] = 0, l.[GrossMinor], 0)) AS [GrossMinor],
+                    SUM(IIF(l.[IsCharge] = 0, l.[DiscountMinor], 0)) AS [DiscountMinor], CAST(0 AS bigint) AS [RefundMinor],
+                    l.[TaxMinor], CAST(0 AS bigint) AS [TaxRefundMinor],
+                    l.[TipMinor], CAST(0 AS bigint) AS [TipRefundMinor],
+                    SUM(IIF(l.[IsCharge] = 1, l.[NetMinor], 0)) AS [FeeMinor], CAST(0 AS bigint) AS [FeeRefundMinor]
+                FROM [rpt].[SoldLine] AS l
+                GROUP BY l.[TenantId], l.[StoreId], l.[BusinessDate], l.[LocalHour], l.[OrderId], l.[Source], l.[Type], l.[Currency], l.[TaxMinor], l.[TipMinor]
                 UNION ALL
                 SELECT r.[TenantId], o.[StoreId], r.[BusinessDate], r.[LocalHour], r.[OrderId], o.[Source], o.[Type], o.[Currency],
                     0, 1,
@@ -142,8 +138,8 @@ namespace Demo.Data.Migrations
                 JOIN [app].[OrderTax] AS tax ON tax.[TenantId] = o.[TenantId] AND tax.[OrderId] = o.[Id]
                 OUTER APPLY (
                     SELECT SUM(every.[TaxMinor]) AS [TaxMinor]
-                    FROM [app].[OrderLineTax] AS share
-                    JOIN [app].[OrderLineTax] AS every ON every.[TenantId] = share.[TenantId] AND every.[OrderLineId] = share.[OrderLineId]
+                    FROM [app].[OrderLineTax] AS share WITH (FORCESEEK)
+                    JOIN [app].[OrderLineTax] AS every WITH (FORCESEEK) ON every.[TenantId] = share.[TenantId] AND every.[OrderLineId] = share.[OrderLineId]
                     WHERE o.[PricesIncludeTax] = 1 AND share.[TenantId] = tax.[TenantId] AND share.[OrderTaxId] = tax.[Id]
                 ) AS inside
                 WHERE tax.[TaxableMinor] > 0 AND {Counts}
