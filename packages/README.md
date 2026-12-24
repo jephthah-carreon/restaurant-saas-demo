@@ -8,6 +8,7 @@ Each package exports one entry per module (`@demo/ui/button`, `@demo/api-client/
 
 - `@demo/ui/theme.css`: the colour tokens (`background`, `foreground`, `primary`, `secondary` and `muted`, each with a `-foreground`, plus `border` and `ring`) on top of `@demo/config/tailwind/theme.css`. Each app's `styles.css` imports it after `tailwindcss`. It also tells Tailwind to scan the package, so component classes reach every app's CSS.
 - `@demo/ui/button`: `Button` on Base UI. Pick a look with `variant` (`primary`, the default, `secondary` or `ghost`). It renders `<button type="button">` and takes `ref` as a plain prop. `className` is for layout (width, margin): it is appended, not merged, so it can't reliably override a variant's colours.
+- `@demo/ui/lib/realtime/*`: `live-connection` keeps one SignalR connection open and opens it again when it is lost, and `when-loaded` waits with it until the page is there. Only these files and each app's `src/lib/realtime` may import SignalR.
 
 `packages/ui` never imports app code; ESLint's boundaries rule enforces it.
 
