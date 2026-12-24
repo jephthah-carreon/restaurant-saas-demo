@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Demo.Api.Auth;
 using Demo.Api.Errors;
 using Demo.Api.PlatformAuth;
+using Demo.Api.VisitorRestaurants;
 using Demo.Data;
 using Demo.Data.Access;
 using Demo.Data.Audit;
@@ -27,6 +28,7 @@ internal static class PlatformUserEndpoints
 {
     private const string UserEntity = nameof(User);
     private const string SeededReason = "This is one of the demo's shared restaurants, so its Owners can't change.";
+    private const string VisitorsReason = "This is a visitor's own restaurant, so its Owner can't change.";
 
     public static void Map(RouteGroupBuilder platform)
     {
@@ -91,6 +93,7 @@ internal static class PlatformUserEndpoints
     private static async Task<Results<Ok<UserAccountResponse>, ValidationProblem, ProblemHttpResult>> FindAsync(
         string? email,
         DemoDbContext db,
+        UserManager<PlatformUser> staff,
         ILookupNormalizer normalizer,
         TimeProvider time,
         HttpContext context,
@@ -103,9 +106,13 @@ internal static class PlatformUserEndpoints
 
         var normalized = normalizer.NormalizeEmail(email.Trim());
         var demoAdmin = PlatformSession.IsDemo(context.User);
+        var me = VisitorRestaurantFilter.VisitorOf(staff, context);
         var id = await db.Users
             .Where(user => user.NormalizedEmail == normalized)
-            .Where(user => !demoAdmin || user.IsDemoPersona)
+            .Where(user => !demoAdmin || (user.IsDemoPersona
+                // Another visitor's restaurant isn't theirs to find (D1.2m).
+                && !db.Memberships.IgnoreTenantFilter().Any(member => member.UserId == user.Id
+                    && db.Tenants.Any(tenant => tenant.Id == member.TenantId && tenant.VisitorId != null && tenant.VisitorId != me))))
             .Select(user => (Guid?)user.Id)
             .SingleOrDefaultAsync(cancellationToken);
         return id is { } userId && await AccountAsync(db, userId, time, cancellationToken) is { } account
@@ -194,9 +201,9 @@ internal static class PlatformUserEndpoints
             return NoTenant();
         }
 
-        if (tenant.IsSeeded)
+        if (tenant.IsSeeded || tenant.VisitorId is not null)
         {
-            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SeededReason);
+            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, tenant.IsSeeded ? SeededReason : VisitorsReason);
         }
 
         var host = await db.TenantHosts
@@ -427,6 +434,7 @@ internal static class PlatformUserEndpoints
         {
             null => NoTenant(),
             { IsSeeded: true } => ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SeededReason),
+            { VisitorId: not null } => ApiProblems.For(ErrorCatalogue.DemoActionBlocked, VisitorsReason),
             _ => null,
         };
     }

@@ -27,6 +27,10 @@ public sealed class RateLimitOptions
     [Range(1, int.MaxValue)]
     public int DemoAdminPerIpPerHour { get; set; } = 3;
 
+    /// <summary>Restaurants of their own that visitors make in a day from one client address.</summary>
+    [Range(1, int.MaxValue)]
+    public int VisitorRestaurantsPerIpPerDay { get; set; } = 1;
+
     /// <summary>Files uploaded per minute from one client address. Each is held in memory while it is read.</summary>
     [Range(1, int.MaxValue)]
     public int UploadsPerIpPerMinute { get; set; } = 20;

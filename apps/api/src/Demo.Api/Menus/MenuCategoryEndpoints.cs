@@ -1,6 +1,7 @@
 using Demo.Api.Access;
 using Demo.Api.Errors;
 using Demo.Api.OpenApi;
+using Demo.Api.Text;
 using Demo.Data;
 using Demo.Platform.Access;
 using Demo.Platform.Menus;
@@ -214,6 +215,7 @@ internal static class MenuCategoryEndpoints
 public sealed record CategoryRequest
 {
     /// <summary>What customers see, such as Burgers; up to 60 characters. Required.</summary>
+    [VisitorText("a name")]
     public string? Name { get; init; }
 }
 

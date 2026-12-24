@@ -122,6 +122,7 @@ internal static class PlatformHealthEndpoints
         new(RateLimits.SignIn, limits.SignInPerIpPerMinute, null, rejections.Of(RateLimits.SignIn)),
         new(RateLimits.DemoSignIn, limits.DemoSignInPerIpPerMinute, limits.DemoSignInPerIpPerHour, rejections.Of(RateLimits.DemoSignIn)),
         new(RateLimits.DemoAdmin, null, limits.DemoAdminPerIpPerHour, rejections.Of(RateLimits.DemoAdmin)),
+        new(RateLimits.VisitorRestaurants, null, null, rejections.Of(RateLimits.VisitorRestaurants), PerDay: limits.VisitorRestaurantsPerIpPerDay),
         new(RateLimits.Uploads, limits.UploadsPerIpPerMinute, null, rejections.Of(RateLimits.Uploads)),
         new(RateLimits.Quotes, limits.QuotesPerIpPerMinute, null, rejections.Of(RateLimits.Quotes)),
         new(RateLimits.Checkout, limits.CheckoutPerIpPerMinute, limits.CheckoutPerIpPerHour, rejections.Of(RateLimits.Checkout)),
@@ -205,4 +206,5 @@ public sealed record RateLimitsResponse(DateTimeOffset CountedSince, IReadOnlyLi
 /// <param name="PerHour">Requests allowed each hour, if it has a limit per hour.</param>
 /// <param name="Rejected">How many requests it refused.</param>
 /// <param name="AtOnce">How many may be open at the same time, if that is what it limits.</param>
-public sealed record RateLimitResponse(string Limit, int? PerMinute, int? PerHour, long Rejected, int? AtOnce = null);
+/// <param name="PerDay">How many are allowed each day, if it has a limit per day.</param>
+public sealed record RateLimitResponse(string Limit, int? PerMinute, int? PerHour, long Rejected, int? AtOnce = null, int? PerDay = null);

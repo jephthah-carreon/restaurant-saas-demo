@@ -744,6 +744,12 @@ erDiagram
         datetime2 RevokedAtUtc "null"
         uniqueidentifier TenantId FK
     }
+    DemoSlot {
+        varchar Slug PK
+        datetime2 ClaimedAtUtc "null"
+        datetime2 ReleasedAtUtc "null"
+        uniqueidentifier TenantId FK,UK "null"
+    }
     PaymentAccount {
         uniqueidentifier Id PK
         varchar ApiVersion
@@ -830,6 +836,7 @@ erDiagram
         varchar TimeZone
         datetime2 UpdatedAtUtc
         uniqueidentifier UpdatedBy "null"
+        uniqueidentifier VisitorId UK "null"
     }
     TenantHost {
         uniqueidentifier Id PK
@@ -932,6 +939,7 @@ erDiagram
     Tenant ||--o{ CategoryItem : "TenantId"
     Tenant ||--o{ Customer : "TenantId"
     Tenant ||--o{ DeliveryJob : "TenantId"
+    Tenant |o--o| DemoSlot : "TenantId"
     Tenant ||--o{ Device : "TenantId"
     Tenant ||--o{ IdempotencyKey : "TenantId"
     Tenant ||--o{ Invite : "TenantId"
@@ -986,7 +994,7 @@ erDiagram
     class AuditLog audit
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class IdempotencyKey,JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops
-    class PaymentAccount,Plan,PlatformUser,PlatformUserPasskey,PlatformUserToken,SupportSession,Tenant,TenantHost,TenantNotice,TenantPlacement platform
+    class DemoSlot,PaymentAccount,Plan,PlatformUser,PlatformUserPasskey,PlatformUserToken,SupportSession,Tenant,TenantHost,TenantNotice,TenantPlacement platform
 ```
 
 <!-- erd:end -->

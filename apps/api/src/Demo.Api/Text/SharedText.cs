@@ -11,18 +11,25 @@ internal static class SharedText
     /// <summary>The longest note on an order.</summary>
     public const int MaxNoteLength = 160;
 
+    /// <summary>Why the rules are there on a shared restaurant.</summary>
+    public const string OtherVisitors = "Other visitors can read this, so";
+
+    /// <summary>Why they are there in a visitor's own.</summary>
+    public const string Demo = "This is a public demo, so";
+
     /// <summary>The text to store, or what is wrong with it.</summary>
-    public static (string Text, string? Error) Check(ITextFilter filter, string text, string what, int maxLength = MaxLength)
+    public static (string Text, string? Error) Check(
+        ITextFilter filter, string text, string what, int maxLength = MaxLength, string reader = OtherVisitors)
     {
         var check = filter.Check(text);
         return (check.Text, check switch
         {
             { Text.Length: 0 } => $"Enter {what} of up to {maxLength} characters.",
             _ when check.Text.Length > maxLength => $"Enter {what} of up to {maxLength} characters.",
-            { Problem: TextProblem.Link } => "Other visitors can read this, so leave out links.",
-            { Problem: TextProblem.ContactDetails } => "Other visitors can read this, so leave out contact details.",
-            { Problem: TextProblem.Markup } => "Other visitors can read this, so use plain text.",
-            { Problem: TextProblem.BadLanguage } => "Other visitors can read this, so mind the language.",
+            { Problem: TextProblem.Link } => $"{reader} leave out links.",
+            { Problem: TextProblem.ContactDetails } => $"{reader} leave out contact details.",
+            { Problem: TextProblem.Markup } => $"{reader} use plain text.",
+            { Problem: TextProblem.BadLanguage } => $"{reader} mind the language.",
             _ => null,
         });
     }

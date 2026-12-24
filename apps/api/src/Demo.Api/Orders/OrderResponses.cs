@@ -1,3 +1,4 @@
+using Demo.Api.Text;
 using Demo.Features.Ordering;
 using Demo.Platform.Audit;
 using Demo.Platform.Monetary;
@@ -215,6 +216,7 @@ public sealed record OrderDiscountRequest
     public Money? AmountOff { get; init; }
 
     /// <summary>Why, in up to 160 characters. Required. It goes in the audit log.</summary>
+    [VisitorText("a reason", SharedText.MaxNoteLength)]
     public string? Reason { get; init; }
 }
 
@@ -273,6 +275,7 @@ public sealed record OrderRefundRequest
     public RefundReason? Reason { get; init; }
 
     /// <summary>More about it, in up to 160 characters. The customer doesn't see it.</summary>
+    [VisitorText("a note", SharedText.MaxNoteLength)]
     public string? Note { get; init; }
 
     /// <summary>Whether to cancel the order with it: only with <c>full</c>, and before anyone started to prepare it.</summary>

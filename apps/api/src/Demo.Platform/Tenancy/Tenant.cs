@@ -34,6 +34,12 @@ public sealed class Tenant : IHasStandardColumns
     /// <summary>One of the demo's own tenants, which visitors can't suspend, delete or move to another market.</summary>
     public bool IsSeeded { get; set; }
 
+    /// <summary>
+    /// The demo admin whose own restaurant this is (D1.2m), <see langword="null"/> for any other tenant: only their browser can
+    /// open it. The id outlives the account, which is deleted after 24 hours.
+    /// </summary>
+    public Guid? VisitorId { get; init; }
+
     public DateTime CreatedAtUtc { get; private set; }
 
     public Guid? CreatedBy { get; private set; }

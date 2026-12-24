@@ -63,6 +63,7 @@ const menu = (extra: Record<string, unknown> = {}) =>
     canChange: true,
     readOnlyReason: null,
     textLocked: false,
+    canUploadPhotos: true,
     taxCategories: [
       { id: 't-food', kind: 'preparedFood', name: 'Prepared food' },
       { id: 't-drink', kind: 'softDrink', name: 'Soft drinks' },

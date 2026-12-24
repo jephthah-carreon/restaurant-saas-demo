@@ -15,6 +15,7 @@ const tenant = {
   timeZone: 'Australia/Sydney',
   status: 'active',
   isSeeded: false,
+  isVisitors: false,
   storeCount: 1,
   hosts: [{ host: 'harbor-north.demo.localhost', isPrimary: true }],
   createdAt: '2026-12-18T01:00:00Z',

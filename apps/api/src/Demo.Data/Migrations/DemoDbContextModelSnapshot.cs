@@ -3101,6 +3101,31 @@ namespace Demo.Data.Migrations
                     b.ToTable("TaxProfile", "app");
                 });
 
+            modelBuilder.Entity("Demo.Platform.Tenancy.DemoSlot", b =>
+                {
+                    b.Property<string>("Slug")
+                        .HasMaxLength(63)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(63)");
+
+                    b.Property<DateTime?>("ClaimedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ReleasedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Slug");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
+
+                    b.ToTable("DemoSlot", "platform");
+                });
+
             modelBuilder.Entity("Demo.Platform.Tenancy.Plan", b =>
                 {
                     b.Property<string>("Key")
@@ -3405,12 +3430,19 @@ namespace Demo.Data.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("VisitorId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PlanKey");
 
                     b.HasIndex("Slug")
                         .IsUnique();
+
+                    b.HasIndex("VisitorId")
+                        .IsUnique()
+                        .HasFilter("[VisitorId] IS NOT NULL");
 
                     b.ToTable("Tenant", "platform");
                 });
@@ -4458,6 +4490,14 @@ namespace Demo.Data.Migrations
                         .HasPrincipalKey("Demo.Platform.Tenancy.Store", "TenantId", "Id")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Demo.Platform.Tenancy.DemoSlot", b =>
+                {
+                    b.HasOne("Demo.Platform.Tenancy.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("Demo.Platform.Tenancy.DemoSlot", "TenantId")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("Demo.Platform.Tenancy.Store", b =>

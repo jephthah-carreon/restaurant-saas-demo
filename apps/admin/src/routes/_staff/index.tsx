@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { marketNames, statusNames } from '../../features/tenants/tenant-labels';
 import { tenantsQuery, type TenantSummary } from '../../features/tenants/tenants-query';
+import { VisitorRestaurantSection } from '../../features/visitor-restaurant/visitor-restaurant-section';
 import { platformSessionQuery } from '../../shared/session';
 
 export const Route = createFileRoute('/_staff/')({ component: TenantsPage });
@@ -50,6 +51,7 @@ function TenantsPage() {
           </Link>
         ) : null}
       </div>
+      {session.data?.isDemo ? <VisitorRestaurantSection /> : null}
       {tenants.isPending ? (
         <p role="status">Loading tenants…</p>
       ) : tenants.isError ? (

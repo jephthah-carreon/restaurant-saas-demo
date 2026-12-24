@@ -6,6 +6,8 @@ using Demo.Api.OpenApi;
 using Demo.Api.PlatformAuth;
 using Demo.Api.PlatformUsers;
 using Demo.Api.PromoCodes;
+using Demo.Api.Text;
+using Demo.Api.VisitorRestaurants;
 using Demo.Data;
 using Demo.Data.Access;
 using Demo.Data.Audit;
@@ -15,9 +17,12 @@ using Demo.Data.Support;
 using Demo.Data.Tenancy;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
+using Demo.Platform.Identity;
 using Demo.Platform.Support;
 using Demo.Platform.Tenancy;
+using Demo.Platform.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -89,10 +94,15 @@ internal static class PlatformTenantEndpoints
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
     }
 
-    private static async Task<Ok<TenantListResponse>> ListAsync(DemoDbContext db, CancellationToken cancellationToken)
+    private static async Task<Ok<TenantListResponse>> ListAsync(
+        DemoDbContext db, UserManager<PlatformUser> users, HttpContext context, CancellationToken cancellationToken)
     {
+        // A demo admin sees no other visitor's restaurant (D1.2m).
+        var isDemo = PlatformSession.IsDemo(context.User);
+        var me = VisitorRestaurantFilter.VisitorOf(users, context);
         var tenants = await db.Tenants
             .Where(tenant => tenant.Status != TenantStatus.Deleted)
+            .Where(tenant => !isDemo || tenant.VisitorId == null || tenant.VisitorId == me)
             .OrderBy(tenant => tenant.Name)
             .ThenBy(tenant => tenant.Id)
             .Select(tenant => new
@@ -189,6 +199,7 @@ internal static class PlatformTenantEndpoints
         UpdateTenantRequest request,
         DemoDbContext db,
         IAuditWriter audit,
+        ITextFilter filter,
         HttpContext context,
         CancellationToken cancellationToken)
     {
@@ -209,6 +220,13 @@ internal static class PlatformTenantEndpoints
         }
 
         var errors = Problems(request.Name, request.Market, request.Currency, request.TimeZone);
+        if (errors.Count == 0 && PlatformSession.IsDemo(context.User) && request.Name.Trim() != tenant.Name
+            && SharedText.Check(filter, request.Name, "a name", reader: tenant.VisitorId is null ? SharedText.OtherVisitors : SharedText.Demo)
+                .Error is { } unfit)
+        {
+            errors[nameof(request.Name)] = [unfit];
+        }
+
         if (errors.Count > 0)
         {
             return ApiProblems.Validation(errors);
@@ -293,6 +311,11 @@ internal static class PlatformTenantEndpoints
             return NotFound();
         }
 
+        if (tenant.VisitorId is not null && PlatformSession.IsDemo(context.User))
+        {
+            return StaffOnly();
+        }
+
         if (tenant.IsSeeded)
         {
             return Seeded();
@@ -322,6 +345,11 @@ internal static class PlatformTenantEndpoints
         if (await FindAsync(db, id, cancellationToken) is not { } tenant)
         {
             return NotFound();
+        }
+
+        if (tenant.VisitorId is not null && PlatformSession.IsDemo(context.User))
+        {
+            return StaffOnly();
         }
 
         if (tenant.Status == TenantStatus.Suspended)
@@ -447,6 +475,7 @@ internal static class PlatformTenantEndpoints
             tenant.TimeZone,
             tenant.Status,
             tenant.IsSeeded,
+            tenant.VisitorId is not null,
             storeCount,
             hosts,
             new DateTimeOffset(tenant.CreatedAtUtc, TimeSpan.Zero),
@@ -498,6 +527,10 @@ internal static class PlatformTenantEndpoints
 
     private static ProblemHttpResult NotFound() => ApiProblems.For(ErrorCatalogue.NotFound, "No tenant has this id.");
 
+    /// <summary>A suspended restaurant is one that staff stopped, so its visitor can't start it again.</summary>
+    private static ProblemHttpResult StaffOnly() =>
+        ApiProblems.For(ErrorCatalogue.DemoActionBlocked, "Only the platform's own staff can suspend or reactivate a visitor's restaurant.");
+
     private static ProblemHttpResult Seeded() => ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SeededReason);
 
     private static ProblemHttpResult SlugTaken(string slug) =>
@@ -538,6 +571,7 @@ public sealed record TenantSummaryResponse(
 /// <param name="TimeZone">Its IANA time zone.</param>
 /// <param name="Status">Active or suspended.</param>
 /// <param name="IsSeeded">One of the demo's shared restaurants: it can't be suspended or deleted, or change market or currency.</param>
+/// <param name="IsVisitors">A demo admin's own restaurant, which only the platform's own staff can suspend or reactivate.</param>
 /// <param name="StoreCount">How many stores it has, archived ones not counted.</param>
 /// <param name="Hosts">The host names it is served at, the primary one first.</param>
 /// <param name="CreatedAt">When it was created.</param>
@@ -551,6 +585,7 @@ public sealed record TenantResponse(
     string TimeZone,
     TenantStatus Status,
     bool IsSeeded,
+    bool IsVisitors,
     int StoreCount,
     IReadOnlyList<TenantHostResponse> Hosts,
     DateTimeOffset CreatedAt,

@@ -1433,6 +1433,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/visit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a visitor's own restaurant in this browser
+         * @description Swaps the code from the admin app's link, sent in X-Visit-Code, for a cookie. 404 for a code that is wrong, over a minute old or for another restaurant, as at an address nobody has.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/auth/csrf-token": {
         parameters: {
             query?: never;
@@ -4826,6 +4881,228 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/visitor-restaurant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your own demo restaurant
+         * @description The restaurant this demo admin made, if any, and how many of the demo's places are free. 404 for anyone but a demo admin.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VisitorRestaurantStatusResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Make a demo restaurant of your own
+         * @description Takes a free place, demo-01 to demo-20, and sets up a store that is open day and night, with a menu and taxes. One for each visitor, and it lasts up to 24 hours. When an earlier try stopped halfway, sending this again finishes that restaurant and leaves its name and market as they are.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateVisitorRestaurantRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VisitorRestaurantResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/visitor-restaurant/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a link into your restaurant
+         * @description Opens the restaurant in the browser that follows it within a minute, until the restaurant ends. Every other browser finds nothing at its address.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VisitorRestaurantLinkResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4977,6 +5254,12 @@ export interface components {
             /** @description An IANA time zone, such as `America/New_York`. */
             timeZone: string;
         };
+        /** @description A visitor's new restaurant. */
+        CreateVisitorRestaurantRequest: {
+            /** @description Its name, up to 40 characters, without links, contact details, markup or bad language. Required. */
+            name?: null | string;
+            market?: null | components["schemas"]["Market"];
+        };
         /** @description A POS terminal or kiosk. */
         DeviceResponse: {
             /**
@@ -5089,6 +5372,8 @@ export interface components {
          *     - `permission.grant_refused` (403): Can't give that access
          *     - `password.reset_invalid` (400): Reset link not valid
          *     - `demo.action_blocked` (403): Not available in the demo
+         *     - `demo.restaurants_full` (409): All demo places are in use
+         *     - `demo.restaurant_used` (409): You've had your restaurant
          *     - `tenant.slug_taken` (409): Slug taken
          *     - `store.slug_taken` (409): Slug taken
          *     - `staff.own_account` (409): Not on your own account
@@ -5114,7 +5399,7 @@ export interface components {
          *     - `order.not_refundable` (409): Order can't be refunded
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.table_code_invalid" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable" | "order.moved" | "order.step_refused" | "order.payment_started" | "order.not_refundable";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "demo.restaurants_full" | "demo.restaurant_used" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.table_code_invalid" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable" | "order.moved" | "order.step_refused" | "order.payment_started" | "order.not_refundable";
         /** @description A feature and whether the tenant has it. */
         FeatureResponse: {
             /** @description The feature's key, such as `devices`. */
@@ -5475,6 +5760,11 @@ export interface components {
              * @description How many may be open at the same time, if that is what it limits.
              */
             atOnce?: null | number;
+            /**
+             * Format: int32
+             * @description How many are allowed each day, if it has a limit per day.
+             */
+            perDay?: null | number;
         };
         /** @description The rate limits. */
         RateLimitsResponse: {
@@ -5772,6 +6062,8 @@ export interface components {
             status: components["schemas"]["TenantStatus"];
             /** @description One of the demo's shared restaurants: it can't be suspended or deleted, or change market or currency. */
             isSeeded: boolean;
+            /** @description A demo admin's own restaurant, which only the platform's own staff can suspend or reactivate. */
+            isVisitors: boolean;
             /**
              * Format: int32
              * @description How many stores it has, archived ones not counted.
@@ -5882,6 +6174,43 @@ export interface components {
             role: string;
             /** @description The role is Owner. */
             isOwner: boolean;
+        };
+        /** @description A way into a visitor's own restaurant. */
+        VisitorRestaurantLinkResponse: {
+            /** @description Works for a minute. Add `&amp;to=manage` for the back office. */
+            url: string;
+        };
+        /** @description A visitor's own restaurant. */
+        VisitorRestaurantResponse: {
+            /**
+             * Format: uuid
+             * @description Its tenant id.
+             */
+            tenantId: string;
+            /** @description Its name. */
+            name: string;
+            /** @description Its address, which opens only through a link from here. */
+            host: string;
+            /** @description Active or suspended. */
+            status: components["schemas"]["TenantStatus"];
+            /** @description Whether its set-up is finished. */
+            isReady: boolean;
+            /**
+             * Format: date-time
+             * @description When it is deleted at the latest.
+             */
+            endsAt: unknown;
+        };
+        /** @description What a demo admin can do about a restaurant of their own. */
+        VisitorRestaurantStatusResponse: {
+            /** @description Whether sending a new one would work: a place is free and you haven't had one, or yours isn't finished. */
+            canCreate: boolean;
+            /**
+             * Format: int32
+             * @description How many of the demo's places are free.
+             */
+            freePlaces: number;
+            restaurant: null | components["schemas"]["VisitorRestaurantResponse"];
         };
     };
     responses: never;

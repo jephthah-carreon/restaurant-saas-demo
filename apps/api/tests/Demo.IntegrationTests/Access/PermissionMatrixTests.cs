@@ -144,9 +144,10 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
             foreach (var endpoint in endpoints.Where(endpoint => endpoint.Access.Count > 0))
             {
                 var anonymous = endpoint.Access.All(access => access.Kind == EndpointAccessKind.Anonymous);
-                if (anonymous && (endpoint.SupportAllowed || endpoint.Method is "GET" or "HEAD"))
+                if (anonymous && (endpoint.SupportAllowed || endpoint.Method is "GET" or "HEAD" || endpoint.Key == "POST /api/auth/visit"))
                 {
-                    // Not called: the allowed ones are signing out and signing in to support, which would end this browser's session.
+                    // Not called: the allowed ones are signing out and signing in to support, which would end this browser's session,
+                    // and /visit is there only in a visitor's own restaurant, which has no support sessions.
                     cells[(endpoint.Key, SupportSessionColumn)] = "anyone";
                     continue;
                 }

@@ -152,7 +152,7 @@ public sealed partial class RefundSettling(
         }
 
         var store = await db.Stores.IncludeArchived().Where(row => row.Id == order.StoreId).Select(row => row.Name).SingleAsync(cancellationToken);
-        var tenant = await db.Tenants.Where(row => row.Id == order.TenantId).Select(row => new { row.Name, row.IsSeeded }).SingleAsync(cancellationToken);
+        var tenant = await db.Tenants.Where(row => row.Id == order.TenantId).Select(row => new { row.Name, IsDemo = row.IsSeeded || row.VisitorId != null }).SingleAsync(cancellationToken);
         var card = await db.Set<Payment>().Where(row => row.Id == refund.PaymentId).Select(row => new { row.CardBrand, row.CardLast4 }).SingleAsync(cancellationToken);
         var body = new StringBuilder();
         if (refund.IsOfOrder)
@@ -179,7 +179,7 @@ public sealed partial class RefundSettling(
         var way = card.CardLast4 is null ? "the way you paid" : $"your {card.CardBrand} card ending in {card.CardLast4}";
         Line($"It goes back to {way}.");
         Line($"Banks can take 5 to 10 days to show it.");
-        outbox.Enqueue(new(email, $"Money back for order {order.Number}", body.ToString(), Demo: emails.Value.StayInApp || tenant.IsSeeded));
+        outbox.Enqueue(new(email, $"Money back for order {order.Number}", body.ToString(), Demo: emails.Value.StayInApp || tenant.IsDemo));
 
         void Line(FormattableString text) => body.Append(text.ToString(CultureInfo.InvariantCulture)).Append('\n');
     }

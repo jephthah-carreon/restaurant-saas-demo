@@ -1,4 +1,5 @@
 using Demo.Api.Concurrency;
+using Demo.Api.Text;
 using Demo.Platform.Payments;
 using Demo.Platform.Tenancy;
 
@@ -115,6 +116,7 @@ public sealed record UpdateStorePaymentSettingsRequest
 public sealed record StoreSurchargeRequest
 {
     /// <summary>What customers and receipts see, up to 40 characters. Required.</summary>
+    [VisitorText("a name")]
     public string? Name { get; init; }
 
     /// <summary>What it adds to the items, from 0.01 to 25 percent. Required.</summary>

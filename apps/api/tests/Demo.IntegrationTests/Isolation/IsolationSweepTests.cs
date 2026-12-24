@@ -70,6 +70,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         ["POST /api/auth/passkey/options"] = "no input",
         ["POST /api/auth/passkey/sign-in"] = "a WebAuthn assertion, checked against the host's tenant membership",
         ["POST /api/auth/sign-out"] = "the current session",
+        ["POST /api/auth/visit"] = "a code sealed for one restaurant, refused before the endpoint on any other host",
         ["POST /api/auth/support"] = "a one-time code, looked up under the host's tenant",
         ["GET /api/auth/csrf-token"] = "no input",
         ["GET /api/auth/sessions/"] = "lists the signed-in member's sessions",

@@ -73,9 +73,9 @@ internal static class InviteEndpoints
     {
         var access = await members.GetAsync(cancellationToken)
             ?? throw new InvalidOperationException("A staff.write endpoint ran without a member.");
-        if (await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.IsSeeded).SingleAsync(cancellationToken))
+        if (await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.IsSeeded || row.VisitorId != null).SingleAsync(cancellationToken))
         {
-            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, "This is a shared demo restaurant, so it can't invite people.");
+            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, "This is a demo restaurant, so it can't invite people.");
         }
 
         if (await invites.RefusalAsync(request.Email, cancellationToken) is { } refusal)

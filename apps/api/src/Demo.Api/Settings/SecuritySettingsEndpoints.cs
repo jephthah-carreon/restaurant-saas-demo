@@ -17,7 +17,7 @@ internal static class SecuritySettingsEndpoints
 
     private const string NoPermissionReason = "Your role can't change security settings.";
     private const string SomeStoresReason = "Security settings cover every store, and you work in only some of them.";
-    private const string SharedTenantReason = "This is a shared demo restaurant, so its security settings can't be changed.";
+    private const string SharedTenantReason = "This is a demo restaurant, so its security settings can't be changed.";
 
     public static void Map(RouteGroupBuilder backoffice)
     {
@@ -121,7 +121,7 @@ internal static class SecuritySettingsEndpoints
 
         var isSeeded = await db.Tenants
             .Where(row => row.Id == tenant.TenantId)
-            .Select(row => row.IsSeeded)
+            .Select(row => row.IsSeeded || row.VisitorId != null)
             .SingleAsync(cancellationToken);
         return isSeeded ? ChangeAccess.SharedTenant : ChangeAccess.Allowed;
     }

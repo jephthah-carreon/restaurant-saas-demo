@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as StoreSlugRouteImport } from './routes/$storeSlug'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as TableRouteImport } from './routes/table'
+import { Route as VisitRouteImport } from './routes/visit'
 import { Route as StoreSlugCartRouteImport } from './routes/$storeSlug_.cart'
 import { Route as StoreSlugCheckoutRouteImport } from './routes/$storeSlug_.checkout'
 import { Route as DemoStartRouteImport } from './routes/demo/start'
@@ -37,6 +38,11 @@ const TableRoute = TableRouteImport.update({
   path: '/table',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VisitRoute = VisitRouteImport.update({
+  id: '/visit',
+  path: '/visit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StoreSlugCartRoute = StoreSlugCartRouteImport.update({
   id: '/$storeSlug_/cart',
   path: '/$storeSlug/cart',
@@ -58,6 +64,7 @@ export interface FileRoutesByFullPath {
   '/$storeSlug': typeof StoreSlugRoute
   '/orders': typeof OrdersRoute
   '/table': typeof TableRoute
+  '/visit': typeof VisitRoute
   '/$storeSlug/cart': typeof StoreSlugCartRoute
   '/$storeSlug/checkout': typeof StoreSlugCheckoutRoute
   '/demo/start': typeof DemoStartRoute
@@ -67,6 +74,7 @@ export interface FileRoutesByTo {
   '/$storeSlug': typeof StoreSlugRoute
   '/orders': typeof OrdersRoute
   '/table': typeof TableRoute
+  '/visit': typeof VisitRoute
   '/$storeSlug/cart': typeof StoreSlugCartRoute
   '/$storeSlug/checkout': typeof StoreSlugCheckoutRoute
   '/demo/start': typeof DemoStartRoute
@@ -77,6 +85,7 @@ export interface FileRoutesById {
   '/$storeSlug': typeof StoreSlugRoute
   '/orders': typeof OrdersRoute
   '/table': typeof TableRoute
+  '/visit': typeof VisitRoute
   '/$storeSlug_/cart': typeof StoreSlugCartRoute
   '/$storeSlug_/checkout': typeof StoreSlugCheckoutRoute
   '/demo/start': typeof DemoStartRoute
@@ -88,6 +97,7 @@ export interface FileRouteTypes {
     | '/$storeSlug'
     | '/orders'
     | '/table'
+    | '/visit'
     | '/$storeSlug/cart'
     | '/$storeSlug/checkout'
     | '/demo/start'
@@ -97,6 +107,7 @@ export interface FileRouteTypes {
     | '/$storeSlug'
     | '/orders'
     | '/table'
+    | '/visit'
     | '/$storeSlug/cart'
     | '/$storeSlug/checkout'
     | '/demo/start'
@@ -106,6 +117,7 @@ export interface FileRouteTypes {
     | '/$storeSlug'
     | '/orders'
     | '/table'
+    | '/visit'
     | '/$storeSlug_/cart'
     | '/$storeSlug_/checkout'
     | '/demo/start'
@@ -116,6 +128,7 @@ export interface RootRouteChildren {
   StoreSlugRoute: typeof StoreSlugRoute
   OrdersRoute: typeof OrdersRoute
   TableRoute: typeof TableRoute
+  VisitRoute: typeof VisitRoute
   StoreSlugCartRoute: typeof StoreSlugCartRoute
   StoreSlugCheckoutRoute: typeof StoreSlugCheckoutRoute
   DemoStartRoute: typeof DemoStartRoute
@@ -151,6 +164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TableRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/visit': {
+      id: '/visit'
+      path: '/visit'
+      fullPath: '/visit'
+      preLoaderRoute: typeof VisitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$storeSlug_/cart': {
       id: '/$storeSlug_/cart'
       path: '/$storeSlug/cart'
@@ -180,6 +200,7 @@ const rootRouteChildren: RootRouteChildren = {
   StoreSlugRoute: StoreSlugRoute,
   OrdersRoute: OrdersRoute,
   TableRoute: TableRoute,
+  VisitRoute: VisitRoute,
   StoreSlugCartRoute: StoreSlugCartRoute,
   StoreSlugCheckoutRoute: StoreSlugCheckoutRoute,
   DemoStartRoute: DemoStartRoute,

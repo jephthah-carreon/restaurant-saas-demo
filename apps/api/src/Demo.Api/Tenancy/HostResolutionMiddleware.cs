@@ -1,4 +1,5 @@
 using Demo.Api.Configuration;
+using Demo.Api.VisitorRestaurants;
 using Demo.Data.Connections;
 using Demo.Data.Tenancy;
 using Demo.Platform.Tenancy;
@@ -8,11 +9,14 @@ namespace Demo.Api.Tenancy;
 
 /// <summary>
 /// An endpoint that names a kind of host answers 404 on any other kind, and on a tenant host no tenant owns. On a
-/// tenant's host, the request is scoped to that tenant; on the admin host, it connects as the platform login (D6.5).
+/// tenant's host, the request is scoped to that tenant; on the admin host, it connects as the platform login (D6.5). A
+/// visitor's own restaurant (D1.2m) is there only for the browser that was let in: any other gets the 404 of a host no
+/// tenant owns, before anything else runs.
 /// </summary>
 internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<AppOptions> options)
 {
     private static readonly object _tenantKey = new();
+    private static readonly object _privateKey = new();
 
     private readonly string _baseDomain = options.Value.BaseDomain;
 
@@ -21,7 +25,10 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
         ? tenantId
         : throw new InvalidOperationException("The endpoint must require a tenant's host.");
 
-    public async Task InvokeAsync(HttpContext context, ITenantHostLookup lookup, TenantContext tenant, DatabaseLoginContext login)
+    /// <summary>Whether the request came to a visitor's own restaurant.</summary>
+    public static bool IsPrivate(HttpContext context) => context.Items.ContainsKey(_privateKey);
+
+    public async Task InvokeAsync(HttpContext context, ITenantHostLookup lookup, TenantContext tenant, DatabaseLoginContext login, VisitorPasses passes)
     {
         // Request.Host decodes punycode, and throws on a malformed label; the raw header keeps the ASCII form stored.
         var host = RequestHost.Classify(new HostString(context.Request.Headers.Host.ToString()).Host, _baseDomain);
@@ -44,16 +51,25 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
 
         if (host.Kind == HostKind.Tenant)
         {
-            if (await lookup.FindTenantAsync(host.Name, context.RequestAborted) is not { } tenantId)
+            if (await lookup.FindTenantAsync(host.Name, context.RequestAborted) is not { } found || !MayEnter(context, found, passes))
             {
                 context.Response.StatusCode = StatusCodes.Status404NotFound;
                 return;
             }
 
-            tenant.Use(tenantId);
-            context.Items[_tenantKey] = tenantId;
+            tenant.Use(found.Id);
+            context.Items[_tenantKey] = found.Id;
+            if (found.IsPrivate)
+            {
+                context.Items[_privateKey] = true;
+            }
         }
 
         await next(context);
     }
+
+    private static bool MayEnter(HttpContext context, HostTenant tenant, VisitorPasses passes) =>
+        context.GetEndpoint()?.Metadata.GetMetadata<SwapsVisitCode>() is null
+            ? !tenant.IsPrivate || passes.HasCookie(context.Request, tenant.Id)
+            : tenant.IsPrivate && passes.EndOf(context.Request, tenant.Id) is not null;
 }

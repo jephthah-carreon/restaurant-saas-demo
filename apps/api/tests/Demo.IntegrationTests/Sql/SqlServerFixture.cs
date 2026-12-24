@@ -68,7 +68,7 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
         {
             DbAdapter = DbAdapter.SqlServer,
-            TablesToIgnore = ["__EFMigrationsHistory", new Respawn.Graph.Table("platform", "Plan"), new Respawn.Graph.Table("platform", "PaymentAccount")],
+            TablesToIgnore = ["__EFMigrationsHistory", new Respawn.Graph.Table("platform", "Plan"), new Respawn.Graph.Table("platform", "PaymentAccount"), new Respawn.Graph.Table("platform", "DemoSlot")],
         });
 
         Api = new ApiFactory(ConnectionStringFor(DbLogin.TenantApi), ConnectionStringFor(DbLogin.PlatformApi));
@@ -131,6 +131,7 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         await ExecuteAsync(connection, "ALTER SECURITY POLICY platform.TenantIsolation WITH (STATE = OFF);");
         try
         {
+            await ExecuteAsync(connection, "UPDATE platform.DemoSlot SET TenantId = NULL, ClaimedAtUtc = NULL, ReleasedAtUtc = NULL;");
             await _respawner!.ResetAsync(connection);
         }
         finally

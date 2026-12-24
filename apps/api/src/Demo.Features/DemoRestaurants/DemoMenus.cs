@@ -1,7 +1,7 @@
 using Demo.Platform.Menus;
 using Demo.Platform.Taxes;
 
-namespace Demo.Seed;
+namespace Demo.Features.DemoRestaurants;
 
 /// <summary>A seeded choice in a modifier group and what it adds to the price.</summary>
 public sealed record SeedOption(string Name, decimal Price = 0, bool IsDefault = false);

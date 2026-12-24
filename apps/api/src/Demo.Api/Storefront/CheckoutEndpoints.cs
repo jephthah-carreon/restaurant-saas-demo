@@ -73,7 +73,7 @@ internal static partial class CheckoutEndpoints
         var settings = await db.StoreOrderingSettings.AsNoTracking().SingleOrDefaultAsync(row => row.StoreId == store.Id, cancellationToken)
             ?? StoreOrderingSettings.Default(store.Id);
         var times = await db.PickupTimesWithRoomAsync(store, settings, time.GetUtcNow().UtcDateTime, [], cancellationToken);
-        var shared = await IsSharedAsync(db, store, cancellationToken);
+        var shared = await TakesSamplesOnlyAsync(db, store, cancellationToken);
         context.Response.Headers.CacheControl = "no-store";
         return TypedResults.Ok(new CheckoutOptionsResponse(
             [.. times.Select(at => new DateTimeOffset(at))],
@@ -122,11 +122,11 @@ internal static partial class CheckoutEndpoints
             return ApiProblems.Validation(errors);
         }
 
-        if (await IsSharedAsync(db, store, cancellationToken)
+        if (await TakesSamplesOnlyAsync(db, store, cancellationToken)
             && !CheckoutSamples.Holds(store.TaxMarket, order.Contact, order.Address, order.Instructions))
         {
             return ApiProblems.For(
-                ErrorCatalogue.DemoActionBlocked, "Other visitors can see orders here, so this restaurant takes only the made-up details it offers.");
+                ErrorCatalogue.DemoActionBlocked, "This is a public demo, so this restaurant takes only the made-up details it offers.");
         }
 
         if (order.Cart.Type == OrderType.DineIn)
@@ -210,8 +210,8 @@ internal static partial class CheckoutEndpoints
     private static IEnumerable<KeyValuePair<string, object?>> Quote(CheckoutResult result, StoreTerms terms) =>
         [new("quote", QuoteResponse.From(result.Quote, terms))];
 
-    private static Task<bool> IsSharedAsync(DemoDbContext db, Store store, CancellationToken cancellationToken) =>
-        db.Tenants.Where(tenant => tenant.Id == store.TenantId).Select(tenant => tenant.IsSeeded).SingleAsync(cancellationToken);
+    private static Task<bool> TakesSamplesOnlyAsync(DemoDbContext db, Store store, CancellationToken cancellationToken) =>
+        db.Tenants.Where(tenant => tenant.Id == store.TenantId).Select(tenant => tenant.IsSeeded || tenant.VisitorId != null).SingleAsync(cancellationToken);
 }
 
 /// <summary>An order to place. The server works out what it costs.</summary>

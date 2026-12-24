@@ -5,6 +5,7 @@ using Demo.Api.Concurrency;
 using Demo.Api.Errors;
 using Demo.Api.OpenApi;
 using Demo.Api.Support;
+using Demo.Api.Text;
 using Demo.Data;
 using Demo.Data.Tenancy;
 using Demo.Platform.Access;
@@ -390,6 +391,7 @@ public sealed record AddDeviceRequest
     public required DeviceType Type { get; init; }
 
     /// <summary>What staff call it, such as Front counter; up to 100 characters. Required; null gets the name's own message.</summary>
+    [VisitorText("a name")]
     public required string? Name { get; init; }
 }
 
@@ -397,6 +399,7 @@ public sealed record AddDeviceRequest
 public sealed record UpdateDeviceRequest
 {
     /// <summary>What staff call it; up to 100 characters. Required.</summary>
+    [VisitorText("a name")]
     public string? Name { get; init; }
 
     /// <summary>POS: whether it takes cash. Required.</summary>

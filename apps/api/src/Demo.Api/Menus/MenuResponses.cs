@@ -10,6 +10,7 @@ namespace Demo.Api.Menus;
 /// <param name="CanChange">Whether you can change it.</param>
 /// <param name="ReadOnlyReason">Why you can't, to show beside it; null when you can.</param>
 /// <param name="TextLocked">A shared demo restaurant: names and descriptions stay as they are, and categories and modifier groups can't be added or archived.</param>
+/// <param name="CanUploadPhotos">Whether an item can show a photo of its own. Demo restaurants use the preset images only.</param>
 /// <param name="TaxCategories">The tax categories an item or option can have.</param>
 /// <param name="Categories">The categories, in menu order.</param>
 /// <param name="Items">Every item, by name.</param>
@@ -21,6 +22,7 @@ public sealed record MenuResponse(
     bool CanChange,
     string? ReadOnlyReason,
     bool TextLocked,
+    bool CanUploadPhotos,
     IReadOnlyList<TaxCategoryResponse> TaxCategories,
     IReadOnlyList<CategoryResponse> Categories,
     IReadOnlyList<MenuItemResponse> Items,
