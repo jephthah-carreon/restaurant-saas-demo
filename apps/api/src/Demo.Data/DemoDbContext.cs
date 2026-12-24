@@ -130,6 +130,16 @@ public sealed class DemoDbContext(
 
     public DbSet<TaxEntry> TaxEntries => Set<TaxEntry>();
 
+    public DbSet<SalesDay> SalesDays => Set<SalesDay>();
+
+    public DbSet<SalesHour> SalesHours => Set<SalesHour>();
+
+    public DbSet<ProductDay> ProductDays => Set<ProductDay>();
+
+    public DbSet<TaxDay> TaxDays => Set<TaxDay>();
+
+    public DbSet<SummaryProgress> SummaryProgress => Set<SummaryProgress>();
+
     /// <summary>The scope's tenant, or <see langword="null"/> when none is set.</summary>
     internal Guid? ScopeTenantId => tenant.TenantId;
 

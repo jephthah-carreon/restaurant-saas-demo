@@ -16,6 +16,7 @@ erDiagram
     classDef identity fill:#B3E65F,stroke:#84AC43,color:#2F440B
     classDef ops fill:#DDDDD8,stroke:#A8A8A0,color:#434339
     classDef platform fill:#A0C4FB,stroke:#6A8BBF,color:#14315E
+    classDef rpt fill:#C9B8F0,stroke:#8E7BC0,color:#33235C
     Category {
         uniqueidentifier Id PK
         datetime2 ArchivedAtUtc "null"
@@ -878,6 +879,73 @@ erDiagram
         datetime2 UpdatedAtUtc
         uniqueidentifier UpdatedBy "null"
     }
+    ProductDay {
+        uniqueidentifier TenantId PK,FK
+        uniqueidentifier StoreId PK,FK
+        date BusinessDate PK
+        uniqueidentifier MenuItemId PK
+        char Currency PK
+        bigint DiscountMinor
+        bigint GrossMinor
+        int Quantity
+        bigint RefundMinor
+        int RefundedQuantity
+    }
+    SalesDay {
+        uniqueidentifier TenantId PK,FK
+        uniqueidentifier StoreId PK,FK
+        date BusinessDate PK
+        varchar Source PK
+        varchar Type PK
+        char Currency PK
+        bigint DiscountMinor
+        bigint FeeMinor
+        bigint FeeRefundMinor
+        bigint GrossMinor
+        int Orders
+        bigint RefundMinor
+        int Refunds
+        bigint TaxMinor
+        bigint TaxRefundMinor
+        bigint TipMinor
+        bigint TipRefundMinor
+    }
+    SalesHour {
+        uniqueidentifier TenantId PK,FK
+        uniqueidentifier StoreId PK,FK
+        date BusinessDate PK
+        int LocalHour PK
+        char Currency PK
+        bigint DiscountMinor
+        bigint FeeMinor
+        bigint FeeRefundMinor
+        bigint GrossMinor
+        int Orders
+        bigint RefundMinor
+        int Refunds
+        bigint TaxMinor
+        bigint TaxRefundMinor
+        bigint TipMinor
+        bigint TipRefundMinor
+    }
+    SummaryProgress {
+        int Id PK
+        datetime2 RefreshedAtUtc
+        binary Watermark
+    }
+    TaxDay {
+        uniqueidentifier TenantId PK,FK
+        uniqueidentifier StoreId PK,FK
+        date BusinessDate PK
+        varchar Code PK
+        decimal Rate PK
+        char Currency PK
+        nvarchar Name
+        bigint TaxMinor
+        bigint TaxRefundMinor
+        bigint TaxableMinor
+        bigint TaxableRefundMinor
+    }
     Category ||--o{ CategoryItem : "TenantId, CategoryId"
     Customer |o--o{ Order : "TenantId, CustomerId"
     Device |o--o{ Order : "TenantId, DeviceId"
@@ -926,6 +994,9 @@ erDiagram
     Store ||--o{ Device : "TenantId, StoreId"
     Store ||--o{ MembershipStore : "TenantId, StoreId"
     Store ||--o{ Order : "TenantId, StoreId"
+    Store ||--o{ ProductDay : "TenantId, StoreId"
+    Store ||--o{ SalesDay : "TenantId, StoreId"
+    Store ||--o{ SalesHour : "TenantId, StoreId"
     Store ||--o{ StoreMenuItem : "TenantId, StoreId"
     Store ||--o{ StoreModifierOption : "TenantId, StoreId"
     Store ||--o{ StoreOpeningPeriod : "TenantId, StoreId"
@@ -933,6 +1004,7 @@ erDiagram
     Store ||--o| StorePaymentSettings : "TenantId, StoreId"
     Store ||--o{ StoreSoldOut : "TenantId, StoreId"
     Store ||--o{ StoreTable : "TenantId, StoreId"
+    Store ||--o{ TaxDay : "TenantId, StoreId"
     Store ||--o| TaxProfile : "TenantId, StoreId"
     TaxCategory ||--o{ MenuItem : "TenantId, TaxCategoryId"
     TaxCategory |o--o{ ModifierOption : "TenantId, TaxCategoryId"
@@ -963,12 +1035,15 @@ erDiagram
     Tenant ||--o{ OutgoingEmail : "TenantId"
     Tenant ||--o{ PasswordReset : "TenantId"
     Tenant ||--o{ Payment : "TenantId"
+    Tenant ||--o{ ProductDay : "TenantId"
     Tenant ||--o{ PromoCode : "TenantId"
     Tenant ||--o{ Refund : "TenantId"
     Tenant ||--o{ RefundLine : "TenantId"
     Tenant ||--o{ RefundLineTax : "TenantId"
     Tenant ||--o{ Role : "TenantId"
     Tenant ||--o{ RolePermission : "TenantId"
+    Tenant ||--o{ SalesDay : "TenantId"
+    Tenant ||--o{ SalesHour : "TenantId"
     Tenant ||--o{ Store : "TenantId"
     Tenant ||--o{ StoreMenuItem : "TenantId"
     Tenant ||--o{ StoreModifierOption : "TenantId"
@@ -980,6 +1055,7 @@ erDiagram
     Tenant ||--o{ SupportSession : "TenantId"
     Tenant ||--o{ TaxCategory : "TenantId"
     Tenant ||--o{ TaxComponent : "TenantId"
+    Tenant ||--o{ TaxDay : "TenantId"
     Tenant ||--o{ TaxProfile : "TenantId"
     Tenant ||--o{ TenantHost : "TenantId"
     Tenant ||--o{ TenantNotice : "TenantId"
@@ -997,6 +1073,7 @@ erDiagram
     class User,UserClaim,UserLogin,UserPasskey,UserToken identity
     class IdempotencyKey,JobRun,OutboxMessage,OutgoingEmail,PasswordReset,ProcessedWebhook,UserSession ops
     class DemoSlot,PaymentAccount,Plan,PlatformUser,PlatformUserPasskey,PlatformUserToken,SupportSession,Tenant,TenantHost,TenantNotice,TenantPlacement platform
+    class ProductDay,SalesDay,SalesHour,SummaryProgress,TaxDay rpt
 ```
 
 <!-- erd:end -->

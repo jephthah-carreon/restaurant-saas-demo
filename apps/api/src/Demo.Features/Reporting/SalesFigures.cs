@@ -48,7 +48,7 @@ public static class SalesFiguresQueries
 {
     /// <summary>The figures of the rows, one for each currency.</summary>
     public static IQueryable<SalesFigures> Totals<T>(this IQueryable<T> rows)
-        where T : class, ISalesAmounts => rows
+        where T : SalesAmounts => rows
         .GroupBy(row => row.Currency)
         .Select(group => new SalesFigures
         {

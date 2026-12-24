@@ -3,6 +3,7 @@ using Demo.Data.Conventions;
 using Demo.Platform.Access;
 using Demo.Platform.Data;
 using Demo.Platform.Identity;
+using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
 using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,11 @@ public sealed class DemoDbContextModelTests : IDisposable
 {
     /// <summary>Rows looked up across tenants: by their global account, and payments by the id a webhook brings.</summary>
     private static readonly (Type Table, string Column)[] _crossTenantIndexes =
-        [(typeof(Membership), nameof(Membership.UserId)), (typeof(PasswordReset), nameof(PasswordReset.UserId)), (typeof(Payment), nameof(Payment.Provider))];
+    [
+        (typeof(Membership), nameof(Membership.UserId)), (typeof(PasswordReset), nameof(PasswordReset.UserId)), (typeof(Payment), nameof(Payment.Provider)),
+        // The job that keeps the sales summaries asks what changed in every restaurant.
+        (typeof(Order), nameof(Order.RowVersion)), (typeof(Refund), nameof(Refund.RowVersion)),
+    ];
 
     private readonly ServiceProvider _services;
     private readonly IServiceScope _scope;

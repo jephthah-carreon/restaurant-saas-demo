@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Demo.Data;
 using Demo.Data.Audit;
+using Demo.Data.Reporting;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Sql;
 using Demo.Jobs;
@@ -171,8 +172,9 @@ public sealed partial class VisitorRestaurantTests
         _time.Advance(TimeSpan.FromMinutes(90));
         var neighbourAdmin = await VisitorAsync();
         var neighbour = (await CreatedAsync(neighbourAdmin)).GetProperty("tenantId").GetGuid();
+        await RefreshSummariesAsync();
         var before = await RowsAsync(id);
-        string[] used = ["app.Order", "app.Payment", "app.Customer", "app.OrderLine", "app.Membership", "app.TaxComponent", "audit.AuditLog", "ops.UserSession", "ops.OutgoingEmail", "platform.TenantHost"];
+        string[] used = ["rpt.SalesDay", "rpt.SalesHour", "rpt.ProductDay", "rpt.TaxDay", "app.Order", "app.Payment", "app.Customer", "app.OrderLine", "app.Membership", "app.TaxComponent", "audit.AuditLog", "ops.UserSession", "ops.OutgoingEmail", "platform.TenantHost"];
         used.ShouldAllBe(table => before[table] > 0);
         var (ordinaryRows, neighbourRows) = (await RowsAsync(ordinary), await RowsAsync(neighbour));
 
@@ -286,11 +288,19 @@ public sealed partial class VisitorRestaurantTests
         paid.GetProperty("state").GetString().ShouldBe("succeeded");
     }
 
+    private async Task RefreshSummariesAsync()
+    {
+        await using var services = JobServices();
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<SalesSummaries>().RefreshAsync(Ct);
+    }
+
     private ServiceProvider JobServices() => sql.CreateServices(_time, services =>
     {
         services.AddLogging();
         services.AddScoped<AuditContextHolder>();
         services.AddScoped<VisitorRestaurantsJob>();
+        services.AddScoped<SalesSummaries>();
     }, login: DbLogin.Jobs);
 
     private async Task RunJobAsync()

@@ -2,6 +2,7 @@ using Demo.Data;
 using Demo.Data.JobRuns;
 using Demo.Data.Locking;
 using Demo.Data.Payments;
+using Demo.Data.Reporting;
 using Demo.Integrations.Email;
 using Demo.Integrations.Media;
 using Demo.Integrations.Payments;
@@ -38,6 +39,9 @@ internal static class WorkerServices
         services.AddScheduledJob<RefundsJob>(configuration, TimeSpan.FromMinutes(1));
         services.AddBlobStore(configuration);
         services.AddScheduledJob<UnusedImagesJob>(configuration, TimeSpan.FromHours(1));
+        services.AddScoped<SalesSummaries>();
+        services.AddScheduledJob<SalesSummariesJob>(configuration, TimeSpan.FromMinutes(15), runAtStart: true);
+        services.AddScheduledJob<SalesSummaryRepairJob>(configuration, TimeSpan.FromDays(1), runAtStart: true);
         services.AddScheduledJob<AuditChainVerificationJob>(configuration, TimeSpan.FromDays(1), runAtStart: true);
         services.AddDemoTelemetry(configuration, "demo-worker").WithTracing(tracing => tracing.AddSource(JobTelemetry.SourceName));
     }

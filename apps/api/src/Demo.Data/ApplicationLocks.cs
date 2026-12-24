@@ -25,7 +25,12 @@ public static class ApplicationLocks
     /// anything audited: every caller takes its lock before the audit chain's, and the other order could deadlock.
     /// </summary>
     /// <exception cref="InvalidOperationException">No transaction is open, or the lock didn't come free in time.</exception>
-    public static async Task LockUntilCommitAsync(this DemoDbContext db, string resource, CancellationToken cancellationToken)
+    public static Task LockUntilCommitAsync(this DemoDbContext db, string resource, CancellationToken cancellationToken) =>
+        db.LockUntilCommitAsync(resource, _timeout, cancellationToken);
+
+    /// <summary>Waits as long as <paramref name="patience"/>, for work in the background that may last longer than a request does.</summary>
+    /// <inheritdoc cref="LockUntilCommitAsync(DemoDbContext, string, CancellationToken)"/>
+    public static async Task LockUntilCommitAsync(this DemoDbContext db, string resource, TimeSpan patience, CancellationToken cancellationToken)
     {
         var transaction = db.Database.CurrentTransaction?.GetDbTransaction()
             ?? throw new InvalidOperationException("Take a lock inside the transaction it protects.");
@@ -33,10 +38,12 @@ public static class ApplicationLocks
         command.Transaction = transaction;
         command.CommandText = "sp_getapplock";
         command.CommandType = CommandType.StoredProcedure;
+        // So the lock gives up first, and says so.
+        command.CommandTimeout = Math.Max(command.CommandTimeout, (int)patience.TotalSeconds * 2);
         command.Parameters.Add(new SqlParameter("@Resource", resource));
         command.Parameters.Add(new SqlParameter("@LockMode", "Exclusive"));
         command.Parameters.Add(new SqlParameter("@LockOwner", "Transaction"));
-        command.Parameters.Add(new SqlParameter("@LockTimeout", (int)_timeout.TotalMilliseconds));
+        command.Parameters.Add(new SqlParameter("@LockTimeout", (int)patience.TotalMilliseconds));
         var status = new SqlParameter("@Result", SqlDbType.Int) { Direction = ParameterDirection.ReturnValue };
         command.Parameters.Add(status);
         await command.ExecuteNonQueryAsync(cancellationToken);

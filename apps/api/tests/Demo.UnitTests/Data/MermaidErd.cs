@@ -16,6 +16,7 @@ internal static class MermaidErd
         ["identity"] = "fill:#B3E65F,stroke:#84AC43,color:#2F440B",
         ["app"] = "fill:#FFE86D,stroke:#CBB333,color:#574900",
         ["audit"] = "fill:#F5B7B1,stroke:#C0817B,color:#5B1F1A",
+        ["rpt"] = "fill:#C9B8F0,stroke:#8E7BC0,color:#33235C",
         ["ops"] = "fill:#DDDDD8,stroke:#A8A8A0,color:#434339",
     };
 
