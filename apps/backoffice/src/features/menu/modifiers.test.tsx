@@ -474,19 +474,58 @@ test('choosing a menu item keeps a name that was typed, and an archived one is n
   expect(fields.getByLabelText('Option name')).toHaveValue('Old burger');
 });
 
+test('an item archived while it is chosen is shown as such, and can be let go', async () => {
+  const user = userEvent.setup();
+  const items = [
+    { ...burger, kind: 'standard' },
+    { ...burger, id: 'i2', kind: 'standard', name: 'Pie' },
+  ];
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: [menu({ items }), menu({ items: items.slice(1) })],
+    [`POST ${path}/modifier-groups`]: [
+      problem(400, 'request.invalid', {
+        errors: {
+          'Options[0].LinkedMenuItemId': ['This item is no longer on the menu. Choose another.'],
+        },
+      }),
+      Response.json({ ...side, name: 'Main' }, { status: 201 }),
+    ],
+  });
+  open('/manage/menu/modifiers');
+
+  await user.click(await screen.findByRole('button', { name: 'Add a modifier group' }, wait));
+  const dialog = await screen.findByRole('dialog', { name: 'Add a modifier group' });
+  await user.type(within(dialog).getByLabelText('Name'), 'Main');
+  const fields = within(optionRow(dialog, 'Option 1'));
+  await user.selectOptions(fields.getByLabelText('Menu item'), 'Burger');
+  await user.click(within(dialog).getByRole('button', { name: 'Add group' }));
+
+  await waitFor(() =>
+    expect(fields.getByLabelText('Menu item')).toHaveDisplayValue('An item that was archived'),
+  );
+  await user.selectOptions(fields.getByLabelText('Menu item'), 'None, a choice of its own');
+  await user.click(within(dialog).getByRole('button', { name: 'Add group' }));
+  expect(await screen.findByText('Main added.')).toHaveFocus();
+  expect(sent.findLast(({ method }) => method === 'POST')?.body).toMatchObject({
+    options: [{ name: 'Burger', linkedMenuItemId: null }],
+  });
+});
+
 test('a shared demo restaurant shows what an option stands for and keeps it', async () => {
   const user = userEvent.setup();
   const main = {
     ...side,
     options: [option('o1', 'Burger', 0, { linkedMenuItemId: 'i1' }), option('o2', 'Dip')],
   };
-  serve({
+  const sent = serve({
     ...me,
     [`GET ${path}`]: menu({
       textLocked: true,
       items: [{ ...burger, kind: 'standard' }],
       modifierGroups: [main],
     }),
+    [`PUT ${path}/modifier-groups/g1`]: Response.json(main),
   });
   open('/manage/menu/modifiers');
 
@@ -494,6 +533,12 @@ test('a shared demo restaurant shows what an option stands for and keeps it', as
   const dialog = await screen.findByRole('dialog');
   expect(within(optionRow(dialog, 'Option 1')).getByText('Stands for Burger')).toBeVisible();
   expect(within(dialog).queryByLabelText('Menu item')).toBeNull();
+  await user.click(within(dialog).getByRole('button', { name: 'Save group' }));
+  await waitFor(() =>
+    expect(sent.find(({ method }) => method === 'PUT')?.body).toMatchObject({
+      options: [{ linkedMenuItemId: 'i1' }, { linkedMenuItemId: null }],
+    }),
+  );
 });
 
 test("an option's error follows its own value", async () => {

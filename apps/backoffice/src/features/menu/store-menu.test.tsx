@@ -113,7 +113,9 @@ test('an option that stands for an item says when the store has none of it', asy
     within(await row('A slice')).getByText('Stands for Pie, which is hidden here'),
   ).toBeVisible();
   expect(
-    within(await row('A gone dish')).getByText('Stands for an item that was archived'),
+    within(await row('A gone dish')).getByText(
+      'Stands for an item that was archived, so it can’t be ordered',
+    ),
   ).toBeVisible();
 });
 

@@ -82,7 +82,7 @@ function standsFor({ linkedMenuItemId }: StoreOption, items: StoreItem[]) {
 
   const item = items.find(({ menuItemId }) => menuItemId === linkedMenuItemId);
   return !item
-    ? 'an item that was archived'
+    ? 'an item that was archived, so it can’t be ordered'
     : item.isHidden
       ? `${item.name}, which is hidden here`
       : item.soldOut

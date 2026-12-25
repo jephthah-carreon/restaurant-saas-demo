@@ -134,7 +134,7 @@ export function MenuPage() {
         <ConfirmButton
           title={`Archive ${item.name}?`}
           description="It comes off the menu at every store. You can't bring it back, only add it again."
-          confirm="Archive item"
+          confirm={item.kind === 'combo' ? 'Archive combo' : 'Archive item'}
           aria-label={`Archive ${item.name}`}
           disabled={busy}
           onConfirm={() => void archiveItem(item)}

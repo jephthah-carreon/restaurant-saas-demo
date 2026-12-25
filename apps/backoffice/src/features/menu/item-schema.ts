@@ -63,6 +63,11 @@ export function itemField(field: string): FieldPath<ItemValues> | undefined {
     return `modifierGroups.${Number(limit[1])}.${limit[2] as 'minSelections' | 'maxSelections'}`;
   }
 
+  const group = /^modifierGroups\[(\d+)\]$/.exec(field);
+  if (group) {
+    return `modifierGroups.${Number(group[1])}.modifierGroupId`;
+  }
+
   switch (field) {
     case 'basePrice':
       return 'price';

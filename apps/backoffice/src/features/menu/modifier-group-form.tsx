@@ -237,6 +237,7 @@ function Options({ form, menu }: { form: UseFormReturn<Values, unknown, Output>;
   const addButton = useRef<HTMLButtonElement>(null);
   const { errors } = useFormState({ control: form.control });
   const problem = errors.options?.message ?? errors.options?.root?.message;
+  const hasItems = menu.items.some(({ kind }) => kind === 'standard');
   const isFull = fields.length >= menu.limits.optionsPerGroup;
 
   return (
@@ -267,7 +268,11 @@ function Options({ form, menu }: { form: UseFormReturn<Values, unknown, Output>;
           <Button
             ref={addButton}
             variant="secondary"
-            onClick={() => append(newOption, { focusName: `options.${fields.length}.name` })}
+            onClick={() =>
+              append(newOption, {
+                focusName: `options.${fields.length}.${hasItems ? 'linkedMenuItemId' : 'name'}`,
+              })
+            }
           >
             Add an option
           </Button>
@@ -325,6 +330,8 @@ function OptionFields({
             {...form.register(`options.${index}.linkedMenuItemId`, {
               onChange: (event: { target: { value: string } }) => nameAfter(event.target.value),
             })}
+            // The items can change while the form is open.
+            value={linkedId}
           >
             <option value="">None, a choice of its own</option>
             {linkedId && !items.some(({ id }) => id === linkedId) ? (

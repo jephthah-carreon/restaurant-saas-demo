@@ -44,6 +44,8 @@ export function ItemForm({
   menu: Menu;
   onSaved: (saved: MenuItem) => Promise<void>;
 }) {
+  const isCombo = kind === 'combo';
+  const thing = isCombo ? 'combo' : 'item';
   const [current, setCurrent] = useState(item);
   const form = useForm<ItemValues, unknown, ItemOutput>({
     resolver: zodResolver(itemSchema),
@@ -52,10 +54,8 @@ export function ItemForm({
   const { save, stale, reload } = useMenuSave(
     form,
     itemField,
-    "Couldn't save the item. Try again.",
+    `Couldn't save the ${thing}. Try again.`,
   );
-  const isCombo = kind === 'combo';
-  const thing = isCombo ? 'combo' : 'item';
   const upload = useWrite();
   const { errors, isSubmitting } = form.formState;
 
@@ -120,7 +120,7 @@ export function ItemForm({
             void reload(
               menuQuery(),
               show,
-              'This item is no longer on the menu. Close this to see what is.',
+              `This ${thing} is no longer on the menu. Close this to see what is.`,
             )
           }
         />

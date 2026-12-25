@@ -49,9 +49,15 @@ export function ItemGroups({
       {fields.map(({ id, modifierGroupId }, index) => {
         const group = groupsById.get(modifierGroupId);
         const name = group?.name ?? 'A group that was archived';
+        const problem = errors.modifierGroups?.[index]?.modifierGroupId?.message;
         return (
           <fieldset key={id} className="border-border flex flex-col gap-3 rounded-md border p-3">
             <legend className="px-1 text-sm font-medium">{name}</legend>
+            {problem ? (
+              <p role="alert" className="text-sm text-red-700">
+                {problem}
+              </p>
+            ) : null}
             <div className="grid grid-cols-2 gap-3">
               <Field.Root error={errors.modifierGroups?.[index]?.minSelections?.message}>
                 <Field.Label>Choose at least</Field.Label>
@@ -113,7 +119,7 @@ export function ItemGroups({
               ))}
             </Field.Select>
             <Button variant="secondary" onClick={add}>
-              Add to item
+              {isCombo ? 'Add to combo' : 'Add to item'}
             </Button>
           </div>
         </Field.Root>

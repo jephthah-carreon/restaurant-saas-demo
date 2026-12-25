@@ -105,8 +105,9 @@ export function useSave<TValues extends FieldValues, TOutput>(
       form.setError('root', {
         message: Object.values(byField)[0] ?? problemMessage(response, error, fallback),
       });
-      void queryClient.invalidateQueries({ queryKey: refreshes });
     }
+
+    void queryClient.invalidateQueries({ queryKey: refreshes });
   }
 
   /** Reads `source` again for `show`, which puts the fresh row in the form, or answers false when the row is gone. */

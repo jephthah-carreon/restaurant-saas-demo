@@ -292,6 +292,45 @@ test('only a combo is offered a group made of menu items', async () => {
   expect(await offered('Meal')).toEqual(['Extras', 'Main']);
 });
 
+test('a group made of menu items meanwhile is named where it is refused', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: menu({
+      items: [
+        item('i1', 'Burger', [], {
+          modifierGroups: [{ modifierGroupId: 'g1', minSelections: null, maxSelections: null }],
+        }),
+      ],
+      categories: [],
+      modifierGroups: [
+        {
+          id: 'g1',
+          name: 'Choose a side',
+          kitchenName: null,
+          minSelections: 0,
+          maxSelections: null,
+          freeSelections: 0,
+          options: [],
+        },
+      ],
+    }),
+    [`PUT ${path}/items/i1`]: problem(400, 'request.invalid', {
+      errors: {
+        BasePrice: ['Enter the price in USD.'],
+        'ModifierGroups[0]': ['This group is made of menu items, so only a combo can have it.'],
+      },
+    }),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+  const group = (await within(dialog).findByText(/only a combo can have it/)).closest('fieldset')!;
+  expect(within(group).getByText('Choose a side')).toBeVisible();
+});
+
 test('a combo is added as one and is marked on the menu', async () => {
   const user = userEvent.setup();
   const sent = serve({
@@ -299,6 +338,17 @@ test('a combo is added as one and is marked on the menu', async () => {
     [`GET ${path}`]: menu({
       items: [pie, item('i4', 'Meal', [], { kind: 'combo', modifierGroups: [] })],
       categories: [],
+      modifierGroups: [
+        {
+          id: 'g1',
+          name: 'Extras',
+          kitchenName: null,
+          minSelections: 0,
+          maxSelections: null,
+          freeSelections: 0,
+          options: [],
+        },
+      ],
     }),
     [`POST ${path}/items`]: Response.json(item('i5', 'Set', [], { kind: 'combo' }), {
       status: 201,
@@ -317,12 +367,14 @@ test('a combo is added as one and is marked on the menu', async () => {
   expect(within(dialog).getByText(/Make a modifier group of menu items first/)).toBeVisible();
   await user.type(within(dialog).getByLabelText('Name'), 'Set');
   await user.type(within(dialog).getByLabelText('Price (USD)'), '15');
+  await user.click(within(dialog).getByRole('button', { name: 'Add to combo' }));
   await user.click(within(dialog).getByRole('button', { name: 'Add combo' }));
 
   expect(await screen.findByText('Set added.')).toHaveFocus();
   expect(sent.findLast(({ method }) => method === 'POST')?.body).toMatchObject({
     kind: 'combo',
     name: 'Set',
+    modifierGroups: [{ modifierGroupId: 'g1' }],
   });
 });
 
