@@ -1,8 +1,9 @@
 import { formatMoney, type Money } from '@demo/ui/money';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { dayName } from '../../shared/dates';
 import { useSession } from '../../shared/session-provider';
 import { reasonNames } from '../orders/order-names';
+import { ComboField } from './combo-field';
 import type { PeriodSearch } from './period';
 import { rate } from './rate';
 import { ReportFrame } from './report-frame';
@@ -12,6 +13,7 @@ import {
   productReportQuery,
   refundReportQuery,
   taxReportQuery,
+  type ComboCounting,
   type ProductAmounts,
   type SalesFigures,
 } from './reports-query';
@@ -79,10 +81,12 @@ const figureValues = (figures: SalesFigures) => [
 
 export function ProductReportPage(props: PageProps) {
   const { storeId } = useSession();
+  const [combos, setCombos] = useState<ComboCounting>('parts');
   return (
     <ReportFrame
       title="Sales by product"
-      query={productReportQuery(storeId, props.period)}
+      query={productReportQuery(storeId, props.period, combos)}
+      choices={<ComboField value={combos} onChange={setCombos} />}
       {...props}
     >
       {({ currencies }) =>

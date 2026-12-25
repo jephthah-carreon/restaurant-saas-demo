@@ -12,11 +12,14 @@ GET {{baseUrl}}/api/backoffice/reports/dashboard?period=custom&from=2026-12-01&t
 ### What sold the most: 200; by is netSales or quantity, limit 1 to 100
 GET {{baseUrl}}/api/backoffice/reports/top-products?period=last7Days&by=quantity&limit=5
 
+### The same with combos as products of their own: 200; combos is parts or whole, anything else 400
+GET {{baseUrl}}/api/backoffice/reports/top-products?period=last7Days&combos=whole
+
 ### The reports, with a period and stores like the dashboard: 200
 GET {{baseUrl}}/api/backoffice/reports/sales-by-day?period=thisMonth
 
 ###
-GET {{baseUrl}}/api/backoffice/reports/products?period=thisMonth
+GET {{baseUrl}}/api/backoffice/reports/products?period=thisMonth&combos=whole
 
 ###
 GET {{baseUrl}}/api/backoffice/reports/taxes?period=lastMonth

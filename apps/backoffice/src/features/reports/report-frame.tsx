@@ -20,12 +20,15 @@ export function ReportFrame<T extends Answer, TKey extends QueryKey>({
   query,
   period,
   onPeriodChange,
+  choices,
   children,
 }: {
   title: string;
   query: UseQueryOptions<T, Error, T, TKey>;
   period: PeriodSearch;
   onPeriodChange: (period: PeriodSearch) => void;
+  /** What else there is to choose for this report. */
+  choices?: ReactNode;
   /** `isPrevious` while the figures are still those of the period or store before. */
   children: (data: T, isPrevious: boolean) => ReactNode;
 }) {
@@ -39,6 +42,7 @@ export function ReportFrame<T extends Answer, TKey extends QueryKey>({
         {title}
       </h2>
       <PeriodPicker value={period} onChange={onPeriodChange} />
+      {choices ? <div className="self-start print:hidden">{choices}</div> : null}
       {error && (isLost || !data || isPlaceholderData) ? (
         <StoreProblem
           error={error}

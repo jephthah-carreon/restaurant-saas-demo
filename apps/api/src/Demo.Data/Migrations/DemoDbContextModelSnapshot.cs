@@ -2903,6 +2903,9 @@ namespace Demo.Data.Migrations
                     b.Property<Guid>("MenuItemId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("SoldAsId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Currency")
                         .HasMaxLength(3)
                         .IsUnicode(false)
@@ -2924,7 +2927,7 @@ namespace Demo.Data.Migrations
                     b.Property<int>("RefundedQuantity")
                         .HasColumnType("int");
 
-                    b.HasKey("TenantId", "StoreId", "BusinessDate", "MenuItemId", "Currency");
+                    b.HasKey("TenantId", "StoreId", "BusinessDate", "MenuItemId", "SoldAsId", "Currency");
 
                     b.ToTable("ProductDay", "rpt");
                 });
@@ -2961,6 +2964,9 @@ namespace Demo.Data.Migrations
 
                     b.Property<int>("RefundedQuantity")
                         .HasColumnType("int");
+
+                    b.Property<Guid>("SoldAsId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("StoreId")
                         .HasColumnType("uniqueidentifier");

@@ -888,6 +888,7 @@ erDiagram
         uniqueidentifier StoreId PK,FK
         date BusinessDate PK
         uniqueidentifier MenuItemId PK
+        uniqueidentifier SoldAsId PK
         char Currency PK
         bigint DiscountMinor
         bigint GrossMinor

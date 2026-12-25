@@ -1,4 +1,5 @@
 using Demo.Data;
+using Demo.Platform.Menus;
 using Demo.Platform.Ordering;
 using Microsoft.EntityFrameworkCore;
 
@@ -87,8 +88,8 @@ public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProv
         return new(span.From, span.To, stores, step, ChangesUpTo(stores, nowUtc, summedUpTo), [.. currencies]);
     }
 
-    /// <summary>What was sold of every item with sales or refunds in the period, the most first.</summary>
-    public async Task<ProductSales> ProductsAsync(ReportRequest request, ProductOrder order, CancellationToken cancellationToken)
+    /// <summary>What was sold of every product with sales or refunds in the period, the most first.</summary>
+    public async Task<ProductSales> ProductsAsync(ReportRequest request, ProductOrder order, ComboCounting combos, CancellationToken cancellationToken)
     {
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
         var stores = await db.ReportStoresAsync(request, nowUtc, cancellationToken);
@@ -99,30 +100,32 @@ public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProv
             if (store.Live is { } live)
             {
                 rows.AddRange(await db.ProductEntries.Where(row => row.StoreId == store.Id && row.BusinessDate >= live.From && row.BusinessDate <= live.To)
-                    .Totals().ToListAsync(cancellationToken));
+                    .Totals(combos).ToListAsync(cancellationToken));
             }
 
             if (store.Summed is { } summed)
             {
                 rows.AddRange(await db.ProductDays.Where(row => row.StoreId == store.Id && row.BusinessDate >= summed.From && row.BusinessDate <= summed.To)
-                    .Totals().ToListAsync(cancellationToken));
+                    .Totals(combos).ToListAsync(cancellationToken));
             }
         }
 
         // An item keeps its row when it is archived, so every one has a name.
-        var names = await db.MenuItems.IncludeArchived().ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
+        var items = await db.MenuItems.IncludeArchived().Select(item => new { item.Id, item.Name, item.Kind }).ToDictionaryAsync(item => item.Id, cancellationToken);
         var products = rows.GroupBy(row => (row.MenuItemId, row.Currency))
             .Select(group => new ProductFigures
             {
                 Currency = group.Key.Currency,
                 MenuItemId = group.Key.MenuItemId,
-                Name = names[group.Key.MenuItemId],
+                Name = items[group.Key.MenuItemId].Name,
                 Quantity = group.Sum(row => row.Quantity),
                 RefundedQuantity = group.Sum(row => row.RefundedQuantity),
                 GrossMinor = group.Sum(row => row.GrossMinor),
                 DiscountMinor = group.Sum(row => row.DiscountMinor),
                 RefundMinor = group.Sum(row => row.RefundMinor),
             })
+            // Its parts have been counted, so a combo without money of its own has nothing to add.
+            .Where(product => combos == ComboCounting.Whole || items[product.MenuItemId].Kind != MenuItemKind.Combo || product is not { GrossMinor: 0, RefundMinor: 0 })
             .OrderBy(product => product.Currency, StringComparer.Ordinal)
             .ThenByDescending(product => order == ProductOrder.NetSales ? product.NetMinor : product.Quantity - product.RefundedQuantity)
             .ThenBy(product => product.Name, StringComparer.Ordinal).ThenBy(product => product.MenuItemId);

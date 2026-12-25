@@ -226,7 +226,7 @@ public sealed class DashboardTests(SqlServerFixture sql) : IAsyncLifetime
         await SalesRows.SellAsync(sql, place with { Taxes = TaxPresets.Sydney }, Sale(0, 12, 1100));
 
         var sales = (await DashboardAsync(place, ReportPeriod.Today)).Currencies;
-        var products = (await ReadAsync(place, reports => reports.ProductsAsync(Request(place, ReportPeriod.Today), ProductOrder.NetSales, Ct))).Products;
+        var products = (await ReadAsync(place, reports => reports.ProductsAsync(Request(place, ReportPeriod.Today), ProductOrder.NetSales, ComboCounting.Parts, Ct))).Products;
 
         sales.Select(row => (row.Figures.Currency, row.Figures.NetMinor, row.Stores[0].Figures.NetMinor)).ShouldBe([("AUD", 1000, 1000), ("USD", 1000, 1000)]);
         products.Select(row => (row.Currency, row.NetMinor)).ShouldBe([("AUD", 1000), ("USD", 1000)]);
@@ -246,11 +246,37 @@ public sealed class DashboardTests(SqlServerFixture sql) : IAsyncLifetime
         });
         await RefreshAsync();
 
-        var bySales = await ReadAsync(place, reports => reports.ProductsAsync(Request(place, ReportPeriod.Last7Days), ProductOrder.NetSales, Ct));
-        var byNumber = await ReadAsync(place, reports => reports.ProductsAsync(Request(place, ReportPeriod.Last7Days), ProductOrder.Quantity, Ct));
+        var bySales = await ReadAsync(place, reports => reports.ProductsAsync(Request(place, ReportPeriod.Last7Days), ProductOrder.NetSales, ComboCounting.Parts, Ct));
+        var byNumber = await ReadAsync(place, reports => reports.ProductsAsync(Request(place, ReportPeriod.Last7Days), ProductOrder.Quantity, ComboCounting.Parts, Ct));
 
         bySales.Products.Select(row => (row.Name, row.Quantity - row.RefundedQuantity, row.NetMinor)).ShouldBe([("Item 1", 3, 14000), ("Item 3", 2, 6000), ("Item 2", 10, 910)]);
         byNumber.Products.Select(row => row.Name).ShouldBe(["Item 2", "Item 1", "Item 3"]);
+    }
+
+    [Theory]
+    [InlineData(0, ReportPeriod.Today)]
+    [InlineData(3, ReportPeriod.Last7Days)]
+    public async Task A_combo_is_counted_as_its_parts_or_whole(int ago, ReportPeriod period)
+    {
+        // Two meals at 16.00 beside a burger at 14.50. One meal goes back, and of the other only the cola.
+        var place = await PlaceAsync(items: 4, combos: 2);
+        var day = _today.AddDays(-ago);
+        await SalesRows.SellAsync(sql, place, new(day, 12, [new(0, 1, 1450), new(2, 2, 0), new(0, 2, 1341) { In = 1 }, new(1, 2, 259) { In = 1 }]), order =>
+        {
+            var (combo, cola) = (order.Lines[1].Id, order.Lines[3].Id);
+            SalesRows.GiveBack(order, OrderRefunding.OfLines(order, OrderRefunding.WithParts(order, new Dictionary<Guid, int> { [combo] = 1 }), 0), day, 12);
+            SalesRows.GiveBack(order, OrderRefunding.OfLines(order, new Dictionary<Guid, int> { [cola] = 1 }, 0), day, 12);
+        });
+        // A choice of its own that costs more is the combo's own money, and so is on a row of its own.
+        await SalesRows.SellAsync(sql, place, new(day, 12, [new(3, 1, 100), new(1, 1, 200) { In = 0 }]));
+        await RefreshAsync();
+
+        (await RowsAsync(ComboCounting.Parts)).ShouldBe([("Item 1", 3, 1, 2791), ("Item 2", 3, 2, 200), ("Item 4", 1, 0, 100)]);
+        (await RowsAsync(ComboCounting.Whole)).ShouldBe([("Item 1", 1, 0, 1450), ("Item 3", 2, 1, 1341), ("Item 4", 1, 0, 300)]);
+
+        async Task<List<(string, int, int, long)>> RowsAsync(ComboCounting combos) =>
+            [.. (await ReadAsync(place, reports => reports.ProductsAsync(Request(place, period), ProductOrder.NetSales, combos, Ct))).Products
+                .Select(row => (row.Name, row.Quantity, row.RefundedQuantity, row.NetMinor))];
     }
 
     [Fact]
@@ -273,9 +299,9 @@ public sealed class DashboardTests(SqlServerFixture sql) : IAsyncLifetime
 
     private Task<Guid> SellAsync(SalesPlace place, int daysAgo, int hour, long price) => SalesRows.SellAsync(sql, place, Sale(daysAgo, hour, price));
 
-    private async Task<SalesPlace> PlaceAsync(int stores = 1, int items = 2)
+    private async Task<SalesPlace> PlaceAsync(int stores = 1, int items = 2, int combos = 0)
     {
-        var place = await SalesRows.AddPlaceAsync(sql, "shop", TaxPresets.Austin, stores, items);
+        var place = await SalesRows.AddPlaceAsync(sql, "shop", TaxPresets.Austin, stores, items, combos);
         for (var index = 0; index < stores; index++)
         {
             await SetZoneAsync(place, index, "America/Chicago");

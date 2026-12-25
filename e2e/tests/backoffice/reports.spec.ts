@@ -41,6 +41,18 @@ test('an owner opens each report for the same period', async ({ page, browser })
       await expect(page.getByRole('heading', { name: link })).toBeVisible();
     }
 
+    if (link === 'Products') {
+      // Combos counted as one product come to the same money.
+      const total = page
+        .getByRole('row', { name: /^Total/ })
+        .getByRole('cell')
+        .last();
+      const net = await total.textContent();
+      await page.getByLabel('Combos').selectOption('As one product');
+      await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+      await expect(total).toHaveText(net!);
+    }
+
     // Nor is a name squeezed to a few letters a line.
     const name = page.locator('tbody th').first();
     if (await name.count()) {

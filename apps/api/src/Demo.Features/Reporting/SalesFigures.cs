@@ -98,8 +98,19 @@ public static class SalesFiguresQueries
             },
         });
 
-    /// <summary>What was sold of each item, for each currency. The names are not in the rows.</summary>
-    public static IQueryable<ProductFigures> Totals(this IQueryable<ProductAmounts> rows) => rows
+    /// <summary>What was sold of each product, for each currency. The names are not in the rows.</summary>
+    public static IQueryable<ProductFigures> Totals(this IQueryable<ProductAmounts> rows, ComboCounting combos) => combos == ComboCounting.Whole ? rows
+        .GroupBy(row => new { row.SoldAsId, row.Currency })
+        .Select(group => new ProductFigures
+        {
+            Currency = group.Key.Currency,
+            MenuItemId = group.Key.SoldAsId,
+            Quantity = group.Sum(row => row.MenuItemId == row.SoldAsId ? row.Quantity : 0),
+            RefundedQuantity = group.Sum(row => row.MenuItemId == row.SoldAsId ? row.RefundedQuantity : 0),
+            GrossMinor = group.Sum(row => row.GrossMinor),
+            DiscountMinor = group.Sum(row => row.DiscountMinor),
+            RefundMinor = group.Sum(row => row.RefundMinor),
+        }) : rows
         .GroupBy(row => new { row.MenuItemId, row.Currency })
         .Select(group => new ProductFigures
         {

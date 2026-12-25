@@ -227,14 +227,15 @@ public sealed class SalesSummariesTests(SqlServerFixture sql) : IAsyncLifetime
 
         (await db.SalesDays.Select(row => new { row.StoreId, row.BusinessDate }).Distinct().CountAsync(Ct)).ShouldBe(days.Count);
         (await db.ProductDays
-            .Select(row => new { row.StoreId, row.BusinessDate, row.MenuItemId, row.Currency, row.Quantity, row.RefundedQuantity, row.GrossMinor, row.DiscountMinor, row.RefundMinor })
+            .Select(row => new { row.StoreId, row.BusinessDate, row.MenuItemId, row.SoldAsId, row.Currency, row.Quantity, row.RefundedQuantity, row.GrossMinor, row.DiscountMinor, row.RefundMinor })
             .ToListAsync(Ct)).ShouldBe(
-            await db.ProductEntries.GroupBy(entry => new { entry.StoreId, entry.BusinessDate, entry.MenuItemId, entry.Currency })
+            await db.ProductEntries.GroupBy(entry => new { entry.StoreId, entry.BusinessDate, entry.MenuItemId, entry.SoldAsId, entry.Currency })
                 .Select(entries => new
                 {
                     entries.Key.StoreId,
                     entries.Key.BusinessDate,
                     entries.Key.MenuItemId,
+                    entries.Key.SoldAsId,
                     entries.Key.Currency,
                     Quantity = entries.Sum(entry => entry.Quantity),
                     RefundedQuantity = entries.Sum(entry => entry.RefundedQuantity),

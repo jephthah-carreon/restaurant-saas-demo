@@ -11,6 +11,8 @@ export type TrendPoint = BackofficeSchemas['TrendPointResponse'];
 export type TopProducts = BackofficeSchemas['TopProductsResponse'];
 export type ProductAmounts = BackofficeSchemas['ProductAmountsResponse'];
 export type ProductOrder = 'netSales' | 'quantity';
+/** A combo as the items in it, or as one product. */
+export type ComboCounting = 'parts' | 'whole';
 
 const asked = (storeId: string | null, period: PeriodSearch) => ({
   ...period,
@@ -41,13 +43,18 @@ export function dashboardQuery(storeId: string | null, period: PeriodSearch) {
 }
 
 /** What sold the most in a period, for each currency. */
-export function topProductsQuery(storeId: string | null, period: PeriodSearch, by: ProductOrder) {
+export function topProductsQuery(
+  storeId: string | null,
+  period: PeriodSearch,
+  by: ProductOrder,
+  combos: ComboCounting,
+) {
   return queryOptions({
-    queryKey: ['reports', 'top-products', storeId, period, by] as const,
+    queryKey: ['reports', 'top-products', storeId, period, by, combos] as const,
     queryFn: async () =>
       read(
         await backoffice.GET('/api/backoffice/reports/top-products', {
-          params: { query: { ...asked(storeId, period), by } },
+          params: { query: { ...asked(storeId, period), by, combos } },
         }),
       ),
     ...kept,
@@ -69,13 +76,17 @@ export function dayReportQuery(storeId: string | null, period: PeriodSearch) {
 }
 
 /** The sales of each item. */
-export function productReportQuery(storeId: string | null, period: PeriodSearch) {
+export function productReportQuery(
+  storeId: string | null,
+  period: PeriodSearch,
+  combos: ComboCounting,
+) {
   return queryOptions({
-    queryKey: ['reports', 'products', storeId, period] as const,
+    queryKey: ['reports', 'products', storeId, period, combos] as const,
     queryFn: async () =>
       read(
         await backoffice.GET('/api/backoffice/reports/products', {
-          params: { query: asked(storeId, period) },
+          params: { query: { ...asked(storeId, period), combos } },
         }),
       ),
     ...kept,

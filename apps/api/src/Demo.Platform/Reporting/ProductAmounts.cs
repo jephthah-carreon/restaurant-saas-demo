@@ -14,6 +14,9 @@ public abstract class ProductAmounts : ITenantOwned, IStoreOwned
 
     public Guid MenuItemId { get; private set; }
 
+    /// <summary>What the customer bought: the combo that the item came in, or the item itself.</summary>
+    public Guid SoldAsId { get; private set; }
+
     public string Currency { get; private set; } = string.Empty;
 
     public int Quantity { get; private set; }

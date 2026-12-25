@@ -37,7 +37,8 @@ public sealed class ReportsTests(SqlServerFixture sql) : IAsyncLifetime
 
         var figures = (await ReadAsync(place, reports => reports.DashboardAsync(request, false, Ct))).Currencies.ShouldHaveSingleItem().Figures;
         var days = (await ReadAsync(place, reports => reports.DaysAsync(request, Ct))).Currencies.ShouldHaveSingleItem();
-        var products = (await ReadAsync(place, reports => reports.ProductsAsync(request, ProductOrder.NetSales, Ct))).Products;
+        var products = (await ReadAsync(place, reports => reports.ProductsAsync(request, ProductOrder.NetSales, ComboCounting.Parts, Ct))).Products;
+        var combos = (await ReadAsync(place, reports => reports.ProductsAsync(request, ProductOrder.NetSales, ComboCounting.Whole, Ct))).Products;
         var tax = await ReadAsync(place, reports => reports.TaxesAsync(request, Ct));
         var given = (await ReadAsync(place, reports => reports.RefundsAsync(request, Ct))).Currencies.ShouldHaveSingleItem();
 
@@ -46,6 +47,8 @@ public sealed class ReportsTests(SqlServerFixture sql) : IAsyncLifetime
         days.Total.ShouldBe(figures);
         SalesFigures.Sum(figures.Currency, days.Days.Select(day => day.Figures)).ShouldBe(figures);
         products.Sum(row => row.NetMinor).ShouldBe(figures.NetMinor);
+        combos.Sum(row => row.NetMinor).ShouldBe(figures.NetMinor);
+        combos.ShouldNotBe(products);
         tax.Taxes.Sum(row => row.TaxMinor - row.TaxRefundMinor).ShouldBe(figures.TaxMinor);
         given.Refunds.Sum(row => row.Count).ShouldBe(figures.Refunds);
         given.Refunds.Sum(row => row.ItemsMinor).ShouldBe(figures.RefundMinor);
@@ -179,10 +182,10 @@ public sealed class ReportsTests(SqlServerFixture sql) : IAsyncLifetime
     /// <summary>Sales and refunds on days the orders and the summaries answer for, in two stores.</summary>
     private async Task<SalesPlace> TradeAsync(TaxPreset taxes)
     {
-        var place = await SalesRows.AddPlaceAsync(sql, "shop", taxes, stores: 2);
+        var place = await SalesRows.AddPlaceAsync(sql, "shop", taxes, stores: 2, items: 3, combos: 1);
         for (var ago = 0; ago < 9; ago++)
         {
-            var sale = new Sale(_today.AddDays(-ago), 12, [new(0, 2, 1337), new(1, 1, 999)])
+            var sale = new Sale(_today.AddDays(-ago), 12, [new(0, 2, 1337), new(1, 1, 999), new(2, 2, 0), new(0, 2, 801) { In = 2 }, new(1, 2, 402) { In = 2 }])
             {
                 Store = ago % 2,
                 Discount = 101 * (ago % 3),
@@ -194,7 +197,7 @@ public sealed class ReportsTests(SqlServerFixture sql) : IAsyncLifetime
             {
                 if (ago % 2 == 0)
                 {
-                    SalesRows.GiveBack(order, OrderRefunding.OfLines(order, new Dictionary<Guid, int> { [order.Lines[0].Id] = 1 }, 50), sale.Day, 14);
+                    SalesRows.GiveBack(order, OrderRefunding.OfLines(order, new Dictionary<Guid, int> { [order.Lines[0].Id] = 1, [order.Lines[3].Id] = 1 }, 50), sale.Day, 14);
                 }
             });
         }

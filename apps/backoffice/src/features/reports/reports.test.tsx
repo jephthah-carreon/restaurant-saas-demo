@@ -142,6 +142,15 @@ test('products have what was sold and given back, and their total', async () => 
   ]);
 });
 
+test('products can count combos whole', async () => {
+  const { asked } = openReport('/products');
+  await rowsOf('Sales by product');
+
+  await userEvent.selectOptions(screen.getByLabelText('Combos'), 'As one product');
+
+  await waitFor(() => expect(asked).toEqual(['products?combos=parts', 'products?combos=whole']));
+});
+
 test('taxes have their rate, and only the taxes themselves are added up', async () => {
   openReport('/taxes');
 

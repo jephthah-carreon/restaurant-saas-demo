@@ -37,7 +37,7 @@ public sealed class ReportEndpointTests(SqlServerFixture sql) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await sql.ResetAsync();
-        _place = await SalesRows.AddPlaceAsync(sql, "reports", TaxPresets.Austin, stores: 2);
+        _place = await SalesRows.AddPlaceAsync(sql, "reports", TaxPresets.Austin, stores: 2, items: 3, combos: 1);
         await TenantRows.AddHostAsync(sql, _place.TenantId, _host);
         _today = await SalesRows.InTenantAsync(sql, _place.TenantId, async db =>
             (await db.Stores.SingleAsync(store => store.Id == _place.Stores[0], Ct)).TradingDayAt(DateTime.UtcNow).BusinessDate);
@@ -109,6 +109,8 @@ public sealed class ReportEndpointTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData(Dashboard, "period=today&from=2026-01-01", "from")]
     [InlineData(Dashboard, "stores=mine", "stores")]
     [InlineData(TopProducts, "by=tax", "by")]
+    [InlineData(TopProducts, "combos=all", "combos")]
+    [InlineData(Products, "combos=1", "combos")]
     [InlineData(ByDay, "period=custom&from=2026-01-01", "to")]
     [InlineData(Products, "period=0", "period")]
     [InlineData(Taxes, "stores=mine", "stores")]
@@ -123,6 +125,24 @@ public sealed class ReportEndpointTests(SqlServerFixture sql) : IAsyncLifetime
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors").EnumerateObject().ShouldHaveSingleItem().Name.ShouldBe(field);
+    }
+
+    [Theory]
+    [InlineData(TopProducts)]
+    [InlineData(Products)]
+    public async Task Combos_are_counted_as_asked(string path)
+    {
+        // Item 3 is a combo, sold with Item 1 in it.
+        await SalesRows.SellAsync(sql, _place, new(_today, 12, [new(2, 1, 0), new(0, 1, 500) { In = 0 }]));
+        using var owner = await MemberAsync(null, Permissions.Reports.Read);
+
+        var parts = await GetAsync(owner, $"{path}?period=today");
+        var same = await GetAsync(owner, $"{path}?period=today&combos=parts");
+        var whole = await GetAsync(owner, $"{path}?period=today&combos=whole");
+
+        parts.GetRawText().ShouldNotContain("Item 3");
+        same.GetRawText().ShouldBe(parts.GetRawText());
+        whole.GetRawText().ShouldContain("Item 3");
     }
 
     [Fact]

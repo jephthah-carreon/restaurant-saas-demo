@@ -39,7 +39,7 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
 #pragma warning disable CA5394
         var random = new Random(seed);
         var preset = taxes switch { "Sydney" => TaxPresets.Sydney, "Chicago" => TaxPresets.Chicago, _ => TaxPresets.Austin };
-        var place = await SalesRows.AddPlaceAsync(sql, "shop", preset, stores: 2, items: 4);
+        var place = await SalesRows.AddPlaceAsync(sql, "shop", preset, stores: 2, items: 5, combos: 1);
         var orders = new List<Guid>();
         for (var step = 0; step < Steps; step++)
         {
@@ -79,12 +79,13 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
             expected.Refunds.ShouldBeGreaterThan(3, "the made-up trading has to have something to get wrong");
             expected.UnusedPayments.ShouldBeGreaterThan(0);
             expected.LinesTaxedInPart.ShouldBeGreaterThan(0);
+            expected.PartsGivenBack.ShouldBeGreaterThan(0);
             Rows((await db.SalesDays.ToListAsync(Ct)).ToDictionary(row => $"{row.StoreId} {row.BusinessDate:O} {row.Source} {row.Type} {row.Currency}", Amounts))
                 .ShouldBe(Rows(expected.Days));
             Rows((await db.SalesHours.ToListAsync(Ct)).ToDictionary(row => $"{row.StoreId} {row.BusinessDate:O} {row.LocalHour} {row.Currency}", Amounts))
                 .ShouldBe(Rows(expected.Hours));
             Rows((await db.ProductDays.ToListAsync(Ct)).ToDictionary(
-                row => $"{row.StoreId} {row.BusinessDate:O} {row.MenuItemId} {row.Currency}",
+                row => $"{row.StoreId} {row.BusinessDate:O} {row.MenuItemId} {row.SoldAsId} {row.Currency}",
                 row => (long[])[row.Quantity, row.RefundedQuantity, row.GrossMinor, row.DiscountMinor, row.RefundMinor])).ShouldBe(Rows(expected.Products));
             Rows((await db.TaxDays.ToListAsync(Ct)).ToDictionary(
                 row => $"{row.StoreId} {row.BusinessDate:O} {row.Code} {row.Rate:0.######} {row.Currency}",
@@ -113,6 +114,14 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
         if (random.Next(3) == 0)
         {
             items.InsertRange(0, [new(0, 1, random.Next(1, 4000)), new(1, 1, random.Next(1, 4000), TaxCategoryKind.NonTaxable)]);
+        }
+
+        if (random.Next(3) == 0)
+        {
+            // Most combos have no money of their own, unless a choice of theirs costs more.
+            var (combo, quantity) = (items.Count, random.Next(1, 4));
+            items.Add(new(4, quantity, random.Next(3) == 0 ? random.Next(1, 300) : 0));
+            items.AddRange(Enumerable.Range(0, random.Next(1, 4)).Select(_ => new Sold(random.Next(4), quantity, random.Next(0, 2000), kinds[random.Next(4)]) { In = combo }));
         }
 
         var subtotal = items.Sum(item => item.Price * item.Quantity);
@@ -172,8 +181,7 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
             var plan = random.Next(4) switch
             {
                 0 when left.AmountMinor > 0 => OrderRefunding.OfAmount(order, random.NextInt64(1, left.AmountMinor + 1), left.TipMinor / 2),
-                1 or 2 when countable.Count > 0 => OrderRefunding.OfLines(
-                    order, countable.Where((_, index) => index == 0 || random.Next(2) == 0).ToDictionary(line => line.Key, line => random.Next(1, line.Value + 1)), 0),
+                1 or 2 when countable.Count > 0 => OrderRefunding.OfLines(order, OrderRefunding.WithParts(order, Some()), 0),
                 _ => OrderRefunding.Everything(order),
             };
             if (plan.AmountMinor > 0)
@@ -184,6 +192,13 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
             if (order.Status == OrderStatus.Paid && OrderRefunding.LeftOf(order) is { AmountMinor: 0, TipMinor: 0 } && random.Next(2) == 0)
             {
                 order.CancelPaid(now, ActorType.System, null);
+            }
+
+            // A combo takes its parts with it, so they aren't asked for as well.
+            Dictionary<Guid, int> Some()
+            {
+                var some = countable.Where((_, index) => index == 0 || random.Next(2) == 0).ToDictionary(line => line.Key, line => random.Next(1, line.Value + 1));
+                return some.Where(line => order.Lines.Single(row => row.Id == line.Key).ParentLineId is not { } combo || !some.ContainsKey(combo)).ToDictionary();
             }
         });
     }
@@ -230,6 +245,8 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
 
         public int LinesTaxedInPart { get; private set; }
 
+        public int PartsGivenBack { get; private set; }
+
         public static Expected Of(IEnumerable<Order> orders)
         {
             var expected = new Expected();
@@ -264,7 +281,7 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
                 discount += off;
                 if (line.MenuItemId is { } item)
                 {
-                    Add(Products, $"{order.StoreId} {order.BusinessDate:O} {item} {order.Currency}", line.Quantity, 0, net + off, off, 0);
+                    Add(Products, $"{order.StoreId} {order.BusinessDate:O} {item} {SoldAs(order, line)} {order.Currency}", line.Quantity, 0, net + off, off, 0);
                 }
             }
 
@@ -287,7 +304,8 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
             {
                 if (line.MenuItemId is { } item)
                 {
-                    Add(Products, $"{order.StoreId} {refund.BusinessDate:O} {item} {order.Currency}", 0, part.Quantity, 0, 0, part.AmountMinor - part.TaxMinor);
+                    PartsGivenBack += line.Kind == OrderLineKind.ComboPart ? 1 : 0;
+                    Add(Products, $"{order.StoreId} {refund.BusinessDate:O} {item} {SoldAs(order, line)} {order.Currency}", 0, part.Quantity, 0, 0, part.AmountMinor - part.TaxMinor);
                 }
 
                 foreach (var share in line.Taxes.Where(share => share.TaxableMinor > 0))
@@ -312,6 +330,9 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
             rows[key] = rows.TryGetValue(key, out var sum) ? [.. sum.Zip(amounts, (left, right) => left + right)] : amounts;
 
         private static string TaxKey(Order order, DateOnly day, OrderTax tax) => $"{order.StoreId} {day:O} {tax.Code} {tax.Rate:0.######} {order.Currency}";
+
+        /// <summary>The combo a part came in, or the item itself.</summary>
+        private static Guid? SoldAs(Order order, OrderLine line) => (order.Lines.Find(combo => combo.Id == line.ParentLineId) ?? line).MenuItemId;
 
         private static bool IsFee(OrderLine line) => line.Kind is OrderLineKind.DeliveryFee or OrderLineKind.Surcharge;
 

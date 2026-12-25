@@ -5421,13 +5421,15 @@ export interface paths {
         };
         /**
          * What sold the most in a period
-         * @description By net sales or by quantity, 10 for each currency by default. Answers can be 30 seconds old.
+         * @description By net sales or by quantity, 10 for each currency by default. A combo counts as the items in it, or as one product with combos=whole. Answers can be 30 seconds old.
          */
         get: {
             parameters: {
                 query?: {
                     /** @description netSales or quantity. netSales when left out. */
                     by?: string;
+                    /** @description parts to count a combo as the items in it, whole to count it as one product. parts when left out. */
+                    combos?: string;
                     /** @description Products for each currency, 1 to 100; 10 when left out. */
                     limit?: number;
                     /** @description today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out. */
@@ -5593,11 +5595,13 @@ export interface paths {
         };
         /**
          * The sales of each product
-         * @description Every item with sales or refunds in the period, the most net sales first, with their total. Answers can be 30 seconds old.
+         * @description Every item with sales or refunds in the period, the most net sales first, with their total. A combo counts as the items in it, or as one product with combos=whole; the total net sales are the same. Answers can be 30 seconds old.
          */
         get: {
             parameters: {
                 query?: {
+                    /** @description parts to count a combo as the items in it, whole to count it as one product. parts when left out. */
+                    combos?: string;
                     /** @description today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out. */
                     period?: string;
                     /** @description The first trading day of a custom period. */
