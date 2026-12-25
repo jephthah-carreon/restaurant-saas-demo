@@ -178,3 +178,25 @@ test('only the choices of chosen parts count for the price and go in the cart', 
   expect(choicesOf(meal.modifierGroups, again)).toEqual(choices);
   expect(priceOf(meal, { ...selection, main: ['smokehouse'] })).toEqual(usd(1800));
 });
+
+test('a saved combo starts with a fixed part that came later, and defaults for a part it did not have', () => {
+  const saved = selectionOf(meal.modifierGroups, { optionIds: ['smokehouse'] });
+
+  expect(saved.drink).toEqual(['cola']);
+  expect(saved['smokehouse/cooked']).toEqual([]);
+  expect(saved['burger/cooked']).toEqual(['medium']);
+});
+
+test('the same dish twice in a combo is told apart by its group', () => {
+  const [main] = meal.modifierGroups;
+  const twice = [main!, { ...main!, id: 'second', name: 'Second burger' }];
+
+  expect(askedOf(twice, startingSelection(twice)).map(({ name }) => name)).toEqual([
+    'Choose a burger',
+    'Choose a burger, burger: How cooked?',
+    'Choose a burger, burger: Extras',
+    'Second burger',
+    'Second burger, burger: How cooked?',
+    'Second burger, burger: Extras',
+  ]);
+});

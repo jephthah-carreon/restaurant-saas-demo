@@ -554,7 +554,7 @@ test.each([
     'choiceSoldOut',
     /^No pickles is sold out\. Change your choices/,
   ],
-  [{ problem: 'wrongChoices' }, 'wrongChoices', /^This dish needs other choices/],
+  [{ problem: 'wrongChoices' }, 'wrongChoices', /^Burger needs other choices/],
 ])('a part that stops its combo is named: %j', async (part, problem, text) => {
   menu = { ...menu, items: [meal] };
   answer = (cart) =>

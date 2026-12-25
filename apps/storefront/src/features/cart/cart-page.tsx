@@ -305,7 +305,9 @@ function notesOf({ price }: CartLine, { problem, options, parts, unitPrice }: Qu
     case 'choiceNotOffered':
       return [`A choice is no longer offered. ${fixChoices}`];
     case 'wrongChoices':
-      return ['This dish needs other choices. Change them or remove it to order the rest.'];
+      return [
+        `${parts.find((part) => part.problem !== null)?.name ?? 'This dish'} needs other choices. Change them or remove it to order the rest.`,
+      ];
     case null:
       return price.amount === unitPrice.amount
         ? []

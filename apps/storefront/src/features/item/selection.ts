@@ -23,19 +23,32 @@ const everyGroup = (groups: ModifierGroup[]) =>
   groups.flatMap((group) => [group, ...group.options.flatMap(partGroups)]);
 
 /** The groups to choose from now: a chosen part's own come after the one it was chosen in. */
-export const askedOf = (groups: ModifierGroup[], selection: Selection) =>
-  groups.flatMap((group) => [group, ...chosenIn(group, selection).flatMap(partGroups)]);
+export function askedOf(groups: ModifierGroup[], selection: Selection) {
+  const names = groups.flatMap((group) => chosenIn(group, selection).map(({ name }) => name));
+  const isTwice = (name: string) => names.indexOf(name) !== names.lastIndexOf(name);
+  return groups.flatMap((group) => [
+    group,
+    ...chosenIn(group, selection).flatMap((option) =>
+      partGroups(
+        isTwice(option.name) ? { ...option, name: `${group.name}, ${option.name}` } : option,
+      ),
+    ),
+  ]);
+}
 
-/** The defaults, and each fixed part of a combo: a required choice of one item. */
+/** A part that a combo always has: a required choice of one item. */
+const isFixed = ({ options, minSelections }: ModifierGroup) =>
+  minSelections > 0 &&
+  options.length === 1 &&
+  options.every(({ part, isSoldOut }) => part && !isSoldOut);
+
+/** The defaults, and each fixed part of a combo. */
 export function startingSelection(groups: ModifierGroup[]): Selection {
   return Object.fromEntries(
-    everyGroup(groups).map(({ id, options, minSelections }) => [
-      id,
-      options
-        .filter(
-          ({ isDefault, isSoldOut, part }) =>
-            isDefault || (part && minSelections > 0 && options.length === 1 && !isSoldOut),
-        )
+    everyGroup(groups).map((group) => [
+      group.id,
+      group.options
+        .filter(({ isDefault }) => isDefault || isFixed(group))
         .map((option) => option.id),
     ]),
   );
@@ -47,9 +60,9 @@ export function selectionOf(
   { optionIds, parts = [] }: Choices,
 ): Selection {
   const pick = (from: ModifierGroup[], ids: string[]): [string, string[]][] =>
-    from.map(({ id, options }) => [
-      id,
-      options.map((option) => option.id).filter((option) => ids.includes(option)),
+    from.map((group) => [
+      group.id,
+      group.options.map(({ id }) => id).filter((id) => ids.includes(id) || isFixed(group)),
     ]);
   return {
     ...startingSelection(groups),

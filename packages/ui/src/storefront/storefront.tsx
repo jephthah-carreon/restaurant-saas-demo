@@ -288,7 +288,7 @@ function ChoiceRow({
   onChange: () => void;
 }) {
   return (
-    <label className="has-disabled:text-muted-foreground flex min-h-11 items-center gap-3">
+    <label className="has-disabled:text-muted-foreground flex min-h-11 flex-wrap items-center gap-x-3">
       <input
         type={type}
         name={name}
@@ -298,8 +298,8 @@ function ChoiceRow({
         disabled={choice.disabled}
         onChange={onChange}
       />
-      <span className="min-w-0 flex-1 wrap-break-word">{choice.name}</span>{' '}
-      <span className="text-sm tabular-nums">{choice.note}</span>
+      <span className="min-w-32 flex-1 wrap-break-word">{choice.name}</span>{' '}
+      <span className="ml-auto text-sm tabular-nums">{choice.note}</span>
     </label>
   );
 }
@@ -533,8 +533,8 @@ export function OrderLines({
         <li key={id} className="flex items-start justify-between gap-4 py-3">
           <div className="min-w-0 wrap-break-word">
             <p className="font-medium">{name}</p>
-            {details.map((detail) => (
-              <p key={detail} className="text-muted-foreground text-sm">
+            {details.map((detail, index) => (
+              <p key={index} className="text-muted-foreground text-sm">
                 {detail}
               </p>
             ))}

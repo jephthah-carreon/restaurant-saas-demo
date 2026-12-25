@@ -12,10 +12,12 @@ test('a customer orders a burger meal with no pickles', async ({ page }) => {
   await page.getByRole('link', { name: 'Harbor burger meal', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Harbor burger meal' });
   await expect(dialog.getByRole('status')).toContainText('$16.00');
-  await dialog.getByRole('checkbox', { name: 'No pickles' }).check();
+  await dialog.getByRole('checkbox', { name: 'No pickles' }).focus();
+  await page.keyboard.press('Space');
+  await expect(dialog.getByRole('checkbox', { name: 'No pickles' })).toBeChecked();
   await dialog.getByRole('radio', { name: /^Iced tea/ }).check();
   await expect(dialog.getByRole('group', { name: 'Iced tea: Size' })).toBeVisible();
-  expect(await fits()).toBe(true);
+  expect(await dialog.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true);
   await dialog.getByRole('button', { name: 'Add to cart' }).click();
   await expect(dialog).toHaveCount(0);
 
