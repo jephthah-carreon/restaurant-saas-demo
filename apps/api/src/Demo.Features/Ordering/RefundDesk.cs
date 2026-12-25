@@ -254,6 +254,6 @@ public sealed class RefundDesk(
             return asked.AmountMinor < 0 || asked.AmountMinor > left.AmountMinor ? StaffRefundOutcome.AmountNotPossible : null;
         }
 
-        return quantities.Any(line => line.Value < 1 || line.Value > left.QuantityOf(line.Key)) ? StaffRefundOutcome.LinesNotPossible : null;
+        return asked.Quantities.Values.Any(quantity => quantity < 1) || quantities.Any(line => line.Value > left.QuantityOf(line.Key)) ? StaffRefundOutcome.LinesNotPossible : null;
     }
 }

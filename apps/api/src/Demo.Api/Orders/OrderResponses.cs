@@ -250,7 +250,7 @@ public sealed record OrderRefundResponse(
 /// <summary>A line's part of a refund.</summary>
 /// <param name="LineId">The line.</param>
 /// <param name="Quantity">How many; 0 for its share of an amount.</param>
-/// <param name="Amount">What went back for it, tax included. For a combo it has its parts' amounts in it, which are listed as well.</param>
+/// <param name="Amount">What went back for it, tax included. For a combo it has the amounts of its parts in it, which are listed as well: to add the lines up, leave out each part whose combo is listed.</param>
 public sealed record OrderRefundLineResponse(Guid LineId, int Quantity, Money Amount);
 
 /// <summary>What a refund would give back.</summary>

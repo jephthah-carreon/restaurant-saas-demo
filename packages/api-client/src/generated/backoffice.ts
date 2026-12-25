@@ -8932,7 +8932,7 @@ export interface components {
              * @description How many; 0 for its share of an amount.
              */
             quantity: number;
-            /** @description What went back for it, tax included. For a combo it has its parts' amounts in it, which are listed as well. */
+            /** @description What went back for it, tax included. For a combo it has the amounts of its parts in it, which are listed as well: to add the lines up, leave out each part whose combo is listed. */
             amount: components["schemas"]["Money"];
         };
         /** @description What a refund would give back. */

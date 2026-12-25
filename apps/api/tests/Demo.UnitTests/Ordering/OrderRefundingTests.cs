@@ -159,6 +159,18 @@ public sealed class OrderRefundingTests
     }
 
     [Fact]
+    public void A_combo_is_left_only_as_often_as_one_of_its_parts()
+    {
+        var order = Make(TaxPresets.Austin, [(2, 0), (2, 2514), (2, 486)], isCombo: true);
+
+        GiveBack(order, OrderRefunding.OfLines(order, Of(order, (1, 2), (2, 1)), tipMinor: 0));
+        OrderRefunding.LeftOf(order).QuantityOf(order.Lines[0].Id).ShouldBe(1);
+
+        GiveBack(order, OrderRefunding.OfLines(order, Of(order, (2, 1)), tipMinor: 0));
+        OrderRefunding.LeftOf(order).QuantityOf(order.Lines[0].Id).ShouldBe(0);
+    }
+
+    [Fact]
     public void A_part_asked_for_beside_its_combo_goes_back_as_well()
     {
         var order = Make(TaxPresets.Austin, [(3, 0), (3, 3000), (3, 600)], isCombo: true);

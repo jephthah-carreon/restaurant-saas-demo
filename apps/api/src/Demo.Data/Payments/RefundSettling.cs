@@ -207,9 +207,16 @@ public sealed partial class RefundSettling(
         var parts = await db.Set<RefundLine>().Where(row => row.RefundId == refund.Id).Include(row => row.Taxes).ToListAsync(cancellationToken);
         var sold = await db.Set<OrderLine>().Where(row => row.OrderId == order.Id).ToDictionaryAsync(row => row.Id, cancellationToken);
         var taxes = await db.Set<OrderTax>().Where(row => row.OrderId == order.Id).OrderBy(row => row.SortOrder).ToListAsync(cancellationToken);
-        foreach (var part in parts.Where(part => part.Quantity > 0 && part.AmountMinor > 0).OrderBy(part => sold[part.OrderLineId].SortOrder))
+        var whole = parts.Where(part => part.Quantity > 0).OrderBy(part => sold[part.OrderLineId].SortOrder).ToList();
+        foreach (var part in whole.Where(part => !IsUnderCombo(part)))
         {
-            line($"{part.Quantity} x {sold[part.OrderLineId].Name}: {Amount(PriceOf(part), order)}");
+            // A combo's money is on its parts.
+            var under = whole.Where(row => sold[row.OrderLineId].ParentLineId == part.OrderLineId).ToList();
+            if (PriceOf(part) + under.Sum(PriceOf) is > 0 and var price)
+            {
+                line($"{part.Quantity} x {sold[part.OrderLineId].Name}: {Amount(price, order)}");
+                under.ForEach(row => line($"   {row.Quantity} x {sold[row.OrderLineId].Name}"));
+            }
         }
 
         if (parts.Where(part => part.Quantity == 0).Sum(PriceOf) is > 0 and var shared)
@@ -229,6 +236,8 @@ public sealed partial class RefundSettling(
         {
             line($"Tip: {Amount(refund.TipMinor, order)}");
         }
+
+        bool IsUnderCombo(RefundLine part) => whole.Exists(row => row.OrderLineId == sold[part.OrderLineId].ParentLineId);
 
         long PriceOf(RefundLine part) => part.AmountMinor - (order.PricesIncludeTax ? 0 : part.TaxMinor);
     }

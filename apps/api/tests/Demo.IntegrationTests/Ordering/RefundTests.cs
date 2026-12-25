@@ -242,15 +242,19 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         var (combo, burger, cola) = (order.Lines[0].Id, order.Lines[1].Id, order.Lines[2].Id);
 
         (await InTenantAsync(db => db.OutgoingEmails.Select(email => email.TextBody).ToListAsync(Ct)))
-            .ShouldContain(text => text.Contains("2 x Burger meal\n   2 x Burger (No pickles)\n   2 x Cola\n", StringComparison.Ordinal));
+            .ShouldContain(text => text.Contains("2 x Burger meal: 30.00\n   2 x Burger (No pickles)\n   2 x Cola\n", StringComparison.Ordinal));
         using var shown = await RefundAsync(Lines((combo, 1)), key: "", order: order.Id, path: "/refunds/preview");
         Backs(await BodyAsync(shown)).ShouldBe([(combo, 1, 1624), (burger, 1, 1361), (cola, 1, 263)]);
+        using var amount = await RefundAsync(new { kind = "amount", amount = Usd(1624), reason = "late" }, key: "", order: order.Id, path: "/refunds/preview");
+        Backs(await BodyAsync(amount)).ShouldBe([(burger, 0, 1361), (cola, 0, 263)]);
 
         using var part = await RefundAsync(Lines((burger, 1)), order: order.Id);
         using var whole = await RefundAsync(Lines((combo, 1)), order: order.Id);
         using var tooMany = await RefundAsync(Lines((combo, 1), (burger, 1)), order: order.Id);
         using var twice = await RefundAsync(Lines((combo, 2)), order: order.Id);
-        foreach (var response in new[] { tooMany, twice })
+        using var less = await RefundAsync(Lines((combo, 1), (burger, -1)), order: order.Id);
+        using var none = await RefundAsync(Lines((combo, 1), (cola, 0)), order: order.Id);
+        foreach (var response in new[] { tooMany, twice, less, none })
         {
             await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.BadRequest, "request.invalid");
         }
@@ -267,6 +271,10 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         refunds.EnumerateArray().Select(refund => (Minor(refund, "amount"), Minor(refund, "tax"))).ShouldBe([(1361, 104), (1624, 124), (263, 20)]);
         Backs(refunds[2]).ShouldBe([(combo, 1, 263), (cola, 1, 263)]);
         Text(given, "paymentStatus").ShouldBe("refunded");
+        var receipts = (await MailAsync()).Select(mail => mail.TextBody).ToList();
+        receipts.ShouldContain(text => text.Contains("\n1 x Burger: -12.57\n", StringComparison.Ordinal));
+        receipts.ShouldContain(text => text.Contains("\n1 x Burger meal: -15.00\n   1 x Burger\n   1 x Cola\n", StringComparison.Ordinal));
+        receipts.ShouldContain(text => text.Contains("\n1 x Burger meal: -2.43\n   1 x Cola\n", StringComparison.Ordinal));
 
         static object Lines(params (Guid Id, int Quantity)[] lines) =>
             new { kind = "lines", lines = lines.Select(line => new { lineId = line.Id, quantity = line.Quantity }), reason = "wrongItem" };

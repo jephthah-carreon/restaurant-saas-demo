@@ -34,7 +34,16 @@ public static class OrderRefunding
     public static RefundLeft LeftOf(Order order)
     {
         var lines = LinesLeft(order);
-        return new(lines.Sum(line => line.Net + line.Taxes.Sum(tax => tax.Minor)), TipLeft(order), lines.ToDictionary(line => line.Id, line => line.Quantity));
+        var parts = order.Lines.Where(line => line.ParentLineId is not null).ToLookup(line => line.ParentLineId, line => line.Id);
+        var quantities = lines.ToDictionary(line => line.Id, line => line.Quantity);
+        return new(lines.Sum(MoneyIn), TipLeft(order), lines.ToDictionary(line => line.Id, QuantityOf));
+
+        static long MoneyIn(LineLeft line) => line.Net + line.Taxes.Sum(tax => tax.Minor);
+
+        // A combo without money of its own is gone once all of its parts went back alone.
+        int QuantityOf(LineLeft line) => parts.Contains(line.Id) && MoneyIn(line) == 0
+            ? Math.Min(line.Quantity, parts[line.Id].Max(id => quantities[id]))
+            : line.Quantity;
     }
 
     /// <summary>All that is left, the tip too.</summary>

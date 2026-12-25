@@ -1,5 +1,6 @@
 using Demo.Api.Concurrency;
 using Demo.Api.Errors;
+using Demo.Api.Text;
 using Demo.Data;
 using Demo.Data.Menus;
 using Demo.Platform.Errors;
@@ -118,7 +119,9 @@ internal static class MenuText
     public static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     public static string? NameProblem(string? name, int maxLength) =>
-        Clean(name) is { } clean && clean.Length <= maxLength ? null : $"Enter a name of up to {maxLength} characters.";
+        Clean(name) is not { } clean || clean.Length > maxLength ? $"Enter a name of up to {maxLength} characters."
+        : clean.Any(char.IsControl) ? TextRules.OneLineError
+        : null;
 }
 
 /// <summary>Rules for how many options a customer chooses.</summary>
