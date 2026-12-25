@@ -5775,6 +5775,394 @@
         }
       }
     },
+    "/api/backoffice/reports/sales-by-day": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "The sales of each trading day",
+        "description": "Every day of the period so far, with the same figures as the dashboard and their total. Answers can be 30 seconds old.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "description": "today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first trading day of a custom period.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last trading day of a custom period, itself included. Up to 366 days.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "stores",
+            "in": "query",
+            "description": "The ids of the stores, separated by commas. All of your stores when left out.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/reports/products": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "The sales of each product",
+        "description": "Every item with sales or refunds in the period, the most net sales first, with their total. Answers can be 30 seconds old.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "description": "today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first trading day of a custom period.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last trading day of a custom period, itself included. Up to 366 days.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "stores",
+            "in": "query",
+            "description": "The ids of the stores, separated by commas. All of your stores when left out.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/reports/taxes": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "The taxes of a period",
+        "description": "What was collected of each tax at each rate, what of it went back and what is left. A refund counts on the day it was given back. Answers can be 30 seconds old.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "description": "today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first trading day of a custom period.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last trading day of a custom period, itself included. Up to 366 days.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "stores",
+            "in": "query",
+            "description": "The ids of the stores, separated by commas. All of your stores when left out.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/reports/refunds": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Refunds by reason and discounts",
+        "description": "What was given back for each reason, and what each promo code and the staff took off. Notes and what staff wrote aren't in it. Answers can be 30 seconds old.",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "description": "today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first trading day of a custom period.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last trading day of a custom period, itself included. Up to 366 days.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "stores",
+            "in": "query",
+            "description": "The ids of the stores, separated by commas. All of your stores when left out.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -7306,6 +7694,100 @@
         },
         "additionalProperties": false
       },
+      "CurrencyDaysResponse": {
+        "required": [
+          "currency",
+          "total",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "Its ISO 4217 code."
+          },
+          "total": {
+            "description": "All of the period.",
+            "$ref": "#/components/schemas/SalesFiguresResponse"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DaySalesResponse"
+            },
+            "description": "Every day so far, also those without sales."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The days in one currency."
+      },
+      "CurrencyProductsResponse": {
+        "required": [
+          "currency",
+          "total",
+          "products"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "Its ISO 4217 code."
+          },
+          "total": {
+            "description": "All items together.",
+            "$ref": "#/components/schemas/ProductAmountsResponse"
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductRowResponse"
+            },
+            "description": "Each item, the most net sales first."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The items in one currency."
+      },
+      "CurrencyRefundsResponse": {
+        "required": [
+          "currency",
+          "refunded",
+          "refunds",
+          "discounted",
+          "discounts"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "Its ISO 4217 code."
+          },
+          "refunded": {
+            "description": "Everything given back, with tax and tips.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefundReasonResponse"
+            },
+            "description": "For each reason, the most first."
+          },
+          "discounted": {
+            "description": "Everything taken off, without tax.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "discounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscountRowResponse"
+            },
+            "description": "Each promo code, the most first, and then what staff gave."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The refunds and discounts in one currency."
+      },
       "CurrencySalesResponse": {
         "required": [
           "currency",
@@ -7385,6 +7867,43 @@
         "additionalProperties": false,
         "description": "The sales in one currency."
       },
+      "CurrencyTaxesResponse": {
+        "required": [
+          "currency",
+          "collected",
+          "refunded",
+          "left",
+          "taxes"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "Its ISO 4217 code."
+          },
+          "collected": {
+            "description": "All taxes on what was sold.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "refunded": {
+            "description": "What of them was given back.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "left": {
+            "description": "What is left.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "taxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxRowResponse"
+            },
+            "description": "Each tax at each rate. Several can be on the same sale, so what they are on isn't added up."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The taxes in one currency."
+      },
       "DashboardResponse": {
         "required": [
           "from",
@@ -7434,6 +7953,58 @@
           "friday",
           "saturday"
         ]
+      },
+      "DayReportResponse": {
+        "required": [
+          "from",
+          "to",
+          "changesUpTo",
+          "currencies"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first trading day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last trading day.",
+            "format": "date"
+          },
+          "changesUpTo": {
+            "description": "Up to when changes to orders are counted. Null when the older days aren't added up yet.",
+            "format": "date-time"
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrencyDaysResponse"
+            },
+            "description": "The sales, apart for each currency. The restaurant's own is always there."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The sales of each trading day."
+      },
+      "DaySalesResponse": {
+        "required": [
+          "day",
+          "figures"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/SalesFiguresResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "The sales of one trading day."
       },
       "DeviceAllowanceResponse": {
         "required": [
@@ -7595,6 +8166,39 @@
           "spicy"
         ],
         "description": "What an item suits or warns about."
+      },
+      "DiscountRowResponse": {
+        "required": [
+          "kind",
+          "code",
+          "count",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "A promo code, or staff.",
+            "$ref": "#/components/schemas/OrderDiscountKind"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The promo code. Null for what staff gave, whose reasons stand with the orders."
+          },
+          "count": {
+            "type": "integer",
+            "description": "How many times it was given.",
+            "format": "int32"
+          },
+          "amount": {
+            "description": "What it took off, without tax.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What one promo code took off, or staff did."
       },
       "ErrorCode": {
         "enum": [
@@ -10392,6 +10996,106 @@
         },
         "additionalProperties": false
       },
+      "ProductAmountsResponse": {
+        "required": [
+          "sold",
+          "returned",
+          "grossSales",
+          "discounts",
+          "refunds",
+          "netSales"
+        ],
+        "type": "object",
+        "properties": {
+          "sold": {
+            "type": "integer",
+            "description": "How many were sold.",
+            "format": "int32"
+          },
+          "returned": {
+            "type": "integer",
+            "description": "How many of them were given back.",
+            "format": "int32"
+          },
+          "grossSales": {
+            "description": "With the choices, before discounts.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "discounts": {
+            "description": "What was taken off.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "refunds": {
+            "description": "What was given back, on the day it was given back.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "netSales": {
+            "description": "Gross sales less discounts and refunds.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What was sold, without tax."
+      },
+      "ProductReportResponse": {
+        "required": [
+          "from",
+          "to",
+          "changesUpTo",
+          "currencies"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first trading day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last trading day.",
+            "format": "date"
+          },
+          "changesUpTo": {
+            "description": "Up to when changes to orders are counted. Null when the older days aren't added up yet.",
+            "format": "date-time"
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrencyProductsResponse"
+            },
+            "description": "The items, apart for each currency something was sold in."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The sales of each item."
+      },
+      "ProductRowResponse": {
+        "required": [
+          "menuItemId",
+          "name",
+          "amounts"
+        ],
+        "type": "object",
+        "properties": {
+          "menuItemId": {
+            "type": "string",
+            "description": "The item.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name now."
+          },
+          "amounts": {
+            "description": "What was sold of it.",
+            "$ref": "#/components/schemas/ProductAmountsResponse"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One item."
+      },
       "ProductSalesResponse": {
         "required": [
           "menuItemId",
@@ -10701,6 +11405,85 @@
           "unusedPayment"
         ],
         "description": "Why money was given back (D10.4 (2))."
+      },
+      "RefundReasonResponse": {
+        "required": [
+          "reason",
+          "count",
+          "items",
+          "fees",
+          "tax",
+          "tips",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "description": "Why.",
+            "$ref": "#/components/schemas/RefundReason"
+          },
+          "count": {
+            "type": "integer",
+            "description": "How many times money was given back.",
+            "format": "int32"
+          },
+          "items": {
+            "description": "For items, without tax: what the dashboard calls refunds.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "fees": {
+            "description": "For delivery fees and surcharges, without tax.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "tax": {
+            "description": "The tax of both.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "tips": {
+            "description": "The tips.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "total": {
+            "description": "All of it.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What was given back for one reason."
+      },
+      "RefundReportResponse": {
+        "required": [
+          "from",
+          "to",
+          "changesUpTo",
+          "currencies"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first trading day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last trading day.",
+            "format": "date"
+          },
+          "changesUpTo": {
+            "description": "Up to when changes to orders are counted.",
+            "format": "date-time"
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrencyRefundsResponse"
+            },
+            "description": "The amounts, apart for each currency. The restaurant's own is always there."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What was given back and why, and what was taken off before paying."
       },
       "RefundStatus": {
         "enum": [
@@ -12189,6 +12972,85 @@
         },
         "additionalProperties": false,
         "description": "A tax's rate from a date on."
+      },
+      "TaxReportResponse": {
+        "required": [
+          "from",
+          "to",
+          "changesUpTo",
+          "currencies"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first trading day.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last trading day.",
+            "format": "date"
+          },
+          "changesUpTo": {
+            "description": "Up to when changes to orders are counted. Null when the older days aren't added up yet.",
+            "format": "date-time"
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrencyTaxesResponse"
+            },
+            "description": "The taxes, apart for each currency something was taxed in."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What was charged of each tax."
+      },
+      "TaxRowResponse": {
+        "required": [
+          "code",
+          "name",
+          "rate",
+          "taxableSales",
+          "collected",
+          "refunded",
+          "left"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Which tax it is."
+          },
+          "name": {
+            "type": "string",
+            "description": "What receipts call it."
+          },
+          "rate": {
+            "type": "number",
+            "description": "The rate as a fraction.",
+            "format": "double"
+          },
+          "taxableSales": {
+            "description": "The sales it is on, without tax and less what was given back.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "collected": {
+            "description": "What was charged.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "refunded": {
+            "description": "What of it was given back.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "left": {
+            "description": "What is left.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One tax at one rate."
       },
       "TaxSalesResponse": {
         "required": [

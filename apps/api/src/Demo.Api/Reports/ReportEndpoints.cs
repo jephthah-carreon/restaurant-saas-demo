@@ -33,6 +33,50 @@ internal static class ReportEndpoints
         reports.MapGet("/top-products", TopProductsAsync)
             .WithSummary("What sold the most in a period")
             .WithDescription("By net sales or by quantity, 10 for each currency by default. Answers can be 30 seconds old.");
+
+        reports.MapGet("/sales-by-day", (
+                [AsParameters] ReportQuery query, DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, ReportCache cache, TimeProvider timeProvider, CancellationToken cancellationToken) =>
+            ReportAsync("days", query, db, members, tenant, cache, timeProvider, static async (reports, request, token) => DayReportResponse.Of(await reports.DaysAsync(request, token)), cancellationToken))
+            .WithSummary("The sales of each trading day")
+            .WithDescription("Every day of the period so far, with the same figures as the dashboard and their total. Answers can be 30 seconds old.");
+        reports.MapGet("/products", (
+                [AsParameters] ReportQuery query, DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, ReportCache cache, TimeProvider timeProvider, CancellationToken cancellationToken) =>
+            ReportAsync("product-report", query, db, members, tenant, cache, timeProvider, static async (reports, request, token) => ProductReportResponse.Of(await reports.ProductsAsync(request, ProductOrder.NetSales, token)), cancellationToken))
+            .WithSummary("The sales of each product")
+            .WithDescription("Every item with sales or refunds in the period, the most net sales first, with their total. Answers can be 30 seconds old.");
+        reports.MapGet("/taxes", (
+                [AsParameters] ReportQuery query, DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, ReportCache cache, TimeProvider timeProvider, CancellationToken cancellationToken) =>
+            ReportAsync("taxes", query, db, members, tenant, cache, timeProvider, static async (reports, request, token) => TaxReportResponse.Of(await reports.TaxesAsync(request, token)), cancellationToken))
+            .WithSummary("The taxes of a period")
+            .WithDescription("What was collected of each tax at each rate, what of it went back and what is left. A refund counts on the day it was given back. Answers can be 30 seconds old.");
+        reports.MapGet("/refunds", (
+                [AsParameters] ReportQuery query, DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, ReportCache cache, TimeProvider timeProvider, CancellationToken cancellationToken) =>
+            ReportAsync("refunds", query, db, members, tenant, cache, timeProvider, static async (reports, request, token) => RefundReportResponse.Of(await reports.RefundsAsync(request, token)), cancellationToken))
+            .WithSummary("Refunds by reason and discounts")
+            .WithDescription("What was given back for each reason, and what each promo code and the staff took off. Notes and what staff wrote aren't in it. Answers can be 30 seconds old.");
+    }
+
+    /// <summary>Answers a report that takes nothing but a period and stores.</summary>
+    private static async Task<Results<Ok<T>, ValidationProblem, ProblemHttpResult>> ReportAsync<T>(
+        string name,
+        ReportQuery query,
+        DemoDbContext db,
+        IMemberAccessProvider members,
+        ITenantContext tenant,
+        ReportCache cache,
+        TimeProvider timeProvider,
+        Func<SalesReports, ReportRequest, CancellationToken, Task<T>> read,
+        CancellationToken cancellationToken)
+    {
+        var (request, errors) = await ReadReportQuery.ReadAsync(query, db, await members.GetAsync(cancellationToken), tenant.TenantId!.Value, timeProvider.GetUtcNow(), cancellationToken);
+        if (errors.Count > 0)
+        {
+            return ApiProblems.Validation(errors);
+        }
+
+        return request is null
+            ? MemberStores.NotFound()
+            : TypedResults.Ok(await cache.GetAsync(name, request, (reports, token) => read(reports, request, token), cancellationToken));
     }
 
     private static async Task<Results<Ok<DashboardResponse>, ValidationProblem, ProblemHttpResult>> DashboardAsync(

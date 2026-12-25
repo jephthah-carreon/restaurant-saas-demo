@@ -5298,6 +5298,342 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/reports/sales-by-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sales of each trading day
+         * @description Every day of the period so far, with the same figures as the dashboard and their total. Answers can be 30 seconds old.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out. */
+                    period?: string;
+                    /** @description The first trading day of a custom period. */
+                    from?: string;
+                    /** @description The last trading day of a custom period, itself included. Up to 366 days. */
+                    to?: string;
+                    /** @description The ids of the stores, separated by commas. All of your stores when left out. */
+                    stores?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DayReportResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/reports/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sales of each product
+         * @description Every item with sales or refunds in the period, the most net sales first, with their total. Answers can be 30 seconds old.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out. */
+                    period?: string;
+                    /** @description The first trading day of a custom period. */
+                    from?: string;
+                    /** @description The last trading day of a custom period, itself included. Up to 366 days. */
+                    to?: string;
+                    /** @description The ids of the stores, separated by commas. All of your stores when left out. */
+                    stores?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductReportResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/reports/taxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The taxes of a period
+         * @description What was collected of each tax at each rate, what of it went back and what is left. A refund counts on the day it was given back. Answers can be 30 seconds old.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out. */
+                    period?: string;
+                    /** @description The first trading day of a custom period. */
+                    from?: string;
+                    /** @description The last trading day of a custom period, itself included. Up to 366 days. */
+                    to?: string;
+                    /** @description The ids of the stores, separated by commas. All of your stores when left out. */
+                    stores?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxReportResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/reports/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Refunds by reason and discounts
+         * @description What was given back for each reason, and what each promo code and the staff took off. Notes and what staff wrote aren't in it. Answers can be 30 seconds old.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description today, yesterday, last7Days, thisMonth, lastMonth, last12Months or custom, on each store's own trading days. today when left out. */
+                    period?: string;
+                    /** @description The first trading day of a custom period. */
+                    from?: string;
+                    /** @description The last trading day of a custom period, itself included. Up to 366 days. */
+                    to?: string;
+                    /** @description The ids of the stores, separated by commas. All of your stores when left out. */
+                    stores?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RefundReportResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -6931,6 +7267,37 @@ export interface components {
             token: string;
             newPassword: string;
         };
+        /** @description The days in one currency. */
+        CurrencyDaysResponse: {
+            /** @description Its ISO 4217 code. */
+            currency: string;
+            /** @description All of the period. */
+            total: components["schemas"]["SalesFiguresResponse"];
+            /** @description Every day so far, also those without sales. */
+            days: components["schemas"]["DaySalesResponse"][];
+        };
+        /** @description The items in one currency. */
+        CurrencyProductsResponse: {
+            /** @description Its ISO 4217 code. */
+            currency: string;
+            /** @description All items together. */
+            total: components["schemas"]["ProductAmountsResponse"];
+            /** @description Each item, the most net sales first. */
+            products: components["schemas"]["ProductRowResponse"][];
+        };
+        /** @description The refunds and discounts in one currency. */
+        CurrencyRefundsResponse: {
+            /** @description Its ISO 4217 code. */
+            currency: string;
+            /** @description Everything given back, with tax and tips. */
+            refunded: components["schemas"]["Money"];
+            /** @description For each reason, the most first. */
+            refunds: components["schemas"]["RefundReasonResponse"][];
+            /** @description Everything taken off, without tax. */
+            discounted: components["schemas"]["Money"];
+            /** @description Each promo code, the most first, and then what staff gave. */
+            discounts: components["schemas"]["DiscountRowResponse"][];
+        };
         /** @description The sales in one currency. */
         CurrencySalesResponse: {
             /** @description Its ISO 4217 code. */
@@ -6950,6 +7317,19 @@ export interface components {
             byHour: components["schemas"]["HourSalesResponse"][];
             /** @description For each tax at each rate. */
             taxes: components["schemas"]["TaxSalesResponse"][];
+        };
+        /** @description The taxes in one currency. */
+        CurrencyTaxesResponse: {
+            /** @description Its ISO 4217 code. */
+            currency: string;
+            /** @description All taxes on what was sold. */
+            collected: components["schemas"]["Money"];
+            /** @description What of them was given back. */
+            refunded: components["schemas"]["Money"];
+            /** @description What is left. */
+            left: components["schemas"]["Money"];
+            /** @description Each tax at each rate. Several can be on the same sale, so what they are on isn't added up. */
+            taxes: components["schemas"]["TaxRowResponse"][];
         };
         /** @description What the dashboard shows for a period and stores. */
         DashboardResponse: {
@@ -6975,6 +7355,32 @@ export interface components {
         };
         /** @enum {unknown} */
         DayOfWeek: "sunday" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday";
+        /** @description The sales of each trading day. */
+        DayReportResponse: {
+            /**
+             * Format: date
+             * @description The first trading day.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last trading day.
+             */
+            to: string;
+            /**
+             * Format: date-time
+             * @description Up to when changes to orders are counted. Null when the older days aren't added up yet.
+             */
+            changesUpTo: unknown;
+            /** @description The sales, apart for each currency. The restaurant's own is always there. */
+            currencies: components["schemas"]["CurrencyDaysResponse"][];
+        };
+        /** @description The sales of one trading day. */
+        DaySalesResponse: {
+            /** Format: date */
+            day: string;
+            figures: components["schemas"]["SalesFiguresResponse"];
+        };
         /** @description How many devices count against the plan. */
         DeviceAllowanceResponse: {
             /**
@@ -7058,6 +7464,20 @@ export interface components {
          * @enum {unknown}
          */
         DietaryTag: "vegetarian" | "vegan" | "glutenFree" | "containsNuts" | "spicy";
+        /** @description What one promo code took off, or staff did. */
+        DiscountRowResponse: {
+            /** @description A promo code, or staff. */
+            kind: components["schemas"]["OrderDiscountKind"];
+            /** @description The promo code. Null for what staff gave, whose reasons stand with the orders. */
+            code: null | string;
+            /**
+             * Format: int32
+             * @description How many times it was given.
+             */
+            count: number;
+            /** @description What it took off, without tax. */
+            amount: components["schemas"]["Money"];
+        };
         /**
          * @description The code in a problem's `code` field (D5.8). The general request.* and server.* codes can come with other statuses of the same kind than the one listed:
          *
@@ -8227,6 +8647,59 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        /** @description What was sold, without tax. */
+        ProductAmountsResponse: {
+            /**
+             * Format: int32
+             * @description How many were sold.
+             */
+            sold: number;
+            /**
+             * Format: int32
+             * @description How many of them were given back.
+             */
+            returned: number;
+            /** @description With the choices, before discounts. */
+            grossSales: components["schemas"]["Money"];
+            /** @description What was taken off. */
+            discounts: components["schemas"]["Money"];
+            /** @description What was given back, on the day it was given back. */
+            refunds: components["schemas"]["Money"];
+            /** @description Gross sales less discounts and refunds. */
+            netSales: components["schemas"]["Money"];
+        };
+        /** @description The sales of each item. */
+        ProductReportResponse: {
+            /**
+             * Format: date
+             * @description The first trading day.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last trading day.
+             */
+            to: string;
+            /**
+             * Format: date-time
+             * @description Up to when changes to orders are counted. Null when the older days aren't added up yet.
+             */
+            changesUpTo: unknown;
+            /** @description The items, apart for each currency something was sold in. */
+            currencies: components["schemas"]["CurrencyProductsResponse"][];
+        };
+        /** @description One item. */
+        ProductRowResponse: {
+            /**
+             * Format: uuid
+             * @description The item.
+             */
+            menuItemId: string;
+            /** @description Its name now. */
+            name: string;
+            /** @description What was sold of it. */
+            amounts: components["schemas"]["ProductAmountsResponse"];
+        };
         /** @description What was sold of one item. */
         ProductSalesResponse: {
             /**
@@ -8348,6 +8821,46 @@ export interface components {
          * @enum {unknown}
          */
         RefundReason: "wrongItem" | "quality" | "late" | "soldOut" | "customerRequest" | "other" | "unusedPayment";
+        /** @description What was given back for one reason. */
+        RefundReasonResponse: {
+            /** @description Why. */
+            reason: components["schemas"]["RefundReason"];
+            /**
+             * Format: int32
+             * @description How many times money was given back.
+             */
+            count: number;
+            /** @description For items, without tax: what the dashboard calls refunds. */
+            items: components["schemas"]["Money"];
+            /** @description For delivery fees and surcharges, without tax. */
+            fees: components["schemas"]["Money"];
+            /** @description The tax of both. */
+            tax: components["schemas"]["Money"];
+            /** @description The tips. */
+            tips: components["schemas"]["Money"];
+            /** @description All of it. */
+            total: components["schemas"]["Money"];
+        };
+        /** @description What was given back and why, and what was taken off before paying. */
+        RefundReportResponse: {
+            /**
+             * Format: date
+             * @description The first trading day.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last trading day.
+             */
+            to: string;
+            /**
+             * Format: date-time
+             * @description Up to when changes to orders are counted.
+             */
+            changesUpTo: unknown;
+            /** @description The amounts, apart for each currency. The restaurant's own is always there. */
+            currencies: components["schemas"]["CurrencyRefundsResponse"][];
+        };
         /**
          * @description Where a refund is at the provider.
          * @enum {unknown}
@@ -8934,6 +9447,46 @@ export interface components {
              * @description When it was last compared with its source; null when the restaurant entered it.
              */
             checkedOn: null | string;
+        };
+        /** @description What was charged of each tax. */
+        TaxReportResponse: {
+            /**
+             * Format: date
+             * @description The first trading day.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last trading day.
+             */
+            to: string;
+            /**
+             * Format: date-time
+             * @description Up to when changes to orders are counted. Null when the older days aren't added up yet.
+             */
+            changesUpTo: unknown;
+            /** @description The taxes, apart for each currency something was taxed in. */
+            currencies: components["schemas"]["CurrencyTaxesResponse"][];
+        };
+        /** @description One tax at one rate. */
+        TaxRowResponse: {
+            /** @description Which tax it is. */
+            code: string;
+            /** @description What receipts call it. */
+            name: string;
+            /**
+             * Format: double
+             * @description The rate as a fraction.
+             */
+            rate: number;
+            /** @description The sales it is on, without tax and less what was given back. */
+            taxableSales: components["schemas"]["Money"];
+            /** @description What was charged. */
+            collected: components["schemas"]["Money"];
+            /** @description What of it was given back. */
+            refunded: components["schemas"]["Money"];
+            /** @description What is left. */
+            left: components["schemas"]["Money"];
         };
         /** @description What was charged of one tax, less what was given back. */
         TaxSalesResponse: {

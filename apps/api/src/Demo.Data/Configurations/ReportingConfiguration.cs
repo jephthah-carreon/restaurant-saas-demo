@@ -1,3 +1,4 @@
+using Demo.Platform.Ordering;
 using Demo.Platform.Reporting;
 using Demo.Platform.Taxes;
 using Microsoft.EntityFrameworkCore;
@@ -33,5 +34,24 @@ internal sealed class TaxEntryConfiguration : IEntityTypeConfiguration<TaxEntry>
         builder.Property(entry => entry.Code).HasMaxLength(TaxComponent.MaxCodeLength).IsUnicode(false);
         builder.Property(entry => entry.Name).HasMaxLength(TaxComponent.MaxNameLength);
         builder.Property(entry => entry.Rate).HasPrecision(7, 6);
+    }
+}
+
+internal sealed class RefundEntryConfiguration : IEntityTypeConfiguration<RefundEntry>
+{
+    public void Configure(EntityTypeBuilder<RefundEntry> builder)
+    {
+        builder.ToView(nameof(RefundEntry), Schemas.Reporting).HasNoKey();
+        builder.Property(entry => entry.Currency).HasMaxLength(3).IsUnicode(false).IsFixedLength();
+    }
+}
+
+internal sealed class DiscountEntryConfiguration : IEntityTypeConfiguration<DiscountEntry>
+{
+    public void Configure(EntityTypeBuilder<DiscountEntry> builder)
+    {
+        builder.ToView(nameof(DiscountEntry), Schemas.Reporting).HasNoKey();
+        builder.Property(entry => entry.Currency).HasMaxLength(3).IsUnicode(false).IsFixedLength();
+        builder.Property(entry => entry.Code).HasMaxLength(OrderDiscount.MaxCodeLength);
     }
 }
