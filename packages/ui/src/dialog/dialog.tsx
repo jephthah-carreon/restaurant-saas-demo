@@ -1,5 +1,5 @@
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode, Ref, RefObject } from 'react';
 
 /**
  * `finalFocus` takes focus on close when the dialog was opened without a trigger: an element, or a function called at
@@ -25,8 +25,16 @@ function Popup({
   );
 }
 
-function Title({ children }: { children: ReactNode }) {
-  return <BaseDialog.Title className="text-lg font-semibold">{children}</BaseDialog.Title>;
+/** With `ref` it can take the focus, for content that takes another's place in an open dialog. */
+function Title({ children, ref }: { children: ReactNode; ref?: Ref<HTMLHeadingElement> }) {
+  return (
+    <BaseDialog.Title
+      {...(ref ? { ref, tabIndex: -1 } : {})}
+      className="text-lg font-semibold outline-none"
+    >
+      {children}
+    </BaseDialog.Title>
+  );
 }
 
 function Description({ children }: { children: ReactNode }) {

@@ -14,19 +14,11 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { LoadProblem, Loading, NoStore } from '../../shared/load-problem';
 import { focusAfterMove } from '../../shared/title-focus';
-import { addToCart, limitText, useCart } from '../cart/cart-store';
-import { ItemDetails } from '../item/item-details';
-import type { Choices } from '../item/selection';
+import { useCart } from '../cart/cart-store';
+import { OpenedItem } from '../item/opened-item';
 import { TableNotice } from '../table/table-notice';
 import { useTable } from '../table/table-store';
-import {
-  menuQuery,
-  storesQuery,
-  tagNames,
-  typesOffered,
-  type MenuItem,
-  type StorefrontMenu,
-} from './menu-query';
+import { menuQuery, storesQuery, tagNames, typesOffered, type StorefrontMenu } from './menu-query';
 import { openingText } from './opening';
 
 /** What one store sells, by category. `itemId` is the dish whose details are open. */
@@ -90,22 +82,6 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
     }
   }
 
-  function add(choices: Choices, price: MenuItem['price']) {
-    if (!opened) {
-      return null;
-    }
-
-    const { id: menuItemId, name } = opened;
-    const limit = addToCart(store.slug, { menuItemId, name, ...choices, price });
-    if (limit) {
-      return limitText[limit];
-    }
-
-    setAdded(`${name} is in your cart. Items in it: ${inCart + 1}.`);
-    close();
-    return null;
-  }
-
   const isGone = openedId !== undefined && opened === undefined;
   useEffect(() => {
     isClosing.current = false;
@@ -126,7 +102,7 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
         <p>{pricesIncludeTax ? 'Prices include GST.' : 'Prices are before tax.'}</p>
       </StorefrontTitle>
       <p aria-live="polite" className="sr-only">
-        {added}
+        {added ? `${added} is in your cart. Items in it: ${inCart}.` : ''}
       </p>
       {table ? <TableNotice table={table} menu={menu} /> : null}
       {surcharge ? (
@@ -187,11 +163,13 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
       >
         <Dialog.Popup>
           {opened ? (
-            <ItemDetails
+            <OpenedItem
               key={opened.id}
               item={opened}
-              pricesIncludeTax={pricesIncludeTax}
-              action={takesOrders ? { label: 'Add to cart', run: add } : undefined}
+              menu={menu}
+              takesOrders={takesOrders}
+              onAdded={setAdded}
+              onClose={close}
             />
           ) : null}
         </Dialog.Popup>

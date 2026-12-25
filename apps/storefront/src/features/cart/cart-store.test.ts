@@ -1,6 +1,14 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { addToCart, changeLine, maxLines, removeLine, setQuantity, useCart } from './cart-store';
+import {
+  addToCart,
+  changeLine,
+  maxLines,
+  removeLine,
+  setQuantity,
+  swapOne,
+  useCart,
+} from './cart-store';
 
 const price = { amount: 1450, currency: 'USD' };
 const burger = { menuItemId: 'b1', name: 'Harbor burger', optionIds: ['rings', 'bacon'], price };
@@ -198,4 +206,35 @@ test('a line whose parts are no longer readable is left out', () => {
   window.dispatchEvent(new StorageEvent('storage', { key: null }));
 
   expect(cartOf().current.map((kept) => kept.key)).toEqual(['x']);
+});
+
+test('a meal takes the place of one of its dish, also in a full cart', () => {
+  const cart = cartOf();
+  const meal = { ...burger, menuItemId: 'm1', name: 'Burger meal', optionIds: [] };
+  act(() => {
+    addToCart('chicago', burger);
+    addToCart('chicago', burger);
+    expect(swapOne('chicago', burger, meal)).toBeNull();
+  });
+  expect(cart.current.map(({ name, quantity }) => [name, quantity])).toEqual([
+    ['Harbor burger', 1],
+    ['Burger meal', 1],
+  ]);
+
+  act(() => {
+    for (let number = 2; number < maxLines; number++) {
+      addToCart('chicago', { ...burger, menuItemId: `x${number}` });
+    }
+    expect(swapOne('chicago', burger, { ...meal, menuItemId: 'm2' })).toBeNull();
+  });
+  expect(cart.current).toHaveLength(maxLines);
+  expect(cart.current.some(({ menuItemId }) => menuItemId === 'b1')).toBe(false);
+
+  act(() => {
+    setQuantity('chicago', cart.current[1]!.key, 2);
+    expect(swapOne('chicago', { ...burger, menuItemId: 'x2' }, { ...meal, menuItemId: 'm3' })).toBe(
+      'lines',
+    );
+  });
+  expect(cart.current[1]!.quantity).toBe(2);
 });
