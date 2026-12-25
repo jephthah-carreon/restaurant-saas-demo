@@ -55,6 +55,9 @@ public sealed class MenuItem : IHasStandardColumns, ITenantOwned, IArchivable
     /// <summary>The key of the preset image it shows when it has no photo of its own; <see langword="null"/> for none.</summary>
     public string? PresetImageKey { get; set; }
 
+    /// <summary>The combo offered to who buys this item alone, which has it as a part (D14.2); <see langword="null"/> for none.</summary>
+    public Guid? MealUpgradeComboId { get; set; }
+
     public DateTime? ArchivedAtUtc { get; set; }
 
     public DateTime CreatedAtUtc { get; private set; }

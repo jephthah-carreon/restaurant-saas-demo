@@ -9699,6 +9699,14 @@
               "string"
             ],
             "description": "The preset image it shows instead of an uploaded photo; null for none."
+          },
+          "mealUpgradeComboId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The combo offered to who buys this item alone; null for none. One of its groups needs an option that stands for the item.",
+            "format": "uuid"
           }
         },
         "additionalProperties": false,
@@ -9716,6 +9724,7 @@
           "categoryIds",
           "modifierGroups",
           "image",
+          "mealUpgradeComboId",
           "etag"
         ],
         "type": "object",
@@ -9781,6 +9790,14 @@
                 "$ref": "#/components/schemas/MenuImageResponse"
               }
             ]
+          },
+          "mealUpgradeComboId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The combo offered to who buys it alone; null for none. It is only offered while the item is one of its options.",
+            "format": "uuid"
           },
           "etag": {
             "type": "string",

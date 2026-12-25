@@ -13,6 +13,20 @@ export type DietaryTag = BackofficeSchemas['DietaryTag'];
 export const isMadeOfItems = ({ options }: ModifierGroup) =>
   options.some(({ linkedMenuItemId }) => linkedMenuItemId !== null);
 
+/** The combos that have the item as one of their options, so it can be offered as one of them. */
+export const mealsWith = ({ id }: MenuItem, { items, modifierGroups }: Menu) => {
+  const groups = new Set(
+    modifierGroups
+      .filter(({ options }) => options.some(({ linkedMenuItemId }) => linkedMenuItemId === id))
+      .map((group) => group.id),
+  );
+  return items.filter(
+    (item) =>
+      item.kind === 'combo' &&
+      item.modifierGroups.some(({ modifierGroupId }) => groups.has(modifierGroupId)),
+  );
+};
+
 export function menuQuery() {
   return queryOptions({
     queryKey: ['menu'] as const,

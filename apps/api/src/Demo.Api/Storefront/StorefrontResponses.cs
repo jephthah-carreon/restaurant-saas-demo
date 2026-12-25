@@ -76,6 +76,7 @@ public sealed record StorefrontCategoryResponse(Guid Id, string Name, IReadOnlyL
 /// <param name="Image">What it looks like; null for none.</param>
 /// <param name="IsSoldOut">Whether it can't be ordered now, also when a choice it requires has too few options left.</param>
 /// <param name="ModifierGroups">The choices it offers, in order.</param>
+/// <param name="MealComboId">The combo to offer instead, one of the items; null when there is none to be had with this item now.</param>
 public sealed record StorefrontItemResponse(
     Guid Id,
     MenuItemKind Kind,
@@ -85,7 +86,8 @@ public sealed record StorefrontItemResponse(
     IReadOnlyList<DietaryTag> DietaryTags,
     StorefrontImageResponse? Image,
     bool IsSoldOut,
-    IReadOnlyList<StorefrontModifierGroupResponse> ModifierGroups)
+    IReadOnlyList<StorefrontModifierGroupResponse> ModifierGroups,
+    Guid? MealComboId)
 {
     internal static StorefrontItemResponse From(ResolvedItem row, MediaUrls media) => new(
         row.Item.Id,
@@ -96,7 +98,8 @@ public sealed record StorefrontItemResponse(
         row.Item.DietaryTags,
         media.Of(row.Item, row.Image) is { } image ? new StorefrontImageResponse(image.Small, image.Large) : null,
         row.IsSoldOut,
-        [.. row.Groups.Select(StorefrontModifierGroupResponse.From)]);
+        [.. row.Groups.Select(StorefrontModifierGroupResponse.From)],
+        row.MealId);
 }
 
 /// <summary>An item's picture in two sizes.</summary>

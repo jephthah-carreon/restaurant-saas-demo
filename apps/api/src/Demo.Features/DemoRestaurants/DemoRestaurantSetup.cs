@@ -281,8 +281,7 @@ public sealed partial class DemoRestaurantSetup(DemoDbContext db, UserManager<Us
         }
 
         var names = seed.Groups.SelectMany(group => group.Parts).Select(part => part.Item.Name).ToList();
-        var dishes = (await db.MenuItems.Where(item => names.Contains(item.Name)).Select(item => new { item.Id, item.Name }).ToListAsync(cancellationToken))
-            .ToLookup(item => item.Name, item => item.Id);
+        var dishes = (await db.MenuItems.AsTracking().Where(item => names.Contains(item.Name)).ToListAsync(cancellationToken)).ToLookup(item => item.Name);
         var groups = seed.Groups.Select(group => (group.Name, Parts: group.Parts.Where(part => dishes.Contains(part.Item.Name)).ToList())).ToList();
         if (groups.Exists(group => group.Parts.Count == 0))
         {
@@ -318,9 +317,15 @@ public sealed partial class DemoRestaurantSetup(DemoDbContext db, UserManager<Us
                 Name = part.Item.Name,
                 PriceDelta = part.Price,
                 IsDefault = place == 0,
-                LinkedMenuItemId = dishes[part.Item.Name].First(),
+                LinkedMenuItemId = dishes[part.Item.Name].First().Id,
                 SortOrder = place,
             }));
+        }
+
+        // Whoever buys one of its mains alone is asked about the meal.
+        foreach (var part in groups[0].Parts)
+        {
+            dishes[part.Item.Name].First().MealUpgradeComboId = combo.Id;
         }
 
         await db.SaveChangesAsync(cancellationToken);

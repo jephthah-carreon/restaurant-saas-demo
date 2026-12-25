@@ -269,6 +269,46 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_item_is_offered_as_a_meal_until_the_combo_is_archived()
+    {
+        var burger = await CreatedAsync(Items, Item("Burger", 1450, []));
+        var main = await CreatedAsync(Groups, Group("Main", 1, 1, Option("Burger") with { LinkedMenuItemId = Id(burger) }));
+        var meal = await CreatedAsync(Items, Item("Burger meal", 1800, [], [new { modifierGroupId = Id(main) }]) with { Kind = "combo" });
+
+        using var changed = await SendAsync(HttpMethod.Put, Items, burger, Etag(burger), Item("Burger", 1450, []) with { MealUpgradeComboId = Id(meal) });
+
+        changed.StatusCode.ShouldBe(HttpStatusCode.OK, await changed.Content.ReadAsStringAsync(Ct));
+        var saved = Find(await MenuAsync(), "items", burger);
+        saved.GetProperty("mealUpgradeComboId").GetGuid().ShouldBe(Id(meal));
+        using var archived = await SendAsync(HttpMethod.Delete, Items, meal, Etag(meal));
+        archived.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var after = Find(await MenuAsync(), "items", burger);
+        after.GetProperty("mealUpgradeComboId").ValueKind.ShouldBe(JsonValueKind.Null);
+        Etag(after).ShouldNotBe(Etag(saved));
+    }
+
+    [Fact]
+    public async Task Only_a_combo_with_the_item_in_it_can_be_its_meal()
+    {
+        var burger = await CreatedAsync(Items, Item("Burger", 1450, []));
+        var soup = await CreatedAsync(Items, Item("Soup", 700, []));
+        var main = await CreatedAsync(Groups, Group("Main", 1, 1, Option("Burger") with { LinkedMenuItemId = Id(burger) }));
+        var meal = await CreatedAsync(Items, Item("Burger meal", 1800, [], [new { modifierGroupId = Id(main) }]) with { Kind = "combo" });
+
+        using var notInIt = await SendAsync(HttpMethod.Put, Items, soup, Etag(soup), Item("Soup", 700, []) with { MealUpgradeComboId = Id(meal) });
+        using var notACombo = await SendAsync(HttpMethod.Put, Items, burger, Etag(burger), Item("Burger", 1450, []) with { MealUpgradeComboId = Id(soup) });
+        using var unknown = await SendAsync(HttpMethod.Put, Items, burger, Etag(burger), Item("Burger", 1450, []) with { MealUpgradeComboId = Guid.NewGuid() });
+        using var added = await PostAsync(Items, Item("Pie", 700, []) with { MealUpgradeComboId = Id(meal) });
+        using var ofACombo = await SendAsync(
+            HttpMethod.Put, Items, meal, Etag(meal), Item("Burger meal", 1800, [], [new { modifierGroupId = Id(main) }]) with { MealUpgradeComboId = Id(meal) });
+
+        foreach (var refused in new[] { notInIt, notACombo, unknown, added, ofACombo })
+        {
+            await ShouldRefuseAsync(refused, "MealUpgradeComboId");
+        }
+    }
+
+    [Fact]
     public async Task A_group_can_still_be_changed_after_one_of_its_items_was_archived()
     {
         var cola = await CreatedAsync(Items, Item("Cola", 300, []));
@@ -713,6 +753,8 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         string Name, string? Description, object? BasePrice, Guid TaxCategoryId, string[] DietaryTags, Guid[] CategoryIds, object[] ModifierGroups)
     {
         public string? Kind { get; init; }
+
+        public Guid? MealUpgradeComboId { get; init; }
     }
 
     private sealed record GroupBody(string Name, string? KitchenName, int MinSelections, int? MaxSelections, int FreeSelections, OptionBody[] Options);

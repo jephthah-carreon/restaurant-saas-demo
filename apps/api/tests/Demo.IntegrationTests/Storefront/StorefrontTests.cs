@@ -186,6 +186,42 @@ public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_item_says_which_meal_to_offer_while_the_store_has_it()
+    {
+        var (burger, meal) = await InTenantAsync(async db =>
+        {
+            var food = await db.TaxCategories.Where(category => category.Kind == TaxCategoryKind.PreparedFood).Select(category => category.Id).SingleAsync(Ct);
+            var mains = db.Categories.Add(new Category { MenuId = await db.Menus.Select(row => row.Id).SingleAsync(Ct), Name = "Mains" }).Entity;
+            var meal = db.MenuItems.Add(new MenuItem { Kind = MenuItemKind.Combo, Name = "Burger meal", BasePrice = 12m, TaxCategoryId = food }).Entity;
+            var burger = db.MenuItems.Add(new MenuItem { Name = "Burger", BasePrice = 10m, TaxCategoryId = food, MealUpgradeComboId = meal.Id }).Entity;
+            db.CategoryItems.AddRange(new CategoryItem { CategoryId = mains.Id, MenuItemId = meal.Id }, new CategoryItem { CategoryId = mains.Id, MenuItemId = burger.Id });
+            var group = db.ModifierGroups.Add(new ModifierGroup { Name = "Main", MinSelections = 1, MaxSelections = 1 }).Entity;
+            db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = meal.Id, ModifierGroupId = group.Id });
+            db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = group.Id, Name = "Burger", LinkedMenuItemId = burger.Id });
+            await db.SaveChangesAsync(Ct);
+            return (burger.Id, meal.Id);
+        });
+
+        var offered = await MealOfAsync(burger);
+        await InTenantAsync(async db =>
+        {
+            var store = await db.Stores.Where(row => row.Slug == "chicago").Select(row => row.Id).SingleAsync(Ct);
+            db.StoreSoldOuts.Add(new StoreSoldOut { StoreId = store, MenuItemId = meal });
+            return await db.SaveChangesAsync(Ct);
+        });
+        var soldOut = await MealOfAsync(burger);
+
+        offered.GetGuid().ShouldBe(meal);
+        soldOut.ValueKind.ShouldBe(JsonValueKind.Null);
+
+        async Task<JsonElement> MealOfAsync(Guid itemId)
+        {
+            var menu = await _visitor.GetFromJsonAsync<JsonElement>(Menu("chicago"), Ct);
+            return menu.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("id").GetGuid() == itemId).GetProperty("mealComboId");
+        }
+    }
+
+    [Fact]
     public async Task An_item_in_two_categories_comes_once_with_its_picture_and_no_sold_out_default()
     {
         await InTenantAsync(async db =>

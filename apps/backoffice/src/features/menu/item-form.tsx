@@ -20,6 +20,7 @@ import {
 } from './item-schema';
 import {
   isMadeOfItems,
+  mealsWith,
   menuQuery,
   tagNames,
   type Menu,
@@ -58,9 +59,10 @@ export function ItemForm({
   );
   const upload = useWrite();
   const { errors, isSubmitting } = form.formState;
+  const meals = current && !isCombo ? mealsWith(current, menu) : [];
 
   const submit = form.handleSubmit(
-    async ({ price, description, categoryIds, image, ...values }) => {
+    async ({ price, description, categoryIds, image, mealUpgradeComboId, ...values }) => {
       const body = {
         ...values,
         kind,
@@ -69,6 +71,7 @@ export function ItemForm({
         basePrice: { amount: price, currency: menu.currency },
         imageId: image?.id ?? null,
         presetImageKey: image?.presetKey ?? null,
+        mealUpgradeComboId: mealUpgradeComboId || null,
       };
       await save<MenuItem>(
         () =>
@@ -166,6 +169,23 @@ export function ItemForm({
         </Field.Select>
         <Field.Error />
       </Field.Root>
+      {meals.length > 0 ? (
+        <Field.Root error={errors.mealUpgradeComboId?.message}>
+          <Field.Label>Offer as a meal</Field.Label>
+          <Field.Select {...form.register('mealUpgradeComboId')}>
+            <option value="">No meal</option>
+            {meals.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Field.Select>
+          <Field.Hint>
+            Customers who add this item are asked if they want the meal instead.
+          </Field.Hint>
+          <Field.Error />
+        </Field.Root>
+      ) : null}
       {menu.categories.length > 0 ? (
         <Controller
           control={form.control}

@@ -2,7 +2,7 @@ import { majorUnits } from '@demo/ui/money';
 import type { FieldPath } from 'react-hook-form';
 import { z } from 'zod';
 import { countText, optionalCountSchema } from './count';
-import { tagNames, type DietaryTag, type Menu, type MenuItem } from './menu-query';
+import { mealsWith, tagNames, type DietaryTag, type Menu, type MenuItem } from './menu-query';
 import { priceSchema } from './price';
 
 export const tags = Object.keys(tagNames) as DietaryTag[];
@@ -24,6 +24,7 @@ export const itemSchema = z.object({
   price: priceSchema,
   image: z.custom<ShownImage | null>(),
   taxCategoryId: z.string(),
+  mealUpgradeComboId: z.string(),
   dietaryTags: z.array(z.enum(tags)),
   categoryIds: z.array(z.string()),
   modifierGroups: z.array(
@@ -44,6 +45,8 @@ export function itemValues(item: MenuItem | null, menu: Menu): ItemValues {
     description: item?.description ?? '',
     price: item ? majorUnits(item.basePrice.amount) : '',
     taxCategoryId: item?.taxCategoryId ?? menu.taxCategories[0]?.id ?? '',
+    mealUpgradeComboId:
+      (item && mealsWith(item, menu).find(({ id }) => id === item.mealUpgradeComboId)?.id) ?? '',
     image: item?.image ? shownImage(item.image) : null,
     dietaryTags: item?.dietaryTags ?? [],
     categoryIds: item?.categoryIds ?? [],
@@ -77,6 +80,7 @@ export function itemField(field: string): FieldPath<ItemValues> | undefined {
     case 'name':
     case 'description':
     case 'taxCategoryId':
+    case 'mealUpgradeComboId':
       return field;
     default:
       return undefined;

@@ -260,6 +260,47 @@ public sealed class MenuResolverTests
         resolved.IsSoldOut.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData("nothing", true)]
+    [InlineData("the combo is hidden", false)]
+    [InlineData("the combo is sold out", false)]
+    [InlineData("the combo is archived", false)]
+    [InlineData("the combo is in no category", false)]
+    [InlineData("the item is sold out", false)]
+    [InlineData("the item is sold out in it", false)]
+    [InlineData("the item is hidden in it", false)]
+    [InlineData("the item was taken out of it", false)]
+    public void An_item_offers_its_meal_while_the_store_can_sell_it_with_the_item(string change, bool offered)
+    {
+        var mains = AddCategory("Mains");
+        var (combo, burger) = (AddCombo("Burger meal", mains), AddItem("Burger", 14.50m, mains, 1));
+        burger.MealUpgradeComboId = combo.Id;
+        var main = AddGroup(combo, min: 1);
+        AddOption(main, "Salad", 0m, 2);
+        var option = AddOption(main, "Burger", 0m, 1);
+        option.LinkedMenuItemId = burger.Id;
+        _ = change switch
+        {
+            "the combo is hidden" => Add(_storeItems, new() { MenuItemId = combo.Id, IsHidden = true }),
+            "the combo is sold out" => Add(_soldOut, new() { MenuItemId = combo.Id }),
+            "the combo is archived" => _items.Remove(combo),
+            "the combo is in no category" => _categoryItems.RemoveAll(link => link.MenuItemId == combo.Id) == 1,
+            "the item is sold out" => Add(_soldOut, new() { MenuItemId = burger.Id }),
+            "the item is sold out in it" => Add(_soldOut, new() { ModifierOptionId = option.Id }),
+            "the item is hidden in it" => Add(_storeOptions, new() { ModifierOptionId = option.Id, IsHidden = true }),
+            "the item was taken out of it" => _options.Remove(option),
+            _ => true,
+        };
+
+        Resolved(burger).MealId.ShouldBe(offered ? combo.Id : null);
+
+        static bool Add<T>(List<T> rows, T row)
+        {
+            rows.Add(row);
+            return true;
+        }
+    }
+
     [Fact]
     public void A_closed_store_says_when_it_opens()
     {

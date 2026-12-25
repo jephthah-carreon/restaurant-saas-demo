@@ -13,6 +13,7 @@ internal sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
         {
             table.HasCheckConstraint("CK_MenuItem_BasePrice", "[BasePrice] >= 0");
             table.HasCheckConstraint("CK_MenuItem_OneImage", "[ImageId] IS NULL OR [PresetImageKey] IS NULL");
+            table.HasCheckConstraint("CK_MenuItem_MealUpgradeComboId", "[MealUpgradeComboId] IS NULL OR [Kind] = 'Standard'");
         });
 
         builder.Property(item => item.Kind).HasDefaultValue(MenuItemKind.Standard);
@@ -30,6 +31,10 @@ internal sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
         builder.HasOne<MenuImage>().WithMany()
             .HasForeignKey(item => new { item.TenantId, item.ImageId })
             .HasPrincipalKey(image => new { image.TenantId, image.Id })
+            .OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<MenuItem>().WithMany()
+            .HasForeignKey(item => new { item.TenantId, item.MealUpgradeComboId })
+            .HasPrincipalKey(combo => new { combo.TenantId, combo.Id })
             .OnDelete(DeleteBehavior.NoAction);
     }
 }

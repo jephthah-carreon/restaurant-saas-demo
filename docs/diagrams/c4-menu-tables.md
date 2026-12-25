@@ -109,4 +109,4 @@ How [`MenuResolver`](../../apps/api/src/Demo.Features/Menus/MenuResolver.cs) tur
 
 ## As built at M3
 
-All of the above. A sold-out row names either a dish or an option, never both. A dish has an uploaded photo, a preset picture or neither. Combos (M7) add a link from an option to a dish.
+All of the above. A sold-out row names either a dish or an option, never both. A dish has an uploaded photo, a preset picture or neither. Combos (M7) add a link from an option to a dish. A dish can name the combo to offer when it is bought alone (`MealUpgradeComboId`).

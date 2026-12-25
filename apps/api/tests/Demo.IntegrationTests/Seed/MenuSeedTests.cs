@@ -70,6 +70,8 @@ public sealed class MenuSeedTests(SqlServerFixture sql) : IAsyncLifetime
             dearest.ShouldBeGreaterThan(0);
             var dishes = groups.ConvertAll(group => options.Where(option => option.ModifierGroupId == group).Select(option => items[option.LinkedMenuItemId!.Value].BasePrice - option.PriceDelta).ToList());
             combo.BasePrice.ShouldBeLessThan(dishes.Sum(prices => prices.Min()), "whichever dishes are chosen");
+            var mains = options.Where(option => option.ModifierGroupId == groups[0]).Select(option => option.LinkedMenuItemId!.Value);
+            items.Values.Where(item => item.MealUpgradeComboId == combo.Id).Select(item => item.Id).ShouldBe(mains, ignoreOrder: true);
         });
     }
 
@@ -174,6 +176,7 @@ public sealed class MenuSeedTests(SqlServerFixture sql) : IAsyncLifetime
                 await db.ModifierGroups.Where(group => groups.Contains(group.Id)).ExecuteDeleteAsync(Ct);
                 await db.CategoryItems.Where(link => link.MenuItemId == combo).ExecuteDeleteAsync(Ct);
                 await db.Categories.Where(row => row.Id == category).ExecuteDeleteAsync(Ct);
+                await db.MenuItems.Where(item => item.MealUpgradeComboId == combo).ExecuteUpdateAsync(set => set.SetProperty(item => item.MealUpgradeComboId, (Guid?)null), Ct);
                 await db.MenuItems.Where(item => item.Id == combo).ExecuteDeleteAsync(Ct);
             });
         }

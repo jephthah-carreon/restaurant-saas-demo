@@ -57,10 +57,19 @@ public sealed class MenuResolver(DemoDbContext db)
                             .OrderBy(link => storeItems.GetValueOrDefault(link.MenuItemId)?.SortOrder ?? link.SortOrder)
                             .ThenBy(link => link.SortOrder)
                             .ThenBy(link => link.MenuItemId)
-                            .Select(link => items[link.MenuItemId]),
+                            .Select(link => WithMeal(items[link.MenuItemId])),
                     ]))
                     .Where(category => category.Items.Count > 0),
             ]);
+
+        ResolvedItem WithMeal(ResolvedItem item) =>
+            item.Item.MealUpgradeComboId is { } mealId
+            && items.TryGetValue(mealId, out var meal)
+            && !meal.IsSoldOut
+            && rows.Categories.Any(category => categoryItems[category.Id].Any(link => link.MenuItemId == mealId))
+            && meal.Groups.Any(group => group.Options.Any(option => !option.IsSoldOut && option.Part?.Item.Id == item.Item.Id))
+                ? item with { MealId = mealId }
+                : item;
     }
 
     private static Dictionary<Guid, ResolvedItem> ResolveItems(MenuRows rows, Dictionary<Guid, StoreMenuItem> storeItems, HashSet<Guid?> soldOut)

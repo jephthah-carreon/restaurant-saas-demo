@@ -71,6 +71,7 @@ public sealed record CategoryResponse(Guid Id, string Name, IReadOnlyList<Guid> 
 /// <param name="CategoryIds">The categories it is in, in menu order.</param>
 /// <param name="ModifierGroups">The choices it offers, in order.</param>
 /// <param name="Image">Its photo or preset image; null for none.</param>
+/// <param name="MealUpgradeComboId">The combo offered to who buys it alone; null for none. It is only offered while the item is one of its options.</param>
 /// <param name="Etag">The version to send in If-Match when changing or archiving it.</param>
 public sealed record MenuItemResponse(
     Guid Id,
@@ -83,6 +84,7 @@ public sealed record MenuItemResponse(
     IReadOnlyList<Guid> CategoryIds,
     IReadOnlyList<ItemModifierGroupResponse> ModifierGroups,
     MenuImageResponse? Image,
+    Guid? MealUpgradeComboId,
     string Etag)
 {
     internal static MenuItemResponse From(
@@ -97,6 +99,7 @@ public sealed record MenuItemResponse(
         [.. categoryIds],
         [.. groups.OrderBy(link => link.SortOrder).Select(link => new ItemModifierGroupResponse(link.ModifierGroupId, link.MinSelections, link.MaxSelections))],
         image,
+        item.MealUpgradeComboId,
         ETags.For(item.RowVersion));
 }
 

@@ -2712,6 +2712,11 @@ export interface components {
             isSoldOut: boolean;
             /** @description The choices it offers, in order. */
             modifierGroups: components["schemas"]["StorefrontModifierGroupResponse"][];
+            /**
+             * Format: uuid
+             * @description The combo to offer instead, one of the items; null when there is none to be had with this item now.
+             */
+            mealComboId: null | string;
         };
         /** @description What a store sells now. */
         StorefrontMenuResponse: {

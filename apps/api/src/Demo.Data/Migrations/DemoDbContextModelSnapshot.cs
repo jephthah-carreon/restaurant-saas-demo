@@ -1092,6 +1092,9 @@ namespace Demo.Data.Migrations
                         .HasColumnType("varchar(32)")
                         .HasDefaultValue("Standard");
 
+                    b.Property<Guid?>("MealUpgradeComboId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1124,11 +1127,15 @@ namespace Demo.Data.Migrations
 
                     b.HasIndex("TenantId", "ImageId");
 
+                    b.HasIndex("TenantId", "MealUpgradeComboId");
+
                     b.HasIndex("TenantId", "TaxCategoryId");
 
                     b.ToTable("MenuItem", "app", t =>
                         {
                             t.HasCheckConstraint("CK_MenuItem_BasePrice", "[BasePrice] >= 0");
+
+                            t.HasCheckConstraint("CK_MenuItem_MealUpgradeComboId", "[MealUpgradeComboId] IS NULL OR [Kind] = 'Standard'");
 
                             t.HasCheckConstraint("CK_MenuItem_OneImage", "[ImageId] IS NULL OR [PresetImageKey] IS NULL");
                         });
@@ -4512,6 +4519,12 @@ namespace Demo.Data.Migrations
                     b.HasOne("Demo.Platform.Menus.MenuImage", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ImageId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Demo.Platform.Menus.MenuItem", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "MealUpgradeComboId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.NoAction);
 

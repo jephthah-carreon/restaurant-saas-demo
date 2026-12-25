@@ -96,6 +96,20 @@ public sealed class MenuTableTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_item_cannot_be_offered_as_another_tenants_meal_nor_a_combo_as_any()
+    {
+        var foreignItem = await AddItemAsync(_tenantB, "Ramen set");
+        var ownItem = await AddItemAsync(_tenantA, "Chowder set");
+        var taxCategoryId = await PreparedFoodAsync(_tenantA);
+
+        await ShouldBreakAConstraintAsync(db => db.MenuItems.Add(Item(MenuItemKind.Standard, foreignItem)));
+        await ShouldBreakAConstraintAsync(db => db.MenuItems.Add(Item(MenuItemKind.Combo, ownItem)));
+
+        MenuItem Item(MenuItemKind kind, Guid mealId) =>
+            new() { Kind = kind, Name = "Chowder", BasePrice = 9m, TaxCategoryId = taxCategoryId, MealUpgradeComboId = mealId };
+    }
+
+    [Fact]
     public async Task An_option_cannot_stand_for_another_tenants_item_or_have_two_tax_categories()
     {
         var foreignItem = await AddItemAsync(_tenantB, "Ramen");

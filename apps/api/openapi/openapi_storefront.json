@@ -3424,7 +3424,8 @@
           "dietaryTags",
           "image",
           "isSoldOut",
-          "modifierGroups"
+          "modifierGroups",
+          "mealComboId"
         ],
         "type": "object",
         "properties": {
@@ -3480,6 +3481,14 @@
               "$ref": "#/components/schemas/StorefrontModifierGroupResponse"
             },
             "description": "The choices it offers, in order."
+          },
+          "mealComboId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The combo to offer instead, one of the items; null when there is none to be had with this item now.",
+            "format": "uuid"
           }
         },
         "additionalProperties": false,
