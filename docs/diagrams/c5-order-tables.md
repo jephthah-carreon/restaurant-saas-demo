@@ -170,4 +170,9 @@ All of the above, and nothing fills these yet:
 - **Combos** (M7): the line kinds and the link from a part to its combo are there.
 - **POS and kiosk orders** (later), and orders from outside channels (`ExternalSource`, `ExternalId`).
 - **Delivery partners:** the store delivers its own orders (`Manual`). The columns for a courier, its fees and its tracking page wait.
-- **Erasing** the customer's details (M5).
+
+## As built at M5
+
+- `Order.DetailsErasedAtUtc` says when the customer's name, contacts, address and both link hashes were emptied, by hand or by the clean-up job ([`CustomerErasing`](../../apps/api/src/Demo.Data/Customers/CustomerErasing.cs)). Amounts, lines, taxes and payments stay.
+- A refund keeps its local hour beside its trading day, and an order email its order's id, so erasing finds it.
+- Orders and lines have a columnstore index for the reports ([C6](c6-reporting-pipeline.md)).

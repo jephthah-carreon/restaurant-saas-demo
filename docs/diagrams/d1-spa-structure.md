@@ -61,3 +61,9 @@ flowchart TB
 - The storefront has `src/features/cart`, `checkout` and `order`. The cart stays in the browser, and the server prices it.
 - Payment is a provider of the storefront itself, in `src/lib/payments`, not of `packages/ui` as drawn above. It has one form for Stripe and one for the test provider, and Stripe's script is loaded only at a checkout that needs it.
 - Live changes are not a provider in `packages/ui`, as drawn above. `packages/ui/src/lib/realtime` keeps one connection open, and `src/lib/realtime` in each app says what to listen to; only these folders may import SignalR, and each app loads them after its page. The back office has one connection for the whole app, which `useLiveSession` uses to notice that the member can do something else by now. The storefront watches the store on screen, the list of stores or the order being followed, and reads it again.
+
+## As built at M5 (reports and customers)
+
+- The back office has `src/features/reports`: the dashboard on the home page and four reports. The store and the period are in the address, so a page can be shared and reloaded.
+- `src/features/customers` has the list, a customer's page and erasing. A search is sent in the body and kept in memory, never in the address. Lists that load a page at a time share `MoreRows`.
+- [`packages/ui`](../../packages/ui) gained a column chart (`src/lib/charts`), loaded only by pages that draw one. The same numbers are in a table beside it.
