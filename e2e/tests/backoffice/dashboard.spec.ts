@@ -16,8 +16,11 @@ test('an owner sees what was sold today and chooses another period', async ({ pa
   const netSales = figures
     .locator('div')
     .filter({ has: page.getByText('Net sales', { exact: true }) });
-  // The first read after a start is slow: the server hasn't run any of it before.
-  await expect(netSales.getByText(/^\$[1-9]/)).toBeVisible({ timeout: 45_000 });
+  // The first read after a start is slow, and an answer from before the checkout is kept for 30 seconds.
+  await expect(async () => {
+    await page.reload();
+    await expect(netSales.getByText(/^\$[1-9]/)).toBeVisible({ timeout: 15_000 });
+  }).toPass({ timeout: 60_000 });
   await expect(page.getByText(/^Includes changes up to/)).toBeVisible();
 
   // The chart is read with the keys, and has a table with the same numbers.
