@@ -15,4 +15,5 @@
   --color-secondary-foreground: var(--color-zinc-900);
   --color-border: var(--color-zinc-200);
   --color-ring: var(--color-zinc-500);
+  --color-chart: #257de0;
 }
