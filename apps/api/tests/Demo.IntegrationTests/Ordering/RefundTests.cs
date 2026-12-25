@@ -231,6 +231,51 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_combo_without_pickles_goes_back_by_part_and_whole_with_the_exact_tax()
+    {
+        // Two meals for 30.00 and 2.48 tax: burgers 25.14 and 2.08, colas 4.86 and 0.40.
+        var meal = await InTenantAsync(OrderableStore.AddMealAsync);
+        using var placed = await PlaceAsync([meal.Line(2)], 3248);
+        placed.StatusCode.ShouldBe(HttpStatusCode.Created, await placed.Content.ReadAsStringAsync(Ct));
+        var order = await InTenantAsync(db => db.Orders.Include(row => row.Payments).Include(row => row.Lines.OrderBy(line => line.SortOrder)).SingleAsync(row => row.Number == 2, Ct));
+        await HappenedAsync(new PaymentSucceeded("evt_meal", order.Payments[0].ProviderPaymentId!, _tenant, order.Id, 3248, "USD", DateTime.UtcNow));
+        var (combo, burger, cola) = (order.Lines[0].Id, order.Lines[1].Id, order.Lines[2].Id);
+
+        (await InTenantAsync(db => db.OutgoingEmails.Select(email => email.TextBody).ToListAsync(Ct)))
+            .ShouldContain(text => text.Contains("2 x Burger meal\n   2 x Burger (No pickles)\n   2 x Cola\n", StringComparison.Ordinal));
+        using var shown = await RefundAsync(Lines((combo, 1)), key: "", order: order.Id, path: "/refunds/preview");
+        Backs(await BodyAsync(shown)).ShouldBe([(combo, 1, 1624), (burger, 1, 1361), (cola, 1, 263)]);
+
+        using var part = await RefundAsync(Lines((burger, 1)), order: order.Id);
+        using var whole = await RefundAsync(Lines((combo, 1)), order: order.Id);
+        using var tooMany = await RefundAsync(Lines((combo, 1), (burger, 1)), order: order.Id);
+        using var twice = await RefundAsync(Lines((combo, 2)), order: order.Id);
+        foreach (var response in new[] { tooMany, twice })
+        {
+            await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.BadRequest, "request.invalid");
+        }
+
+        using (var kitchen = await _staff.GetAsync($"/api/backoffice/stores/{_store}/orders/kitchen", Ct))
+        {
+            var lines = (await BodyAsync(kitchen)).GetProperty("orders").EnumerateArray().Single(row => row.GetProperty("number").GetInt32() == 2).GetProperty("lines");
+            lines.EnumerateArray().Select(line => (Text(line, "kind"), line.GetProperty("givenBack").GetInt32())).ShouldBe([("combo", 1), ("comboPart", 2), ("comboPart", 1)]);
+        }
+
+        using var rest = await RefundAsync(Lines((combo, 1)), order: order.Id);
+        var given = await BodyAsync(rest);
+        var refunds = given.GetProperty("refunds");
+        refunds.EnumerateArray().Select(refund => (Minor(refund, "amount"), Minor(refund, "tax"))).ShouldBe([(1361, 104), (1624, 124), (263, 20)]);
+        Backs(refunds[2]).ShouldBe([(combo, 1, 263), (cola, 1, 263)]);
+        Text(given, "paymentStatus").ShouldBe("refunded");
+
+        static object Lines(params (Guid Id, int Quantity)[] lines) =>
+            new { kind = "lines", lines = lines.Select(line => new { lineId = line.Id, quantity = line.Quantity }), reason = "wrongItem" };
+
+        static IEnumerable<(Guid, int, long)> Backs(JsonElement body) => body.GetProperty("lines").EnumerateArray()
+            .Select(line => (line.GetProperty("lineId").GetGuid(), line.GetProperty("quantity").GetInt32(), Minor(line, "amount")));
+    }
+
+    [Fact]
     public async Task Cancelling_an_order_nobody_started_gives_everything_back()
     {
         using var made = await RefundAsync(new { kind = "full", reason = "soldOut", cancelOrder = true });
@@ -701,14 +746,14 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
 
     private static Task<JsonElement> BodyAsync(HttpResponseMessage response) => response.Content.ReadFromJsonAsync<JsonElement>(Ct);
 
-    private async Task<HttpResponseMessage> PlaceAsync()
+    private async Task<HttpResponseMessage> PlaceAsync(object[]? lines = null, long total = 3356)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/storefront/austin/orders")
         {
             Content = JsonContent.Create(new
             {
-                cart = new { orderType = "pickup", lines = new[] { new { menuItemId = _burger, quantity = 2, optionIds = Array.Empty<Guid>() } } },
-                total = Usd(3356),
+                cart = new { orderType = "pickup", lines = lines ?? [new { menuItemId = _burger, quantity = 2, optionIds = Array.Empty<Guid>() }] },
+                total = Usd(total),
                 contact = new { name = "Ana Reyes", email = "ana@example.test", phone = "(312) 555-0101" },
             }),
         };

@@ -10843,7 +10843,7 @@
             "format": "int32"
           },
           "amount": {
-            "description": "What went back for it, tax included.",
+            "description": "What went back for it, tax included. For a combo it has its parts' amounts in it, which are listed as well.",
             "$ref": "#/components/schemas/Money"
           }
         },
@@ -10904,7 +10904,7 @@
             "items": {
               "$ref": "#/components/schemas/OrderRefundLineRequest"
             },
-            "description": "For `lines`: which, and how many of each. Each goes back with its discount and tax share."
+            "description": "For `lines`: which, and how many of each. Each goes back with its discount and tax share, and a combo with what is left of its parts."
           },
           "amount": {
             "oneOf": [

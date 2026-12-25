@@ -426,7 +426,7 @@ internal static partial class OrderEndpoints
             (order, plan) =>
             {
                 return new OrderRefundPreviewResponse(
-                    Of(plan.AmountMinor), Of(plan.TaxMinor), Of(plan.TipMinor), [.. plan.Lines.Select(line => new OrderRefundLineResponse(line.OrderLineId, line.Quantity, Of(line.AmountMinor)))]);
+                    Of(plan.AmountMinor), Of(plan.TaxMinor), Of(plan.TipMinor), ToResponse(plan.Lines, order.Lines.Select(line => (line.Id, line.ParentLineId)), order.Total.Currency));
 
                 Money Of(long minor) => Money.FromMinor(minor, order.Total.Currency);
             },
@@ -666,8 +666,7 @@ internal static partial class OrderEndpoints
                 refund.Note,
                 Utc(refund.CreatedAtUtc),
                 refund.CreatedBy is { } by ? names.GetValueOrDefault(by) : null,
-                [.. order.Lines.OrderBy(line => line.SortOrder).Join(refund.Lines, line => line.Id, back => back.OrderLineId, (line, back) =>
-                    new OrderRefundLineResponse(line.Id, back.Quantity, Of(back.AmountMinor)))]))],
+                ToResponse(refund.Lines, order.Lines.OrderBy(line => line.SortOrder).Select(line => (line.Id, line.ParentLineId)), order.Currency)))],
             [.. order.Payments.OrderBy(payment => payment.CreatedAtUtc).Select(payment => new OrderPaymentResponse(
                 payment.Status, Of(payment.AmountMinor), payment.Method, payment.CardBrand, payment.CardLast4, Utc(payment.PaidAtUtc)))],
             [.. order.History.OrderBy(step => step.AtUtc).ThenBy(step => step.From is null ? 0 : 1).Select(step => new OrderStepResponse(
@@ -689,6 +688,21 @@ internal static partial class OrderEndpoints
             ActorType.PlatformStaff => SupportAccess.RoleName,
             _ => null,
         };
+    }
+
+    /// <summary>The lines of a refund, in the order's order; a combo that went back is worth all of its parts that went back.</summary>
+    private static IReadOnlyList<OrderRefundLineResponse> ToResponse(
+        IReadOnlyList<RefundLine> lines, IEnumerable<(Guid Id, Guid? ParentLineId)> ofOrder, string currency)
+    {
+        var backs = ofOrder.Join(lines, line => line.Id, back => back.OrderLineId, (line, back) => (line.ParentLineId, Back: back)).ToList();
+        return
+        [
+            .. backs.Select(line => new OrderRefundLineResponse(
+                line.Back.OrderLineId,
+                line.Back.Quantity,
+                Money.FromMinor(
+                    line.Back.AmountMinor + backs.Where(part => part.ParentLineId == line.Back.OrderLineId).Sum(part => part.Back.AmountMinor), currency))),
+        ];
     }
 
     private static KitchenOrderResponse ToKitchen(Order order)

@@ -140,6 +140,34 @@ public sealed class OrderRefundingTests
     }
 
     [Fact]
+    public void A_combo_goes_back_with_its_parts_and_a_part_that_went_back_before_does_not_go_again()
+    {
+        // Two meals for 30.00: burgers 25.14 and colas 4.86, with 8.25% tax: 2.07 and 0.40.
+        var order = Make(TaxPresets.Austin, [(2, 0), (2, 2514), (2, 486)], isCombo: true);
+
+        var burger = GiveBack(order, OrderRefunding.OfLines(order, OrderRefunding.WithParts(order, Of(order, (1, 1))), tipMinor: 0));
+        (burger.AmountMinor, burger.Lines.ShouldHaveSingleItem().OrderLineId).ShouldBe((1361, order.Lines[1].Id));
+
+        var one = OrderRefunding.WithParts(order, Of(order, (0, 1)));
+        one.ShouldBe(Of(order, (0, 1), (1, 1), (2, 1)), ignoreOrder: true);
+        GiveBack(order, OrderRefunding.OfLines(order, one, tipMinor: 0));
+
+        var other = OrderRefunding.WithParts(order, Of(order, (0, 1)));
+        other.ShouldBe(Of(order, (0, 1), (2, 1)), ignoreOrder: true);
+        GiveBack(order, OrderRefunding.OfLines(order, other, tipMinor: 0));
+        order.RefundedMinor.ShouldBe(order.TotalMinor);
+    }
+
+    [Fact]
+    public void A_part_asked_for_beside_its_combo_goes_back_as_well()
+    {
+        var order = Make(TaxPresets.Austin, [(3, 0), (3, 3000), (3, 600)], isCombo: true);
+
+        OrderRefunding.WithParts(order, Of(order, (0, 1), (1, 1))).ShouldBe(Of(order, (0, 1), (1, 2), (2, 1)), ignoreOrder: true);
+        OrderRefunding.WithParts(order, Of(order, (0, 3), (1, 1)))[order.Lines[1].Id].ShouldBe(4, "more than there are, which is refused");
+    }
+
+    [Fact]
     public void An_order_counts_what_is_through_and_lets_go_of_what_failed()
     {
         var order = Make(TaxPresets.Austin, [(2, 2000)]);
@@ -192,8 +220,8 @@ public sealed class OrderRefundingTests
 
     private static Gen<T> AnyOf<T>(params T[] values) => Gen.Int[0, values.Length - 1].Select(index => values[index]);
 
-    /// <summary>A paid order, taxed by the calculator that checkout uses.</summary>
-    private static Order Make(TaxPreset preset, (int Quantity, long Total)[] items, long fee = 0, long tip = 0, long discount = 0)
+    /// <summary>A paid order, taxed by the calculator that checkout uses. With <paramref name="isCombo"/>, the first item is a combo of the others.</summary>
+    private static Order Make(TaxPreset preset, (int Quantity, long Total)[] items, long fee = 0, long tip = 0, long discount = 0, bool isCombo = false)
     {
         var inclusive = preset.Market == Platform.Tenancy.Market.AU || preset.Currency == "NZD";
         var subtotal = items.Sum(item => item.Total);
@@ -239,10 +267,12 @@ public sealed class OrderRefundingTests
             TaxMinor = charge.Tax.Minor,
             SortOrder = index,
         }));
+        var comboId = Guid.NewGuid();
         order.Lines.AddRange(lines.Select((line, index) => new OrderLine
         {
-            Id = Guid.NewGuid(),
-            Kind = line.Kind,
+            Id = index == 0 ? comboId : Guid.NewGuid(),
+            Kind = !isCombo ? line.Kind : index == 0 ? OrderLineKind.Combo : OrderLineKind.ComboPart,
+            ParentLineId = isCombo && index > 0 ? comboId : null,
             Name = "Line",
             Quantity = line.Quantity,
             UnitPriceMinor = line.Total / line.Quantity,
