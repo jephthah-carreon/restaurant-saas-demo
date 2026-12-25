@@ -4,6 +4,7 @@ using Demo.Api.Errors;
 using Demo.Api.OpenApi;
 using Demo.Api.Support;
 using Demo.Data;
+using Demo.Features.Menus;
 using Demo.Platform.Access;
 using Demo.Platform.Menus;
 using Demo.Platform.Monetary;
@@ -85,6 +86,7 @@ internal static class StoreMenuEndpoints
     private static async Task<Results<Ok<StoreMenuResponse>, ProblemHttpResult>> GetAsync(
         Guid storeId,
         DemoDbContext db,
+        MenuResolver resolver,
         IMemberAccessProvider members,
         ITenantContext tenant,
         TimeProvider time,
@@ -113,6 +115,13 @@ internal static class StoreMenuEndpoints
             row => (row.MenuItemId ?? row.ModifierOptionId)!.Value,
             row => SoldOutResponse.From(row, row.SetByMembershipId is { } id ? setBy.GetValueOrDefault(id) : null));
 
+        var store = await db.Stores.AsNoTracking().SingleAsync(row => row.Id == storeId, cancellationToken);
+        var sold = await resolver.ResolveAsync(store, currency, MenuChannel.Web, now, cancellationToken);
+
+        // A part can be in no category, so it is looked for in the combos too.
+        var offered = sold.Categories.SelectMany(category => category.Items).ToList();
+        var parts = offered.SelectMany(item => item.Groups).SelectMany(group => group.Options).Select(option => option.Part).OfType<ResolvedItem>();
+
         var readOnlyReason = SupportAuthentication.Visit(context) is { ChangesAllowed: false } ? SupportReason
             : member?.Has(Permissions.Menus.Write) != true ? NoPermissionReason
             : null;
@@ -124,7 +133,11 @@ internal static class StoreMenuEndpoints
             readOnlyReason,
             [.. items.Select(item => StoreMenuItemResponse.From(item, savedItems.GetValueOrDefault(item.Id), soldOutById.GetValueOrDefault(item.Id), currency))],
             [.. options.Select(row => StoreModifierOptionResponse.From(
-                row.Option, row.GroupName, savedOptions.GetValueOrDefault(row.Option.Id), soldOutById.GetValueOrDefault(row.Option.Id), currency))]));
+                row.Option, row.GroupName, savedOptions.GetValueOrDefault(row.Option.Id), soldOutById.GetValueOrDefault(row.Option.Id), currency))],
+            [
+                .. offered.Concat(parts).DistinctBy(item => item.Item.Id).Where(item => item.Lacking.Count > 0)
+                    .Select(item => new LackingItemResponse(item.Item.Id, [.. item.Lacking.Select(group => group.Name)])),
+            ]));
     }
 
     private static async Task<Results<Ok<StoreMenuItemResponse>, ValidationProblem, ProblemHttpResult>> SaveItemAsync(

@@ -4,9 +4,43 @@ import { readOrNull, storefront } from '../../shared/api';
 import type { Table } from '../table/table-store';
 
 export type StorefrontStore = StorefrontSchemas['StorefrontStoreResponse'];
-export type StorefrontMenu = StorefrontSchemas['StorefrontMenuResponse'];
-export type MenuItem = StorefrontSchemas['StorefrontItemResponse'];
-export type ModifierGroup = StorefrontSchemas['StorefrontModifierGroupResponse'];
+type SentMenu = StorefrontSchemas['StorefrontMenuResponse'];
+type SentGroup = StorefrontSchemas['StorefrontModifierGroupResponse'];
+type Grouped<T> = Omit<T, 'modifierGroups'> & { modifierGroups: ModifierGroup[] };
+type Part = Grouped<StorefrontSchemas['StorefrontPartResponse']>;
+type Option = Omit<SentGroup['options'][number], 'partId'> & {
+  /** The dish it stands for in a combo, with choices of its own. */
+  part: Part | null;
+};
+export type ModifierGroup = Omit<SentGroup, 'options'> & { options: Option[] };
+export type MenuItem = Grouped<StorefrontSchemas['StorefrontItemResponse']>;
+export type StorefrontMenu = Omit<SentMenu, 'items' | 'parts'> & { items: MenuItem[] };
+
+/** Puts each part at the options that stand for it: the menu has it once, however many combos it is in. */
+function withParts(sent: SentMenu | null): StorefrontMenu | null {
+  if (!sent) {
+    return null;
+  }
+
+  const { items, parts, ...menu } = sent;
+  const partsById = new Map<string, Part>();
+  const grouped = <T extends { modifierGroups: SentGroup[] }>(dish: T) => ({
+    ...dish,
+    modifierGroups: dish.modifierGroups.map((group) => ({
+      ...group,
+      options: group.options.map(({ partId, ...option }) => ({
+        ...option,
+        part: (partId && partsById.get(partId)) || null,
+      })),
+    })),
+  });
+  // No option of a part stands for another, so their order doesn't matter.
+  for (const part of parts) {
+    partsById.set(part.menuItemId, grouped(part));
+  }
+
+  return { ...menu, items: items.map(grouped) };
+}
 
 // Stores open and close, and dishes sell out, while a page is open. A page that didn't load waits for its button.
 const refetchInterval = ({ state }: { state: { data: unknown } }) => (state.data ? 60_000 : false);
@@ -26,6 +60,8 @@ export function menuQuery(storeSlug: string) {
           params: { path: { storeSlug } },
         }),
       ),
+    // Not in the query itself, so an unchanged menu is compared as it was sent, with each part once.
+    select: withParts,
     refetchInterval,
   });
 }

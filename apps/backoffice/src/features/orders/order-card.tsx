@@ -2,6 +2,7 @@ import { Button } from '@demo/ui/button';
 import { instant, zonedDateTime, zonedTime } from '../../shared/dates';
 import { typeNames } from './order-names';
 import type { KitchenOrder, OrderStatus } from './orders-query';
+import { PartOf } from './part-of';
 
 const actions: Partial<Record<OrderStatus, { text: string; name: (number: number) => string }>> = {
   preparing: { text: 'Start', name: (number) => `Start order ${number}` },
@@ -61,6 +62,7 @@ export function OrderCard({
           <li key={line.id} className={line.parentLineId ? 'pl-4 text-sm' : ''}>
             <span className="font-medium">
               {line.quantity} × {line.name}
+              <PartOf line={line} lines={order.lines} />
             </span>
             {line.givenBack > 0 ? (
               <strong className="ml-2 text-sm text-red-700">{line.givenBack} refunded</strong>

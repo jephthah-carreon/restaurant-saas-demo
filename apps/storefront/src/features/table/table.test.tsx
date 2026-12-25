@@ -173,6 +173,7 @@ function open(path = '/table#t=table-token') {
       orderTypes,
       categories: [{ id: 'c1', name: 'Mains', itemIds: ['s1'] }],
       items: [soup],
+      parts: [],
     });
   });
   const queryClient = createQueryClient();

@@ -106,12 +106,16 @@ public sealed class MenuResolver(DemoDbContext db)
                             [.. options[group.Id].Select(offer).OfType<ResolvedOption>()]);
                     }),
             ];
+            var lacking = choices.FindAll(LacksOptions);
             return new ResolvedItem(
                 item,
                 new Money(storeItems.GetValueOrDefault(item.Id)?.Price ?? item.BasePrice, rows.Currency),
                 item.ImageId is { } imageId ? images.GetValueOrDefault(imageId) : null,
-                soldOut.Contains(item.Id) || choices.Exists(LacksOptions),
-                choices.FindAll(group => group.Options.Count > 0));
+                soldOut.Contains(item.Id) || lacking.Count > 0,
+                choices.FindAll(group => group.Options.Count > 0))
+            {
+                Lacking = lacking.ConvertAll(group => group.Group),
+            };
         }
 
         ResolvedOption? WithPart(ResolvedOption option) =>

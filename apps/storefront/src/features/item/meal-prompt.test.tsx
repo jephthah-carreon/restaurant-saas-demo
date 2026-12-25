@@ -20,7 +20,7 @@ const option = (id: string, name: string, extra = {}) => ({
   priceDelta: usd(0),
   isDefault: false,
   isSoldOut: false,
-  part: null,
+  partId: null,
   ...extra,
 });
 const one = (id: string, name: string, options: unknown[]) => ({
@@ -50,7 +50,6 @@ function dishes() {
     mealComboId: 'm1',
     modifierGroups: [holds],
   };
-  const part = { menuItemId: id, dietaryTags: [], modifierGroups: [holds] };
   const meal = {
     ...dish,
     id: 'm1',
@@ -58,7 +57,7 @@ function dishes() {
     price: usd(1600),
     mealComboId: null,
     modifierGroups: [
-      one('main', 'Main', [option('burger', 'Burger', { part })]),
+      one('main', 'Main', [option('burger', 'Burger', { partId: id })]),
       one('drink', 'Drink', [option('cola', 'Cola', { isDefault: true }), option('tea', 'Tea')]),
     ],
   };
@@ -85,6 +84,7 @@ function open(itemId: string, items: unknown[]) {
         pricesIncludeTax: false,
         categories: [{ id: 'c1', name: 'Burgers', itemIds: [itemId] }],
         items: current,
+        parts: [{ menuItemId: itemId, dietaryTags: [], modifierGroups: [holds] }],
       }),
     ),
   );

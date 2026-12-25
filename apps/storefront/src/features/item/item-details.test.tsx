@@ -68,6 +68,7 @@ function open(path: string, items: unknown[] = [burger], pricesIncludeTax = fals
         pricesIncludeTax,
         categories: [{ id: 'c1', name: 'Burgers', itemIds: ['b1'] }],
         items: current,
+        parts: [],
       }),
     ),
   );

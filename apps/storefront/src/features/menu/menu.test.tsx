@@ -47,6 +47,7 @@ const menu = (extra: Record<string, unknown> = {}) =>
       { id: 'c2', name: 'Mains', itemIds: ['s1', 'b1'] },
     ],
     items: [burger, soup],
+    parts: [],
     ...extra,
   });
 
