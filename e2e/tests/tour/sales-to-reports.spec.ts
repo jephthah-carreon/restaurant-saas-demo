@@ -99,7 +99,7 @@ test('what customers pay and get back is what the dashboard and every report say
   };
   await menu.getByRole('link', { name: 'Home' }).click();
   await dashboardSays(left);
-  // Its number is what is left, where the report below has sold and returned apart.
+  // Two were sold and one came back. The report below has those apart.
   const brownie = backOffice
     .getByRole('table', { name: 'Top products' })
     .getByRole('row', { name: /Walnut brownie/ })
@@ -107,7 +107,7 @@ test('what customers pay and get back is what the dashboard and every report say
   // It is an answer of its own, so it can be older than the figures above.
   await expect(async () => {
     await backOffice.reload();
-    await expect(brownie).toHaveText(['0', '$0.00'], { timeout: 4_000 });
+    await expect(brownie).toHaveText(['1', '$8.00'], { timeout: 4_000 });
   }).toPass({ timeout: 90_000 });
 
   await menu.getByRole('link', { name: 'Reports' }).click();
