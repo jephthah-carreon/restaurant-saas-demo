@@ -1,8 +1,7 @@
 import { formatMoney } from '@demo/ui/money';
 import type { ReactNode } from 'react';
+import { rate } from './rate';
 import type { CurrencySales } from './reports-query';
-
-const rate = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 3 });
 
 /** What isn't sales: tips, what went back, and the taxes, which belong to somebody else. */
 export function Cards({ sales: { figures, taxes } }: { sales: CurrencySales }) {

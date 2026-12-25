@@ -6,7 +6,7 @@ import type {
 } from '../features/reports/reports-query';
 import { austin, chicago } from './serve';
 
-const money = (amount: number) => ({ amount, currency: 'USD' });
+export const money = (amount: number) => ({ amount, currency: 'USD' });
 
 export const figures = (net: number, orders: number): SalesFigures => ({
   orders,

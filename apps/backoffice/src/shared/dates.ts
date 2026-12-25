@@ -95,3 +95,16 @@ const monthDay = new Intl.DateTimeFormat(undefined, {
 export function dayOfMonth(value: string) {
   return monthDay.format(new Date(value));
 }
+
+const weekdayDate = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** As `shortDay`, with the day of the week. */
+export function dayName(value: string) {
+  return weekdayDate.format(new Date(value));
+}

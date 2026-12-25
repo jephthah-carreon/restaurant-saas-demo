@@ -73,6 +73,9 @@ function Shell({ me }: { me: Me }) {
             <NavItem to="/">Home</NavItem>
             {/* A support visit isn't a staff account: its own password, MFA and sessions are the admin's. */}
             {me.support ? null : <NavItem to="/account">Your account</NavItem>}
+            <Can permission="reports.read">
+              <NavItem to="/reports">Reports</NavItem>
+            </Can>
             <Can permission="orders.read">
               <NavItem to="/orders">Orders</NavItem>
             </Can>
