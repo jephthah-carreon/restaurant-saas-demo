@@ -149,6 +149,23 @@ test('products can count combos whole', async () => {
   await userEvent.selectOptions(screen.getByLabelText('Combos'), 'As one product');
 
   await waitFor(() => expect(asked).toEqual(['products?combos=parts', 'products?combos=whole']));
+  expect(screen.getByText('Combos are counted as one product.')).toBeInTheDocument();
+});
+
+test('the way combos are counted stays through another period and report', async () => {
+  const { asked, history } = openReport('/products?combos=whole');
+  await rowsOf('Sales by product');
+
+  await userEvent.selectOptions(screen.getByLabelText('Period'), 'Last month');
+  await waitFor(() => expect(asked.at(-1)).toBe('products?period=lastMonth&combos=whole'));
+  await userEvent.click(screen.getByRole('link', { name: 'Taxes' }));
+  await rowsOf('Taxes');
+  await userEvent.click(screen.getByRole('link', { name: 'Products' }));
+  await rowsOf('Sales by product');
+
+  expect(screen.getByLabelText('Combos')).toHaveValue('whole');
+  expect(history.location.search).toBe('?period=lastMonth&combos=whole');
+  expect(asked).toContain('taxes?period=lastMonth');
 });
 
 test('taxes have their rate, and only the taxes themselves are added up', async () => {

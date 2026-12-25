@@ -33,11 +33,21 @@ namespace Demo.Data.Migrations
                 schema: "rpt",
                 table: "ProductDay",
                 type: "uniqueidentifier",
-                nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+                nullable: true);
 
             // Nothing was sold in a combo before.
             migrationBuilder.Sql("UPDATE [rpt].[ProductDay] SET [SoldAsId] = [MenuItemId];");
+
+            // Without a default, a worker of the version before can't add a row that lacks it.
+            migrationBuilder.AlterColumn<Guid>(
+                name: "SoldAsId",
+                schema: "rpt",
+                table: "ProductDay",
+                type: "uniqueidentifier",
+                nullable: false,
+                oldClrType: typeof(Guid),
+                oldType: "uniqueidentifier",
+                oldNullable: true);
 
             migrationBuilder.AddPrimaryKey(
                 name: "PK_ProductDay",
@@ -82,7 +92,7 @@ namespace Demo.Data.Migrations
                 SELECT l.[TenantId], l.[StoreId], l.[BusinessDate], l.[OrderId], l.[MenuItemId], ISNULL(combo.[MenuItemId], l.[MenuItemId]) AS [SoldAsId], l.[Currency],
                     l.[Quantity], 0 AS [RefundedQuantity], l.[GrossMinor], l.[DiscountMinor], CAST(0 AS bigint) AS [RefundMinor]
                 FROM [rpt].[SoldLine] AS l
-                LEFT JOIN [app].[OrderLine] AS combo ON combo.[TenantId] = l.[TenantId] AND combo.[Id] = l.[ParentLineId]
+                LEFT JOIN [app].[OrderLine] AS combo WITH (FORCESEEK) ON combo.[TenantId] = l.[TenantId] AND combo.[Id] = l.[ParentLineId]
                 WHERE l.[MenuItemId] IS NOT NULL
                 UNION ALL
                 SELECT r.[TenantId], o.[StoreId], r.[BusinessDate], r.[OrderId], l.[MenuItemId], ISNULL(combo.[MenuItemId], l.[MenuItemId]), o.[Currency],
@@ -91,9 +101,14 @@ namespace Demo.Data.Migrations
                 JOIN [app].[Order] AS o ON o.[TenantId] = r.[TenantId] AND o.[Id] = r.[OrderId]
                 JOIN [app].[RefundLine] AS part ON part.[TenantId] = r.[TenantId] AND part.[RefundId] = r.[Id]
                 JOIN [app].[OrderLine] AS l ON l.[TenantId] = part.[TenantId] AND l.[Id] = part.[OrderLineId]
-                LEFT JOIN [app].[OrderLine] AS combo ON combo.[TenantId] = l.[TenantId] AND combo.[Id] = l.[ParentLineId]
+                LEFT JOIN [app].[OrderLine] AS combo WITH (FORCESEEK) ON combo.[TenantId] = l.[TenantId] AND combo.[Id] = l.[ParentLineId]
                 WHERE l.[MenuItemId] IS NOT NULL AND {Counts} AND {CountsAsRefund};
                 """);
+
+            // The products need the combo a line came in; without its column here they read every line of the restaurant instead.
+            migrationBuilder.DropIndex(name: "NCCI_OrderLine", schema: "app", table: "OrderLine");
+            migrationBuilder.CreateColumnstoreIndex(
+                "NCCI_OrderLine", "app", "OrderLine", ["TenantId", "OrderId", "Id", "ParentLineId", "Kind", "MenuItemId", "Quantity", "TotalMinor", "DiscountMinor"]);
         }
 
         /// <inheritdoc />
@@ -181,6 +196,10 @@ namespace Demo.Data.Migrations
                 columns: new[] { "TenantId", "StoreId", "BusinessDate", "MenuItemId", "Currency" });
 
             TenantRls.AddTable(migrationBuilder, Schemas.Reporting, "ProductDay");
+
+            migrationBuilder.DropIndex(name: "NCCI_OrderLine", schema: "app", table: "OrderLine");
+            migrationBuilder.CreateColumnstoreIndex(
+                "NCCI_OrderLine", "app", "OrderLine", ["TenantId", "OrderId", "Id", "Kind", "MenuItemId", "Quantity", "TotalMinor", "DiscountMinor"]);
         }
     }
 }

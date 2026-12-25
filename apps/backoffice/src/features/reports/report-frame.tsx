@@ -42,7 +42,7 @@ export function ReportFrame<T extends Answer, TKey extends QueryKey>({
         {title}
       </h2>
       <PeriodPicker value={period} onChange={onPeriodChange} />
-      {choices ? <div className="self-start print:hidden">{choices}</div> : null}
+      {choices}
       {error && (isLost || !data || isPlaceholderData) ? (
         <StoreProblem
           error={error}

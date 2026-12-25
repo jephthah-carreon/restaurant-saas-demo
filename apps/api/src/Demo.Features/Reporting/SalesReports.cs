@@ -113,19 +113,24 @@ public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProv
         // An item keeps its row when it is archived, so every one has a name.
         var items = await db.MenuItems.IncludeArchived().Select(item => new { item.Id, item.Name, item.Kind }).ToDictionaryAsync(item => item.Id, cancellationToken);
         var products = rows.GroupBy(row => (row.MenuItemId, row.Currency))
-            .Select(group => new ProductFigures
+            .Select(group =>
             {
-                Currency = group.Key.Currency,
-                MenuItemId = group.Key.MenuItemId,
-                Name = items[group.Key.MenuItemId].Name,
-                Quantity = group.Sum(row => row.Quantity),
-                RefundedQuantity = group.Sum(row => row.RefundedQuantity),
-                GrossMinor = group.Sum(row => row.GrossMinor),
-                DiscountMinor = group.Sum(row => row.DiscountMinor),
-                RefundMinor = group.Sum(row => row.RefundMinor),
+                var item = items[group.Key.MenuItemId];
+                // Its parts have been counted, so a combo adds only the money of its own choices.
+                var isCounted = combos == ComboCounting.Whole || item.Kind != MenuItemKind.Combo;
+                return new ProductFigures
+                {
+                    Currency = group.Key.Currency,
+                    MenuItemId = group.Key.MenuItemId,
+                    Name = item.Name,
+                    Quantity = isCounted ? group.Sum(row => row.Quantity) : 0,
+                    RefundedQuantity = isCounted ? group.Sum(row => row.RefundedQuantity) : 0,
+                    GrossMinor = group.Sum(row => row.GrossMinor),
+                    DiscountMinor = group.Sum(row => row.DiscountMinor),
+                    RefundMinor = group.Sum(row => row.RefundMinor),
+                };
             })
-            // Its parts have been counted, so a combo without money of its own has nothing to add.
-            .Where(product => combos == ComboCounting.Whole || items[product.MenuItemId].Kind != MenuItemKind.Combo || product is not { GrossMinor: 0, RefundMinor: 0 })
+            .Where(product => product is not { Quantity: 0, RefundedQuantity: 0, GrossMinor: 0, RefundMinor: 0 })
             .OrderBy(product => product.Currency, StringComparer.Ordinal)
             .ThenByDescending(product => order == ProductOrder.NetSales ? product.NetMinor : product.Quantity - product.RefundedQuantity)
             .ThenBy(product => product.Name, StringComparer.Ordinal).ThenBy(product => product.MenuItemId);

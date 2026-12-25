@@ -267,11 +267,11 @@ public sealed class DashboardTests(SqlServerFixture sql) : IAsyncLifetime
             SalesRows.GiveBack(order, OrderRefunding.OfLines(order, OrderRefunding.WithParts(order, new Dictionary<Guid, int> { [combo] = 1 }), 0), day, 12);
             SalesRows.GiveBack(order, OrderRefunding.OfLines(order, new Dictionary<Guid, int> { [cola] = 1 }, 0), day, 12);
         });
-        // A choice of its own that costs more is the combo's own money, and so is on a row of its own.
+        // A choice of its own that costs more is the combo's own money, and so is on a row of its own. Its number stays with its parts.
         await SalesRows.SellAsync(sql, place, new(day, 12, [new(3, 1, 100), new(1, 1, 200) { In = 0 }]));
         await RefreshAsync();
 
-        (await RowsAsync(ComboCounting.Parts)).ShouldBe([("Item 1", 3, 1, 2791), ("Item 2", 3, 2, 200), ("Item 4", 1, 0, 100)]);
+        (await RowsAsync(ComboCounting.Parts)).ShouldBe([("Item 1", 3, 1, 2791), ("Item 2", 3, 2, 200), ("Item 4", 0, 0, 100)]);
         (await RowsAsync(ComboCounting.Whole)).ShouldBe([("Item 1", 1, 0, 1450), ("Item 3", 2, 1, 1341), ("Item 4", 1, 0, 300)]);
 
         async Task<List<(string, int, int, long)>> RowsAsync(ComboCounting combos) =>
