@@ -1,6 +1,6 @@
 # C3 Migrations: bundle, Compose and edition-aware indexes
 
-How the schema reaches a database. Migrations are compiled into a single EF Core bundle in the API's image build, and a one-shot `migrate` container runs it before the seed, the API and the worker start. Tenants are found through the catalog of placements, which today all point at the one shared database. The migration SQL generator builds an index online only where the edition allows it, so the same bundle runs on Developer locally and on Express in production.
+How the schema reaches a database. Migrations are compiled into a single EF Core bundle in the API's image build, and a one-shot `migrate` container runs it before the seed, the API and the worker start. Tenants are found through the catalog of placements. All but the performance restaurant's point at the shared database; the Compose profile `performance` runs the same bundle once more for its own. The migration SQL generator builds an index online only where the edition allows it, so the same bundle runs on Developer locally and on Express in production.
 
 **Decisions:** D6.2, D16.1, ADR-0004, ADR-0016
 **Key:** blue = our code · grey = containers · yellow = database · solid arrow = runs or reads · dashed arrow = configures

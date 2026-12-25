@@ -2,14 +2,13 @@
 
 How code reaches the database. Nothing opens a connection except the connection factory, and row-level security fails closed when the session context has no tenant.
 
-**Decisions:** D6.1, D6.2, D6.5, D9.1, D5.3, D25.8
-**Key:** blue = our code · grey = SQL logins · yellow = database · dashed = not built yet
+**Decisions:** D6.1, D6.2, D6.5, D9.1, D5.3, D13.1, D25.8, [ADR-0022](../adr/0022-a-database-of-its-own.md)
+**Key:** blue = our code · grey = SQL logins · yellow = database
 
 ```mermaid
 flowchart LR
     classDef ours fill:#A0C4FB,stroke:#6A8BBF,color:#14315E
     classDef db fill:#FFE86D,stroke:#CBB333,color:#574900
-    classDef later fill:#FFFFFF,stroke:#CBB333,color:#574900,stroke-dasharray:5 5
     classDef login fill:#DDDDD8,stroke:#A8A8A0,color:#434339
     caller[Endpoint or job<br/>tenant set by the host or the job]:::ours
     factory[Connection factory<br/>the only way to open a connection,<br/>for EF Core, the app lock and health checks]:::ours
@@ -24,7 +23,7 @@ flowchart LR
     subgraph sql[SQL Server]
         rls[RLS predicate on every TenantId table:<br/>TenantId matches session context<br/>OR IS_MEMBER rls_cross_tenant]:::db
         main[(Main database<br/>schemas: app, identity, platform,<br/>audit, rpt, ops)]:::db
-        perf[(Performance database<br/>same schema and RLS)]:::later
+        perf[(Performance database<br/>one restaurant,<br/>same schema, logins and RLS)]:::db
     end
     caller --> factory
     factory -->|which database| catalog
@@ -32,7 +31,7 @@ flowchart LR
     logins --> ctx
     ctx --> rls
     rls --> main
-    rls -.-> perf
+    rls --> perf
 ```
 
 ## As built at M1
@@ -59,3 +58,9 @@ flowchart LR
 - [`SalesSummaries`](../../apps/api/src/Demo.Data/Reporting/SalesSummaries.cs) adds the views up per store and trading day in `rpt.SalesDay`, `SalesHour`, `ProductDay` and `TaxDay`, which are under the policy themselves. The jobs login writes them and the API logins only read them. A job builds the days again on which an order or refund changed, every 15 minutes, and another builds the last 7 days again every day.
 - The job finds the changes by row version, up to `MIN_ACTIVE_ROWVERSION()`: a change that is still being saved can have a lower row version than one that was already read, and would otherwise be passed over for good. `rpt.SummaryProgress` keeps how far it is, and moves only after a run in which every day was built.
 - An order email a customer's details are in may be deleted by the tenant API login while it erases them; the jobs login does the same for restaurants that chose a number of days ([`CustomerErasing`](../../apps/api/src/Demo.Data/Customers/CustomerErasing.cs)).
+
+## As built at M8
+
+- [`TenantDatabaseInterceptor`](../../apps/api/src/Demo.Data/Connections/TenantDatabaseInterceptor.cs) points a restaurant's connection at the database its placement names, just before it opens. A connection without a restaurant, and every one on the platform API login, stays in the main database.
+- The performance database is made by the Compose profile `performance` ([`db/README.md`](../../db/README.md)). `db/provision.sql` also lets the tenant API login read query plans there and nowhere else, which the performance page needs to count the rows read.
+- The admin app refuses to show or change a restaurant's data in another database (`tenant.own_database`).

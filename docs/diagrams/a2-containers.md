@@ -23,7 +23,8 @@ flowchart LR
         worker[Demo.Worker<br/>runs Demo.Jobs: summaries, resets,<br/>email, backups, hash-chain check]:::ours
         migrate[Migrate<br/>one-shot: applies the<br/>EF Core migrations]:::ours
         maindb[(SQL Server<br/>main database)]:::ours
-        perfdb[(SQL Server<br/>performance database)]:::ours
+        perfdb[(Same SQL Server<br/>performance database)]:::ours
+        perfworker[Second Demo.Worker<br/>for the performance database]:::ours
     end
     stripe[Stripe test mode]:::ext
     email[Mailpit locally,<br/>Resend in production]:::ext
@@ -36,7 +37,8 @@ flowchart LR
     api --> maindb
     api --> perfdb
     worker --> maindb
-    worker -->|summaries, resets| perfdb
+    perfworker -->|summaries| perfdb
+    migrate -->|a second run, with the profile| perfdb
     api -->|payments and refunds| stripe
     stripe -->|signed webhooks via Caddy| api
     worker -->|sends from the outbox| email
@@ -58,3 +60,4 @@ flowchart LR
 - **Mailpit** and the **Aspire dashboard** run in Compose; the API and the worker send telemetry to the dashboard.
 - **Since M4** both hubs run in the API ([D3](d3-realtime.md)), and the API and the worker can call Stripe ([E4](e4-checkout-and-payment.md)). The local stack uses the test provider, which calls nobody.
 - Since M3 the API keeps menu photos in the `media` volume, which Caddy serves read-only on `media.{base domain}` beside the preset dish images from [`deploy/media/presets`](../../deploy/media/presets), and the worker deletes photos no item has shown for 7 days; Cloudflare R2 and the backups come at M6: the preset images have to be copied to R2 with the photos, because the API puts both on the same host. Since M1 the worker sends email through Mailpit, and demo mail stays in the app ([B4](b4-outside-services.md)).
+- **Since M8** the Compose profile `performance` adds a second database on the same SQL Server, `DemoPerformance`, with one restaurant of a million orders, and a second worker for it ([ADR-0022](../adr/0022-a-database-of-its-own.md)). Without the profile the rest of the stack runs as before.
