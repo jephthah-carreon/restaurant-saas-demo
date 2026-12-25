@@ -253,6 +253,37 @@ test('two of the same combo are told apart by a number', async () => {
   expect(dialog.getByText('1 × Cola')).toBeVisible();
 });
 
+test('a free part left of a combo that went back before says which combo it is of', async () => {
+  const again = mealLines.map((line) => ({
+    ...line,
+    id: `${line.id}2`,
+    parentLineId: line.parentLineId && `${line.parentLineId}2`,
+  }));
+  const { dialog } = await openOrder(
+    { ...paid, lines: [...mealLines, ...again] },
+    {
+      [`POST ${orderPath}/refunds/preview`]: Response.json({
+        amount: usd(1624),
+        tax: usd(124),
+        tip: usd(0),
+        lines: [
+          { lineId: 'm', quantity: 1, amount: usd(1624) },
+          { lineId: 'b', quantity: 1, amount: usd(1361) },
+          { lineId: 'c', quantity: 1, amount: usd(263) },
+          { lineId: 'm2', quantity: 1, amount: usd(0) },
+          { lineId: 'c2', quantity: 1, amount: usd(0) },
+        ],
+      }),
+    },
+  );
+  await start(dialog);
+  await userEvent.selectOptions(dialog.getByLabelText('Why'), 'Late');
+  await userEvent.click(dialog.getByRole('button', { name: 'See what goes back' }));
+
+  expect(await dialog.findByText('1 × Cola, from Burger meal, 2 of 2')).toBeVisible();
+  expect(dialog.getAllByText('1 × Cola')).toHaveLength(1);
+});
+
 test('a combo whose parts went back before is not listed again', async () => {
   const { dialog } = await openOrder(
     { ...paid, lines: [...mealLines, details.lines[0]!] },
