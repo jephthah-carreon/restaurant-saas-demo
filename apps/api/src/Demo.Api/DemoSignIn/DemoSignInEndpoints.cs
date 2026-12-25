@@ -20,7 +20,7 @@ namespace Demo.Api.DemoSignIn;
 internal static class DemoSignInEndpoints
 {
     /// <summary>The keys a persona can have; any other key is 404 without a lookup.</summary>
-    public static readonly IReadOnlySet<string> PersonaKeys = new HashSet<string>(["owner", "manager", "reports", "auditor"], StringComparer.Ordinal);
+    public static readonly IReadOnlySet<string> PersonaKeys = new HashSet<string>(["owner", "manager", "reports", "auditor", "analyst"], StringComparer.Ordinal);
 
     public static void MapTenant(RouteGroupBuilder auth)
     {
@@ -30,7 +30,7 @@ internal static class DemoSignInEndpoints
             .AddEndpointFilter(OnlyWhenEnabled)
             .WithTags("Demo")
             .WithSummary("Sign in as one of this restaurant's demo personas")
-            .WithDescription("persona is a fixed key: owner, manager, reports or auditor. Signs in this tenant's shared demo account "
+            .WithDescription("persona is a fixed key: owner, manager, reports, auditor or analyst. Signs in this tenant's shared demo account "
                 + "with that key for 2 hours, without a password or MFA; a new session each time. 404 for any other key, a key "
                 + "this tenant has no persona for, or when demo sign-in is off.")
             .ProducesProblem(StatusCodes.Status404NotFound);

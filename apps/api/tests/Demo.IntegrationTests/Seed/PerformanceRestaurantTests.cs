@@ -1,5 +1,9 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Demo.Data;
 using Demo.Data.Connections;
+using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Reporting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Tenancy;
@@ -47,6 +51,26 @@ public sealed class PerformanceRestaurantTests(SqlServerFixture sql) : IAsyncLif
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(BigDataBistro.TenantId);
         (await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Orders.CountAsync(Ct)).ShouldBe(Orders);
+    }
+
+    [Fact]
+    public async Task Its_one_persona_is_an_analyst_with_a_role_of_the_restaurants_own()
+    {
+        await FillAsync();
+        await SalesRows.RefreshAsync(_performance, TimeProvider.System);
+        await RegisterAsync();
+        await using var api = PlacedTenants.Api(sql, _performance);
+        using var browser = SignInRows.Browser(api, "big-data-bistro.demo.localhost");
+
+        using var owner = await browser.PostAsync("/api/auth/demo/owner", null, Ct);
+        using var analyst = await browser.PostAsync("/api/auth/demo/analyst", null, Ct);
+        var me = await browser.GetFromJsonAsync<JsonElement>("/api/backoffice/me", Ct);
+
+        owner.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        analyst.StatusCode.ShouldBe(HttpStatusCode.OK);
+        me.GetProperty("role").GetProperty("name").GetString().ShouldBe("Analyst");
+        me.GetProperty("permissions").EnumerateArray().Select(permission => permission.GetString()).ShouldBe(["performance.run", "reports.read"]);
+        me.GetProperty("demo").GetProperty("personas").GetArrayLength().ShouldBe(1);
     }
 
     [Fact]

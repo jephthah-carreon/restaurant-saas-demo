@@ -48,7 +48,8 @@ public sealed class MeTests(SqlServerFixture sql) : IAsyncLifetime
         response.Headers.CacheControl?.NoStore.ShouldBeTrue();
         me.GetProperty("membershipId").GetGuid().ShouldBe(membershipId);
         me.GetProperty("role").GetProperty("name").GetString().ShouldBe(SystemRoleKeys.Owner);
-        Permissions(me).ShouldBe(SystemRoles.Owner.Permissions.Order(StringComparer.Ordinal));
+        // Nobody runs the comparison where there is nothing to compare.
+        Permissions(me).ShouldBe(SystemRoles.Owner.Permissions.Except(["performance.run"]).Order(StringComparer.Ordinal));
         me.GetProperty("stores").GetProperty("allStores").GetBoolean().ShouldBeTrue();
         me.GetProperty("stores").GetProperty("storeIds").GetArrayLength().ShouldBe(0);
         me.GetProperty("version").GetString().ShouldNotBeNullOrWhiteSpace();

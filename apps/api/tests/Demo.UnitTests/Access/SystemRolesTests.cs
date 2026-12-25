@@ -46,6 +46,14 @@ public sealed class SystemRolesTests
     }
 
     [Fact]
+    public void The_analyst_reads_reports_and_runs_the_comparison_and_only_a_restaurant_that_asks_gets_the_role()
+    {
+        CustomRoleTemplates.Analyst.Name.ShouldBe("Analyst");
+        CustomRoleTemplates.Analyst.Permissions.ShouldBe(["reports.read", "performance.run"], ignoreOrder: true);
+        CustomRoleTemplates.All.ShouldNotContain(CustomRoleTemplates.Analyst);
+    }
+
+    [Fact]
     public void No_role_or_template_holds_a_reserved_pos_key()
     {
         var reserved = PermissionCatalogue.All.Where(permission => permission.Surface == PermissionSurface.Pos)
@@ -67,25 +75,35 @@ public sealed class SystemRolesTests
     [Fact]
     public void A_system_role_takes_its_permissions_from_code_whatever_is_stored()
     {
-        RolePermissions.Effective(SystemRoleKeys.Reports, ["staff.write", "audit.read"])
+        RolePermissions.Effective(SystemRoleKeys.Reports, ["staff.write", "audit.read"], hasPerformancePage: false)
             .ShouldBe(SystemRoles.Reports.Permissions, ignoreOrder: true);
     }
 
     [Fact]
     public void A_custom_role_holds_only_its_stored_keys_so_new_permissions_never_reach_it()
     {
-        RolePermissions.Effective(systemKey: null, ["menus.read", "orders.read"]).ShouldBe(["menus.read", "orders.read"], ignoreOrder: true);
+        RolePermissions.Effective(systemKey: null, ["menus.read", "orders.read"], hasPerformancePage: false).ShouldBe(["menus.read", "orders.read"], ignoreOrder: true);
     }
 
     [Fact]
     public void A_custom_role_ignores_stored_keys_the_catalogue_no_longer_has_and_reserved_pos_keys()
     {
-        RolePermissions.Effective(systemKey: null, ["menus.read", "menus.retired", "pos.access"]).ShouldBe(["menus.read"]);
+        RolePermissions.Effective(systemKey: null, ["menus.read", "menus.retired", "pos.access"], hasPerformancePage: false).ShouldBe(["menus.read"]);
     }
 
     [Fact]
     public void An_unknown_system_key_grants_nothing()
     {
-        RolePermissions.Effective("retired-system-role", ["menus.read"]).ShouldBeEmpty();
+        RolePermissions.Effective("retired-system-role", ["menus.read"], hasPerformancePage: false).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Nobody_runs_the_comparison_in_a_restaurant_without_the_performance_page()
+    {
+        string[] stored = ["reports.read", "performance.run"];
+
+        RolePermissions.Effective(systemKey: null, stored, hasPerformancePage: true).ShouldBe(stored, ignoreOrder: true);
+        RolePermissions.Effective(systemKey: null, stored, hasPerformancePage: false).ShouldBe(["reports.read"]);
+        RolePermissions.Effective(SystemRoleKeys.Owner, [], hasPerformancePage: false).ShouldNotContain("performance.run");
     }
 }

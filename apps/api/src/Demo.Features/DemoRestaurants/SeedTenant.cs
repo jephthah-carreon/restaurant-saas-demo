@@ -43,5 +43,8 @@ public sealed record SeedTenant(
     /// <summary>A fixed id, for a restaurant two databases must know by the same one; otherwise it gets a new id.</summary>
     public Guid? Id { get; init; }
 
+    /// <summary>Roles of its own that it has besides those every tenant starts with.</summary>
+    public IReadOnlyList<RoleDefinition> Roles { get; init; } = [];
+
     public string PersonaEmail(SeedPersona persona) => $"{persona.Key}@{Slug}.example.test";
 }

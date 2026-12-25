@@ -23,16 +23,29 @@ public static class TenantRoles
 
         if (existing.Count == 0)
         {
-            foreach (var template in CustomRoleTemplates.All)
-            {
-                var role = new Role { Name = template.Name };
-                db.Roles.Add(role);
-                db.RolePermissions.AddRange(template.Permissions.Order(StringComparer.Ordinal)
-                    .Select(key => new RolePermission { RoleId = role.Id, PermissionKey = key }));
-            }
+            db.AddOwnRoles(CustomRoleTemplates.All);
         }
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Adds roles of the tenant's own, but none whose name it has already, archived ones included.</summary>
+    public static async Task AddRolesAsync(this DemoDbContext db, IReadOnlyList<RoleDefinition> templates, CancellationToken cancellationToken)
+    {
+        var existing = await db.Roles.IncludeArchived().Select(role => role.Name).ToListAsync(cancellationToken);
+        db.AddOwnRoles(templates.Where(template => !existing.Contains(template.Name)));
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static void AddOwnRoles(this DemoDbContext db, IEnumerable<RoleDefinition> templates)
+    {
+        foreach (var template in templates)
+        {
+            var role = new Role { Name = template.Name };
+            db.Roles.Add(role);
+            db.RolePermissions.AddRange(template.Permissions.Order(StringComparer.Ordinal)
+                .Select(key => new RolePermission { RoleId = role.Id, PermissionKey = key }));
+        }
     }
 
     /// <summary>

@@ -13,7 +13,11 @@ public sealed record StoredMemberAccess(
     string? SystemKey,
     IReadOnlyList<string> StoredKeys,
     bool AllStores,
-    IReadOnlyList<Guid> StoreIds);
+    IReadOnlyList<Guid> StoreIds)
+{
+    /// <summary>Whether the restaurant has the performance page, which only the one with a million orders does (D13.1).</summary>
+    public bool HasPerformancePage { get; init; }
+}
 
 public static partial class MemberAccessLoader
 {
@@ -63,7 +67,7 @@ public static partial class MemberAccessLoader
     /// </summary>
     public static MemberAccess ToMemberAccess(this StoredMemberAccess stored)
     {
-        var permissions = RolePermissions.Effective(stored.SystemKey, stored.StoredKeys);
+        var permissions = RolePermissions.Effective(stored.SystemKey, stored.StoredKeys, stored.HasPerformancePage);
         var stores = stored.AllStores ? StoreScope.All
             : stored.StoreIds.Count == 0 ? StoreScope.None
             : StoreScope.Only(stored.StoreIds);
@@ -73,7 +77,7 @@ public static partial class MemberAccessLoader
     /// <summary>Logs the stored keys the role no longer grants, once per load rather than on every request.</summary>
     public static void ReportIgnoredKeys(this StoredMemberAccess stored, ILogger logger)
     {
-        var permissions = RolePermissions.Effective(stored.SystemKey, stored.StoredKeys);
+        var permissions = RolePermissions.Effective(stored.SystemKey, stored.StoredKeys, hasPerformancePage: true);
         var ignored = stored.StoredKeys.Where(key => !permissions.Contains(key)).ToList();
         if (ignored.Count > 0)
         {

@@ -41,6 +41,7 @@ public sealed partial class DemoRestaurantSetup(DemoDbContext db, UserManager<Us
         await AddOrderingSettingsAsync(cancellationToken);
         await AddDevicesAsync(cancellationToken);
         await db.ProvisionRolesAsync(cancellationToken);
+        await db.AddRolesAsync(seed.Roles, cancellationToken);
         await db.ProvisionMenuAsync(cancellationToken);
         await AddMenuAsync(seed.Menu, cancellationToken);
         await AddComboAsync(seed.Menu.Combo, cancellationToken);
