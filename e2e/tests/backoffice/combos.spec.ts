@@ -40,7 +40,7 @@ test('an owner makes a combo of two dishes and sees it on the menu', async ({ pa
     await form.getByLabel('Drinks').check();
     for (const group of ['Lunch main', 'Lunch drink']) {
       await form.getByLabel('Add a modifier group').selectOption({ label: group });
-      await form.getByRole('button', { name: 'Add to item' }).click();
+      await form.getByRole('button', { name: 'Add to combo' }).click();
     }
 
     await form.getByRole('button', { name: 'Add combo' }).click();
