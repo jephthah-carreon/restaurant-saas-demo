@@ -30,10 +30,11 @@ test('what the order no longer has is left out of the form', () => {
 });
 
 test('a combo is left as often as one of its parts is', () => {
+  const dip = { ...mealLines[2]!, id: 'd', name: 'Dip', unitPrice: usd(0), total: usd(0) };
   const given = (...lines: [string, number][]) =>
     leftOf({
       ...details,
-      lines: mealLines,
+      lines: [...mealLines, dip],
       refunds: [
         {
           id: 'r1',

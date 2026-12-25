@@ -249,7 +249,8 @@ export function GiveBack({ order }: { order: Order }) {
                 .filter(({ comboId }) => comboId === null || !Number(quantities[comboId] ?? 0))
                 .map(({ id: lineId, comboId, name, quantity }) => {
                   const combo = order.lines.find((line) => line.id === comboId);
-                  const isCombo = order.lines.some((line) => line.parentLineId === lineId);
+                  const options = order.lines.find((line) => line.id === lineId)?.options ?? [];
+                  const parts = order.lines.filter((line) => line.parentLineId === lineId);
                   return (
                     <Field.Root key={lineId}>
                       <Field.Label>{combo ? `${name} (from ${combo.name})` : name}</Field.Label>
@@ -260,8 +261,17 @@ export function GiveBack({ order }: { order: Order }) {
                           </option>
                         ))}
                       </Field.Select>
-                      {isCombo ? (
-                        <Field.Hint>With all of its parts that are left.</Field.Hint>
+                      {parts.length > 0 || options.length > 0 ? (
+                        <Field.Hint>
+                          {[
+                            ...options,
+                            ...(parts.length > 0
+                              ? [
+                                  `Goes back with what is left of its parts: ${parts.map(withOptions).join(', ')}`,
+                                ]
+                              : []),
+                          ].join('. ')}
+                        </Field.Hint>
                       ) : null}
                     </Field.Root>
                   );
@@ -347,9 +357,11 @@ function Review({
     const line = order.lines.find(({ id }) => id === back.lineId);
     // A combo's amount has those of its parts in it.
     const isInCombo = line?.parentLineId != null && listed.has(line.parentLineId);
-    return { ...back, name: line?.name ?? '', isInCombo };
+    // All that was left of it can be its row, when its parts went back before.
+    const isGone = line?.kind === 'combo' && back.amount.amount === 0;
+    return { ...back, name: line ? withOptions(line) : '', isInCombo, isGone };
   });
-  const items = backs.filter(({ quantity }) => quantity > 0);
+  const items = backs.filter(({ quantity, isGone }) => quantity > 0 && !isGone);
   const off = backs
     .filter(({ quantity, isInCombo }) => quantity === 0 && !isInCombo)
     .reduce((sum, line) => sum + line.amount.amount, 0);
@@ -451,3 +463,7 @@ function outcomeOf(body: RefundRequest, { amount }: Preview, saved: Order) {
       return { text: `${cancelled}${money} went back to the customer.`, failed: false };
   }
 }
+
+/** Tells two lines of the same dish apart. */
+const withOptions = ({ name, options }: Pick<Order['lines'][number], 'name' | 'options'>) =>
+  options.length > 0 ? `${name} (${options.join(', ')})` : name;

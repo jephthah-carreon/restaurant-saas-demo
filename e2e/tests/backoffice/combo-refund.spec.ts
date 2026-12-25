@@ -27,7 +27,8 @@ test('a meal with no pickles is ordered, taxed and given back to the cent', asyn
   await signInAsPersona(page, 'harbor-grill', 'owner');
   await page.getByRole('link', { name: 'Orders', exact: true }).click();
   await page.getByRole('main').getByRole('button', { name: 'Harbor Grill Austin' }).click();
-  const card = page.getByRole('article', { name: `Order ${number}`, exact: true });
+  // Numbers start again every day, and the newest order comes last.
+  const card = page.getByRole('article', { name: `Order ${number}`, exact: true }).last();
   await expect(card.getByText('1 × Harbor burger meal')).toBeVisible();
   await expect(card.getByText(/No pickles/)).toBeVisible();
   await card.getByRole('button', { name: `Details of order ${number}` }).click();
@@ -50,6 +51,13 @@ test('a meal with no pickles is ordered, taxed and given back to the cent', asyn
   await expect(details.getByRole('button', { name: 'Give money back' })).toHaveCount(0);
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+
+  // Off the live board, for the next run.
+  await details.getByRole('button', { name: 'Cancel this order' }).click();
+  await details.getByLabel('Why').selectOption('Wrong item');
+  await details.getByRole('button', { name: 'Next' }).click();
+  await details.getByRole('button', { name: 'Cancel the order' }).click();
+  await expect(details.getByText('The order is cancelled.')).toBeVisible();
   await context.close();
   expect(errors).toEqual([]);
 });

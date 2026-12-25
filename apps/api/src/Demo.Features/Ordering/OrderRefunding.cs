@@ -35,14 +35,14 @@ public static class OrderRefunding
     {
         var lines = LinesLeft(order);
         var parts = order.Lines.Where(line => line.ParentLineId is not null).ToLookup(line => line.ParentLineId, line => line.Id);
-        var quantities = lines.ToDictionary(line => line.Id, line => line.Quantity);
+        var worth = lines.ToDictionary(line => line.Id, line => MoneyIn(line) > 0 ? line.Quantity : 0);
         return new(lines.Sum(MoneyIn), TipLeft(order), lines.ToDictionary(line => line.Id, QuantityOf));
 
         static long MoneyIn(LineLeft line) => line.Net + line.Taxes.Sum(tax => tax.Minor);
 
-        // A combo without money of its own is gone once all of its parts went back alone.
+        // A combo without money of its own is gone once all of its parts that cost something went back alone.
         int QuantityOf(LineLeft line) => parts.Contains(line.Id) && MoneyIn(line) == 0
-            ? Math.Min(line.Quantity, parts[line.Id].Max(id => quantities[id]))
+            ? Math.Min(line.Quantity, parts[line.Id].Max(id => worth[id]))
             : line.Quantity;
     }
 

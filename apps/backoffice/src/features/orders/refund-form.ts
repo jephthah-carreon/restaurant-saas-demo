@@ -38,7 +38,13 @@ export function leftOf(order: Order): Left {
         parts.length > 0 &&
         parts.reduce((sum, part) => sum + part.total.amount, 0) === total.amount;
       const left = isOnlyParts
-        ? Math.min(quantityLeft(line), Math.max(...parts.map(quantityLeft)))
+        ? Math.min(
+            quantityLeft(line),
+            Math.max(
+              0,
+              ...parts.filter((part) => part.total.amount > part.discount.amount).map(quantityLeft),
+            ),
+          )
         : quantityLeft(line);
       return total.amount > discount.amount && left > 0
         ? [{ id, comboId: parentLineId, name, quantity: left }]
