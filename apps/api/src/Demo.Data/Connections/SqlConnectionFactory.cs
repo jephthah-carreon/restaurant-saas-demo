@@ -32,7 +32,7 @@ public sealed class SqlConnectionFactory(IConfiguration configuration) : IDbConn
         }
     }
 
-    private string ConnectionString(string databaseKey, DatabaseLogin login = DatabaseLogin.App)
+    public string ConnectionString(string databaseKey, DatabaseLogin login = DatabaseLogin.App)
     {
         var name = DatabaseKeys.ConnectionStringName(databaseKey, login);
         return configuration.GetConnectionString(name)

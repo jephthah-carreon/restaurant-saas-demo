@@ -21,6 +21,7 @@ namespace Demo.IntegrationTests.Sql;
 public sealed partial class SqlServerFixture : IAsyncLifetime
 {
     private const string DatabaseName = "DemoTests";
+    private const string PerformanceDatabaseName = "DemoTestsPerformance";
 
     private static readonly Dictionary<DbLogin, string> _loginNames = new()
     {
@@ -38,6 +39,19 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
     private readonly Dictionary<DbLogin, string> _passwords = Enum.GetValues<DbLogin>().ToDictionary(login => login, _ => NewPassword());
 
     private Respawner? _respawner;
+    private SqlServerFixture? _performance;
+
+    public SqlServerFixture()
+    {
+    }
+
+    /// <summary>Another database on the server of <paramref name="main"/>, with the same logins.</summary>
+    private SqlServerFixture(SqlServerFixture main, string database)
+    {
+        (_container, _passwords) = (main._container, main._passwords);
+        ConnectionString = new SqlConnectionStringBuilder(main.ConnectionString) { InitialCatalog = database }.ConnectionString;
+        Api = main.Api;
+    }
 
     /// <summary>The <c>sa</c> connection to the test database.</summary>
     public string ConnectionString { get; private set; } = string.Empty;
@@ -56,13 +70,7 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         }.ConnectionString;
 
         await ProvisionAsync();
-
-        await using (var services = CreateServices(TimeProvider.System, login: DbLogin.Migrator))
-        await using (var scope = services.CreateAsyncScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Database
-                .MigrateAsync(TestContext.Current.CancellationToken);
-        }
+        await MigrateAsync();
 
         await using var connection = await OpenAsync();
         _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
@@ -82,6 +90,30 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         }
 
         await _container.DisposeAsync();
+    }
+
+    /// <summary>
+    /// The performance restaurant's database, made and migrated the first time a test asks. Every helper that takes a
+    /// fixture works on it. It is never reset, so its tests use new names.
+    /// </summary>
+    public async Task<SqlServerFixture> PerformanceAsync()
+    {
+        if (_performance is null)
+        {
+            await ProvisionAsync(PerformanceDatabaseName);
+            var performance = new SqlServerFixture(this, PerformanceDatabaseName);
+            await performance.MigrateAsync();
+            _performance = performance;
+        }
+
+        return _performance;
+    }
+
+    private async Task MigrateAsync()
+    {
+        await using var services = CreateServices(TimeProvider.System, login: DbLogin.Migrator);
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Database.MigrateAsync(TestContext.Current.CancellationToken);
     }
 
     public string ConnectionStringFor(DbLogin login) => new SqlConnectionStringBuilder(ConnectionString)

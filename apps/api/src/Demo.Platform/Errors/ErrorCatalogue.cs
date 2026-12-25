@@ -125,6 +125,12 @@ public static class ErrorCatalogue
     /// <summary>The demo doesn't allow it: a demo account asked, or it would change a restaurant all visitors share (D21.1 (7)).</summary>
     public static ErrorDefinition DemoActionBlocked { get; } = new("demo.action_blocked", "Not available in the demo", 403);
 
+    /// <summary>The tenant's data is in a database of its own, which the admin app doesn't reach.</summary>
+    public static ErrorDefinition OwnDatabase { get; } = new("tenant.own_database", "Restaurant has its own database", 409);
+
+    /// <summary>The restaurant can be looked at, and nobody changes it.</summary>
+    public static ErrorDefinition RestaurantReadOnly { get; } = new("tenant.read_only", "Restaurant is read-only", 409);
+
     /// <summary>Another tenant already has this slug; slugs stay taken after a tenant is deleted, except a visitor's restaurant's.</summary>
     public static ErrorDefinition TenantSlugTaken { get; } = new("tenant.slug_taken", "Slug taken", 409);
 
@@ -215,7 +221,7 @@ public static class ErrorCatalogue
         CsrfOriginRefused, CsrfTokenInvalid,
         InviteInvalid, InviteWrongAccount, InviteAlreadyMember, InvitePending, GrantRefused,
         PasswordResetInvalid,
-        DemoActionBlocked, DemoRestaurantsFull, DemoRestaurantUsed, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, SupportReadOnly, SupportHandoffInvalid, PlanLimitReached, FeatureOff,
+        DemoActionBlocked, DemoRestaurantsFull, DemoRestaurantUsed, OwnDatabase, RestaurantReadOnly, TenantSlugTaken, StoreSlugTaken, StaffOwnAccount, SupportSessionActive, SupportReadOnly, SupportHandoffInvalid, PlanLimitReached, FeatureOff,
         MemberLastOwner, MemberOwnershipRefused,
         MenuLimitReached, TenantCurrencyInUse,
         CheckoutTotalChanged, CheckoutNotOrderable, CheckoutPickupTimeGone, CheckoutTableCodeInvalid, CheckoutAlreadyPaid,

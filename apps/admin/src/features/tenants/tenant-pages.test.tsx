@@ -31,6 +31,19 @@ const session = {
   'GET /api/platform/tenants/t1/plan': Response.json(standardPlan),
 };
 
+test('a restaurant with its own database shows why its data is not here, and can still be suspended', async () => {
+  serve({
+    ...session,
+    'GET /api/platform/tenants/t1': Response.json({ ...tenant, storeCount: null }),
+  });
+  open('/tenants/t1');
+
+  expect(await screen.findByText(/database of its own/, {}, wait)).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Suspend tenant' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Details' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Stores')).not.toBeInTheDocument();
+});
+
 test('creating a tenant sends its fields and opens it', async () => {
   const user = userEvent.setup();
   const sent = serve({

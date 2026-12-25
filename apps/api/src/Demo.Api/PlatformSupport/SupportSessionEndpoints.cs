@@ -1,6 +1,7 @@
 using Demo.Api.Auth;
 using Demo.Api.Errors;
 using Demo.Api.PlatformAuth;
+using Demo.Api.PlatformTenants;
 using Demo.Api.Text;
 using Demo.Data;
 using Demo.Data.Support;
@@ -225,6 +226,11 @@ internal static class SupportSessionEndpoints
         {
             return ApiProblems.For(
                 ErrorCatalogue.DemoActionBlocked, "Demo admins can start support sessions only in the demo's shared restaurants.");
+        }
+
+        if (await OwnDatabaseFilter.HasOwnDatabaseAsync(db, tenant.Id, cancellationToken))
+        {
+            return OwnDatabaseFilter.Refusal();
         }
 
         if (tenant.IsSeeded)

@@ -11,12 +11,13 @@ namespace Demo.Api.Tenancy;
 /// An endpoint that names a kind of host answers 404 on any other kind, and on a tenant host no tenant owns. On a
 /// tenant's host, the request is scoped to that tenant; on the admin host, it connects as the platform login (D6.5). A
 /// visitor's own restaurant (D1.2m) is there only for the browser that was let in: any other gets the 404 of a host no
-/// tenant owns, before anything else runs.
+/// tenant owns, before anything else runs. So does a storefront request to a read-only restaurant.
 /// </summary>
 internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<AppOptions> options)
 {
     private static readonly object _tenantKey = new();
     private static readonly object _privateKey = new();
+    private static readonly object _readOnlyKey = new();
 
     private readonly string _baseDomain = options.Value.BaseDomain;
 
@@ -27,6 +28,9 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
 
     /// <summary>Whether the request came to a visitor's own restaurant.</summary>
     public static bool IsPrivate(HttpContext context) => context.Items.ContainsKey(_privateKey);
+
+    /// <summary>Whether the request came to a restaurant nobody changes.</summary>
+    public static bool IsReadOnly(HttpContext context) => context.Items.ContainsKey(_readOnlyKey);
 
     public async Task InvokeAsync(HttpContext context, ITenantHostLookup lookup, TenantContext tenant, DatabaseLoginContext login, VisitorPasses passes, VisitorRestaurantUse use)
     {
@@ -68,6 +72,11 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
                 context.Items[_privateKey] = true;
             }
 
+            if (found.IsReadOnly)
+            {
+                context.Items[_readOnlyKey] = true;
+            }
+
             tenant.Use(found.Id);
             context.Items[_tenantKey] = found.Id;
         }
@@ -76,7 +85,8 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
     }
 
     private static bool MayEnter(HttpContext context, HostTenant tenant, VisitorPasses passes) =>
-        context.GetEndpoint()?.Metadata.GetMetadata<SwapsVisitCode>() is null
+        (!tenant.IsReadOnly || context.GetEndpoint()?.Metadata.GetMetadata<ServesCustomers>() is null)
+        && (context.GetEndpoint()?.Metadata.GetMetadata<SwapsVisitCode>() is null
             ? !tenant.IsPrivate || passes.HasCookie(context.Request, tenant.Id)
-            : tenant.IsPrivate && passes.EndOf(context.Request, tenant.Id) is not null;
+            : tenant.IsPrivate && passes.EndOf(context.Request, tenant.Id) is not null);
 }

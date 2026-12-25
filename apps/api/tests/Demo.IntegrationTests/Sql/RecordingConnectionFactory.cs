@@ -27,6 +27,8 @@ internal sealed class RecordingConnectionFactory(IDbConnectionFactory inner) : I
     public DbConnection Create(string databaseKey, DatabaseLogin login = DatabaseLogin.App) =>
         Record(databaseKey, inner.Create(databaseKey, login));
 
+    public string ConnectionString(string databaseKey, DatabaseLogin login = DatabaseLogin.App) => inner.ConnectionString(databaseKey, login);
+
     public DbConnection CreateMaster(string databaseKey)
     {
         _masterKeys.Enqueue(databaseKey);

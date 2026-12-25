@@ -3,6 +3,7 @@ using Demo.Api.Access;
 using Demo.Api.Auth;
 using Demo.Api.Errors;
 using Demo.Api.Support;
+using Demo.Api.Tenancy;
 using Demo.Api.Text;
 using Demo.Data;
 using Demo.Data.Customers;
@@ -34,6 +35,7 @@ internal static class CustomerEndpoints
         // A search has names and email addresses in it, and an address ends up in logs and histories. So it is sent as a body,
         // though it changes nothing, and a support visit that only reads may use it.
         customers.MapPost("/search", SearchAsync)
+            .WithMetadata(new ChangesNothing())
             .AllowSupportSession()
             .WithSummary("Find customers")
             .WithDescription("Everyone who ordered from the restaurant, in any store, those who ordered last first. "

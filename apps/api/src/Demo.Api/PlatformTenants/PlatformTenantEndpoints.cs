@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Demo.Api.Auth;
 using Demo.Api.Concurrency;
 using Demo.Api.Configuration;
 using Demo.Api.Errors;
@@ -48,6 +49,7 @@ internal static class PlatformTenantEndpoints
             .WithSummary("List every tenant")
             .WithDescription("Each tenant that isn't deleted, by name, with its status, market and how many stores it has.");
         tenants.MapGet("/{id:guid}", GetAsync)
+            .WithMetadata(new WorksFromCatalog())
             .WithSummary("One tenant")
             .WithDescription("The tenant with its hosts. The ETag header (and etag) is the version to send in If-Match when changing it.")
             .ReturnsETag(StatusCodes.Status200OK)
@@ -70,6 +72,7 @@ internal static class PlatformTenantEndpoints
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         tenants.MapPost("/{id:guid}/suspend", SuspendAsync)
+            .WithMetadata(new WorksFromCatalog())
             .RequireRecentMfa()
             .WithSummary("Suspend a tenant")
             .WithDescription("Its hosts stop being served and every session in it ends. Needs MFA in the last 5 minutes. Suspending a suspended tenant changes nothing.")
@@ -77,12 +80,14 @@ internal static class PlatformTenantEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         tenants.MapPost("/{id:guid}/reactivate", ReactivateAsync)
+            .WithMetadata(new WorksFromCatalog())
             .WithSummary("Reactivate a suspended tenant")
             .WithDescription("Its hosts are served again; ended sessions stay ended. Reactivating an active tenant changes nothing.")
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         tenants.MapDelete("/{id:guid}", DeleteAsync)
+            .WithMetadata(new WorksFromCatalog())
             .RequireRecentMfa()
             .WithSummary("Delete a tenant")
             .WithDescription("A soft delete: the tenant leaves every list, its hosts stop being served, its sessions end and its slug stays taken. "
@@ -114,7 +119,9 @@ internal static class PlatformTenantEndpoints
                 tenant.Status,
                 tenant.Market,
                 tenant.IsSeeded,
-                StoreCount = db.Stores.IgnoreTenantFilter().Count(store => store.TenantId == tenant.Id),
+                StoreCount = db.TenantPlacements.Any(placement => placement.TenantId == tenant.Id && placement.DatabaseKey != DatabaseKeys.Main)
+                    ? (int?)null
+                    : db.Stores.IgnoreTenantFilter().Count(store => store.TenantId == tenant.Id),
                 tenant.RowVersion,
             })
             .ToListAsync(cancellationToken);
@@ -303,6 +310,7 @@ internal static class PlatformTenantEndpoints
         BulkAudit bulk,
         SupportSessions support,
         ITenantHostLookup hosts,
+        TenantLoginScopes tenantScopes,
         TimeProvider time,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -326,7 +334,7 @@ internal static class PlatformTenantEndpoints
         {
             tenant.Status = TenantStatus.Suspended;
             audit.Record(Entry("tenant.suspended", tenant.Id));
-            if (await EndAsync(db, bulk, support, hosts, tenant, time, cancellationToken) is { } conflict)
+            if (await EndAsync(db, bulk, support, hosts, tenantScopes, tenant, time, cancellationToken) is { } conflict)
             {
                 return conflict;
             }
@@ -382,6 +390,7 @@ internal static class PlatformTenantEndpoints
         BulkAudit bulk,
         SupportSessions support,
         ITenantHostLookup hosts,
+        TenantLoginScopes tenantScopes,
         TimeProvider time,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -411,25 +420,36 @@ internal static class PlatformTenantEndpoints
         tenant.Status = TenantStatus.Deleted;
         tenant.DeletedAtUtc = time.GetUtcNow().UtcDateTime;
         audit.Record(Entry("tenant.deleted", tenant.Id));
-        return await EndAsync(db, bulk, support, hosts, tenant, time, cancellationToken) is { } conflict
+        return await EndAsync(db, bulk, support, hosts, tenantScopes, tenant, time, cancellationToken) is { } conflict
             ? conflict
             : TypedResults.NoContent();
     }
 
     /// <summary>
     /// Saves a suspend or delete together with the end of the tenant's open sessions, support sessions included, in one transaction, then stops
-    /// serving its hosts. The platform login changes the sessions only through the named procedure (D6.5 (3)).
+    /// serving its hosts. The platform login changes the sessions only through the named procedure (D6.5 (3)). A tenant with
+    /// its own database has its sessions there, which are ended first: if the rest fails, everyone only signs in again.
     /// </summary>
     private static async Task<ProblemHttpResult?> EndAsync(
         DemoDbContext db,
         BulkAudit bulk,
         SupportSessions support,
         ITenantHostLookup hosts,
+        TenantLoginScopes tenantScopes,
         Tenant tenant,
         TimeProvider time,
         CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow().UtcDateTime;
+        if (await OwnDatabaseFilter.HasOwnDatabaseAsync(db, tenant.Id, cancellationToken))
+        {
+            await tenantScopes.RunAsync(tenant.Id, async services =>
+            {
+                await services.GetRequiredService<SessionStore>().RevokeAllAsync(cancellationToken);
+                return true;
+            });
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await support.LockTenantAsync(tenant.Id, cancellationToken);
         await support.EndAllAsync(
@@ -466,7 +486,9 @@ internal static class PlatformTenantEndpoints
             .ThenBy(host => host.Host)
             .Select(host => new TenantHostResponse(host.Host, host.IsPrimary))
             .ToListAsync(cancellationToken);
-        var storeCount = await db.Stores.IgnoreTenantFilter().CountAsync(store => store.TenantId == tenant.Id, cancellationToken);
+        int? storeCount = await OwnDatabaseFilter.HasOwnDatabaseAsync(db, tenant.Id, cancellationToken)
+            ? null
+            : await db.Stores.IgnoreTenantFilter().CountAsync(store => store.TenantId == tenant.Id, cancellationToken);
         return new TenantResponse(
             tenant.Id,
             tenant.Slug,
@@ -558,10 +580,10 @@ public sealed record TenantListResponse(IReadOnlyList<TenantSummaryResponse> Ten
 /// <param name="Status">Active or suspended.</param>
 /// <param name="Market">The tax market.</param>
 /// <param name="IsSeeded">One of the demo's shared restaurants.</param>
-/// <param name="StoreCount">How many stores it has, archived ones not counted.</param>
+/// <param name="StoreCount">How many stores it has, archived ones not counted; <see langword="null"/> when its data is in a database of its own.</param>
 /// <param name="Etag">The tenant's version, for If-Match.</param>
 public sealed record TenantSummaryResponse(
-    Guid Id, string Slug, string Name, TenantStatus Status, Market Market, bool IsSeeded, int StoreCount, string Etag);
+    Guid Id, string Slug, string Name, TenantStatus Status, Market Market, bool IsSeeded, int? StoreCount, string Etag);
 
 /// <summary>One tenant as platform staff see it.</summary>
 /// <param name="Id">The tenant's id.</param>
@@ -573,7 +595,7 @@ public sealed record TenantSummaryResponse(
 /// <param name="Status">Active or suspended.</param>
 /// <param name="IsSeeded">One of the demo's shared restaurants: it can't be suspended or deleted, or change market or currency.</param>
 /// <param name="IsVisitors">A demo admin's own restaurant, which only the platform's own staff can suspend or reactivate.</param>
-/// <param name="StoreCount">How many stores it has, archived ones not counted.</param>
+/// <param name="StoreCount">How many stores it has, archived ones not counted; <see langword="null"/> when its data is in a database of its own.</param>
 /// <param name="Hosts">The host names it is served at, the primary one first.</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="Etag">The tenant's version, for If-Match.</param>
@@ -587,7 +609,7 @@ public sealed record TenantResponse(
     TenantStatus Status,
     bool IsSeeded,
     bool IsVisitors,
-    int StoreCount,
+    int? StoreCount,
     IReadOnlyList<TenantHostResponse> Hosts,
     DateTimeOffset CreatedAt,
     string Etag);

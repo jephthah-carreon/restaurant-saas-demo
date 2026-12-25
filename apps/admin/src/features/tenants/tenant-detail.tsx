@@ -52,6 +52,7 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
   }
 
   const data = tenant.data;
+  const ownDatabase = data.storeCount === null;
   const primaryHost = data.hosts.find((host) => host.isPrimary)?.host;
   return (
     <div className="flex max-w-xl flex-col gap-8">
@@ -65,8 +66,12 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
           <dd>{statusNames[data.status]}</dd>
           <dt>Host</dt>
           <dd>{primaryHost ?? 'None'}</dd>
-          <dt>Stores</dt>
-          <dd>{data.storeCount}</dd>
+          {ownDatabase ? null : (
+            <>
+              <dt>Stores</dt>
+              <dd>{data.storeCount}</dd>
+            </>
+          )}
         </dl>
       </div>
       {data.isSeeded ? (
@@ -75,18 +80,26 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
           deleted, or change market or currency.
         </Banner.Info>
       ) : null}
-      <EditTenant
-        key={`${data.id}:${reloads}`}
-        tenant={data}
-        ownVersion={ownVersion}
-        onReloaded={() => setReloads((count) => count + 1)}
-      />
-      <TenantPlan tenant={data} onChanged={setOwnVersion} />
-      <TenantStores tenant={data} />
-      <TenantDevices tenant={data} />
-      <TenantPayments tenant={data} />
-      <TenantMembers tenant={data} />
-      <TenantSupport tenant={data} />
+      {ownDatabase ? (
+        <Banner.Info>
+          This restaurant&rsquo;s data is in a database of its own, which this app can&rsquo;t open.
+        </Banner.Info>
+      ) : (
+        <>
+          <EditTenant
+            key={`${data.id}:${reloads}`}
+            tenant={data}
+            ownVersion={ownVersion}
+            onReloaded={() => setReloads((count) => count + 1)}
+          />
+          <TenantPlan tenant={data} onChanged={setOwnVersion} />
+          <TenantStores tenant={data} />
+          <TenantDevices tenant={data} />
+          <TenantPayments tenant={data} />
+          <TenantMembers tenant={data} />
+          <TenantSupport tenant={data} />
+        </>
+      )}
       <TenantActions tenant={data} onChanged={setOwnVersion} />
     </div>
   );
