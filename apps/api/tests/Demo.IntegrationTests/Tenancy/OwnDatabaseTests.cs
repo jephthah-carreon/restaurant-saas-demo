@@ -60,6 +60,23 @@ public sealed class OwnDatabaseTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Only_there_does_a_role_let_someone_run_the_comparison()
+    {
+        var shared = await TenantRows.AddPlacedTenantAsync(sql, "plain");
+        var sharedHost = $"plain-{Guid.NewGuid():N}.demo.localhost";
+        await TenantRows.AddHostAsync(sql, shared, sharedHost);
+        var email = SignInRows.NewEmail("analyst");
+        await SignInRows.AddMemberWithRoleAsync(sql, shared, await SignInRows.AddAccountAsync(sql, email, _password), null, ["reports.read", "performance.run"]);
+        using var own = SignInRows.Browser(_api, _ownHost);
+        using var other = SignInRows.Browser(_api, sharedHost);
+        await SignInRows.SignedInAsync(own, _email, _password);
+        await SignInRows.SignedInAsync(other, email, _password);
+
+        (await PermissionsAsync(own)).ShouldContain("performance.run");
+        (await PermissionsAsync(other)).ShouldBe(["reports.read"]);
+    }
+
+    [Fact]
     public async Task A_read_only_restaurant_has_no_storefront()
     {
         using var own = SignInRows.Browser(_api, _ownHost);
@@ -166,6 +183,12 @@ public sealed class OwnDatabaseTests(SqlServerFixture sql) : IAsyncLifetime
         reactivated.StatusCode.ShouldBe(HttpStatusCode.OK);
         using var afterwards = await SignInRows.ListSessionsAsync(own);
         afterwards.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    private static async Task<List<string?>> PermissionsAsync(HttpClient browser)
+    {
+        var me = await browser.GetFromJsonAsync<JsonElement>("/api/backoffice/me", Token);
+        return [.. me.GetProperty("permissions").EnumerateArray().Select(permission => permission.GetString())];
     }
 
     private async Task<HttpClient> AdminAsync()

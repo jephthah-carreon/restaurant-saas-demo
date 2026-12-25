@@ -59,6 +59,13 @@ public static class CustomRoleTemplates
         "Auditor",
         SystemRoles.Set(Permissions.Audit.Read, Permissions.Reports.Read, Permissions.Orders.Read));
 
+    /// <summary>Reads the reports and compares how fast they can be read (D13.1 (5)). Only for a restaurant that asks for it.</summary>
+    public static RoleDefinition Analyst { get; } = new(
+        "analyst",
+        "Analyst",
+        SystemRoles.Set(Permissions.Reports.Read, Permissions.Performance.Run));
+
+    /// <summary>What every new tenant gets.</summary>
     public static IReadOnlyList<RoleDefinition> All { get; } = Array.AsReadOnly([Auditor]);
 }
 

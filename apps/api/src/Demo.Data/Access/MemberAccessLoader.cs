@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Demo.Platform.Access;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -13,7 +14,11 @@ public sealed record StoredMemberAccess(
     string? SystemKey,
     IReadOnlyList<string> StoredKeys,
     bool AllStores,
-    IReadOnlyList<Guid> StoreIds);
+    IReadOnlyList<Guid> StoreIds)
+{
+    /// <summary>Whether the restaurant has the performance page, which only the one with a million orders does (D13.1).</summary>
+    public bool HasPerformancePage { get; init; }
+}
 
 public static partial class MemberAccessLoader
 {
@@ -59,11 +64,17 @@ public static partial class MemberAccessLoader
 
     /// <summary>
     /// The member's effective access: a system role's permissions from code, a custom role's stored keys the catalogue
-    /// still grants. Stored keys it no longer grants (removed, or reserved) are ignored, D8.3 (3).
+    /// still grants. Stored keys it no longer grants (removed, or reserved) are ignored, D8.3 (3). Nobody has the performance
+    /// page's permission in a restaurant without that page.
     /// </summary>
     public static MemberAccess ToMemberAccess(this StoredMemberAccess stored)
     {
         var permissions = RolePermissions.Effective(stored.SystemKey, stored.StoredKeys);
+        if (!stored.HasPerformancePage)
+        {
+            permissions = permissions.Where(key => key != Permissions.Performance.Run).ToFrozenSet(StringComparer.Ordinal);
+        }
+
         var stores = stored.AllStores ? StoreScope.All
             : stored.StoreIds.Count == 0 ? StoreScope.None
             : StoreScope.Only(stored.StoreIds);

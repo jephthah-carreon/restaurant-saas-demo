@@ -46,6 +46,14 @@ public sealed class SystemRolesTests
     }
 
     [Fact]
+    public void The_analyst_reads_reports_and_runs_the_comparison_and_only_a_restaurant_that_asks_gets_the_role()
+    {
+        CustomRoleTemplates.Analyst.Name.ShouldBe("Analyst");
+        CustomRoleTemplates.Analyst.Permissions.ShouldBe(["reports.read", "performance.run"], ignoreOrder: true);
+        CustomRoleTemplates.All.ShouldNotContain(CustomRoleTemplates.Analyst);
+    }
+
+    [Fact]
     public void No_role_or_template_holds_a_reserved_pos_key()
     {
         var reserved = PermissionCatalogue.All.Where(permission => permission.Surface == PermissionSurface.Pos)

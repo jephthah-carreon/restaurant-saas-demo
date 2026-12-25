@@ -1,3 +1,4 @@
+using Demo.Data.Connections;
 using Demo.Platform.Access;
 using Demo.Platform.Tenancy;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -59,7 +60,13 @@ public sealed class MemberAccessCache(HybridCache cache, IServiceScopeFactory sc
         await using var scope = scopeFactory.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
         var stored = await scope.ServiceProvider.GetRequiredService<DemoDbContext>().LoadStoredMemberAccessAsync(userId, cancellationToken);
-        stored?.ReportIgnoredKeys(logger);
-        return stored;
+        if (stored is null)
+        {
+            return null;
+        }
+
+        stored.ReportIgnoredKeys(logger);
+        var placement = await scope.ServiceProvider.GetRequiredService<ITenantCatalog>().GetPlacementAsync(tenantId, cancellationToken);
+        return stored with { HasPerformancePage = placement?.DatabaseKey == DatabaseKeys.Performance };
     }
 }

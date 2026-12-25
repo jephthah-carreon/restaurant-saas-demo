@@ -1905,7 +1905,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in as one of this restaurant's demo personas
-         * @description persona is a fixed key: owner, manager, reports or auditor. Signs in this tenant's shared demo account with that key for 2 hours, without a password or MFA; a new session each time. 404 for any other key, a key this tenant has no persona for, or when demo sign-in is off.
+         * @description persona is a fixed key: owner, manager, reports, auditor or analyst. Signs in this tenant's shared demo account with that key for 2 hours, without a password or MFA; a new session each time. 404 for any other key, a key this tenant has no persona for, or when demo sign-in is off.
          */
         post: {
             parameters: {
