@@ -10,7 +10,7 @@ public sealed partial class SalesReports
     public async Task<DayReport> DaysAsync(ReportRequest request, CancellationToken cancellationToken)
     {
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-        var stores = await db.ReportStoresAsync(request, nowUtc, cancellationToken);
+        var stores = await db.ReportStoresAsync(request, nowUtc, options.Value.ReadLive, cancellationToken);
         var summedUpTo = await SummedUpToAsync(cancellationToken);
         List<DayFigures> sold = [];
         foreach (var store in stores)
@@ -46,7 +46,7 @@ public sealed partial class SalesReports
     public async Task<TaxReport> TaxesAsync(ReportRequest request, CancellationToken cancellationToken)
     {
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-        var stores = await db.ReportStoresAsync(request, nowUtc, cancellationToken);
+        var stores = await db.ReportStoresAsync(request, nowUtc, options.Value.ReadLive, cancellationToken);
         var summedUpTo = await SummedUpToAsync(cancellationToken);
         List<TaxFigures> taxes = [];
         foreach (var store in stores)
@@ -69,7 +69,7 @@ public sealed partial class SalesReports
     public async Task<RefundReport> RefundsAsync(ReportRequest request, CancellationToken cancellationToken)
     {
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-        var stores = await db.ReportStoresAsync(request, nowUtc, cancellationToken);
+        var stores = await db.ReportStoresAsync(request, nowUtc, options.Value.ReadLive, cancellationToken);
         List<RefundFigures> refunds = [];
         List<DiscountFigures> discounts = [];
         foreach (var store in stores)
