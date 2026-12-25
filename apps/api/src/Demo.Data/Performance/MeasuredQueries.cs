@@ -62,7 +62,7 @@ public static partial class MeasuredQueries
             await using var command = query.CreateDbCommand();
             await SetAsync(command.Connection!, before, cancellationToken);
             using var messages = new ServerMessages(command.Connection!, CountPages);
-            // Two processors at most, so a comparison leaves some for the other restaurants.
+            // Two processors, as many as the planned server gives SQL Server, so a larger one measures the same.
             command.CommandText += useColumnstore ? "\nOPTION (MAXDOP 2)" : "\nOPTION (IGNORE_NONCLUSTERED_COLUMNSTORE_INDEX, MAXDOP 2)";
             command.CommandTimeout = TimeoutSeconds;
             var clock = Stopwatch.StartNew();

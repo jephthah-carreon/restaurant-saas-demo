@@ -14,6 +14,8 @@ if (!/^[a-z0-9.-]+\.localhost$/.test(domain)) {
 const host = `big-data-bistro.${domain}`;
 const origin = `https://${host}`;
 const dayMs = 86_400_000;
+/** The last day with orders (VolumeOptions.LastDay). Counting back from it asks for the same days whenever this runs. */
+const lastDay = Date.UTC(2026, 11, 24);
 
 export const options = {
   hosts: { [host]: '127.0.0.1' },
@@ -27,11 +29,12 @@ export const options = {
       gracefulStop: '60s',
     },
   },
-  // One for each request, so the summary has their times apart.
+  // For each read, the time of the answers alone: one that was given up on after 30 seconds says nothing about speed, so
+  // those are counted apart.
   thresholds: Object.fromEntries(
     ['dashboard', 'days', 'products', 'taxes'].flatMap((name) => [
-      [`http_req_duration{name:${name}}`, ['p(95)<60000']],
-      [`http_req_failed{name:${name}}`, ['rate<=1']],
+      [`http_req_duration{name:${name},expected_response:true}`, ['p(95)<60000']],
+      [`http_req_failed{name:${name}}`, ['rate<0.01']],
     ]),
   ),
 };
@@ -39,7 +42,11 @@ export const options = {
 /** One sign-in for all visitors, who share the demo account anyway. */
 export function setup() {
   http.get(`${origin}/api/auth/csrf-token`);
-  const token = http.cookieJar().cookiesForURL(origin)['__Host-XSRF-TOKEN'][0];
+  const token = http.cookieJar().cookiesForURL(origin)['__Host-XSRF-TOKEN']?.[0];
+  if (!token) {
+    throw new Error('Big Data Bistro does not answer. Start the stack as README.md says.');
+  }
+
   const signIn = http.post(`${origin}/api/auth/demo/analyst`, null, {
     headers: { Origin: origin, 'X-XSRF-TOKEN': decodeURIComponent(token) },
   });
@@ -57,7 +64,7 @@ export function setup() {
 export default function visit(cookies) {
   // Everyone asks for other days, or the 30 seconds an answer is kept would hide the database.
   const days = 30 + Math.floor(Math.random() * 336);
-  const to = new Date(Date.now() - dayMs * (3 + Math.floor(Math.random() * 700)));
+  const to = new Date(lastDay - dayMs * Math.floor(Math.random() * 700));
   const from = new Date(to.getTime() - dayMs * (days - 1));
   const period = `period=custom&from=${isoDay(from)}&to=${isoDay(to)}`;
 

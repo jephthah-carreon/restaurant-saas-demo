@@ -22,4 +22,10 @@ A [k6](https://k6.io) load test of the reports, on the restaurant with a million
    REPORTS_READ_LIVE=true docker compose --profile performance -f docker-compose.yml -f load/docker-compose.load.yml up -d api
    ```
 
+4. Afterwards, put the API back as it was:
+
+   ```sh
+   docker compose --profile performance up -d api
+   ```
+
 The results are in [docs/benchmarks.md](../docs/benchmarks.md).

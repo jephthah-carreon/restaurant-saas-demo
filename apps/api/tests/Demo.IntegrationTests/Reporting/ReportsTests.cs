@@ -62,6 +62,8 @@ public sealed class ReportsTests(SqlServerFixture sql) : IAsyncLifetime
         var place = await TradeAsync(TaxPresets.Chicago);
         await SalesRows.SellAsync(sql, place, new(_today.AddDays(-4), 12, [new(0, 1, 800)]));
         await SalesRows.SellAsync(sql, place, new(_today.AddDays(-9), 12, [new(0, 1, 900)]));
+        // Later than it is now, so the days before don't count it.
+        await SalesRows.SellAsync(sql, place, new(_today.AddDays(-7), 22, [new(0, 1, 700)]));
         var request = new ReportRequest(place.TenantId, place.Stores, ReportPeriod.Last7Days, null);
 
         var live = await AllAsync(isLive: true);
@@ -73,7 +75,8 @@ public sealed class ReportsTests(SqlServerFixture sql) : IAsyncLifetime
         async Task<string> AllAsync(bool isLive)
         {
             var dashboard = await ReadAsync(place, reports => reports.DashboardAsync(request, true, Ct), isLive);
-            dashboard.Currencies.ShouldHaveSingleItem().Before.ShouldNotBeNull();
+            dashboard.Currencies.ShouldHaveSingleItem().Before.ShouldNotBeNull().GrossMinor.ShouldBe(900);
+            dashboard.ChangesUpToUtc.ShouldBe(_time.GetUtcNow().UtcDateTime);
             return JsonSerializer.Serialize(new object[]
             {
                 dashboard with { Stores = [], ChangesUpToUtc = null },
