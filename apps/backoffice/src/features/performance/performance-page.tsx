@@ -79,6 +79,14 @@ export function PerformancePage({
           It is a similar improvement to one I delivered in a previous role, where the median time
           went from 22.7 seconds to 0.84.
         </p>
+        <p className="text-sm">
+          <a
+            href="https://github.com/jephthah-carreon/restaurant-saas-demo/blob/main/docs/benchmarks.md"
+            className="underline"
+          >
+            All measurements, with and without row-level security
+          </a>
+        </p>
       </div>
       <form
         className="flex flex-wrap items-end gap-4"

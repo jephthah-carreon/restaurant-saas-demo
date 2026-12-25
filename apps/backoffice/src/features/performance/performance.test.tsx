@@ -101,6 +101,10 @@ test('an analyst starts a run and sees each way arrive, then how much faster the
   expect(screen.getByText(/to the cent/)).toHaveTextContent(
     'All three ways give the same 365 rows, to the cent.',
   );
+  expect(screen.getByRole('link', { name: /with and without row-level security/ })).toHaveAttribute(
+    'href',
+    expect.stringContaining('/docs/benchmarks.md'),
+  );
   expect(screen.getByText(/^Measured/)).toHaveTextContent(/warm.*SQL Server 2025 Express Edition/);
 });
 

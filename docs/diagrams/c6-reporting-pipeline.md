@@ -58,6 +58,7 @@ flowchart LR
 - Reads: [`SalesReports`](../../apps/api/src/Demo.Features/Reporting/SalesReports.cs) and [`ReportCache`](../../apps/api/src/Demo.Api/Reports/ReportCache.cs).
 - How fast each way is with a million orders: [benchmarks](../benchmarks.md) and [report speed](../report-speed.md).
 
-## Later milestones
+## As built at M8
 
-- The performance page (M8) runs the three ways side by side, on a database of its own.
+- The performance page reads one report from the orders, from the orders with the columnstore indexes, and from the summaries, and shows what each took ([`ReportComparisons`](../../apps/api/src/Demo.Features/Performance/ReportComparisons.cs)). It runs in a database of its own ([ADR-0022](../adr/0022-a-database-of-its-own.md)).
+- `Reports:ReadLive` makes the dashboard and the reports read every day from the orders. It is there for the [load test](../../load/README.md), and off everywhere else.
