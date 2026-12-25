@@ -2371,6 +2371,13 @@
           null
         ]
       },
+      "MenuItemKind": {
+        "enum": [
+          "standard",
+          "combo"
+        ],
+        "description": "What a menu item is."
+      },
       "MfaMethod": {
         "enum": [
           "authenticator",
@@ -3310,6 +3317,7 @@
       "StorefrontItemResponse": {
         "required": [
           "id",
+          "kind",
           "name",
           "description",
           "price",
@@ -3324,6 +3332,10 @@
             "type": "string",
             "description": "The item's id.",
             "format": "uuid"
+          },
+          "kind": {
+            "description": "Whether it is a combo, whose choices can be items with choices of their own.",
+            "$ref": "#/components/schemas/MenuItemKind"
           },
           "name": {
             "type": "string",
@@ -3493,7 +3505,8 @@
           "name",
           "priceDelta",
           "isDefault",
-          "isSoldOut"
+          "isSoldOut",
+          "part"
         ],
         "type": "object",
         "properties": {
@@ -3517,10 +3530,52 @@
           "isSoldOut": {
             "type": "boolean",
             "description": "Whether it can't be chosen now."
+          },
+          "part": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The item it stands for in a combo; null for a plain choice.",
+                "$ref": "#/components/schemas/StorefrontPartResponse"
+              }
+            ]
           }
         },
         "additionalProperties": false,
         "description": "One thing to choose."
+      },
+      "StorefrontPartResponse": {
+        "required": [
+          "menuItemId",
+          "dietaryTags",
+          "modifierGroups"
+        ],
+        "type": "object",
+        "properties": {
+          "menuItemId": {
+            "type": "string",
+            "description": "The item. It need not be on the menu by itself.",
+            "format": "uuid"
+          },
+          "dietaryTags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DietaryTag"
+            },
+            "description": "What it suits or warns about."
+          },
+          "modifierGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontModifierGroupResponse"
+            },
+            "description": "The choices it offers, in order. None of their options has a part."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An item as a part of a combo. Its own price isn't added; what its choices add is."
       },
       "StorefrontStoreResponse": {
         "required": [

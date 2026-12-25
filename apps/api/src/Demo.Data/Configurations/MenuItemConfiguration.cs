@@ -15,6 +15,7 @@ internal sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
             table.HasCheckConstraint("CK_MenuItem_OneImage", "[ImageId] IS NULL OR [PresetImageKey] IS NULL");
         });
 
+        builder.Property(item => item.Kind).HasDefaultValue(MenuItemKind.Standard);
         builder.Property(item => item.Name).HasMaxLength(MenuItem.MaxNameLength);
         builder.Property(item => item.Description).HasMaxLength(MenuItem.MaxDescriptionLength);
         builder.Property(item => item.PresetImageKey).HasMaxLength(MenuItem.MaxPresetImageKeyLength);

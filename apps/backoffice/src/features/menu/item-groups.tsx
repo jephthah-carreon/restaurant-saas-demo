@@ -12,9 +12,12 @@ import { MoveButtons } from './move-buttons';
 export function ItemGroups({
   form,
   menu,
+  isCombo,
 }: {
   form: UseFormReturn<ItemValues, unknown, ItemOutput>;
   menu: Menu;
+  /** Only a combo can offer a group whose options are menu items. */
+  isCombo: boolean;
 }) {
   const { fields, append, remove, move } = useFieldArray({
     control: form.control,
@@ -24,7 +27,10 @@ export function ItemGroups({
   const { errors } = useFormState({ control: form.control, name: 'modifierGroups' });
   const groupsById = new Map(menu.modifierGroups.map((group) => [group.id, group]));
   const chosen = new Set(fields.map(({ modifierGroupId }) => modifierGroupId));
-  const others = menu.modifierGroups.filter(({ id }) => !chosen.has(id));
+  const others = menu.modifierGroups.filter(
+    ({ id, options }) =>
+      !chosen.has(id) && (isCombo || options.every((option) => option.linkedMenuItemId === null)),
+  );
 
   function add() {
     const modifierGroupId = picker.current?.value;

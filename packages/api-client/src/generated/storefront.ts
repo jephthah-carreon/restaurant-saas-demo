@@ -2322,6 +2322,11 @@ export interface components {
         /** @enum {unknown} */
         LineProblem: "notOnMenu" | "soldOut" | "choiceNotOffered" | "choiceSoldOut" | "wrongChoices" | null;
         /**
+         * @description What a menu item is.
+         * @enum {unknown}
+         */
+        MenuItemKind: "standard" | "combo";
+        /**
          * @description A way to give the second factor.
          * @enum {unknown}
          */
@@ -2656,6 +2661,8 @@ export interface components {
              * @description The item's id.
              */
             id: string;
+            /** @description Whether it is a combo, whose choices can be items with choices of their own. */
+            kind: components["schemas"]["MenuItemKind"];
             /** @description Its name. */
             name: string;
             /** @description What it is; null for none. */
@@ -2730,6 +2737,19 @@ export interface components {
             isDefault: boolean;
             /** @description Whether it can't be chosen now. */
             isSoldOut: boolean;
+            part: null | components["schemas"]["StorefrontPartResponse"];
+        };
+        /** @description An item as a part of a combo. Its own price isn't added; what its choices add is. */
+        StorefrontPartResponse: {
+            /**
+             * Format: uuid
+             * @description The item. It need not be on the menu by itself.
+             */
+            menuItemId: string;
+            /** @description What it suits or warns about. */
+            dietaryTags: components["schemas"]["DietaryTag"][];
+            /** @description The choices it offers, in order. None of their options has a part. */
+            modifierGroups: components["schemas"]["StorefrontModifierGroupResponse"][];
         };
         /** @description A store, and whether it is open. */
         StorefrontStoreResponse: {

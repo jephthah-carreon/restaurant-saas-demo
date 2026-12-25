@@ -68,6 +68,7 @@ public sealed record StorefrontCategoryResponse(Guid Id, string Name, IReadOnlyL
 
 /// <summary>Something the store sells.</summary>
 /// <param name="Id">The item's id.</param>
+/// <param name="Kind">Whether it is a combo, whose choices can be items with choices of their own.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="Description">What it is; null for none.</param>
 /// <param name="Price">The store's price before modifiers.</param>
@@ -77,6 +78,7 @@ public sealed record StorefrontCategoryResponse(Guid Id, string Name, IReadOnlyL
 /// <param name="ModifierGroups">The choices it offers, in order.</param>
 public sealed record StorefrontItemResponse(
     Guid Id,
+    MenuItemKind Kind,
     string Name,
     string? Description,
     Money Price,
@@ -87,6 +89,7 @@ public sealed record StorefrontItemResponse(
 {
     internal static StorefrontItemResponse From(ResolvedItem row, MediaUrls media) => new(
         row.Item.Id,
+        row.Item.Kind,
         row.Item.Name,
         row.Item.Description,
         row.Price,
@@ -119,7 +122,12 @@ public sealed record StorefrontModifierGroupResponse(
         row.Group.FreeSelections,
         [
             .. row.Options.Select(option => new StorefrontModifierOptionResponse(
-                option.Option.Id, option.Option.Name, option.PriceDelta, option.Option.IsDefault && !option.IsSoldOut, option.IsSoldOut)),
+                option.Option.Id,
+                option.Option.Name,
+                option.PriceDelta,
+                option.Option.IsDefault && !option.IsSoldOut,
+                option.IsSoldOut,
+                option.Part is { } part ? StorefrontPartResponse.From(part) : null)),
         ]);
 }
 
@@ -129,4 +137,16 @@ public sealed record StorefrontModifierGroupResponse(
 /// <param name="PriceDelta">What it adds to the item's price at this store.</param>
 /// <param name="IsDefault">Whether it starts chosen; never when it is sold out.</param>
 /// <param name="IsSoldOut">Whether it can't be chosen now.</param>
-public sealed record StorefrontModifierOptionResponse(Guid Id, string Name, Money PriceDelta, bool IsDefault, bool IsSoldOut);
+/// <param name="Part">The item it stands for in a combo; null for a plain choice.</param>
+public sealed record StorefrontModifierOptionResponse(Guid Id, string Name, Money PriceDelta, bool IsDefault, bool IsSoldOut, StorefrontPartResponse? Part);
+
+/// <summary>An item as a part of a combo. Its own price isn't added; what its choices add is.</summary>
+/// <param name="MenuItemId">The item. It need not be on the menu by itself.</param>
+/// <param name="DietaryTags">What it suits or warns about.</param>
+/// <param name="ModifierGroups">The choices it offers, in order. None of their options has a part.</param>
+public sealed record StorefrontPartResponse(
+    Guid MenuItemId, IReadOnlyList<DietaryTag> DietaryTags, IReadOnlyList<StorefrontModifierGroupResponse> ModifierGroups)
+{
+    internal static StorefrontPartResponse From(ResolvedItem item) =>
+        new(item.Item.Id, item.Item.DietaryTags, [.. item.Groups.Select(StorefrontModifierGroupResponse.From)]);
+}

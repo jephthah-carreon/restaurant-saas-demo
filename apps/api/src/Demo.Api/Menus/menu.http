@@ -47,6 +47,25 @@ Content-Type: application/json
   "modifierGroups": [{ "modifierGroupId": "{{modifierGroupId}}", "maxSelections": 2 }]
 }
 
+### Add a combo: 201 + ETag; kind can't change afterwards. Its groups' options can stand for items
+POST {{baseUrl}}/api/backoffice/menu/items
+Content-Type: application/json
+
+{
+  "kind": "combo", "name": "Burger meal", "description": "A burger, a side and a drink.", "basePrice": { "amount": 1950, "currency": "USD" },
+  "taxCategoryId": "{{taxCategoryId}}", "dietaryTags": [], "categoryIds": ["{{categoryId}}"],
+  "modifierGroups": [{ "modifierGroupId": "{{modifierGroupId}}" }]
+}
+
+### Add a group made of menu items, for combos: 201 + ETag; 400 Options[0].LinkedMenuItemId for a combo or an archived item
+POST {{baseUrl}}/api/backoffice/menu/modifier-groups
+Content-Type: application/json
+
+{
+  "name": "Your burger", "minSelections": 1, "maxSelections": 1, "freeSelections": 0,
+  "options": [{ "name": "Harbor burger", "priceDelta": { "amount": 0, "currency": "USD" }, "linkedMenuItemId": "{{menuItemId}}", "isDefault": true }]
+}
+
 ### Preset dishes: 200 [{ key, name, description, suggestedPrice, taxCategoryId, dietaryTags, onMenu }]
 GET {{baseUrl}}/api/backoffice/menu/preset-dishes
 

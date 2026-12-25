@@ -23,7 +23,7 @@ internal static class MenuItemEndpoints
         var items = menu.MapGroup("/items").RequirePermission(Permissions.Menus.Write).RequireAllStores();
         items.MapPost("/", AddAsync)
             .WithSummary("Add an item")
-            .WithDescription("Adds an item at the end of each category you name. Refused in a shared demo restaurant, and when the menu has 50 items.")
+            .WithDescription("Adds an item or a combo at the end of each category you name. A combo's groups can have options that stand for items. Refused in a shared demo restaurant, and when the menu has 50 items.")
             .ReturnsETag(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -117,7 +117,8 @@ internal static class MenuItemEndpoints
     private static async Task<Results<Created<MenuItemResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
         MenuItemRequest request, DemoDbContext db, MenuEdit edit, MediaUrls media, TimeProvider time, HttpContext context, CancellationToken cancellationToken)
     {
-        if (await ProblemsAsync(db, edit, request, cancellationToken) is { Count: > 0 } errors)
+        var kind = request.Kind ?? MenuItemKind.Standard;
+        if (await ProblemsAsync(db, edit, request, kind, cancellationToken) is { Count: > 0 } errors)
         {
             return ApiProblems.Validation(errors);
         }
@@ -127,7 +128,13 @@ internal static class MenuItemEndpoints
             return MenuEdit.Full(MenuLimits.Items, "items");
         }
 
-        var item = new MenuItem { Name = MenuText.Clean(request.Name)!, BasePrice = request.BasePrice!.Amount, TaxCategoryId = request.TaxCategoryId!.Value };
+        var item = new MenuItem
+        {
+            Kind = kind,
+            Name = MenuText.Clean(request.Name)!,
+            BasePrice = request.BasePrice!.Amount,
+            TaxCategoryId = request.TaxCategoryId!.Value,
+        };
         db.MenuItems.Add(item);
         Apply(item, request);
         await LinkAsync(db, item.Id, request, cancellationToken);
@@ -159,7 +166,7 @@ internal static class MenuItemEndpoints
             return version;
         }
 
-        if (await ProblemsAsync(db, edit, request, cancellationToken) is { Count: > 0 } errors)
+        if (await ProblemsAsync(db, edit, request, item.Kind, cancellationToken) is { Count: > 0 } errors)
         {
             return ApiProblems.Validation(errors);
         }
@@ -167,6 +174,13 @@ internal static class MenuItemEndpoints
         if (edit.TextLocked && (MenuText.Clean(request.Name) != item.Name || MenuText.Clean(request.Description) != item.Description))
         {
             return MenuEdit.TextRefused();
+        }
+
+        if (edit.TextLocked && item.Kind == MenuItemKind.Combo
+            && !(await db.MenuItemModifierGroups.Where(link => link.MenuItemId == item.Id).Select(link => link.ModifierGroupId).ToListAsync(cancellationToken))
+                .ToHashSet().SetEquals(request.ModifierGroups!.Select(link => link.ModifierGroupId)))
+        {
+            return MenuEdit.PartsRefused();
         }
 
         Apply(item, request);
@@ -196,6 +210,12 @@ internal static class MenuItemEndpoints
         if (MenuEdit.VersionProblem(context, item.RowVersion, Thing) is { } version)
         {
             return version;
+        }
+
+        // Nobody could put a combo together again in a shared demo restaurant.
+        if (edit.TextLocked && (item.Kind == MenuItemKind.Combo || await db.ModifierOptions.AnyAsync(option => option.LinkedMenuItemId == item.Id, cancellationToken)))
+        {
+            return MenuEdit.PartsRefused();
         }
 
         item.ArchivedAtUtc = time.GetUtcNow().UtcDateTime;
@@ -270,7 +290,8 @@ internal static class MenuItemEndpoints
         }
     }
 
-    private static async Task<Dictionary<string, string[]>> ProblemsAsync(DemoDbContext db, MenuEdit edit, MenuItemRequest request, CancellationToken cancellationToken)
+    private static async Task<Dictionary<string, string[]>> ProblemsAsync(
+        DemoDbContext db, MenuEdit edit, MenuItemRequest request, MenuItemKind kind, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         void Refuse(string field, string? problem)
@@ -281,6 +302,9 @@ internal static class MenuItemEndpoints
             }
         }
 
+        Refuse(nameof(request.Kind), !Enum.IsDefined(kind) ? "Choose standard or combo."
+            : request.Kind is { } wantedKind && wantedKind != kind ? "What an item is can't be changed. Archive it and add another."
+            : null);
         Refuse(nameof(request.Name), MenuText.NameProblem(request.Name, MenuItem.MaxNameLength));
         Refuse(nameof(request.Description), MenuText.Clean(request.Description)?.Length > MenuItem.MaxDescriptionLength
             ? $"Enter a description of up to {MenuItem.MaxDescriptionLength} characters."
@@ -321,6 +345,7 @@ internal static class MenuItemEndpoints
                 group.MaxSelections,
                 Options = db.ModifierOptions.Count(option => option.ModifierGroupId == group.Id),
                 Defaults = db.ModifierOptions.Count(option => option.ModifierGroupId == group.Id && option.IsDefault),
+                HasParts = db.ModifierOptions.Any(option => option.ModifierGroupId == group.Id && option.LinkedMenuItemId != null),
             })
             .ToDictionaryAsync(group => group.Id, cancellationToken);
         foreach (var (index, link) in wanted.Index())
@@ -329,6 +354,10 @@ internal static class MenuItemEndpoints
             if (!groups.Remove(link.ModifierGroupId, out var group))
             {
                 Refuse($"{field}.{nameof(link.ModifierGroupId)}", "Choose each of the menu's modifier groups at most once.");
+            }
+            else if (group.HasParts && kind != MenuItemKind.Combo)
+            {
+                Refuse(field, "This group is made of menu items, so only a combo can offer it.");
             }
             else if (SelectionLimits.Problem(link.MinSelections ?? group.MinSelections, link.MaxSelections ?? group.MaxSelections, group.Options, group.Defaults) is { } problem)
             {
@@ -358,6 +387,9 @@ internal static class MenuItemEndpoints
 /// <summary>An item as it should be. Fields are nullable so an unknown item answers 404 first.</summary>
 public sealed record MenuItemRequest
 {
+    /// <summary>Whether it is a combo. It can't change afterwards. Leave it out for a standard item, or when changing one.</summary>
+    public MenuItemKind? Kind { get; init; }
+
     /// <summary>What customers see; up to 100 characters. Required.</summary>
     [VisitorText("a name")]
     public string? Name { get; init; }

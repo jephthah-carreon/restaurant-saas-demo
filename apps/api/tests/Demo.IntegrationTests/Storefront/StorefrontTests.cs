@@ -136,6 +136,56 @@ public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_combo_has_its_parts_with_their_own_choices()
+    {
+        var (burger, cola) = await InTenantAsync(async db =>
+        {
+            var food = await db.TaxCategories.Where(category => category.Kind == TaxCategoryKind.PreparedFood).Select(category => category.Id).SingleAsync(Ct);
+            var mains = db.Categories.Add(new Category { MenuId = await db.Menus.Select(row => row.Id).SingleAsync(Ct), Name = "Mains" }).Entity;
+            var meal = Item("Burger meal", MenuItemKind.Combo);
+            db.CategoryItems.Add(new CategoryItem { CategoryId = mains.Id, MenuItemId = meal.Id });
+            var (burger, cola) = (Item("Burger"), Item("Cola"));
+            Offer(burger, "Extras", new() { Name = "No pickles" });
+            Offer(meal, "Main", new() { Name = "Burger", LinkedMenuItemId = burger.Id, IsDefault = true });
+            Offer(meal, "Drink", new() { Name = "Cola", LinkedMenuItemId = cola.Id, IsDefault = true });
+            db.StoreSoldOuts.Add(new StoreSoldOut
+            {
+                StoreId = await db.Stores.Where(store => store.Slug == "chicago").Select(store => store.Id).SingleAsync(Ct),
+                MenuItemId = cola.Id,
+            });
+            await db.SaveChangesAsync(Ct);
+            return (burger.Id, cola.Id);
+
+            MenuItem Item(string name, MenuItemKind kind = MenuItemKind.Standard) =>
+                db.MenuItems.Add(new MenuItem { Kind = kind, Name = name, BasePrice = 10m, TaxCategoryId = food }).Entity;
+
+            void Offer(MenuItem item, string name, ModifierOption option)
+            {
+                var group = db.ModifierGroups.Add(new ModifierGroup { Name = name }).Entity;
+                db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = item.Id, ModifierGroupId = group.Id, SortOrder = name == "Drink" ? 1 : 0 });
+                db.ModifierOptions.Add(new ModifierOption
+                {
+                    ModifierGroupId = group.Id,
+                    Name = option.Name,
+                    LinkedMenuItemId = option.LinkedMenuItemId,
+                    IsDefault = option.IsDefault,
+                });
+            }
+        });
+
+        var menu = await _visitor.GetFromJsonAsync<JsonElement>(Menu("chicago"), Ct);
+
+        var meal = menu.GetProperty("items").EnumerateArray().ShouldHaveSingleItem();
+        meal.GetProperty("kind").GetString().ShouldBe("combo");
+        var options = meal.GetProperty("modifierGroups").EnumerateArray().Select(group => group.GetProperty("options")[0]).ToList();
+        options.Select(option => (option.GetProperty("part").GetProperty("menuItemId").GetGuid(), option.GetProperty("isSoldOut").GetBoolean(), option.GetProperty("isDefault").GetBoolean()))
+            .ShouldBe([(burger, false, true), (cola, true, false)]);
+        var pickles = options[0].GetProperty("part").GetProperty("modifierGroups")[0].GetProperty("options")[0];
+        pickles.GetProperty("name").GetString().ShouldBe("No pickles");
+        pickles.GetProperty("part").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
     public async Task An_item_in_two_categories_comes_once_with_its_picture_and_no_sold_out_default()
     {
         await InTenantAsync(async db =>
@@ -217,11 +267,11 @@ public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
 
     private static string Menu(string slug) => $"/api/storefront/{slug}/menu";
 
-    private async Task InTenantAsync(Func<DemoDbContext, Task<int>> work)
+    private async Task<T> InTenantAsync<T>(Func<DemoDbContext, Task<T>> work)
     {
         await using var services = sql.CreateServices(TimeProvider.System);
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
-        await work(scope.ServiceProvider.GetRequiredService<DemoDbContext>());
+        return await work(scope.ServiceProvider.GetRequiredService<DemoDbContext>());
     }
 }

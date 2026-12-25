@@ -1864,7 +1864,7 @@ export interface paths {
         put?: never;
         /**
          * Add an item
-         * @description Adds an item at the end of each category you name. Refused in a shared demo restaurant, and when the menu has 50 items.
+         * @description Adds an item or a combo at the end of each category you name. A combo's groups can have options that stand for items. Refused in a shared demo restaurant, and when the menu has 50 items.
          */
         post: {
             parameters: {
@@ -8418,8 +8418,14 @@ export interface components {
             /** @description The one to look at: an uploaded photo at most 1,600 pixels wide and high. */
             large: components["schemas"]["ImageFileResponse"];
         };
+        /**
+         * @description What a menu item is.
+         * @enum {unknown}
+         */
+        MenuItemKind: "standard" | "combo";
         /** @description An item as it should be. Fields are nullable so an unknown item answers 404 first. */
         MenuItemRequest: {
+            kind?: null | components["schemas"]["MenuItemKind"];
             /** @description What customers see; up to 100 characters. Required. */
             name?: null | string;
             /** @description What it is; up to 500 characters, or empty for none. */
@@ -8451,6 +8457,8 @@ export interface components {
              * @description The item's id.
              */
             id: string;
+            /** @description Whether it is a combo. It never changes. */
+            kind: components["schemas"]["MenuItemKind"];
             /** @description Its name. */
             name: string;
             /** @description What it is; null for none. */
@@ -8685,9 +8693,14 @@ export interface components {
             priceDelta?: null | components["schemas"]["Money"];
             /**
              * Format: uuid
-             * @description Its own tax category; null uses the item's.
+             * @description Its own tax category; null uses the item's, and must be null for a part.
              */
             taxCategoryId?: null | string;
+            /**
+             * Format: uuid
+             * @description The standard item it stands for in a combo; null for a plain choice. Only combos can offer such a group.
+             */
+            linkedMenuItemId?: null | string;
             /** @description Chosen until the customer changes it. */
             isDefault?: boolean;
         };
@@ -8704,9 +8717,14 @@ export interface components {
             priceDelta: components["schemas"]["Money"];
             /**
              * Format: uuid
-             * @description Its own tax category; null uses the item's.
+             * @description Its own tax category; null uses the item's. Always null for a part, which is taxed as the item it stands for.
              */
             taxCategoryId: null | string;
+            /**
+             * Format: uuid
+             * @description The item it stands for in a combo, which may be archived; null for a plain choice.
+             */
+            linkedMenuItemId: null | string;
             /** @description Chosen until the customer changes it. */
             isDefault: boolean;
         };

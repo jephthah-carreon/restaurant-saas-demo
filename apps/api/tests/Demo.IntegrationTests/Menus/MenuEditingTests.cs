@@ -223,6 +223,68 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_combo_is_made_of_menu_items()
+    {
+        var burger = await CreatedAsync(Items, Item("Burger", 1450, []));
+        var main = await CreatedAsync(Groups, Group("Main", 1, 1, Option("Burger", isDefault: true) with { LinkedMenuItemId = Id(burger) }));
+
+        var meal = await CreatedAsync(Items, Item("Burger meal", 1800, [], [new { modifierGroupId = Id(main) }]) with { Kind = "combo" });
+        using var changed = await SendAsync(
+            HttpMethod.Put, Items, meal, Etag(meal), Item("Burger meal", 1900, [], [new { modifierGroupId = Id(main) }]));
+
+        changed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var menu = await MenuAsync();
+        Find(menu, "items", meal).GetProperty("kind").GetString().ShouldBe("combo");
+        Find(menu, "items", burger).GetProperty("kind").GetString().ShouldBe("standard");
+        Find(menu, "modifierGroups", main).GetProperty("options")[0].GetProperty("linkedMenuItemId").GetGuid().ShouldBe(Id(burger));
+    }
+
+    [Fact]
+    public async Task What_a_combo_cant_be_made_of_is_refused()
+    {
+        var burger = await CreatedAsync(Items, Item("Burger", 1450, []));
+        var meal = await CreatedAsync(Items, Item("Burger meal", 1800, []) with { Kind = "combo" });
+        var gone = await CreatedAsync(Items, Item("Pie", 700, []));
+        using var archived = await SendAsync(HttpMethod.Delete, Items, gone, Etag(gone));
+        var main = await CreatedAsync(Groups, Group("Main", 1, 1, Option("Burger") with { LinkedMenuItemId = Id(burger) }));
+        var side = await CreatedAsync(Groups, Group("Side", 0, 1, Option("Fries")));
+        var soup = await CreatedAsync(Items, Item("Soup", 700, [], [new { modifierGroupId = Id(side) }]));
+        var fries = Option("Fries", id: OptionIds(side)[0]);
+
+        using var combo = await PostAsync(Groups, Group("Main", 1, 1, Option("Meal") with { LinkedMenuItemId = Id(meal) }));
+        using var archivedPart = await PostAsync(Groups, Group("Main", 1, 1, Option("Pie") with { LinkedMenuItemId = Id(gone) }));
+        using var twoCategories = await PostAsync(Groups, Group("Main", 1, 1, Option("Burger") with { LinkedMenuItemId = Id(burger), TaxCategoryId = _food }));
+        using var onStandard = await PostAsync(Items, Item("Pasta", 1200, [], [new { modifierGroupId = Id(main) }]));
+        using var usedByStandard = await SendAsync(HttpMethod.Put, Groups, side, Etag(side), Group("Side", 0, 1, fries with { LinkedMenuItemId = Id(burger) }));
+        using var otherKind = await SendAsync(HttpMethod.Put, Items, soup, Etag(soup), Item("Soup", 700, []) with { Kind = "combo" });
+
+        await ShouldRefuseAsync(combo, "Options[0].LinkedMenuItemId");
+        await ShouldRefuseAsync(archivedPart, "Options[0].LinkedMenuItemId");
+        await ShouldRefuseAsync(twoCategories, "Options[0].TaxCategoryId");
+        await ShouldRefuseAsync(onStandard, "ModifierGroups[0]");
+        await ShouldRefuseAsync(usedByStandard, "Options[0].LinkedMenuItemId");
+        await ShouldRefuseAsync(otherKind, "Kind");
+        using var toStandard = await SendAsync(HttpMethod.Put, Items, meal, Etag(meal), Item("Burger meal", 1800, []) with { Kind = "standard" });
+        await ShouldRefuseAsync(toStandard, "Kind");
+    }
+
+    [Fact]
+    public async Task A_group_can_still_be_changed_after_one_of_its_items_was_archived()
+    {
+        var cola = await CreatedAsync(Items, Item("Cola", 300, []));
+        var drink = await CreatedAsync(Groups, Group("Drink", 1, 1, Option("Cola") with { LinkedMenuItemId = Id(cola) }, Option("Water")));
+        using var archived = await SendAsync(HttpMethod.Delete, Items, cola, Etag(cola));
+        var (kept, water) = (Option("Cola", 50, id: OptionIds(drink)[0]) with { LinkedMenuItemId = Id(cola) }, Option("Water", id: OptionIds(drink)[1]));
+
+        using var changed = await SendAsync(HttpMethod.Put, Groups, drink, Etag(drink), Group("Drink", 1, 1, kept, water));
+        using var linkedAnew = await SendAsync(
+            HttpMethod.Put, Groups, drink, changed.Headers.ETag!.ToString(), Group("Drink", 1, 1, kept, water with { LinkedMenuItemId = Id(cola) }));
+
+        changed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ShouldRefuseAsync(linkedAnew, "Options[1].LinkedMenuItemId");
+    }
+
+    [Fact]
     public async Task Archiving_takes_a_row_off_the_menu_with_its_links()
     {
         var mains = await CreatedAsync(Categories, new { name = "Mains" });
@@ -370,6 +432,7 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         var fries = Option("Fries", id: OptionIds(side)[0]);
         var rings = Option("Rings", 100, id: OptionIds(side)[1]);
         var soup = await CreatedAsync(Items, Item("Soup", 700, [Id(first)]) with { Description = "Hot." });
+        var starter = await CreatedAsync(Groups, Group("Starter", 1, 1, Option("Soup") with { LinkedMenuItemId = Id(soup) }));
         var pie = await CreatedAsync(Items, Item("Pie", 700, [Id(first)]));
         await TenantRows.MarkSeededAsync(sql, _tenant);
 
@@ -387,6 +450,7 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
             await SendAsync(HttpMethod.Put, Groups, side, Etag(side), Group("Side", 0, 2, fries with { Name = "Rude" }, rings)),
             await SendAsync(HttpMethod.Put, Groups, side, Etag(side), Group("Side", 0, 2, fries, rings, Option("Rude"))),
             await SendAsync(HttpMethod.Put, Groups, side, Etag(side), Group("Side", 0, 2, fries)),
+            await SendAsync(HttpMethod.Put, Groups, starter, Etag(starter), Group("Starter", 1, 1, Option("Soup", id: OptionIds(starter)[0]))),
             await SendAsync(HttpMethod.Delete, Categories, first, Etag(first)),
             await SendAsync(HttpMethod.Delete, Groups, side, Etag(side)),
         ];
@@ -407,6 +471,38 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         optionPrice.StatusCode.ShouldBe(HttpStatusCode.OK);
         archived.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         order.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task A_shared_demo_restaurants_combos_keep_what_they_are_made_of()
+    {
+        var cola = await CreatedAsync(Items, Item("Cola", 300, []));
+        var gone = await CreatedAsync(Items, Item("Old cola", 300, []));
+        var drink = await CreatedAsync(Groups, Group("Drink", 1, 1, Option("Cola") with { LinkedMenuItemId = Id(cola) }, Option("Old cola") with { LinkedMenuItemId = Id(gone) }));
+        var meal = await CreatedAsync(Items, Item("Meal", 1800, [], [new { modifierGroupId = Id(drink) }]) with { Kind = "combo" });
+        using var archived = await SendAsync(HttpMethod.Delete, Items, gone, Etag(gone));
+        archived.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await TenantRows.MarkSeededAsync(sql, _tenant);
+        OptionBody Saved(int index, string name, JsonElement item, long price) =>
+            Option(name, price, id: OptionIds(drink)[index]) with { LinkedMenuItemId = Id(item) };
+
+        using var price = await SendAsync(HttpMethod.Put, Groups, drink, Etag(drink), Group("Drink", 1, 1, Saved(0, "Cola", cola, 50), Saved(1, "Old cola", gone, 0)));
+        using var mealPrice = await SendAsync(HttpMethod.Put, Items, meal, Etag(meal), Item("Meal", 1900, [], [new { modifierGroupId = Id(drink) }]));
+        var newer = mealPrice.Headers.ETag!.ToString();
+        HttpResponseMessage[] refused =
+        [
+            await SendAsync(HttpMethod.Put, Items, meal, newer, Item("Meal", 1900, [])),
+            await SendAsync(HttpMethod.Delete, Items, meal, newer),
+            await SendAsync(HttpMethod.Delete, Items, cola, Etag(cola)),
+        ];
+
+        price.StatusCode.ShouldBe(HttpStatusCode.OK, await price.Content.ReadAsStringAsync(Ct));
+        mealPrice.StatusCode.ShouldBe(HttpStatusCode.OK);
+        foreach (var response in refused)
+        {
+            await ShouldBeProblemAsync(response, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked);
+            response.Dispose();
+        }
     }
 
     [Fact]
@@ -613,9 +709,15 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     private sealed record ItemBody(
-        string Name, string? Description, object? BasePrice, Guid TaxCategoryId, string[] DietaryTags, Guid[] CategoryIds, object[] ModifierGroups);
+        string Name, string? Description, object? BasePrice, Guid TaxCategoryId, string[] DietaryTags, Guid[] CategoryIds, object[] ModifierGroups)
+    {
+        public string? Kind { get; init; }
+    }
 
     private sealed record GroupBody(string Name, string? KitchenName, int MinSelections, int? MaxSelections, int FreeSelections, OptionBody[] Options);
 
-    private sealed record OptionBody(Guid? Id, string Name, object PriceDelta, Guid? TaxCategoryId, bool IsDefault);
+    private sealed record OptionBody(Guid? Id, string Name, object PriceDelta, Guid? TaxCategoryId, bool IsDefault)
+    {
+        public Guid? LinkedMenuItemId { get; init; }
+    }
 }

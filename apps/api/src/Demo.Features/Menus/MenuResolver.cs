@@ -70,28 +70,46 @@ public sealed class MenuResolver(DemoDbContext db)
         var options = ResolveOptions(rows, soldOut);
         var links = rows.GroupLinks.Where(link => groups.ContainsKey(link.ModifierGroupId)).ToLookup(link => link.MenuItemId);
 
-        return rows.Items
-            .Where(item => storeItems.GetValueOrDefault(item.Id)?.IsHidden != true)
-            .ToDictionary(item => item.Id, item =>
-            {
-                List<ResolvedGroup> choices =
-                [
-                    .. links[item.Id]
-                        .OrderBy(link => link.SortOrder).ThenBy(link => link.ModifierGroupId)
-                        .Select(link =>
-                        {
-                            var group = groups[link.ModifierGroupId];
-                            return new ResolvedGroup(
-                                group, link.MinSelections ?? group.MinSelections, link.MaxSelections ?? group.MaxSelections, [.. options[group.Id]]);
-                        }),
-                ];
-                return new ResolvedItem(
-                    item,
-                    new Money(storeItems.GetValueOrDefault(item.Id)?.Price ?? item.BasePrice, rows.Currency),
-                    item.ImageId is { } imageId ? images.GetValueOrDefault(imageId) : null,
-                    soldOut.Contains(item.Id) || choices.Exists(LacksOptions),
-                    choices.FindAll(group => group.Options.Count > 0));
-            });
+        var offered = rows.Items.Where(item => storeItems.GetValueOrDefault(item.Id)?.IsHidden != true).ToLookup(item => item.Kind);
+        var items = offered[MenuItemKind.Standard].ToDictionary(item => item.Id, item => Resolved(item, option => option));
+
+        // Combos come last: their parts are the items above.
+        foreach (var combo in offered[MenuItemKind.Combo].ToList())
+        {
+            items.Add(combo.Id, Resolved(combo, WithPart));
+        }
+
+        return items;
+
+        ResolvedItem Resolved(MenuItem item, Func<ResolvedOption, ResolvedOption?> offer)
+        {
+            List<ResolvedGroup> choices =
+            [
+                .. links[item.Id]
+                    .OrderBy(link => link.SortOrder).ThenBy(link => link.ModifierGroupId)
+                    .Select(link =>
+                    {
+                        var group = groups[link.ModifierGroupId];
+                        return new ResolvedGroup(
+                            group,
+                            link.MinSelections ?? group.MinSelections,
+                            link.MaxSelections ?? group.MaxSelections,
+                            [.. options[group.Id].Select(offer).OfType<ResolvedOption>()]);
+                    }),
+            ];
+            return new ResolvedItem(
+                item,
+                new Money(storeItems.GetValueOrDefault(item.Id)?.Price ?? item.BasePrice, rows.Currency),
+                item.ImageId is { } imageId ? images.GetValueOrDefault(imageId) : null,
+                soldOut.Contains(item.Id) || choices.Exists(LacksOptions),
+                choices.FindAll(group => group.Options.Count > 0));
+        }
+
+        ResolvedOption? WithPart(ResolvedOption option) =>
+            option.Option.LinkedMenuItemId is not { } linked ? option
+            : items.TryGetValue(linked, out var part) && part.Item.Kind == MenuItemKind.Standard
+                ? option with { Part = part, IsSoldOut = option.IsSoldOut || part.IsSoldOut }
+            : null;
     }
 
     private static ILookup<Guid, ResolvedOption> ResolveOptions(MenuRows rows, HashSet<Guid?> soldOut)

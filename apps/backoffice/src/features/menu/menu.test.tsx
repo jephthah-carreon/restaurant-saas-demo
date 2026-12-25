@@ -17,6 +17,7 @@ const path = '/api/backoffice/menu';
 const usd = (amount: number) => ({ amount, currency: 'USD' });
 const item = (id: string, name: string, categoryIds: string[], extra = {}) => ({
   id,
+  kind: 'standard',
   name,
   description: null as string | null,
   basePrice: usd(1450),
@@ -243,6 +244,50 @@ test('reloading an item that was archived says so', async () => {
 
   expect(await within(dialog).findByText(/no longer on the menu/)).toBeVisible();
   expect(within(dialog).getByRole('button', { name: 'Save item' })).toBeDisabled();
+});
+
+test('only a combo is offered a group made of menu items', async () => {
+  const user = userEvent.setup();
+  const group = (id: string, name: string, linkedMenuItemId: string | null) => ({
+    id,
+    name,
+    kitchenName: null,
+    minSelections: 0,
+    maxSelections: null,
+    freeSelections: 0,
+    options: [
+      {
+        id: `${id}-o`,
+        name,
+        priceDelta: usd(0),
+        taxCategoryId: null,
+        linkedMenuItemId,
+        isDefault: false,
+      },
+    ],
+    etag: `"${id}-1"`,
+  });
+  serve({
+    ...me,
+    [`GET ${path}`]: menu({
+      items: [pie, item('i4', 'Meal', [], { kind: 'combo', modifierGroups: [] })],
+      categories: [],
+      modifierGroups: [group('g8', 'Extras', null), group('g9', 'Main', 'i1')],
+    }),
+  });
+  open('/manage/menu');
+
+  const offered = async (name: string) => {
+    await user.click(await screen.findByRole('button', { name: `Edit ${name}` }, wait));
+    const dialog = await screen.findByRole('dialog', { name: `Edit ${name}` });
+    const options = within(within(dialog).getByLabelText('Add a modifier group')).getAllByRole(
+      'option',
+    );
+    await user.keyboard('{Escape}');
+    return options.map((option) => option.textContent);
+  };
+  expect(await offered('Pie')).toEqual(['Extras']);
+  expect(await offered('Meal')).toEqual(['Extras', 'Main']);
 });
 
 test('a refusal shows on its field', async () => {

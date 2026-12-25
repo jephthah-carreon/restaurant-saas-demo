@@ -162,6 +162,7 @@ erDiagram
         nvarchar Description "null"
         nvarchar DietaryTags
         uniqueidentifier ImageId FK "null"
+        varchar Kind
         nvarchar Name
         nvarchar PresetImageKey "null"
         rowversion RowVersion
@@ -199,6 +200,7 @@ erDiagram
         datetime2 CreatedAtUtc
         uniqueidentifier CreatedBy "null"
         bit IsDefault
+        uniqueidentifier LinkedMenuItemId FK "null"
         uniqueidentifier ModifierGroupId FK
         nvarchar Name
         decimal PriceDelta
@@ -962,6 +964,7 @@ erDiagram
     MenuImage |o--o{ MenuItem : "TenantId, ImageId"
     MenuItem ||--o{ CategoryItem : "TenantId, MenuItemId"
     MenuItem ||--o{ MenuItemModifierGroup : "TenantId, MenuItemId"
+    MenuItem |o--o{ ModifierOption : "TenantId, LinkedMenuItemId"
     MenuItem |o--o{ OrderLine : "TenantId, MenuItemId"
     MenuItem ||--o{ StoreMenuItem : "TenantId, MenuItemId"
     MenuItem |o--o{ StoreSoldOut : "TenantId, MenuItemId"
