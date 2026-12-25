@@ -1,13 +1,13 @@
 import type { StorefrontSchemas } from '@demo/api-client/storefront';
 import { useSyncExternalStore } from 'react';
+import type { Choices } from '../item/selection';
 
 type Money = StorefrontSchemas['Money'];
 
 /** A dish with its choices. `price` is what one cost when it was added, only to point out that it changed. */
-export interface CartItem {
+export interface CartItem extends Choices {
   menuItemId: string;
   name: string;
-  optionIds: string[];
   price: Money;
 }
 
@@ -111,7 +111,17 @@ const within = (quantity: number) => Math.min(Math.max(quantity, 1), maxQuantity
 
 function lineOf(item: CartItem, quantity: number): CartLine {
   const optionIds = item.optionIds.toSorted();
-  return { ...item, optionIds, quantity, key: `${item.menuItemId}:${optionIds.join()}` };
+  const parts = item.parts
+    ?.map((part) => ({ ...part, optionIds: part.optionIds.toSorted() }))
+    .toSorted((one, other) => one.optionId.localeCompare(other.optionId));
+  const made = parts?.map((part) => `|${part.optionId}:${part.optionIds.join()}`).join('') ?? '';
+  return {
+    ...item,
+    optionIds,
+    ...(parts ? { parts } : {}),
+    quantity,
+    key: `${item.menuItemId}:${optionIds.join()}${made}`,
+  };
 }
 
 /** One line for each key, in the first one's place, at the last one's price. */
@@ -155,10 +165,16 @@ function isLine(value: unknown): value is CartLine {
     line.quantity === within(line.quantity!) &&
     typeof line.price?.amount === 'number' &&
     typeof line.price.currency === 'string' &&
-    Array.isArray(line.optionIds) &&
-    line.optionIds.every((id) => typeof id === 'string')
+    isIds(line.optionIds) &&
+    // Only a combo has parts, and a cart kept from before combos has none.
+    (line.parts === undefined ||
+      (Array.isArray(line.parts) &&
+        line.parts.every((part) => typeof part?.optionId === 'string' && isIds(part.optionIds))))
   );
 }
+
+const isIds = (value: unknown) =>
+  Array.isArray(value) && value.every((id) => typeof id === 'string');
 
 function write(storeSlug: string, lines: CartLine[]) {
   carts.set(storeSlug, lines);

@@ -55,6 +55,7 @@ const quote = ({ orderType, tip }: Cart, extra: Record<string, unknown> = {}) =>
       name: 'Soup',
       quantity: 2,
       options: [],
+      parts: [],
       unitPrice: usd(600),
       total: usd(1200),
       problem: null,

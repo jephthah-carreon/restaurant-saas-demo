@@ -288,7 +288,7 @@ function ChoiceRow({
   onChange: () => void;
 }) {
   return (
-    <label className="has-disabled:text-muted-foreground flex min-h-11 items-center gap-3">
+    <label className="has-disabled:text-muted-foreground flex min-h-11 flex-wrap items-center gap-x-3">
       <input
         type={type}
         name={name}
@@ -298,8 +298,8 @@ function ChoiceRow({
         disabled={choice.disabled}
         onChange={onChange}
       />
-      <span className="min-w-0 flex-1 wrap-break-word">{choice.name}</span>{' '}
-      <span className="text-sm tabular-nums">{choice.note}</span>
+      <span className="min-w-32 flex-1 wrap-break-word">{choice.name}</span>{' '}
+      <span className="ml-auto text-sm tabular-nums">{choice.note}</span>
     </label>
   );
 }
@@ -348,7 +348,7 @@ export function CartList({ children }: { children: ReactNode }) {
 /** One line of the cart. Its prices are null while they are asked for, or when it can't be ordered. */
 export function CartLineCard({
   name,
-  options,
+  details,
   unitPrice,
   total,
   notes,
@@ -359,7 +359,8 @@ export function CartLineCard({
   onRemove,
 }: {
   name: string;
-  options: string[];
+  /** Its choices, and a line for each part of a combo. */
+  details: string[];
   unitPrice: string | null;
   total: string | null;
   notes: string[];
@@ -378,9 +379,11 @@ export function CartLineCard({
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 className="font-medium wrap-break-word">{name}</h2>
-          {options.length > 0 ? (
-            <p className="text-muted-foreground text-sm wrap-break-word">{options.join(', ')}</p>
-          ) : null}
+          {details.map((detail, index) => (
+            <p key={index} className="text-muted-foreground text-sm wrap-break-word">
+              {detail}
+            </p>
+          ))}
           {unitPrice ? (
             <p className="text-muted-foreground text-sm tabular-nums">{`${unitPrice} each`}</p>
           ) : null}
@@ -530,8 +533,8 @@ export function OrderLines({
         <li key={id} className="flex items-start justify-between gap-4 py-3">
           <div className="min-w-0 wrap-break-word">
             <p className="font-medium">{name}</p>
-            {details.map((detail) => (
-              <p key={detail} className="text-muted-foreground text-sm">
+            {details.map((detail, index) => (
+              <p key={index} className="text-muted-foreground text-sm">
                 {detail}
               </p>
             ))}

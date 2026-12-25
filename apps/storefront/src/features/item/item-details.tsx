@@ -5,6 +5,8 @@ import { ChoiceGroup, DishDetails, DishTotal } from '@demo/ui/storefront';
 import { useState } from 'react';
 import { tagNames, taxNote, type MenuItem } from '../menu/menu-query';
 import {
+  askedOf,
+  choicesOf,
   chosenIn,
   hintFor,
   missingFrom,
@@ -12,30 +14,31 @@ import {
   selectionOf,
   startingSelection,
   stillStanding,
+  type Choices,
 } from './selection';
 
 /** What can be done with a dish once its choices are made. */
 export interface ItemAction {
   label: string;
   /** Answers why it can't be done, or null when it was. */
-  run: (optionIds: string[], price: MenuItem['price']) => string | null;
+  run: (choices: Choices, price: MenuItem['price']) => string | null;
 }
 
-/** One dish with its choices, and what it costs with them. It starts from `optionIds`, or from the defaults. */
+/** One dish with its choices, and what it costs with them. It starts from `choices`, or from the defaults. */
 export function ItemDetails({
   item,
   pricesIncludeTax,
-  optionIds,
+  choices,
   action,
 }: {
   item: MenuItem;
   pricesIncludeTax: boolean;
-  optionIds?: string[];
+  choices?: Choices;
   action?: ItemAction | undefined;
 }) {
   const { name, description, dietaryTags, image, isSoldOut, modifierGroups } = item;
   const [chosen, setSelection] = useState(() =>
-    optionIds ? selectionOf(modifierGroups, optionIds) : startingSelection(modifierGroups),
+    choices ? selectionOf(modifierGroups, choices) : startingSelection(modifierGroups),
   );
   const [refusal, setRefusal] = useState<string | null>(null);
   const selection = stillStanding(modifierGroups, chosen);
@@ -43,7 +46,8 @@ export function ItemDetails({
     setSelection(selection);
   }
 
-  const missing = missingFrom(modifierGroups, selection);
+  const groups = askedOf(modifierGroups, selection);
+  const missing = missingFrom(groups, selection);
   const price = priceOf(item, selection);
 
   return (
@@ -55,7 +59,7 @@ export function ItemDetails({
         imageUrl={image?.large.url}
         soldOut={isSoldOut}
       />
-      {modifierGroups.map((group) => {
+      {groups.map((group) => {
         const { id, name: groupName, options, minSelections, maxSelections } = group;
         const chosen = chosenIn(group, selection).map((option) => option.id);
         return (
@@ -69,11 +73,14 @@ export function ItemDetails({
             options={options.map((option) => ({
               id: option.id,
               name: option.name,
-              note: option.isSoldOut
-                ? 'Sold out'
-                : option.priceDelta.amount > 0
-                  ? `+${formatMoney(option.priceDelta)}`
-                  : '',
+              note: [
+                ...(option.part?.dietaryTags.map((tag) => tagNames[tag]) ?? []),
+                ...(option.isSoldOut
+                  ? ['Sold out']
+                  : option.priceDelta.amount > 0
+                    ? [`+${formatMoney(option.priceDelta)}`]
+                    : []),
+              ].join(' · '),
               disabled: option.isSoldOut,
             }))}
             value={chosen}
@@ -96,7 +103,7 @@ export function ItemDetails({
         {action ? (
           <Button
             disabled={isSoldOut || missing.length > 0}
-            onClick={() => setRefusal(action.run(Object.values(selection).flat(), price))}
+            onClick={() => setRefusal(action.run(choicesOf(modifierGroups, selection), price))}
           >
             {action.label}
           </Button>

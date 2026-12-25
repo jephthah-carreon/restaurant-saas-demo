@@ -166,3 +166,36 @@ test('a browser that stores nothing still has a cart while the page is open', ()
 
   expect(cart.current).toHaveLength(1);
 });
+
+test('a combo is one line for each way its parts are made, and the choices of parts are kept', () => {
+  const cart = cartOf();
+  const meal = { menuItemId: 'm1', name: 'Meal', optionIds: ['burger', 'cola'], price };
+  const plain = { ...meal, parts: [{ optionId: 'burger', optionIds: ['no-pickles', 'medium'] }] };
+
+  act(() => {
+    addToCart('chicago', meal);
+    addToCart('chicago', plain);
+    addToCart('chicago', {
+      ...plain,
+      parts: [{ optionId: 'burger', optionIds: ['medium', 'no-pickles'] }],
+    });
+  });
+
+  expect(cart.current.map(({ parts, quantity }) => [parts, quantity])).toEqual([
+    [undefined, 1],
+    [[{ optionId: 'burger', optionIds: ['medium', 'no-pickles'] }], 2],
+  ]);
+  window.dispatchEvent(new StorageEvent('storage', { key: null }));
+  expect(cartOf().current).toHaveLength(2);
+});
+
+test('a line whose parts are no longer readable is left out', () => {
+  const line = { ...burger, key: 'x', quantity: 1 };
+  localStorage.setItem(
+    key,
+    JSON.stringify([line, { ...line, key: 'y', parts: [{ optionId: 1 }] }]),
+  );
+  window.dispatchEvent(new StorageEvent('storage', { key: null }));
+
+  expect(cartOf().current.map((kept) => kept.key)).toEqual(['x']);
+});

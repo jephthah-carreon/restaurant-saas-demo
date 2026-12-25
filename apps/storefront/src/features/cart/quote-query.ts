@@ -24,7 +24,12 @@ export const cartRequest = (
   { tip, promoCode }: Extras = noExtras,
 ) => ({
   orderType,
-  lines: cart.map(({ menuItemId, quantity, optionIds }) => ({ menuItemId, quantity, optionIds })),
+  lines: cart.map(({ menuItemId, quantity, optionIds, parts }) => ({
+    menuItemId,
+    quantity,
+    optionIds,
+    ...(parts ? { parts } : {}),
+  })),
   ...(tip ? { tip } : {}),
   ...(promoCode ? { promoCode } : {}),
 });
