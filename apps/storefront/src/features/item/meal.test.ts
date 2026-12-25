@@ -88,6 +88,22 @@ test('a meal of two mains keeps its other default', () => {
   });
 });
 
+test('a default that is sold out leaves its place to one that can be had', () => {
+  const two = group(
+    'mains',
+    [
+      option('wrapped', 0, { isDefault: true, isSoldOut: true, ...partOf('wrap') }),
+      option('souped', 0, { isDefault: true, ...partOf('soup') }),
+      option('burgered', 0, partOf('burger')),
+    ],
+    { minSelections: 2, maxSelections: 2 },
+  );
+
+  expect(mealChoices(meal({ modifierGroups: [two] }), burger, { optionIds: [] })).toEqual({
+    optionIds: ['souped', 'burgered'],
+  });
+});
+
 test.each([
   ['more', 1600, drinks, 'for $2.50 more'],
   ['the same', 1350, drinks, 'for the same price'],

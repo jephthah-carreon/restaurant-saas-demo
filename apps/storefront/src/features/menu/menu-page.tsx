@@ -50,6 +50,7 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
   const table = useTable(store.slug);
   const takesOrders = typesOffered(menu, table).length > 0;
   const [added, setAdded] = useState('');
+  const [isAsking, setIsAsking] = useState(false);
   const { hash } = router.history.location;
 
   useEffect(() => {
@@ -155,6 +156,8 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
       ) : null}
       <Dialog.Root
         open={opened !== undefined}
+        // The question is smaller than the dish it follows, so the second press of a double click lands beside it.
+        disablePointerDismissal={isAsking}
         onOpenChange={(open) => {
           if (!open) {
             close();
@@ -169,6 +172,7 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
               menu={menu}
               takesOrders={takesOrders}
               onAdded={setAdded}
+              onAsking={setIsAsking}
               onClose={close}
             />
           ) : null}

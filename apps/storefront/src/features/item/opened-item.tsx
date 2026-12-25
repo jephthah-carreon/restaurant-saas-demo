@@ -1,6 +1,6 @@
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { focusNow } from '../../shared/title-focus';
 import { addToCart, limitText, swapOne, type CartItem } from '../cart/cart-store';
 import type { MenuItem, StorefrontMenu } from '../menu/menu-query';
@@ -20,18 +20,27 @@ export function OpenedItem({
   menu,
   takesOrders,
   onAdded,
+  onAsking,
   onClose,
 }: {
   item: MenuItem;
   menu: StorefrontMenu;
   takesOrders: boolean;
   onAdded: (name: string) => void;
+  /** Whether the question about the meal is on screen now. */
+  onAsking: (isAsking: boolean) => void;
   onClose: () => void;
 }) {
   const { store, items, pricesIncludeTax } = menu;
   const [added, setAdded] = useState<CartItem>();
-  const [isMeal, setIsMeal] = useState(false);
-  const meal = isMeal ? items.find(({ id }) => id === item.mealComboId) : mealOf(items, item);
+  const [mealId, setMealId] = useState<string>();
+  // The menu stops naming a meal that sells out, but one that is open stays and says so.
+  const meal =
+    mealId !== undefined
+      ? items.find(({ id }) => id === mealId)
+      : takesOrders
+        ? mealOf(items, item)
+        : undefined;
 
   const isGone = added !== undefined && meal === undefined;
   useEffect(() => {
@@ -78,6 +87,10 @@ export function OpenedItem({
     return null;
   }
 
+  if (isGone) {
+    return null;
+  }
+
   if (!added || !meal) {
     return (
       <ItemDetails
@@ -88,7 +101,7 @@ export function OpenedItem({
     );
   }
 
-  if (isMeal) {
+  if (mealId !== undefined) {
     return (
       <ItemDetails
         key={meal.id}
@@ -96,24 +109,52 @@ export function OpenedItem({
         item={meal}
         pricesIncludeTax={pricesIncludeTax}
         choices={mealChoices(meal, item, added)}
-        action={{
-          label: 'Add to cart',
-          run: (choices, price) => addMeal(added, meal, choices, price),
-        }}
+        action={
+          takesOrders
+            ? {
+                label: 'Add to cart',
+                run: (choices, price) => addMeal(added, meal, choices, price),
+              }
+            : undefined
+        }
       />
     );
   }
 
   const price = mealPrice(meal, item, added);
   return (
+    <MealQuestion
+      offer={`${item.name} is in your cart. You can have it as ${meal.name}${price ? ` ${price}` : ''}.`}
+      onAsking={onAsking}
+      onAccept={() => setMealId(meal.id)}
+    />
+  );
+}
+
+function MealQuestion({
+  offer,
+  onAsking,
+  onAccept,
+}: {
+  offer: string;
+  onAsking: (isAsking: boolean) => void;
+  onAccept: () => void;
+}) {
+  const offerId = useId();
+  useEffect(() => {
+    onAsking(true);
+    return () => onAsking(false);
+  }, [onAsking]);
+
+  return (
     <>
-      <Dialog.Title ref={focusNow}>Make it a meal?</Dialog.Title>
-      <Dialog.Description>
-        {`${item.name} is in your cart. You can have it as ${meal.name}${price ? ` ${price}` : ''}.`}
-      </Dialog.Description>
+      <Dialog.Title ref={focusNow} describedBy={offerId}>
+        Make it a meal?
+      </Dialog.Title>
+      <Dialog.Description id={offerId}>{offer}</Dialog.Description>
       <div className="flex flex-wrap justify-end gap-2">
         <Dialog.Close render={<Button variant="secondary" />}>No thanks</Dialog.Close>
-        <Button onClick={() => setIsMeal(true)}>Make it a meal</Button>
+        <Button onClick={onAccept}>Make it a meal</Button>
       </div>
     </>
   );

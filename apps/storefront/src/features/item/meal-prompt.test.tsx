@@ -67,6 +67,7 @@ function dishes() {
 
 function open(itemId: string, items: unknown[]) {
   let current = items;
+  let orderTypes = ['pickup'];
   vi.stubGlobal('fetch', () =>
     Promise.resolve(
       Response.json({
@@ -79,7 +80,7 @@ function open(itemId: string, items: unknown[]) {
           isOpen: true,
           opensAt: null,
         },
-        orderTypes: ['pickup'],
+        orderTypes,
         currency: 'USD',
         pricesIncludeTax: false,
         categories: [{ id: 'c1', name: 'Burgers', itemIds: [itemId] }],
@@ -91,8 +92,9 @@ function open(itemId: string, items: unknown[]) {
   const history = createMemoryHistory({ initialEntries: [`/chicago?item=${itemId}`] });
   render(<App queryClient={queryClient} router={createAppRouter(queryClient, history)} />);
   return {
-    refresh: async (next: unknown[]) => {
+    refresh: async (next: unknown[], types = orderTypes) => {
       current = next;
+      orderTypes = types;
       await act(() => queryClient.refetchQueries({ queryKey: ['menu'] }));
     },
   };
@@ -124,7 +126,7 @@ test('saying no keeps the item, and it is asked once', async () => {
 
   const prompt = await add(user);
   expect(within(prompt).getByRole('heading', { name: 'Make it a meal?' })).toHaveFocus();
-  expect(prompt).toHaveTextContent(
+  expect(within(prompt).getByRole('heading')).toHaveAccessibleDescription(
     'Burger is in your cart. You can have it as Burger meal for $1.50 more.',
   );
   await user.click(within(prompt).getByRole('button', { name: 'No thanks' }));
@@ -164,13 +166,17 @@ test('saying yes opens the meal with the item as it was chosen, which takes its 
   ]);
 });
 
-test('leaving the question or the meal keeps the item', async () => {
+test.each(['question', 'meal'])('leaving the %s keeps the item', async (step) => {
   const user = userEvent.setup();
   const { burger, meal } = dishes();
   open(burger.id, [burger, meal]);
 
-  await user.click(within(await add(user)).getByRole('button', { name: 'Make it a meal' }));
-  await screen.findByRole('dialog', { name: 'Burger meal' });
+  const prompt = await add(user);
+  if (step === 'meal') {
+    await user.click(within(prompt).getByRole('button', { name: 'Make it a meal' }));
+    await screen.findByRole('dialog', { name: 'Burger meal' });
+  }
+
   await user.keyboard('{Escape}');
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -195,8 +201,67 @@ test('the question goes away when the meal sells out', async () => {
   const { refresh } = open(burger.id, [burger, meal]);
 
   await add(user);
-  await refresh([burger, { ...meal, isSoldOut: true }]);
+  await refresh([
+    { ...burger, mealComboId: null },
+    { ...meal, isSoldOut: true },
+  ]);
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(cart()).toEqual([plain]);
+});
+
+test('a meal that sells out while it is chosen says so', async () => {
+  const user = userEvent.setup();
+  const { burger, meal } = dishes();
+  const { refresh } = open(burger.id, [burger, meal]);
+
+  await user.click(within(await add(user)).getByRole('button', { name: 'Make it a meal' }));
+  await refresh([
+    { ...burger, mealComboId: null },
+    { ...meal, isSoldOut: true },
+  ]);
+
+  const dialog = screen.getByRole('dialog', { name: 'Burger meal' });
+  await waitFor(() => expect(within(dialog).getByRole('status')).toHaveTextContent('Sold out'));
+  expect(within(dialog).getByRole('button', { name: 'Add to cart' })).toBeDisabled();
+});
+
+test('a store that stops taking orders takes no meal either', async () => {
+  const user = userEvent.setup();
+  const { burger, meal } = dishes();
+  const { refresh } = open(burger.id, [burger, meal]);
+
+  await user.click(within(await add(user)).getByRole('button', { name: 'Make it a meal' }));
+  await refresh([burger, meal], []);
+
+  const dialog = screen.getByRole('dialog', { name: 'Burger meal' });
+  await waitFor(() =>
+    expect(within(dialog).queryByRole('button', { name: 'Add to cart' })).toBeNull(),
+  );
+});
+
+test('a meal that no longer fits in the cart says why', async () => {
+  const user = userEvent.setup();
+  const { burger, meal } = dishes();
+  open(burger.id, [burger, meal]);
+
+  await user.click(within(await add(user)).getByRole('button', { name: 'Make it a meal' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Burger meal' });
+  // Another tab filled the cart, and took the burger out of it.
+  const lines = Array.from({ length: 20 }, (_, number) => ({
+    menuItemId: `x${number}`,
+    name: 'Soup',
+    optionIds: [],
+    price: usd(900),
+    key: `x${number}:`,
+    quantity: 1,
+  }));
+  act(() => {
+    localStorage.setItem('storefront-cart:chicago', JSON.stringify(lines));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'storefront-cart:chicago' }));
+  });
+  await user.click(within(dialog).getByRole('button', { name: 'Add to cart' }));
+
+  expect(within(dialog).getByRole('status')).toHaveTextContent('Your cart is full.');
+  expect(cart()).toHaveLength(20);
 });

@@ -57,3 +57,16 @@ test('a customer makes the burger a meal, with its choices kept', async ({ page 
   await expect(page.getByRole('definition').first()).toHaveText('$16.00');
   expect(errors).toEqual([]);
 });
+
+test('a double click on Add to cart leaves the question open', async ({ page }) => {
+  await page.goto(`${tenantUrl('harbor-grill')}/austin`);
+  await page.getByRole('link', { name: 'Harbor burger', exact: true }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add to cart' }).dblclick();
+  const question = page.getByRole('dialog', { name: 'Make it a meal?' });
+  await expect(question).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(question).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'View cart, 1 item' })).toBeVisible();
+});

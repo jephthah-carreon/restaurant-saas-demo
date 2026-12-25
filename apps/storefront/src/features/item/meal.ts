@@ -3,6 +3,7 @@ import type { MenuItem } from '../menu/menu-query';
 import {
   askedOf,
   choicesOf,
+  chosenIn,
   missingFrom,
   priceOf,
   selectionOf,
@@ -39,9 +40,10 @@ export function mealChoices(meal: MenuItem, item: MenuItem, { optionIds }: Choic
   }
 
   const { group, option } = place;
-  const defaults = start[group.id] ?? [];
-  const others = defaults.filter((id) => id !== option.id);
-  const chosen = [option.id, ...others].slice(0, Math.max(defaults.length, 1));
+  const others = chosenIn(group, start)
+    .map(({ id }) => id)
+    .filter((id) => id !== option.id);
+  const chosen = [option.id, ...others].slice(0, Math.max(start[group.id]?.length ?? 0, 1));
   const { parts = [], ...choices } = choicesOf(meal.modifierGroups, {
     ...start,
     [group.id]: chosen,
