@@ -17,6 +17,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AppAuditRouteImport } from './routes/_app/audit'
+import { Route as AppCustomersRouteImport } from './routes/_app/customers'
 import { Route as AppDevicesRouteImport } from './routes/_app/devices'
 import { Route as AppHoursRouteImport } from './routes/_app/hours'
 import { Route as AppMenuRouteImport } from './routes/_app/menu'
@@ -26,6 +27,8 @@ import { Route as AppOrdersRouteImport } from './routes/_app/orders'
 import { Route as AppPromoCodesRouteImport } from './routes/_app/promo-codes'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppTablesRouteImport } from './routes/_app/tables'
+import { Route as AppCustomersIndexRouteImport } from './routes/_app/customers.index'
+import { Route as AppCustomersCustomerIdRouteImport } from './routes/_app/customers.$customerId'
 import { Route as AppMenuIndexRouteImport } from './routes/_app/menu.index'
 import { Route as AppMenuModifiersRouteImport } from './routes/_app/menu.modifiers'
 import { Route as AppMenuStoreRouteImport } from './routes/_app/menu.store'
@@ -78,6 +81,11 @@ const AppAuditRoute = AppAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCustomersRoute = AppCustomersRouteImport.update({
+  id: '/customers',
+  path: '/customers',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppDevicesRoute = AppDevicesRouteImport.update({
   id: '/devices',
   path: '/devices',
@@ -122,6 +130,16 @@ const AppTablesRoute = AppTablesRouteImport.update({
   id: '/tables',
   path: '/tables',
   getParentRoute: () => AppRoute,
+} as any)
+const AppCustomersIndexRoute = AppCustomersIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppCustomersRoute,
+} as any)
+const AppCustomersCustomerIdRoute = AppCustomersCustomerIdRouteImport.update({
+  id: '/$customerId',
+  path: '/$customerId',
+  getParentRoute: () => AppCustomersRoute,
 } as any)
 const AppMenuIndexRoute = AppMenuIndexRouteImport.update({
   id: '/',
@@ -192,6 +210,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof AppSplatRoute
   '/account': typeof AppAccountRoute
   '/audit': typeof AppAuditRoute
+  '/customers': typeof AppCustomersRouteWithChildren
   '/devices': typeof AppDevicesRoute
   '/hours': typeof AppHoursRoute
   '/menu': typeof AppMenuRouteWithChildren
@@ -201,6 +220,7 @@ export interface FileRoutesByFullPath {
   '/promo-codes': typeof AppPromoCodesRoute
   '/reports': typeof AppReportsRouteWithChildren
   '/tables': typeof AppTablesRoute
+  '/customers/$customerId': typeof AppCustomersCustomerIdRoute
   '/menu/modifiers': typeof AppMenuModifiersRoute
   '/menu/store': typeof AppMenuStoreRoute
   '/orders/all': typeof AppOrdersAllRoute
@@ -210,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/settings/payments': typeof AppSettingsPaymentsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/settings/taxes': typeof AppSettingsTaxesRoute
+  '/customers/': typeof AppCustomersIndexRoute
   '/menu/': typeof AppMenuIndexRoute
   '/orders/': typeof AppOrdersIndexRoute
   '/reports/': typeof AppReportsIndexRoute
@@ -228,6 +249,7 @@ export interface FileRoutesByTo {
   '/promo-codes': typeof AppPromoCodesRoute
   '/tables': typeof AppTablesRoute
   '/': typeof AppIndexRoute
+  '/customers/$customerId': typeof AppCustomersCustomerIdRoute
   '/menu/modifiers': typeof AppMenuModifiersRoute
   '/menu/store': typeof AppMenuStoreRoute
   '/orders/all': typeof AppOrdersAllRoute
@@ -237,6 +259,7 @@ export interface FileRoutesByTo {
   '/settings/payments': typeof AppSettingsPaymentsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/settings/taxes': typeof AppSettingsTaxesRoute
+  '/customers': typeof AppCustomersIndexRoute
   '/menu': typeof AppMenuIndexRoute
   '/orders': typeof AppOrdersIndexRoute
   '/reports': typeof AppReportsIndexRoute
@@ -250,6 +273,7 @@ export interface FileRoutesById {
   '/_app/$': typeof AppSplatRoute
   '/_app/account': typeof AppAccountRoute
   '/_app/audit': typeof AppAuditRoute
+  '/_app/customers': typeof AppCustomersRouteWithChildren
   '/_app/devices': typeof AppDevicesRoute
   '/_app/hours': typeof AppHoursRoute
   '/_app/menu': typeof AppMenuRouteWithChildren
@@ -260,6 +284,7 @@ export interface FileRoutesById {
   '/_app/reports': typeof AppReportsRouteWithChildren
   '/_app/tables': typeof AppTablesRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/customers/$customerId': typeof AppCustomersCustomerIdRoute
   '/_app/menu/modifiers': typeof AppMenuModifiersRoute
   '/_app/menu/store': typeof AppMenuStoreRoute
   '/_app/orders/all': typeof AppOrdersAllRoute
@@ -269,6 +294,7 @@ export interface FileRoutesById {
   '/_app/settings/payments': typeof AppSettingsPaymentsRoute
   '/_app/settings/security': typeof AppSettingsSecurityRoute
   '/_app/settings/taxes': typeof AppSettingsTaxesRoute
+  '/_app/customers/': typeof AppCustomersIndexRoute
   '/_app/menu/': typeof AppMenuIndexRoute
   '/_app/orders/': typeof AppOrdersIndexRoute
   '/_app/reports/': typeof AppReportsIndexRoute
@@ -283,6 +309,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/account'
     | '/audit'
+    | '/customers'
     | '/devices'
     | '/hours'
     | '/menu'
@@ -292,6 +319,7 @@ export interface FileRouteTypes {
     | '/promo-codes'
     | '/reports'
     | '/tables'
+    | '/customers/$customerId'
     | '/menu/modifiers'
     | '/menu/store'
     | '/orders/all'
@@ -301,6 +329,7 @@ export interface FileRouteTypes {
     | '/settings/payments'
     | '/settings/security'
     | '/settings/taxes'
+    | '/customers/'
     | '/menu/'
     | '/orders/'
     | '/reports/'
@@ -319,6 +348,7 @@ export interface FileRouteTypes {
     | '/promo-codes'
     | '/tables'
     | '/'
+    | '/customers/$customerId'
     | '/menu/modifiers'
     | '/menu/store'
     | '/orders/all'
@@ -328,6 +358,7 @@ export interface FileRouteTypes {
     | '/settings/payments'
     | '/settings/security'
     | '/settings/taxes'
+    | '/customers'
     | '/menu'
     | '/orders'
     | '/reports'
@@ -340,6 +371,7 @@ export interface FileRouteTypes {
     | '/_app/$'
     | '/_app/account'
     | '/_app/audit'
+    | '/_app/customers'
     | '/_app/devices'
     | '/_app/hours'
     | '/_app/menu'
@@ -350,6 +382,7 @@ export interface FileRouteTypes {
     | '/_app/reports'
     | '/_app/tables'
     | '/_app/'
+    | '/_app/customers/$customerId'
     | '/_app/menu/modifiers'
     | '/_app/menu/store'
     | '/_app/orders/all'
@@ -359,6 +392,7 @@ export interface FileRouteTypes {
     | '/_app/settings/payments'
     | '/_app/settings/security'
     | '/_app/settings/taxes'
+    | '/_app/customers/'
     | '/_app/menu/'
     | '/_app/orders/'
     | '/_app/reports/'
@@ -429,6 +463,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuditRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/customers': {
+      id: '/_app/customers'
+      path: '/customers'
+      fullPath: '/customers'
+      preLoaderRoute: typeof AppCustomersRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/devices': {
       id: '/_app/devices'
       path: '/devices'
@@ -491,6 +532,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/tables'
       preLoaderRoute: typeof AppTablesRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_app/customers/': {
+      id: '/_app/customers/'
+      path: '/'
+      fullPath: '/customers/'
+      preLoaderRoute: typeof AppCustomersIndexRouteImport
+      parentRoute: typeof AppCustomersRoute
+    }
+    '/_app/customers/$customerId': {
+      id: '/_app/customers/$customerId'
+      path: '/$customerId'
+      fullPath: '/customers/$customerId'
+      preLoaderRoute: typeof AppCustomersCustomerIdRouteImport
+      parentRoute: typeof AppCustomersRoute
     }
     '/_app/menu/': {
       id: '/_app/menu/'
@@ -579,6 +634,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppCustomersRouteChildren {
+  AppCustomersCustomerIdRoute: typeof AppCustomersCustomerIdRoute
+  AppCustomersIndexRoute: typeof AppCustomersIndexRoute
+}
+
+const AppCustomersRouteChildren: AppCustomersRouteChildren = {
+  AppCustomersCustomerIdRoute: AppCustomersCustomerIdRoute,
+  AppCustomersIndexRoute: AppCustomersIndexRoute,
+}
+
+const AppCustomersRouteWithChildren = AppCustomersRoute._addFileChildren(
+  AppCustomersRouteChildren,
+)
+
 interface AppMenuRouteChildren {
   AppMenuModifiersRoute: typeof AppMenuModifiersRoute
   AppMenuStoreRoute: typeof AppMenuStoreRoute
@@ -630,6 +699,7 @@ interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppAccountRoute: typeof AppAccountRoute
   AppAuditRoute: typeof AppAuditRoute
+  AppCustomersRoute: typeof AppCustomersRouteWithChildren
   AppDevicesRoute: typeof AppDevicesRoute
   AppHoursRoute: typeof AppHoursRoute
   AppMenuRoute: typeof AppMenuRouteWithChildren
@@ -649,6 +719,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppAccountRoute: AppAccountRoute,
   AppAuditRoute: AppAuditRoute,
+  AppCustomersRoute: AppCustomersRouteWithChildren,
   AppDevicesRoute: AppDevicesRoute,
   AppHoursRoute: AppHoursRoute,
   AppMenuRoute: AppMenuRouteWithChildren,

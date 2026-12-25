@@ -73,7 +73,7 @@ public sealed class RefundDesk(
         Guid storeId, Guid orderId, ReadOnlyMemory<byte> version, StaffRefund asked, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(asked);
-        return Prepare(await LoadAsync(storeId, orderId, cancellationToken), version, asked).Result;
+        return (await PrepareAsync(await LoadAsync(storeId, orderId, cancellationToken), version, asked, cancellationToken)).Result;
     }
 
     /// <summary>Records the refund with its amount held, and sends it to the provider.</summary>
@@ -88,7 +88,7 @@ public sealed class RefundDesk(
         ArgumentNullException.ThrowIfNull(asked);
         var actor = audit.Current ?? throw new InvalidOperationException("A refund needs someone who gives it.");
         var order = await LoadAsync(storeId, orderId, stopping);
-        var (result, payment) = Prepare(order, version, asked);
+        var (result, payment) = await PrepareAsync(order, version, asked, stopping);
         if (order is null || result is not { Outcome: StaffRefundOutcome.Made, Plan: { } plan })
         {
             return result;
@@ -168,6 +168,21 @@ public sealed class RefundDesk(
         .Include(row => row.Refunds).ThenInclude(row => row.Lines).ThenInclude(line => line.Taxes)
         .AsSplitQuery()
         .SingleOrDefaultAsync(row => row.Id == orderId && row.StoreId == storeId, cancellationToken);
+
+    private async Task<(StaffRefundResult Result, Payment? Payment)> PrepareAsync(
+        Order? order, ReadOnlyMemory<byte> version, StaffRefund asked, CancellationToken cancellationToken)
+    {
+        var prepared = Prepare(order, version, asked);
+        if (order is null || prepared.Result.Outcome is StaffRefundOutcome.Made or StaffRefundOutcome.ChangedMeanwhile)
+        {
+            return prepared;
+        }
+
+        // The order is read before its refunds, so one made in between looks like too much was asked. Saving checks the version itself.
+        return await db.Orders.AnyAsync(row => row.Id == order.Id && row.RowVersion == order.RowVersion, cancellationToken)
+            ? prepared
+            : (new(StaffRefundOutcome.ChangedMeanwhile), null);
+    }
 
     /// <summary>What to do for what was asked, and the payment it goes back to: none when all of the money went back before.</summary>
     private (StaffRefundResult Result, Payment? Payment) Prepare(Order? order, ReadOnlyMemory<byte> version, StaffRefund asked)

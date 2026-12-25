@@ -1,0 +1,21 @@
+# The restaurant's customers. Sign in first with auth.http on the tenant host. Needs customers.read.
+@baseUrl = https://demo-tenant.demo.localhost
+@customerId = 00000000-0000-0000-0000-000000000000
+
+### Everyone, those who ordered last first, 50 a page (limit 1 to 200): 200 { customers[], nextCursor }
+POST {{baseUrl}}/api/backoffice/customers/search
+Content-Type: application/json
+
+{}
+
+### By a part of a name, an email address or a phone number. It is in the body so that it is in no address
+POST {{baseUrl}}/api/backoffice/customers/search
+Content-Type: application/json
+
+{ "search": "rivers", "limit": 20 }
+
+### One customer: 404 request.not_found for another restaurant's
+GET {{baseUrl}}/api/backoffice/customers/{{customerId}}
+
+### Their orders in the stores you work in, the latest first
+GET {{baseUrl}}/api/backoffice/customers/{{customerId}}/orders?limit=20

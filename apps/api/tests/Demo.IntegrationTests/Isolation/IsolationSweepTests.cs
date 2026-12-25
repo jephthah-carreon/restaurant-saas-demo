@@ -55,6 +55,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         ["GET /api/backoffice/me"] = "reads the signed-in member",
         ["GET /api/backoffice/settings/security/"] = "reads the host's tenant",
         ["GET /api/backoffice/notices/"] = "reads the host's tenant",
+        ["POST /api/backoffice/customers/search"] = "searches the host's tenant's customers; CustomerEndpointTests looks for another restaurant's",
         ["GET /api/backoffice/audit"] = "reads the host's tenant",
         ["GET /api/backoffice/devices/"] = "lists the host's tenant's devices in the member's stores",
         ["GET /api/backoffice/promo-codes/"] = "lists the host's tenant's codes",
@@ -186,6 +187,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["tableId"] = await AddTableAsync(_tenantA, "main-a"),
             ["promoCodeId"] = await AddPromoCodeAsync(_tenantA),
             ["orderId"] = await AddOrderAsync(_tenantA, "main-a"),
+            ["customerId"] = await AddCustomerAsync(_tenantA),
         };
     }
 
@@ -279,6 +281,7 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
             ["tableId"] = await AddTableAsync(_tenantB, "main-b"),
             ["promoCodeId"] = await AddPromoCodeAsync(_tenantB),
             ["orderId"] = await AddOrderAsync(_tenantB, "main-b"),
+            ["customerId"] = await AddCustomerAsync(_tenantB),
         };
         idsOfB.Keys.ShouldBe(_idsOfA.Keys, ignoreOrder: true, "Give tenant B an ID for every route ID tenant A has.");
         var failures = new List<string>();
@@ -697,6 +700,17 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         var order = db.Orders.Add(StaffOrderTests.PaidOrder(storeId, await StaffOrderTests.MenuAsync(db), number)).Entity;
         await db.SaveChangesAsync(Ct);
         return order.Id.ToString();
+    }
+
+    private async Task<string> AddCustomerAsync(Guid tenantId)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var customer = db.Customers.Add(new() { Name = "Sweep", FirstOrderAtUtc = DateTime.UtcNow, LastOrderAtUtc = DateTime.UtcNow }).Entity;
+        await db.SaveChangesAsync(Ct);
+        return customer.Id.ToString();
     }
 
     private async Task<(Guid Category, Guid Item, Guid Group, Guid Option, Guid Tax, Guid Image)> AddMenuAsync(Guid tenantId)

@@ -35,9 +35,6 @@ internal static partial class OrderEndpoints
     private const int MaxLimit = 200;
     private const int MaxSearchLength = 80;
 
-    /// <summary>Fewer digits than this are an order number only, since they are in too many phone numbers.</summary>
-    private const int MinPhoneDigits = 4;
-
     /// <summary>More orders than a kitchen can look at; a guard, not a page.</summary>
     private const int KitchenLimit = 200;
 
@@ -210,8 +207,7 @@ internal static partial class OrderEndpoints
     private static IQueryable<Order> Matching(IQueryable<Order> orders, string search)
     {
         int? number = int.TryParse(search.StartsWith('#') ? search[1..] : search, NumberStyles.None, CultureInfo.InvariantCulture, out var typed) ? typed : null;
-        var digits = string.Concat(search.Where(char.IsAsciiDigit));
-        if (digits.Length >= MinPhoneDigits && search.All(letter => char.IsAsciiDigit(letter) || "+-(). ".Contains(letter, StringComparison.Ordinal)))
+        if (PhoneSearch.DigitsOf(search) is { } digits)
         {
             return orders.Where(order => order.Number == number
                 || order.CustomerPhone!.Replace(" ", "").Replace("-", "").Replace("(", "").Replace(")", "").Replace(".", "").Contains(digits));

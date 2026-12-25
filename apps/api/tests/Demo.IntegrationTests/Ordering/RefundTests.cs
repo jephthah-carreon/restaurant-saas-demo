@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -19,6 +20,7 @@ using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -34,6 +36,7 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
     private readonly string _host = $"r-{Guid.NewGuid():N}.demo.localhost";
     private readonly string _password = SignInRows.NewPassword();
     private readonly ScriptedGateway _gateway = new();
+    private readonly Meanwhile _meanwhile = new();
     private WebApplicationFactory<Program> _api = null!;
     private Guid _tenant;
     private Guid _store;
@@ -55,7 +58,9 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         await TenantRows.ProvisionMenuAsync(sql, _tenant);
         _burger = await InTenantAsync(OrderableStore.AddAsync);
         _store = await InTenantAsync(db => db.Stores.Select(store => store.Id).SingleAsync(Ct));
-        _api = sql.Api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton<IPaymentGateway>(_gateway)));
+        _api = sql.Api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services
+            .AddSingleton<IPaymentGateway>(_gateway)
+            .ConfigureDbContext<DemoDbContext>(options => options.AddInterceptors(_meanwhile))));
         var email = SignInRows.NewEmail("owner");
         _owner = await SignInRows.AddOwnerAsync(sql, _tenant, await SignInRows.AddAccountAsync(sql, email, _password));
         _staff = await SignedInAsync(email);
@@ -419,6 +424,24 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         _gateway.Calls.Count.ShouldBe(1);
     }
 
+    /// <summary>The order and its refunds are read one after the other, so another refund can come between them.</summary>
+    [Theory]
+    [InlineData("/refunds")]
+    [InlineData("/refunds/preview")]
+    public async Task A_refund_made_while_the_order_is_read_is_a_change_and_not_too_much_asked(string path)
+    {
+        var etag = await ETagAsync();
+        var body = new { kind = "amount", amount = Usd(2000), reason = "late" };
+        // The first read is for the answer, the second one decides.
+        _meanwhile.Before("FROM [app].[Refund] ", time: 2, async () => (await RefundAsync(body, etag)).StatusCode.ShouldBe(HttpStatusCode.OK));
+
+        using var late = await RefundAsync(body, etag, path: path);
+
+        _meanwhile.Ran.ShouldBeTrue();
+        late.StatusCode.ShouldBe(HttpStatusCode.PreconditionFailed, await late.Content.ReadAsStringAsync(Ct));
+        (await SavedAsync()).RefundedMinor.ShouldBe(2000);
+    }
+
     [Fact]
     public async Task The_same_request_sent_twice_is_one_refund()
     {
@@ -768,5 +791,34 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
         return await work(scope.ServiceProvider.GetRequiredService<DemoDbContext>());
+    }
+
+    /// <summary>Does something once, right before the API runs a statement.</summary>
+    private sealed class Meanwhile : DbCommandInterceptor
+    {
+        private (string Statement, int Time, Func<Task> Work)? _next;
+
+        public bool Ran { get; private set; }
+
+        public void Before(string statement, int time, Func<Task> work) => _next = (statement, time, work);
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (_next is { } next && command.CommandText.Contains(next.Statement, StringComparison.Ordinal))
+            {
+                if (next.Time > 1)
+                {
+                    _next = next with { Time = next.Time - 1 };
+                    return result;
+                }
+
+                _next = null;
+                await next.Work();
+                Ran = true;
+            }
+
+            return result;
+        }
     }
 }

@@ -1602,6 +1602,9 @@ namespace Demo.Data.Migrations
                         .IsUnique()
                         .HasFilter("[EmailHash] IS NOT NULL");
 
+                    b.HasIndex("TenantId", "LastOrderAtUtc", "Id")
+                        .HasAnnotation("SqlServer:Online", true);
+
                     b.ToTable("Customer", "app", t =>
                         {
                             t.HasCheckConstraint("CK_Customer_OrderCount", "[OrderCount] >= 0");
