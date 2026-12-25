@@ -25,7 +25,10 @@ const columns = helper.columns([
   }),
   helper.accessor('slug', { header: 'Slug' }),
   helper.accessor('market', { header: 'Market', cell: (info) => marketNames[info.getValue()] }),
-  helper.accessor('storeCount', { header: 'Stores' }),
+  helper.accessor('storeCount', {
+    header: 'Stores',
+    cell: (info) => info.getValue() ?? 'Own database',
+  }),
   helper.accessor('status', { header: 'Status', cell: (info) => statusNames[info.getValue()] }),
 ]);
 

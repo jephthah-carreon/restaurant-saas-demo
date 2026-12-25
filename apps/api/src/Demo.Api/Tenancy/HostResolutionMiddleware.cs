@@ -17,6 +17,7 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
 {
     private static readonly object _tenantKey = new();
     private static readonly object _privateKey = new();
+    private static readonly object _readOnlyKey = new();
 
     private readonly string _baseDomain = options.Value.BaseDomain;
 
@@ -27,6 +28,9 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
 
     /// <summary>Whether the request came to a visitor's own restaurant.</summary>
     public static bool IsPrivate(HttpContext context) => context.Items.ContainsKey(_privateKey);
+
+    /// <summary>Whether the request came to a restaurant nobody changes.</summary>
+    public static bool IsReadOnly(HttpContext context) => context.Items.ContainsKey(_readOnlyKey);
 
     public async Task InvokeAsync(HttpContext context, ITenantHostLookup lookup, TenantContext tenant, DatabaseLoginContext login, VisitorPasses passes, VisitorRestaurantUse use)
     {
@@ -66,6 +70,11 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
                 }
 
                 context.Items[_privateKey] = true;
+            }
+
+            if (found.IsReadOnly)
+            {
+                context.Items[_readOnlyKey] = true;
             }
 
             tenant.Use(found.Id);

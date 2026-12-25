@@ -93,6 +93,13 @@ internal sealed class SessionStore(DemoDbContext db, TimeProvider timeProvider, 
             .ExecuteUpdateAsync(setters => setters.SetProperty(session => session.RevokedAtUtc, now), cancellationToken);
     }
 
+    /// <summary>Revokes every session in the tenant. Their live connections close at the next check.</summary>
+    public async Task RevokeAllAsync(CancellationToken cancellationToken)
+    {
+        var now = Now;
+        await Live(now).ExecuteUpdateAsync(setters => setters.SetProperty(session => session.RevokedAtUtc, now), cancellationToken);
+    }
+
     /// <summary>Which of these sessions are live.</summary>
     public async Task<HashSet<Guid>> FindLiveAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken cancellationToken) =>
         [.. await Live(Now).Where(session => sessionIds.Contains(session.Id)).Select(session => session.Id).ToListAsync(cancellationToken)];

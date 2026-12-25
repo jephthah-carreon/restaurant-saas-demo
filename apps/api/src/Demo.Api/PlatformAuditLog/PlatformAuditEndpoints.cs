@@ -36,7 +36,7 @@ internal static class PlatformAuditEndpoints
             .ProducesValidationProblem();
         audit.MapPost("/verify", VerifyAsync)
             .WithSummary("Verify every audit chain now")
-            .WithDescription("Runs the nightly check at once and returns each broken chain with the first entry that fails. Not for demo admins.")
+            .WithDescription("Runs the nightly check of the main database at once and returns each broken chain with the first entry that fails. Restaurants with a database of their own are checked by its worker. Not for demo admins.")
             .ProducesProblem(StatusCodes.Status403Forbidden);
     }
 

@@ -30,6 +30,7 @@ internal sealed record ApiRouteGroups(
         Restaurant: endpoints.MapGroup("/api/storefront").WithGroupName(ApiDocuments.Storefront).RequireTenantHost().ServesCustomers().EnforceEndpointAccess(),
         Storefront: endpoints.MapGroup("/api/storefront/{storeSlug}").WithGroupName(ApiDocuments.Storefront).RequireTenantHost().ServesCustomers().EnforceEndpointAccess(),
         Backoffice: endpoints.MapGroup("/api/backoffice").WithGroupName(ApiDocuments.Backoffice).RequireTenantHost().EnforceEndpointAccess()
+                .AddEndpointFilter<RouteGroupBuilder, ReadOnlyRestaurantFilter>()
                 .AddEndpointFilter<RouteGroupBuilder, VisitorTextFilter>(),
         Auth: endpoints.MapGroup("/api/auth").WithGroupName(ApiGroupNames.Auth).RequireTenantHost().EnforceEndpointAccess(),
         Platform: endpoints.MapGroup("/api/platform").WithGroupName(ApiDocuments.Platform).RequireHost(HostKind.Platform).EnforceEndpointAccess()

@@ -1,6 +1,7 @@
 using Demo.Api.Access;
 using Demo.Api.RateLimiting;
 using Demo.Api.Support;
+using Demo.Api.Tenancy;
 using Demo.Data.Messaging;
 using Demo.Platform.Json;
 using Demo.Platform.Menus;
@@ -38,6 +39,6 @@ internal static class LiveUpdates
     public static void Map(RouteGroupBuilder hubs)
     {
         hubs.MapHub<BackofficeHub>("/backoffice").RequireSignedIn().AllowSupportSession().ReadsByItself().RequireRateLimiting(RateLimits.LiveConnections);
-        hubs.MapHub<StorefrontHub>("/storefront").AllowAnonymousAccess().AllowSupportSession().RequireRateLimiting(RateLimits.LiveConnections);
+        hubs.MapHub<StorefrontHub>("/storefront").WithMetadata(new ServesCustomers()).AllowAnonymousAccess().AllowSupportSession().RequireRateLimiting(RateLimits.LiveConnections);
     }
 }
