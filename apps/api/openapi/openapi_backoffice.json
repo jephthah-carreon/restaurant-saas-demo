@@ -6494,7 +6494,7 @@
           "Performance"
         ],
         "summary": "Compare a report read in three ways",
-        "description": "Runs in the background: 202, then read it with GET. A result less than a minute old is given again with 200. One runs at a time, 409 while it is another, and a member starts one in 10 seconds, 429 before that.",
+        "description": "Runs in the background: 202, then read it with GET. A result less than a minute old is given again with 200. One runs at a time, 409 while it is another, and a visitor starts one in 10 seconds, 429 before that.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8388,6 +8388,7 @@
           "state",
           "step",
           "steps",
+          "measured",
           "result"
         ],
         "type": "object",
@@ -8405,6 +8406,13 @@
             "type": "integer",
             "description": "The steps it has.",
             "format": "int32"
+          },
+          "measured": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WayResponse"
+            },
+            "description": "What the ways took that are done, while the others still run."
           },
           "result": {
             "oneOf": [

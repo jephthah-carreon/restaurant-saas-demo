@@ -6,7 +6,10 @@ using Demo.IntegrationTests.Reporting;
 using Demo.IntegrationTests.Seed;
 using Demo.IntegrationTests.Sql;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Demo.IntegrationTests.Performance;
 
@@ -49,6 +52,8 @@ public sealed class PerformanceEndpointTests(SqlServerFixture sql) : IAsyncLifet
 
         started.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         comparison.GetProperty("state").GetString().ShouldBe("done");
+        comparison.GetProperty("step").GetInt32().ShouldBe(comparison.GetProperty("steps").GetInt32());
+        comparison.GetProperty("measured").GetArrayLength().ShouldBe(3);
         var result = comparison.GetProperty("result");
         var ways = result.GetProperty("ways").EnumerateArray().ToList();
         ways.Select(way => way.GetProperty("way").GetString()).ShouldBe(["orders", "columnstore", "summaries"]);
@@ -105,24 +110,25 @@ public sealed class PerformanceEndpointTests(SqlServerFixture sql) : IAsyncLifet
     }
 
     [Fact]
-    public async Task A_member_who_starts_another_too_soon_waits()
+    public async Task Who_starts_another_too_soon_waits_but_nobody_else_does()
     {
-        using var browser = await AnalystAsync();
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var api = _api.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(time)));
+        using var browser = await AnalystAsync(api);
+        using var other = await AnalystAsync(api);
         using var first = await StartAsync(browser, "taxes", 1);
         await EndAsync(browser, "taxes", 1);
+        time.Advance(TimeSpan.FromSeconds(3));
 
         using var soon = await StartAsync(browser, "taxes", 3);
+        using var others = await StartAsync(other, "taxes", 3);
 
-        // On a slow machine the first can take the ten seconds.
-        if (soon.StatusCode != HttpStatusCode.Accepted)
-        {
-            soon.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
-            soon.Headers.RetryAfter!.Delta.ShouldNotBeNull().ShouldBeInRange(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10));
-        }
-        else
-        {
-            await EndAsync(browser, "taxes", 3);
-        }
+        soon.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        soon.Headers.RetryAfter!.Delta.ShouldBe(TimeSpan.FromSeconds(7));
+        // Every visitor has the same demo account.
+        others.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        await EndAsync(other, "taxes", 3);
     }
 
     [Theory]
@@ -175,9 +181,11 @@ public sealed class PerformanceEndpointTests(SqlServerFixture sql) : IAsyncLifet
         throw new TimeoutException("The comparison never ended.");
     }
 
-    private async Task<HttpClient> AnalystAsync()
+    private Task<HttpClient> AnalystAsync() => AnalystAsync(_api);
+
+    private static async Task<HttpClient> AnalystAsync(WebApplicationFactory<Program> api)
     {
-        var browser = SignInRows.Browser(_api, "big-data-bistro.demo.localhost");
+        var browser = SignInRows.Browser(api, "big-data-bistro.demo.localhost");
         using var signedIn = await browser.PostAsync("/api/auth/demo/analyst", null, Ct);
         signedIn.StatusCode.ShouldBe(HttpStatusCode.OK);
         return browser;

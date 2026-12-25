@@ -5960,7 +5960,7 @@ export interface paths {
         put?: never;
         /**
          * Compare a report read in three ways
-         * @description Runs in the background: 202, then read it with GET. A result less than a minute old is given again with 200. One runs at a time, 409 while it is another, and a member starts one in 10 seconds, 429 before that.
+         * @description Runs in the background: 202, then read it with GET. A result less than a minute old is given again with 200. One runs at a time, 409 while it is another, and a visitor starts one in 10 seconds, 429 before that.
          */
         post: {
             parameters: {
@@ -7993,6 +7993,8 @@ export interface components {
              * @description The steps it has.
              */
             steps: number;
+            /** @description What the ways took that are done, while the others still run. */
+            measured: components["schemas"]["WayResponse"][];
             result: null | components["schemas"]["ComparisonResultResponse"];
         };
         /** @description One report read in three ways. */
@@ -8400,6 +8402,7 @@ export interface components {
          *     - `idempotency.in_progress` (409): Still working on this request
          *     - `permission.denied` (403): Permission denied
          *     - `permission.all_stores_required` (403): All stores required
+         *     - `performance.running` (409): Another run is in progress
          *     - `auth.sign_in_failed` (401): Sign-in failed
          *     - `auth.second_factor_failed` (401): Sign-in failed
          *     - `auth.mfa_setup_required` (403): Set up MFA first
@@ -8452,7 +8455,7 @@ export interface components {
          *     - `customer.order_under_way` (409): Customer has an order under way
          * @enum {string}
          */
-        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "demo.restaurants_full" | "demo.restaurant_used" | "tenant.own_database" | "tenant.read_only" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.table_code_invalid" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable" | "checkout.order_limit_reached" | "order.moved" | "order.step_refused" | "order.payment_started" | "order.not_refundable" | "customer.order_under_way";
+        ErrorCode: "request.malformed_json" | "request.invalid" | "request.unauthenticated" | "request.forbidden" | "request.not_found" | "request.conflict" | "request.rate_limited" | "request.rejected" | "server.error" | "request.precondition_required" | "request.precondition_failed" | "idempotency.key_required" | "idempotency.key_reused" | "idempotency.in_progress" | "permission.denied" | "permission.all_stores_required" | "performance.running" | "auth.sign_in_failed" | "auth.second_factor_failed" | "auth.mfa_setup_required" | "auth.step_up_required" | "auth.demo_persona" | "mfa.demo_persona" | "mfa.authenticator_on" | "mfa.code_invalid" | "mfa.off" | "mfa.required_by_tenant" | "mfa.passkey_limit" | "mfa.passkey_invalid" | "csrf.origin_refused" | "csrf.token_invalid" | "invite.invalid" | "invite.wrong_account" | "invite.already_member" | "invite.pending" | "permission.grant_refused" | "password.reset_invalid" | "demo.action_blocked" | "demo.restaurants_full" | "demo.restaurant_used" | "tenant.own_database" | "tenant.read_only" | "tenant.slug_taken" | "store.slug_taken" | "staff.own_account" | "support.session_active" | "support.read_only" | "support.handoff_invalid" | "plan.limit_reached" | "feature.off" | "member.last_owner" | "member.ownership_refused" | "menu.limit_reached" | "tenant.currency_in_use" | "checkout.total_changed" | "checkout.not_orderable" | "checkout.pickup_time_gone" | "checkout.table_code_invalid" | "checkout.already_paid" | "checkout.total_too_small" | "checkout.payment_unavailable" | "checkout.order_limit_reached" | "order.moved" | "order.step_refused" | "order.payment_started" | "order.not_refundable" | "customer.order_under_way";
         /** @description What was sold in one hour of a weekday. */
         HourSalesResponse: {
             /** @description The weekday of the trading day, so an hour after midnight can belong to the day before. */

@@ -37,13 +37,15 @@ public sealed record ComparedDatabaseResponse(string Server, string Edition, lon
 /// <param name="State">none until someone has run it.</param>
 /// <param name="Step">The steps done of a running one.</param>
 /// <param name="Steps">The steps it has.</param>
+/// <param name="Measured">What the ways took that are done, while the others still run.</param>
 /// <param name="Result">The last result. It stays while a new one is worked out, and after one that failed.</param>
-public sealed record ComparisonResponse(ComparisonState State, int Step, int Steps, ComparisonResultResponse? Result)
+public sealed record ComparisonResponse(ComparisonState State, int Step, int Steps, IReadOnlyList<WayResponse> Measured, ComparisonResultResponse? Result)
 {
     internal static ComparisonResponse Of(ComparisonProgress? progress) => new(
         progress?.State ?? ComparisonState.None,
         progress?.Step ?? 0,
         ReportComparisons.Steps,
+        [.. progress?.Measured.Select(WayResponse.Of) ?? []],
         progress?.Result is { } result ? ComparisonResultResponse.Of(result) : null);
 }
 
@@ -59,7 +61,7 @@ public sealed record ComparisonResultResponse(DateOnly From, DateOnly To, DateTi
         comparison.From,
         comparison.To,
         new(comparison.MeasuredAtUtc, TimeSpan.Zero),
-        [.. comparison.Ways.Select(way => new WayResponse(way.Way, way.MedianMs, way.RunsMs, way.PagesRead, way.RowsRead, way.Rows, way.RowsThatDiffer))],
+        [.. comparison.Ways.Select(WayResponse.Of)],
         ComparedDatabaseResponse.Of(comparison.Database));
 }
 
@@ -71,4 +73,7 @@ public sealed record ComparisonResultResponse(DateOnly From, DateOnly To, DateTi
 /// <param name="RowsRead">The rows it read to work out the report.</param>
 /// <param name="Rows">The rows of the report.</param>
 /// <param name="RowsThatDiffer">How many of them aren't the same, to the cent, as those from the orders.</param>
-public sealed record WayResponse(ReportWay Way, double MedianMs, IReadOnlyList<double> RunsMs, long PagesRead, long RowsRead, int Rows, int RowsThatDiffer);
+public sealed record WayResponse(ReportWay Way, double MedianMs, IReadOnlyList<double> RunsMs, long PagesRead, long RowsRead, int Rows, int RowsThatDiffer)
+{
+    internal static WayResponse Of(WayFigures way) => new(way.Way, way.MedianMs, way.RunsMs, way.PagesRead, way.RowsRead, way.Rows, way.RowsThatDiffer);
+}

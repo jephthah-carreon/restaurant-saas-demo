@@ -15,7 +15,7 @@ internal enum StartOutcome
     /// <summary>Another comparison is running.</summary>
     Busy,
 
-    /// <summary>This member started one a moment ago.</summary>
+    /// <summary>This visitor started one a moment ago.</summary>
     TooSoon,
 }
 
@@ -35,13 +35,14 @@ public enum ComparisonState
 }
 
 /// <param name="Outcome">What came of asking.</param>
-/// <param name="Wait">How long until this member may start another, when that is why it didn't start.</param>
+/// <param name="Wait">How long until this visitor may start another, when that is why it didn't start.</param>
 internal sealed record StartResult(StartOutcome Outcome, TimeSpan Wait = default);
 
 /// <param name="State">Where it is.</param>
 /// <param name="Step">The steps done.</param>
+/// <param name="Measured">What the ways took that are done.</param>
 /// <param name="Result">The last result, which stays while a new one is worked out.</param>
-internal sealed record ComparisonProgress(ComparisonState State, int Step, ReportComparison? Result);
+internal sealed record ComparisonProgress(ComparisonState State, int Step, IReadOnlyList<WayFigures> Measured, ReportComparison? Result);
 
 /// <summary>
 /// The comparisons people started (D13.1 (4)). They take up to minutes, so they run in the background, one at a time in the
@@ -52,7 +53,7 @@ internal sealed partial class ComparisonRuns(TimeProvider timeProvider, IHostApp
     /// <summary>How long a result is given again instead of measured again.</summary>
     public static readonly TimeSpan FreshFor = TimeSpan.FromSeconds(60);
 
-    /// <summary>How long a member waits before starting another.</summary>
+    /// <summary>How long a visitor waits before starting another.</summary>
     public static readonly TimeSpan BetweenStarts = TimeSpan.FromSeconds(10);
 
     private readonly Lock _lock = new();
@@ -73,9 +74,9 @@ internal sealed partial class ComparisonRuns(TimeProvider timeProvider, IHostApp
 
     /// <param name="tenantId">The restaurant.</param>
     /// <param name="request">What to compare.</param>
-    /// <param name="membershipId">Who asks.</param>
-    /// <param name="run">Compares, and tells how many steps are done.</param>
-    public StartResult Start(Guid tenantId, ComparisonRequest request, Guid membershipId, Func<Action<int>, CancellationToken, Task<ReportComparison>> run)
+    /// <param name="sessionId">Who asks: the sign-in, since every visitor has the same demo account.</param>
+    /// <param name="run">Compares, and tells how many steps are done and what the ways that are done took.</param>
+    public StartResult Start(Guid tenantId, ComparisonRequest request, Guid sessionId, Func<Action<int, IReadOnlyList<WayFigures>>, CancellationToken, Task<ReportComparison>> run)
     {
         var key = (tenantId, request);
         lock (_lock)
@@ -92,37 +93,41 @@ internal sealed partial class ComparisonRuns(TimeProvider timeProvider, IHostApp
                 return new(StartOutcome.Fresh);
             }
 
-            foreach (var member in _startedAt.Where(entry => now - entry.Value >= BetweenStarts).Select(entry => entry.Key).ToList())
+            foreach (var session in _startedAt.Where(entry => now - entry.Value >= BetweenStarts).Select(entry => entry.Key).ToList())
             {
-                _startedAt.Remove(member);
+                _startedAt.Remove(session);
             }
 
-            if (_startedAt.TryGetValue(membershipId, out var startedAt))
+            if (_startedAt.TryGetValue(sessionId, out var startedAt))
             {
                 return new(StartOutcome.TooSoon, startedAt + BetweenStarts - now);
             }
 
-            _startedAt[membershipId] = now;
+            _startedAt[sessionId] = now;
             _running = key;
-            _last[key] = new(ComparisonState.Running, 0, last?.Result);
-            Current = RunAsync(key, run);
+            _last[key] = new(ComparisonState.Running, 0, [], last?.Result);
+            Current = Task.Run(() => RunAsync(key, run));
             return new(StartOutcome.Started);
         }
     }
 
-    private async Task RunAsync((Guid TenantId, ComparisonRequest Request) key, Func<Action<int>, CancellationToken, Task<ReportComparison>> run)
+    private async Task RunAsync((Guid TenantId, ComparisonRequest Request) key, Func<Action<int, IReadOnlyList<WayFigures>>, CancellationToken, Task<ReportComparison>> run)
     {
         ComparisonState state;
         ReportComparison? result = null;
         try
         {
-            result = await run(step => Update(key, last => last with { Step = step }), lifetime.ApplicationStopping);
+            result = await run((step, measured) => Update(key, last => last with { Step = step, Measured = measured }), lifetime.ApplicationStopping);
             state = ComparisonState.Done;
         }
         catch (TimeoutException exception)
         {
             LogTimedOut(exception, key.Request.Report, key.Request.Years);
             state = ComparisonState.TimedOut;
+        }
+        catch (Exception) when (lifetime.ApplicationStopping.IsCancellationRequested)
+        {
+            state = ComparisonState.Failed;
         }
 #pragma warning disable CA1031 // Nobody waits for this task: whoever asks next reads that it failed.
         catch (Exception exception)

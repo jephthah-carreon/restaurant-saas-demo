@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using Demo.Api.Access;
 using Demo.Api.Auth;
 using Demo.Api.Errors;
@@ -36,7 +37,7 @@ internal static class PerformanceEndpoints
             .WithMetadata(new ChangesNothing())
             .WithSummary("Compare a report read in three ways")
             .WithDescription("Runs in the background: 202, then read it with GET. A result less than a minute old is given again with 200. "
-                + "One runs at a time, 409 while it is another, and a member starts one in 10 seconds, 429 before that.")
+                + "One runs at a time, 409 while it is another, and a visitor starts one in 10 seconds, 429 before that.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
@@ -53,18 +54,17 @@ internal static class PerformanceEndpoints
         return TypedResults.Ok(Answer(runs, tenant, request, context));
     }
 
-    private static async Task<Results<Accepted<ComparisonResponse>, Ok<ComparisonResponse>, ValidationProblem, ProblemHttpResult>> Start(
-        StartComparisonRequest body, ComparisonRuns runs, ITenantContext tenant, IMemberAccessProvider members, IServiceScopeFactory scopes, HttpContext context,
-        CancellationToken cancellationToken)
+    private static Results<Accepted<ComparisonResponse>, Ok<ComparisonResponse>, ValidationProblem, ProblemHttpResult> Start(
+        StartComparisonRequest body, ComparisonRuns runs, ITenantContext tenant, IServiceScopeFactory scopes, HttpContext context)
     {
         if (Request(body.Report, body.Years, out var errors) is not { } request)
         {
             return ApiProblems.Validation(errors);
         }
 
-        var member = await members.GetAsync(cancellationToken) ?? throw new InvalidOperationException("A performance.run endpoint ran without a member.");
+        var sessionId = Guid.Parse(context.User.FindFirstValue(TenantClaimTypes.SessionId)!);
         var tenantId = tenant.TenantId!.Value;
-        var start = runs.Start(tenantId, request, member.MembershipId, async (onStep, stopping) =>
+        var start = runs.Start(tenantId, request, sessionId, async (onStep, stopping) =>
         {
             // It goes on after the request that started it.
             await using var scope = scopes.CreateAsyncScope();

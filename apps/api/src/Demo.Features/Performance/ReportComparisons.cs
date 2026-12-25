@@ -24,10 +24,10 @@ public sealed class ReportComparisons(DemoDbContext db, TimeProvider timeProvide
     }
 
     /// <param name="request">The report and the years, which end with the last day that has sales.</param>
-    /// <param name="onStep">Told how many steps are done.</param>
+    /// <param name="onStep">Told how many steps are done, and what the ways that are done took.</param>
     /// <param name="cancellationToken">Stops it.</param>
     /// <exception cref="TimeoutException">A query took longer than a minute.</exception>
-    public async Task<ReportComparison> RunAsync(ComparisonRequest request, Action<int> onStep, CancellationToken cancellationToken)
+    public async Task<ReportComparison> RunAsync(ComparisonRequest request, Action<int, IReadOnlyList<WayFigures>> onStep, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(onStep);
@@ -42,16 +42,22 @@ public sealed class ReportComparisons(DemoDbContext db, TimeProvider timeProvide
         foreach (var way in _ways)
         {
             var warmUp = await RunOnceAsync(way, isMeasured: false);
+            onStep(step, [.. figures]);
             List<Run> runs = [];
             for (var run = 0; run < MeasuredRuns; run++)
             {
                 runs.Add(await RunOnceAsync(way, isMeasured: true));
+                if (runs.Count < MeasuredRuns)
+                {
+                    onStep(step, [.. figures]);
+                }
             }
 
             var rows = runs[^1].Rows;
             expected = way == ReportWay.Orders ? rows : expected;
             var median = runs.OrderBy(run => run.Time).ElementAt(MeasuredRuns / 2);
             figures.Add(new(way, [.. runs.Select(run => TenthsOfMs(run.Time))], median.PagesRead, warmUp.RowsRead, rows.Count, RowsThatDiffer(expected, rows)));
+            onStep(step, [.. figures]);
         }
 
         return new(request, from, to, timeProvider.GetUtcNow().UtcDateTime, figures, await DatabaseAsync(cancellationToken));
@@ -69,7 +75,7 @@ public sealed class ReportComparisons(DemoDbContext db, TimeProvider timeProvide
                 sum = new([.. sum.Rows, .. part.Rows.Select(row => $"{store}|{row}")], sum.Time + part.Time, sum.PagesRead + part.PagesRead, sum.RowsRead + part.RowsRead);
             }
 
-            onStep(++step);
+            step++;
             return sum;
         }
     }
