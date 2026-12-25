@@ -30,7 +30,7 @@ public sealed class VisitorTextTests
         [
             "AddStoreRequest.TimeZone", "ApplyTaxPresetRequest.Preset", "CreateTenantRequest.Currency", "CreateTenantRequest.TimeZone",
             "MenuItemRequest.PresetImageKey", "PresetItemRequest.PresetKey", "SetTaxRateRequest.Code", "StorePeriodRequest.ClosesAt",
-            "StorePeriodRequest.OpensAt", "UpdateStoreRequest.TimeZone", "UpdateTenantPlanRequest.Plan", "UpdateTenantRequest.Currency",
+            "StartComparisonRequest.Report", "StorePeriodRequest.OpensAt", "UpdateStoreRequest.TimeZone", "UpdateTenantPlanRequest.Plan", "UpdateTenantRequest.Currency",
             "UpdateTenantRequest.TimeZone",
         ],
         ["Looked up or compared, never shown"] =

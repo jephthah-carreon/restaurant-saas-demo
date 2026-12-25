@@ -78,4 +78,9 @@ IF IS_ROLEMEMBER(N'rls_cross_tenant', N'demo_jobs') = 0 ALTER ROLE [rls_cross_te
 IF IS_ROLEMEMBER(N'db_owner', N'demo_migrator') = 0 ALTER ROLE [db_owner] ADD MEMBER [demo_migrator];
 -- Data steps in migrations must see every tenant's rows. As db_owner it could turn the policy off anyway.
 IF IS_ROLEMEMBER(N'rls_cross_tenant', N'demo_migrator') = 0 ALTER ROLE [rls_cross_tenant] ADD MEMBER [demo_migrator];
+
+-- The performance page counts the rows a query reads, which are in its plan (D13.1). That database has one restaurant, so
+-- a plan can't tell anyone about another.
+IF N'$(DEMO_DATABASE)' LIKE N'%Performance'
+    GRANT SHOWPLAN TO [demo_tenant_api];
 GO
