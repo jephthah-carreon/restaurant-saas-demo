@@ -27,6 +27,11 @@ public sealed partial class OrderVolumeSeeder(IServiceScopeFactory scopes, DemoS
     /// <summary>Returns what was written, or nothing when the orders were there already.</summary>
     public async Task<VolumeTotals?> RunAsync(CancellationToken cancellationToken)
     {
+        if (_options.Orders < 1)
+        {
+            throw new InvalidOperationException("Volume:Orders has to be at least 1.");
+        }
+
         if (await IsFilledAsync(cancellationToken))
         {
             LogFilled(_options.Orders);

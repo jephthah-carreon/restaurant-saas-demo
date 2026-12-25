@@ -13,7 +13,7 @@ if (volume.Register)
 {
     await host.Services.GetRequiredService<VolumeRegistration>().RunAsync(CancellationToken.None);
 }
-else if (volume.Orders > 0)
+else if (builder.Configuration[$"{VolumeOptions.SectionName}:{nameof(VolumeOptions.Orders)}"] is not null)
 {
     await host.Services.GetRequiredService<OrderVolumeSeeder>().RunAsync(CancellationToken.None);
 }

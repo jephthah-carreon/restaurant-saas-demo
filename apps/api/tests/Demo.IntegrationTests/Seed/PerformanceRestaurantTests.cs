@@ -64,11 +64,17 @@ public sealed class PerformanceRestaurantTests(SqlServerFixture sql) : IAsyncLif
     }
 
     [Fact]
-    public async Task One_that_stopped_halfway_is_refused()
+    public async Task Another_number_of_orders_than_it_has_is_refused()
     {
         await FillAsync();
 
         (await Should.ThrowAsync<InvalidOperationException>(() => FillAsync(Orders + 1))).Message.ShouldContain($"{Orders} of {Orders + 1}");
+    }
+
+    [Fact]
+    public async Task No_orders_at_all_is_a_mistake()
+    {
+        await Should.ThrowAsync<InvalidOperationException>(() => FillAsync(0));
     }
 
     [Fact]

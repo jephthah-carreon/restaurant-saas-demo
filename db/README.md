@@ -58,4 +58,6 @@ docker compose --profile performance up -d
 3. `performance-worker` is a second worker, connected to this database only. Its first job builds the summaries of the reports.
 4. `performance-register` waits for those summaries, then adds the restaurant to the main database's catalog, read-only: it has no storefront.
 
-Running it again changes nothing. To make the restaurant with another number of orders, stop `performance-worker`, drop `DemoPerformance` and run the profile again. The catalog keeps the restaurant, which has the same id each time; until the new one is ready, its host shows it half filled or gives errors.
+Running it again changes nothing. To make the restaurant with another number of orders, stop `performance-worker` and `api`, which keep connections open, drop `DemoPerformance` and run the profile again. The catalog keeps the restaurant, which has the same id each time; until the new one is ready, its host shows it half filled or gives errors.
+
+If `performance-seed` refuses its database, the profile stops there, and `docker compose up -d` still starts the rest of the demo. After an update, run the profile again with `--build`: without it only the main database gets the new migrations. `docker compose --profile performance down` stops the second worker too; without the profile it goes on running.
