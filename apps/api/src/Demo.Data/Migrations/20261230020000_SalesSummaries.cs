@@ -178,14 +178,16 @@ namespace Demo.Data.Migrations
                 schema: "app",
                 table: "Refund",
                 column: "RowVersion")
-                .Annotation("SqlServer:Include", new[] { "TenantId", "OrderId", "BusinessDate" });
+                .Annotation("SqlServer:Include", new[] { "TenantId", "OrderId", "BusinessDate" })
+                .Annotation("SqlServer:Online", true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Order_RowVersion",
                 schema: "app",
                 table: "Order",
                 column: "RowVersion")
-                .Annotation("SqlServer:Include", new[] { "TenantId", "StoreId", "BusinessDate" });
+                .Annotation("SqlServer:Include", new[] { "TenantId", "StoreId", "BusinessDate" })
+                .Annotation("SqlServer:Online", true);
 
             TenantRls.AddTable(migrationBuilder, Schemas.Reporting, "SalesDay");
             TenantRls.AddTable(migrationBuilder, Schemas.Reporting, "SalesHour");

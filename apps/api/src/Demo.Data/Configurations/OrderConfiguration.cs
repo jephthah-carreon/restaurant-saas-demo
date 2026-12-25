@@ -80,7 +80,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(order => new { order.TenantId, order.PlacedAtUtc }).HasFilter("[DetailsErasedAtUtc] IS NULL").IncludeProperties(order => order.Status)
             .IsCreatedOnline();
         // The summaries of the reports ask what changed since their last run.
-        builder.HasIndex(order => order.RowVersion).IncludeProperties(order => new { order.TenantId, order.StoreId, order.BusinessDate });
+        builder.HasIndex(order => order.RowVersion).IncludeProperties(order => new { order.TenantId, order.StoreId, order.BusinessDate }).IsCreatedOnline();
         builder.BelongsTo<Order, Store>(nameof(Order.StoreId));
         builder.BelongsTo<Order, Menu>(nameof(Order.MenuId));
         builder.BelongsTo<Order, Customer>(nameof(Order.CustomerId));

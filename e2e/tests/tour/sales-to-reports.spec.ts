@@ -8,6 +8,9 @@ const cents = (text: string) => Math.round(Number(text.replace(/[^\d.-]/g, '')) 
 const dollars = (amount: number) =>
   (amount / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 
+/** The first time a server answers a report is slow. */
+const firstRead = { timeout: 45_000 };
+
 /** What the customer paid, from their receipt. */
 async function receiptOf(customer: Page) {
   const receipt = customer.getByRole('region', { name: 'Receipt' });
@@ -96,6 +99,16 @@ test('what customers pay and get back is what the dashboard and every report say
   };
   await menu.getByRole('link', { name: 'Home' }).click();
   await dashboardSays(left);
+  // Two were sold and one came back. The report below has those apart.
+  const brownie = backOffice
+    .getByRole('table', { name: 'Top products' })
+    .getByRole('row', { name: /Walnut brownie/ })
+    .getByRole('cell');
+  // It is an answer of its own, so it can be older than the figures above.
+  await expect(async () => {
+    await backOffice.reload();
+    await expect(brownie).toHaveText(['1', '$8.00'], { timeout: 4_000 });
+  }).toPass({ timeout: 90_000 });
 
   await menu.getByRole('link', { name: 'Reports' }).click();
   const net = dollars(left.collected - left.tax);
@@ -118,29 +131,26 @@ test('what customers pay and get back is what the dashboard and every report say
       '$0.00',
       dollars(left.collected),
     ],
-    { timeout: 45_000 },
+    firstRead,
   );
   await openReport('Products');
   // Sold, returned, gross sales, discounts, refunds, net sales.
-  await expect(totals('Sales by product')).toHaveText(['3', '1', gross, '$0.00', refunded, net]);
+  await expect(totals('Sales by product')).toHaveText(
+    ['3', '1', gross, '$0.00', refunded, net],
+    firstRead,
+  );
   await openReport('Taxes');
   // Taxable sales, collected, given back, left.
-  await expect(totals('Taxes')).toHaveText([
-    '–',
-    dollars(sold.tax),
-    dollars(back.tax),
-    dollars(left.tax),
-  ]);
+  await expect(totals('Taxes')).toHaveText(
+    ['–', dollars(sold.tax), dollars(back.tax), dollars(left.tax)],
+    firstRead,
+  );
   await openReport('Refunds and discounts');
   // Times, items, fees, tax, tips, total.
-  await expect(totals('Refunds by reason')).toHaveText([
-    '1',
-    refunded,
-    '$0.00',
-    dollars(back.tax),
-    '$0.00',
-    dollars(back.total),
-  ]);
+  await expect(totals('Refunds by reason')).toHaveText(
+    ['1', refunded, '$0.00', dollars(back.tax), '$0.00', dollars(back.total)],
+    firstRead,
+  );
 
   expect(errors).toEqual([]);
   await backOffice.close();

@@ -57,7 +57,7 @@ export function TopProducts({ storeId, period }: { storeId: string | null; perio
             onChange={(event) => setBy(event.target.value as ProductOrder)}
           >
             <option value="netSales">Net sales</option>
-            <option value="quantity">How many were sold</option>
+            <option value="quantity">Number sold, less returned</option>
           </Field.Select>
         </Field.Root>
       </div>
@@ -71,7 +71,7 @@ function Tables({ products }: { products: Products['products'] }) {
     <ReportTable
       key={currency}
       title={currencies.length === 1 ? 'Top products' : `Top products in ${currency}`}
-      columns={['Product', 'Sold', 'Net sales']}
+      columns={['Product', 'Sold, less returned', 'Net sales']}
     >
       {products
         .filter(({ netSales }) => netSales.currency === currency)

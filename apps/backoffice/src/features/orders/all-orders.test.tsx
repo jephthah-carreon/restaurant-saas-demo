@@ -119,7 +119,7 @@ test('older orders come when asked for', async () => {
     Response.json({ ...page([summary(12, '"12"')]), nextCursor: 'older' }),
     Response.json(page([summary(11, '"11"')])),
   ]);
-  expect(await screen.findByText('The newest order')).toBeInTheDocument();
+  expect(await screen.findByText('The latest order')).toBeInTheDocument();
 
   await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
@@ -128,6 +128,26 @@ test('older orders come when asked for', async () => {
   expect(asked[1]).toBe('?cursor=older');
   expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
   expect(screen.getByText('2 orders')).toHaveFocus();
+});
+
+test.each([
+  ['at first', [problem(404, 'request.not_found')]],
+  [
+    'when older orders are asked for',
+    [
+      Response.json({ ...page([summary(12, '"12"')]), nextCursor: 'older' }),
+      problem(404, 'request.not_found'),
+    ],
+  ],
+])('a store that is gone %s says so', async (_, replies) => {
+  openList(replies);
+  if (replies.length > 1) {
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  }
+
+  expect(await screen.findByText('This store is no longer one of yours.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Show my stores' })).toBeVisible();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });
 
 test('a list that does not load can be tried again', async () => {

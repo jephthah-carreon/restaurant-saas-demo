@@ -36,7 +36,7 @@ test('an owner sees what was sold today and chooses another period', async ({ pa
   ).toBeVisible();
   const products = page.getByRole('table', { name: 'Top products' });
   await expect(products.getByRole('row').nth(1)).toContainText('$');
-  await page.getByLabel('Order by').selectOption('How many were sold');
+  await page.getByLabel('Order by').selectOption('Number sold, less returned');
   await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
   const sold = (await products.locator('tbody tr td:nth-of-type(1)').allTextContents()).map(Number);
   expect(sold.length).toBeGreaterThan(0);

@@ -23,7 +23,8 @@ namespace Demo.Data.Migrations
                 schema: "ops",
                 table: "OutgoingEmail",
                 columns: new[] { "TenantId", "OrderId" },
-                filter: "[OrderId] IS NOT NULL");
+                filter: "[OrderId] IS NOT NULL")
+                .Annotation("SqlServer:Online", true);
 
             // Staff erase a customer with the tenant login, and the kept emails about their orders go too. Row-level security
             // keeps it to the tenant's own.

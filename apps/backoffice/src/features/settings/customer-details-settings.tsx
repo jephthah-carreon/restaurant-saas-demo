@@ -59,9 +59,10 @@ export function CustomerDetailsSettings() {
   return (
     <>
       <p>
-        Orders keep the customer&rsquo;s name, contact details, address and instructions. You can
-        have them emptied once an order is old enough. What was ordered and the amounts always stay,
-        so your reports don&rsquo;t change.
+        Orders keep the customer&rsquo;s name, contact details, address and instructions, and what
+        staff wrote about refunds and discounts. You can have these emptied once an order is old
+        enough. The audit log keeps the reasons for discounts. What was ordered and the amounts
+        always stay, so your reports don&rsquo;t change.
       </p>
       {settings.readOnlyReason ? <Banner.Info>{settings.readOnlyReason}</Banner.Info> : null}
       <p ref={status} tabIndex={-1} role="status" className="outline-none empty:hidden">
@@ -295,7 +296,7 @@ function Effect({ keepDays, preview }: { keepDays: number; preview: Preview }) {
   return (
     <>
       {orders > 0
-        ? `Within the hour, ${count} placed before ${shortDate(placedBefore)} lose their customer’s name, contact details, address, instructions and refund notes. `
+        ? `Within the hour, ${count} placed before ${shortDate(placedBefore)} lose their customer’s name, contact details, address, instructions, refund notes and the reasons staff gave for discounts. `
         : 'No order is that old yet, so nothing goes now. '}
       {nextAt
         ? `From ${shortDate(nextAt)}, each newer order loses them ${keepDays} days after it was placed. `

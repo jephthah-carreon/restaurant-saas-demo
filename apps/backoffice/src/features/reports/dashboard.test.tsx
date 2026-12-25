@@ -109,7 +109,7 @@ test('tips, refunds and each tax have their own card', async () => {
 
   const card = async (name: string) => (await screen.findByRole('region', { name })).textContent;
   expect(await card('Tips')).toBe('Tips$3.00Less what was given back');
-  expect(await card('Refunds')).toBe('Refunds$2.00Money went back once');
+  expect(await card('Refunds')).toBe('Refunds$2.00For items, without taxMoney went back once');
   expect(await card('Tax')).toBe('Tax$8.25Sales tax 8.25%$8.25');
 });
 
@@ -141,7 +141,7 @@ test('top products go by sales or by how many were sold', async () => {
     ['Ribeye', '12', '$480.00'],
     ['Fries', '40', '$200.00'],
   ]);
-  await userEvent.selectOptions(screen.getByLabelText('Order by'), 'How many were sold');
+  await userEvent.selectOptions(screen.getByLabelText('Order by'), 'Number sold, less returned');
 
   await waitFor(() =>
     expect(askedProducts).toEqual([
@@ -175,7 +175,7 @@ test('an order of the top products that does not load can be changed back', asyn
   ]);
   await rowsOf('Top products');
 
-  await userEvent.selectOptions(screen.getByLabelText('Order by'), 'How many were sold');
+  await userEvent.selectOptions(screen.getByLabelText('Order by'), 'Number sold, less returned');
   await screen.findByText(/top products didn.t load/, undefined, { timeout: 8_000 });
   await userEvent.selectOptions(screen.getByLabelText('Order by'), 'Net sales');
 

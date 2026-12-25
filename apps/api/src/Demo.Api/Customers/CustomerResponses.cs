@@ -40,7 +40,11 @@ public sealed record CustomerResponse(
     bool IsErased,
     int OrderCount,
     DateTimeOffset? FirstOrderAt,
-    DateTimeOffset? LastOrderAt);
+    DateTimeOffset? LastOrderAt)
+{
+    /// <summary>Why nobody can erase their details here, to show in place of the button; null when that is possible, and in a list.</summary>
+    public string? EraseRefusal { get; init; }
+}
 
 /// <summary>One page of a customer's orders, the latest first.</summary>
 /// <param name="Orders">The orders in the stores you work in.</param>

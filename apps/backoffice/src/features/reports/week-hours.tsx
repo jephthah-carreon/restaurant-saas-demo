@@ -1,4 +1,5 @@
 import { formatMoney, formatMoneyShort } from '@demo/ui/money';
+import { TableBox } from '@demo/ui/table-box';
 import type { CurrencySales } from './reports-query';
 
 type HourSales = CurrencySales['byHour'][number];
@@ -33,7 +34,7 @@ export function WeekHours({ hours, currency }: { hours: HourSales[]; currency: s
         Net sales by hour and weekday, all weeks of the period together. Each hour stands under its
         trading day, so those after midnight can belong to the day before.
       </p>
-      <div className="overflow-x-auto">
+      <TableBox title="Busy hours">
         <table className="w-full max-w-3xl min-w-md table-fixed border-separate border-spacing-0.5 text-center text-xs tabular-nums">
           <caption className="sr-only">Net sales by hour and weekday</caption>
           <thead className="text-muted-foreground">
@@ -75,7 +76,7 @@ export function WeekHours({ hours, currency }: { hours: HourSales[]; currency: s
             ))}
           </tbody>
         </table>
-      </div>
+      </TableBox>
     </section>
   );
 }

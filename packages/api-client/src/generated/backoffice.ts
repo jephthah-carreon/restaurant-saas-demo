@@ -6064,7 +6064,7 @@ export interface paths {
         put?: never;
         /**
          * Erase a customer's details
-         * @description Empties the name, email address, phone number, addresses, instructions, tracking links, refund notes and kept order emails of the customer and of all their orders, in every store. It can't be undone. Amounts, items, taxes and payments stay. A 409 customer.order_under_way means one of their orders isn't finished. A 403 auth.step_up_required means the last sign-in is over 5 minutes ago: sign in again. Erasing them again changes nothing. Refused in a shared demo restaurant.
+         * @description Empties the name, email address, phone number, addresses, instructions, tracking links, refund notes, the reasons for discounts and kept order emails of the customer and of all their orders, in every store. It can't be undone. Amounts, items, taxes and payments stay. A 409 customer.order_under_way means one of their orders isn't finished. A 403 auth.step_up_required means the last sign-in is over 5 minutes ago: sign in again. Erasing them again changes nothing. Refused in a shared demo restaurant.
          */
         post: {
             parameters: {
@@ -7949,6 +7949,8 @@ export interface components {
              * @description When they last ordered; null when they never paid.
              */
             lastOrderAt: unknown;
+            /** @description Why nobody can erase their details here, to show in place of the button; null when that is possible, and in a list. */
+            eraseRefusal?: null | string;
         };
         /** @description Which customers to list. */
         CustomerSearchRequest: {

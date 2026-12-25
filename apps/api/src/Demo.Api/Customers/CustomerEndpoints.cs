@@ -22,6 +22,8 @@ internal static class CustomerEndpoints
 {
     private const int DefaultLimit = 50;
     private const int MaxLimit = 200;
+    private const string SharedTenantReason = "This is a demo restaurant that visitors share, so its customers can't be erased.";
+    private const string SupportReason = "This support session can only look, so it can't erase the customer's details.";
 
     public static void Map(RouteGroupBuilder backoffice)
     {
@@ -50,7 +52,7 @@ internal static class CustomerEndpoints
             .RequireAllStores()
             .RequireRecentSignIn()
             .WithSummary("Erase a customer's details")
-            .WithDescription("Empties the name, email address, phone number, addresses, instructions, tracking links, refund notes and kept order emails "
+            .WithDescription("Empties the name, email address, phone number, addresses, instructions, tracking links, refund notes, the reasons for discounts and kept order emails "
                 + "of the customer and of all their orders, in every store. It can't be undone. Amounts, items, taxes and payments stay. "
                 + "A 409 customer.order_under_way means one of their orders isn't finished. A 403 auth.step_up_required means the last sign-in "
                 + "is over 5 minutes ago: sign in again. Erasing them again changes nothing. Refused in a shared demo restaurant.")
@@ -61,9 +63,9 @@ internal static class CustomerEndpoints
     private static async Task<Results<NoContent, ProblemHttpResult>> EraseAsync(
         Guid customerId, CustomerErasing erasing, DemoDbContext db, ITenantContext tenant, CancellationToken cancellationToken)
     {
-        if (await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.IsSeeded).SingleAsync(cancellationToken))
+        if (await IsSharedAsync(db, tenant, cancellationToken))
         {
-            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, "This is a demo restaurant that visitors share, so its customers can't be erased.");
+            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, SharedTenantReason);
         }
 
         return await erasing.EraseAsync(customerId, cancellationToken) switch
@@ -108,10 +110,18 @@ internal static class CustomerEndpoints
     }
 
     private static async Task<Results<Ok<CustomerResponse>, ProblemHttpResult>> GetAsync(
-        Guid customerId, DemoDbContext db, CancellationToken cancellationToken) =>
+        Guid customerId, DemoDbContext db, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken) =>
         await db.Customers.AsNoTracking().SingleOrDefaultAsync(row => row.Id == customerId, cancellationToken) is { } customer
-            ? TypedResults.Ok(ResponseFor(customer))
+            ? TypedResults.Ok(ResponseFor(customer) with
+            {
+                EraseRefusal = SupportAuthentication.Visit(context) is { ChangesAllowed: false } ? SupportReason
+                    : await IsSharedAsync(db, tenant, cancellationToken) ? SharedTenantReason
+                    : null,
+            })
             : NotFound();
+
+    private static Task<bool> IsSharedAsync(DemoDbContext db, ITenantContext tenant, CancellationToken cancellationToken) =>
+        db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.IsSeeded).SingleAsync(cancellationToken);
 
     private static async Task<Results<Ok<CustomerOrderPageResponse>, ValidationProblem, ProblemHttpResult>> OrdersAsync(
         Guid customerId, [AsParameters] CustomerOrderQuery query, DemoDbContext db, IMemberAccessProvider members, CancellationToken cancellationToken)

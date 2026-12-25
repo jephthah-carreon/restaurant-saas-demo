@@ -317,6 +317,31 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         (await SavedAsync()).PaymentStatus.ShouldBe(PaymentStatus.Refunded);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Erasing_the_customer_while_the_money_goes_back_is_no_error(bool afterAsking)
+    {
+        Task EraseNoteAsync() => InTenantAsync(db => db.Set<Refund>().ExecuteUpdateAsync(set => set.SetProperty(refund => refund.Note, (string?)null), Ct));
+        if (afterAsking)
+        {
+            _gateway.WhileRefunding = EraseNoteAsync;
+            _gateway.RefundFails = PaymentFailure.NotSetUp;
+        }
+        else
+        {
+            _meanwhile.Before("UPDATE [app].[Refund] SET [SentAtUtc]", time: 1, EraseNoteAsync);
+        }
+
+        using var made = await RefundAsync(new { kind = "full", reason = "late", note = "Dana Rivers called" });
+
+        made.StatusCode.ShouldBe(HttpStatusCode.OK, await made.Content.ReadAsStringAsync(Ct));
+        _meanwhile.Ran.ShouldBe(!afterAsking);
+        var refund = (await SavedAsync()).Refunds.ShouldHaveSingleItem();
+        (refund.Note, refund.Status, refund.SentAtUtc is null)
+            .ShouldBe((null, afterAsking ? RefundStatus.Pending : RefundStatus.Succeeded, afterAsking));
+    }
+
     [Fact]
     public async Task A_refund_that_never_reached_the_provider_is_sent_however_old_it_is()
     {
@@ -427,8 +452,9 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         using var blind = await RefundAsync(body, "");
         using var unkeyed = await RefundAsync(body, key: "");
 
-        answers.Count(answer => answer.StatusCode == HttpStatusCode.OK).ShouldBe(1);
-        answers.Count(answer => answer.StatusCode == HttpStatusCode.PreconditionFailed).ShouldBe(4);
+        var bodies = await Task.WhenAll(answers.Select(async answer => $"{answer.StatusCode} {await answer.Content.ReadAsStringAsync(Ct)}"));
+        answers.Count(answer => answer.StatusCode == HttpStatusCode.OK).ShouldBe(1, string.Join('\n', bodies));
+        answers.Count(answer => answer.StatusCode == HttpStatusCode.PreconditionFailed).ShouldBe(4, string.Join('\n', bodies));
         blind.StatusCode.ShouldBe(HttpStatusCode.PreconditionRequired);
         unkeyed.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await SavedAsync()).RefundedMinor.ShouldBe(2000);

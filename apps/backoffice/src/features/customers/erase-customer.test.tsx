@@ -15,6 +15,7 @@ const dana = {
   phone: '555 0188',
   marketingConsent: true,
   isErased: false,
+  eraseRefusal: null,
   orderCount: 3,
   firstOrderAt: '2026-11-02T06:00:00Z',
   lastOrderAt: '2026-12-20T06:00:00Z',
@@ -61,6 +62,8 @@ test('it says what goes and what stays, and leaves everything when the answer is
   await userEvent.click(await eraseButton());
   const dialog = within(await screen.findByRole('dialog', { name: 'Erase Dana Rivers?' }));
   expect(dialog.getByText(/name, email address, phone number/)).toBeVisible();
+  expect(dialog.getByText(/reasons staff gave for discounts/)).toBeVisible();
+  expect(dialog.getByText(/audit log keeps the reasons/)).toBeVisible();
   expect(dialog.getByText(/amounts, items, taxes and payments stay/)).toBeVisible();
   await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
 
@@ -135,6 +138,13 @@ test('an order under way is told in the dialog, and can be tried again', async (
   await userEvent.click(dialog.getByRole('button', { name: 'Erase details' }));
 
   expect(await screen.findByRole('heading', { name: 'Erased customer' })).toBeVisible();
+});
+
+test('where nobody can erase the page says why instead', async () => {
+  start({ [customerPath]: Response.json({ ...dana, eraseRefusal: 'Visitors share this one.' }) });
+
+  expect(await screen.findByText('Visitors share this one.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Erase details' })).not.toBeInTheDocument();
 });
 
 test.each([

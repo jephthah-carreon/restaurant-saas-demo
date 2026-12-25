@@ -1,3 +1,4 @@
+import { TableBox } from '@demo/ui/table-box';
 import type { ReactNode } from 'react';
 
 /** A titled table of figures: a name in front and numbers to its right, close enough together for a phone. */
@@ -17,14 +18,7 @@ export function ReportTable({
   return (
     <section aria-label={title} className="flex min-w-0 flex-col gap-3">
       <h3 className="font-semibold">{title}</h3>
-      {/* It takes focus so the keyboard can scroll it, which not every browser does by itself. */}
-      <div
-        role="group"
-        aria-label={`${title}, table`}
-        // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
-        tabIndex={0}
-        className="border-border focus-visible:outline-ring overflow-x-auto rounded-lg border focus-visible:outline-2 print:overflow-visible print:border-0"
-      >
+      <TableBox title={title} className="border-border rounded-lg border print:border-0">
         <table className="w-full border-collapse text-sm tabular-nums print:text-[0.65rem]">
           <caption className="sr-only">{title}</caption>
           <thead className="bg-muted text-muted-foreground">
@@ -46,7 +40,7 @@ export function ReportTable({
             <tfoot className="bg-muted font-semibold print:table-row-group">{total}</tfoot>
           ) : null}
         </table>
-      </div>
+      </TableBox>
     </section>
   );
 }

@@ -4,9 +4,9 @@ import { Field } from '@demo/ui/field';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
-import { shortDate } from '../../shared/dates';
+import { zonedDateTime } from '../../shared/dates';
+import { MoreRows } from '../../shared/more-rows';
 import { customersQuery, searchKey, type Customer } from './customers-query';
-import { MoreRows } from './more-rows';
 
 const helper = dataTableColumns<Customer>();
 
@@ -92,12 +92,14 @@ export function CustomersPage() {
           ) : null}
         </div>
       </form>
-      <MoreRows what="customers" rows={list} count={customers.length}>
+      <MoreRows
+        what="customers"
+        rows={list}
+        count={customers.length}
+        empty={search ? 'No customers match.' : 'Nobody has ordered yet.'}
+      >
         <DataTable.Root data={customers} columns={columns}>
           <DataTable.Table caption="Customers" />
-          <DataTable.Empty>
-            {search ? 'No customers match.' : 'Nobody has ordered yet.'}
-          </DataTable.Empty>
         </DataTable.Root>
       </MoreRows>
     </div>
@@ -105,7 +107,7 @@ export function CustomersPage() {
 }
 
 function Day({ at }: { at: unknown }) {
-  return at ? <span className="whitespace-nowrap">{shortDate(at)}</span> : 'Never paid';
+  return at ? <span className="whitespace-nowrap">{zonedDateTime(at)}</span> : 'Never paid';
 }
 
 /** What a customer is called when there may be no name left. */

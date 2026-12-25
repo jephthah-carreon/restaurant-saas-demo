@@ -7,6 +7,7 @@ import {
   type RowData,
 } from '@tanstack/react-table';
 import { createContext, use, type ReactNode } from 'react';
+import { TableBox } from '../table-box/table-box';
 
 const features = tableFeatures({});
 
@@ -36,8 +37,13 @@ interface RootProps<TData extends RowData> {
   children: ReactNode;
 }
 
+/** A row with an id keeps its elements, and so the focus, when rows come in above it. */
+function getRowId(row: RowData, index: number) {
+  return typeof row === 'object' && row !== null && 'id' in row ? String(row.id) : String(index);
+}
+
 function Root<TData extends RowData>({ data, columns, children }: RootProps<TData>) {
-  const table = useTable({ features, columns, data });
+  const table = useTable({ features, columns, data, getRowId });
   return <TableContext value={table as unknown as AnyTable}>{children}</TableContext>;
 }
 
@@ -49,7 +55,7 @@ function Table({ caption }: { caption: string }) {
   }
 
   return (
-    <div className="border-border overflow-x-auto rounded-lg border">
+    <TableBox title={caption} className="border-border rounded-lg border">
       <table className="w-full border-collapse text-left text-sm tabular-nums">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-muted text-muted-foreground">
@@ -75,7 +81,7 @@ function Table({ caption }: { caption: string }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableBox>
   );
 }
 

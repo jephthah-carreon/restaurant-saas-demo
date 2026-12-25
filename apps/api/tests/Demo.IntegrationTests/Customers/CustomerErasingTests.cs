@@ -169,13 +169,18 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
     public async Task Customers_of_a_shared_demo_restaurant_stay()
     {
         var id = await CustomerRows.AddCustomerAsync(sql, _place, _day);
-        await TenantRows.MarkSeededAsync(sql, _place.TenantId);
         using var owner = await OwnerAsync();
+        (await RefusalAsync()).ShouldBeNull();
+        await TenantRows.MarkSeededAsync(sql, _place.TenantId);
 
         using var response = await owner.PostAsync(Erase(id), null, Ct);
 
         await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
         (await CustomerRows.PersonalAsync(sql, _place, id)).ShouldAllBe(row => row.Value != null);
+        (await RefusalAsync()).ShouldNotBeNull().ShouldContain("visitors share");
+
+        async Task<string?> RefusalAsync() =>
+            (await owner.GetFromJsonAsync<JsonElement>($"/api/backoffice/customers/{id}", Ct)).GetProperty("eraseRefusal").GetString();
     }
 
     private static string Erase(Guid id) => $"/api/backoffice/customers/{id}/erase";
