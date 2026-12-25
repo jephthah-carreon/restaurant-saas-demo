@@ -146,6 +146,28 @@ public sealed class PerformanceEndpointTests(SqlServerFixture sql) : IAsyncLifet
     }
 
     [Fact]
+    public async Task Everybody_together_reads_the_refunds_a_few_times_a_minute()
+    {
+        using var browser = await AnalystAsync();
+        List<HttpStatusCode> answers = [];
+        TimeSpan? wait = null;
+        // Other days each time, so no answer is one that was kept.
+        for (var day = 1; day <= 11; day++)
+        {
+            using var response = await browser.GetAsync($"/api/backoffice/reports/refunds?period=custom&from=2026-01-{day:00}&to=2026-02-01", Ct);
+            answers.Add(response.StatusCode);
+            wait = response.Headers.RetryAfter?.Delta;
+        }
+
+        using var other = await browser.GetAsync("/api/backoffice/reports/taxes?period=last7Days", Ct);
+
+        answers.Take(10).ShouldAllBe(status => status == HttpStatusCode.OK);
+        answers[10].ShouldBe(HttpStatusCode.TooManyRequests);
+        wait.ShouldNotBeNull().ShouldBeInRange(TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
+        other.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task An_owner_elsewhere_has_no_performance_page()
     {
         var host = $"plain-{Guid.NewGuid():N}.demo.localhost";

@@ -36,7 +36,7 @@ internal static class PerformanceEndpoints
         performance.MapPost("/comparison", Start)
             .WithMetadata(new ChangesNothing())
             .WithSummary("Compare a report read in three ways")
-            .WithDescription("Runs in the background: 202, then read it with GET. A result less than a minute old is given again with 200. "
+            .WithDescription("Runs in the background: 202, then read it with GET. A result less than half an hour old is given again with 200. "
                 + "One runs at a time, 409 while it is another, and a visitor starts one in 10 seconds, 429 before that.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)

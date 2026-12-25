@@ -17,7 +17,7 @@
 - **Its own worker:** a second worker runs the jobs of that database. The app lock that keeps a job from running twice is held in each database, so the two don't wait for each other.
 - **Made by a Compose profile:** `performance` makes, migrates and fills the database, then adds the restaurant to the catalog when its summaries are built ([`db/README.md`](../../db/README.md)).
 - **Read-only:** its placement says `ReadOnly`, so nobody changes the orders that the numbers are measured on, and it has no storefront.
-- **What costs a lot is held back:** only a restaurant in that database has the permission `performance.run`, held there by the custom role Analyst. One comparison runs at a time in the whole app, a query stops after 60 seconds, and a result is given again for a minute.
+- **What costs a lot is held back:** only a restaurant in that database has the permission `performance.run`, held there by the custom role Analyst. One comparison runs at a time in the whole app, a query stops after 60 seconds, and a result is given again for half an hour. The report of refunds and discounts has no summary, so there all visitors together read it ten times a minute, one after the other.
 
 [C2](../diagrams/c2-data-access-path.md) and [A2](../diagrams/a2-containers.md) draw it.
 

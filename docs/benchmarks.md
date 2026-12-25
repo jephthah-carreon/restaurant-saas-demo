@@ -4,7 +4,7 @@ Measured in December 2026, on the small server that production will use as far a
 
 **In short:** the summary tables answer the sales, product and tax reports in under 0.1 seconds. Refunds by reason and discounts by code have no summary, and take 2 to 4 seconds for a year. Read live, the figures that have one take 1 to 14 seconds for prices without tax and 2 to 36 seconds for prices with tax inside. All ways give the same totals to the cent. The columnstore index, which was meant to speed up the live reads, hardly does on this server.
 
-**With ten visitors at once,** every report is there in a median of 0.05 to 0.11 seconds with the summary tables. Without them 42% of the requests fail, and the dashboard never opens.
+**With ten visitors at once,** every report is there in a median of 0.05 to 0.11 seconds with the summary tables. Without them 44% of the requests fail, and the dashboard never opens.
 
 ## How it was measured
 
@@ -98,7 +98,7 @@ Measured on 26 December 2026 on the US restaurant, made again with 1,000,000 ord
 |          |                                                                                                                                                                                                                |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Hardware | A laptop with an Intel Core Ultra 5 225U and 16 GB of memory, which ran the test, the API and SQL Server. SQL Server 2025 Express in a container with 2 CPUs and 2,500 MB.                                     |
-| Code     | Commit `6a672b6`                                                                                                                                                                                               |
+| Code     | Commit `6d0d74f`                                                                                                                                                                                               |
 | Load     | [`load/reports.js`](../load/reports.js) with k6: ten visitors for 3 minutes. Each opens the dashboard, sales by day, products and taxes for 30 to 365 days of their own, and looks at each for 1 to 3 seconds. |
 | The two  | As it is, with the summary tables; and with `Reports:ReadLive`, where the same endpoints read every day from the orders                                                                                        |
 
