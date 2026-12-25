@@ -30,3 +30,17 @@ The app logins can't create, alter or drop tables. The `DenyAccountSecretsToOthe
 **Changing a table under the policy:** the policy is schema-bound, so a migration that alters or drops a column the predicate reads, or drops the table, calls `TenantRls.RemoveTable` first and `TenantRls.AddTable` after.
 
 **Data steps in migrations** run as `demo_migrator`, which is in `rls_cross_tenant`, so a backfill sees every tenant's rows. Being `db_owner`, it could turn the policy off anyway.
+
+## A large restaurant to measure with
+
+The seed program (`apps/api/src/Demo.Seed`) can fill a new, migrated database with one restaurant and years of orders, instead of the demo's restaurants. It needs both connection strings (`ConnectionStrings__Demo` and `ConnectionStrings__DemoPlatform`), `Seed__BaseDomain` and the audit signing key, as the `seed` service in [docker-compose.yml](../docker-compose.yml) has them. Then set these:
+
+| Setting                    | Meaning                                                                 |
+| -------------------------- | ----------------------------------------------------------------------- |
+| `Volume__Orders`           | How many orders, such as 1000000. Without it the demo's seed runs.      |
+| `Volume__Days`             | Over how many days (1096)                                               |
+| `Volume__LastDay`          | The last day with orders (2026-12-24)                                   |
+| `Volume__RandomSeed`       | Another number makes other orders; the same settings make the same ones |
+| `Volume__PricesIncludeTax` | `true` for an Australian restaurant with the tax inside its prices      |
+
+It refuses a database that already has a restaurant. If it stops halfway, drop the database and start again.

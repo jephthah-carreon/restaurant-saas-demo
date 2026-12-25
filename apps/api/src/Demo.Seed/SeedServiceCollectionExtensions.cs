@@ -2,6 +2,7 @@ using Demo.Data;
 using Demo.Data.Identity;
 using Demo.Features.DemoRestaurants;
 using Demo.Platform.Identity;
+using Demo.Seed.Volume;
 
 namespace Demo.Seed;
 
@@ -15,6 +16,9 @@ public static class SeedServiceCollectionExtensions
         services.AddIdentityCore<PlatformUser>().AddUserStore<PlatformUserStore>();
         services.AddScoped<DemoRestaurantSetup>();
         services.AddTransient<DemoSeeder>();
+        services.AddOptions<VolumeOptions>().Bind(configuration.GetSection(VolumeOptions.SectionName))
+            .Validate(volume => volume is { Orders: >= 0, Days: >= 1 }, "The large restaurant needs zero or more orders and at least one day.");
+        services.AddTransient<OrderVolumeSeeder>();
         return services;
     }
 }

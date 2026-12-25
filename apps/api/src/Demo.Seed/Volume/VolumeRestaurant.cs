@@ -1,0 +1,23 @@
+using Demo.Features.DemoRestaurants;
+using Demo.Platform.Ordering;
+using Demo.Platform.Taxes;
+
+namespace Demo.Seed.Volume;
+
+/// <summary>A store with what its orders need.</summary>
+internal sealed record VolumeStore(Guid Id, string TimeZone, IReadOnlyList<SeedHours> Hours, IReadOnlyList<TaxComponent> Taxes);
+
+/// <summary>An item with its price in minor units.</summary>
+internal sealed record VolumeItem(Guid Id, string Name, long PriceMinor, TaxCategoryKind Tax);
+
+/// <summary>The restaurant the orders are made for.</summary>
+internal sealed record VolumeRestaurant(
+    string Currency, bool PricesIncludeTax, Guid MenuId, PromoCode Promo, IReadOnlyList<VolumeStore> Stores, IReadOnlyList<VolumeItem> Items)
+{
+    /// <summary>One of the demo's restaurants under a name of its own.</summary>
+    public static SeedTenant SeedFor(VolumeOptions options)
+    {
+        var like = options.PricesIncludeTax ? DemoSeedData.Sunrise : DemoSeedData.HarborGrill;
+        return like with { Slug = "big-data-bistro", Name = "Big Data Bistro", HasUsOwnerTestAccount = false };
+    }
+}

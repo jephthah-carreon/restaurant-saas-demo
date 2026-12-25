@@ -25,6 +25,7 @@ public sealed class BulkWriteRuleTests
         "Demo.Api.Auth.SessionStore",
         "Demo.Api.Idempotency.IdempotencyKeys",
         "Demo.Api.DemoSignIn.DemoStaffCleanup",
+        "Demo.Data.Connections.BulkCopies",
         "Demo.Data.Reporting.SalesSummaries",
         "Demo.Data.Support.SupportVisits",
         "Demo.Data.Support.TenantNoticeReads",
@@ -32,6 +33,7 @@ public sealed class BulkWriteRuleTests
         "Demo.Jobs.ExpiredSessionsJob",
         "Demo.Jobs.JobRunRetentionJob",
         "Demo.Jobs.MessagingRetentionJob",
+        "Demo.Seed.Volume.AddedRows",
     ];
 
     private static readonly Architecture _architecture = new ArchLoader()
