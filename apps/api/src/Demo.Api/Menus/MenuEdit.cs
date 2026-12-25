@@ -28,6 +28,7 @@ internal static class MenuLimits
 internal sealed class MenuEdit : IAsyncDisposable
 {
     private const string TextReason = "This is a shared demo restaurant, so the text on its menu can't be changed.";
+    private const string PartsReason = "This is a shared demo restaurant, so what its combos are made of can't be changed.";
     private const string RowsReason = "This is a shared demo restaurant, so this can't be added or archived.";
     private const string ItemReason = "This is a shared demo restaurant, so items are added from the preset dishes.";
 
@@ -68,6 +69,8 @@ internal sealed class MenuEdit : IAsyncDisposable
     }
 
     public static ProblemHttpResult TextRefused() => ApiProblems.For(ErrorCatalogue.DemoActionBlocked, TextReason);
+
+    public static ProblemHttpResult PartsRefused() => ApiProblems.For(ErrorCatalogue.DemoActionBlocked, PartsReason);
 
     public static ProblemHttpResult RowsRefused() => ApiProblems.For(ErrorCatalogue.DemoActionBlocked, RowsReason);
 

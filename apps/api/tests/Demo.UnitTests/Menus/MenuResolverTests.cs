@@ -147,6 +147,120 @@ public sealed class MenuResolverTests
     }
 
     [Fact]
+    public void A_combos_option_has_the_item_it_stands_for_with_the_items_own_choices_at_the_stores_prices()
+    {
+        var mains = AddCategory("Mains");
+        var (combo, burger) = (AddCombo("Burger meal", mains), AddItem("Burger", 14.50m, mains, 1));
+        AddOption(AddGroup(burger, min: 0), "No pickles", 0m, 1);
+        var part = AddOption(AddGroup(combo, min: 1), "Burger", 0m, 1);
+        part.LinkedMenuItemId = burger.Id;
+        _storeItems.Add(new StoreMenuItem { MenuItemId = burger.Id, Price = 16m });
+
+        var option = Resolved(combo).Groups.ShouldHaveSingleItem().Options.ShouldHaveSingleItem();
+
+        option.Part.ShouldNotBeNull().Item.ShouldBe(burger);
+        option.Part.Price.Amount.ShouldBe(16m);
+        option.Part.Groups.ShouldHaveSingleItem().Options.ShouldHaveSingleItem().Option.Name.ShouldBe("No pickles");
+        Resolved(burger).Groups.ShouldHaveSingleItem().Options.ShouldHaveSingleItem().Part.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_part_need_not_be_on_the_menu_by_itself()
+    {
+        var combo = AddCombo("Burger meal", AddCategory("Mains"));
+        var sauce = new MenuItem { Id = Guid.NewGuid(), Name = "Meal sauce", BasePrice = 1m, TaxCategoryId = Guid.NewGuid() };
+        _items.Add(sauce);
+        AddOption(AddGroup(combo, min: 1), "Sauce", 0m, 1).LinkedMenuItemId = sauce.Id;
+
+        Resolved(combo).Groups.ShouldHaveSingleItem().Options.ShouldHaveSingleItem().Part.ShouldNotBeNull().Item.ShouldBe(sauce);
+    }
+
+    [Fact]
+    public void A_part_is_sold_out_with_its_item_and_the_combo_once_a_required_group_has_too_few()
+    {
+        var mains = AddCategory("Mains");
+        var combo = AddCombo("Burger meal", mains);
+        var drink = AddGroup(combo, min: 1);
+        MenuItem[] drinks = [AddItem("Cola", 3m, mains, 1), AddItem("Tea", 3m, mains, 2)];
+        AddOption(drink, "Cola", 0m, 1).LinkedMenuItemId = drinks[0].Id;
+        AddOption(drink, "Tea", 0m, 2).LinkedMenuItemId = drinks[1].Id;
+
+        _soldOut.Add(new StoreSoldOut { MenuItemId = drinks[0].Id });
+        var one = Resolved(combo);
+        _soldOut.Add(new StoreSoldOut { MenuItemId = drinks[1].Id });
+        var none = Resolved(combo);
+
+        one.Groups.ShouldHaveSingleItem().Options.Select(option => option.IsSoldOut).ShouldBe([true, false]);
+        one.IsSoldOut.ShouldBeFalse();
+        none.IsSoldOut.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_part_is_sold_out_when_its_item_lacks_a_choice_it_requires()
+    {
+        var mains = AddCategory("Mains");
+        var (combo, soda) = (AddCombo("Burger meal", mains), AddItem("Soda", 3m, mains, 1));
+        var size = AddOption(AddGroup(soda, min: 1), "Regular", 0m, 1);
+        AddOption(AddGroup(combo, min: 1), "Soda", 0m, 1).LinkedMenuItemId = soda.Id;
+        _soldOut.Add(new StoreSoldOut { ModifierOptionId = size.Id });
+
+        Resolved(combo).IsSoldOut.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_part_whose_item_the_store_hides_or_that_was_archived_isnt_offered(bool hidden)
+    {
+        var mains = AddCategory("Mains");
+        var combo = AddCombo("Burger meal", mains);
+        var drink = AddGroup(combo, min: 1);
+        MenuItem[] drinks = [AddItem("Cola", 3m, mains, 1), AddItem("Tea", 3m, mains, 2)];
+        AddOption(drink, "Cola", 0m, 1).LinkedMenuItemId = drinks[0].Id;
+        AddOption(drink, "Tea", 0m, 2).LinkedMenuItemId = drinks[1].Id;
+        if (hidden)
+        {
+            _storeItems.Add(new StoreMenuItem { MenuItemId = drinks[0].Id, IsHidden = true });
+        }
+        else
+        {
+            _items.Remove(drinks[0]);
+        }
+
+        Resolved(combo).Groups.ShouldHaveSingleItem().Options.ShouldHaveSingleItem().Option.Name.ShouldBe("Tea");
+    }
+
+    [Fact]
+    public void A_store_can_hide_or_sell_out_a_combos_option_and_keep_its_item()
+    {
+        var mains = AddCategory("Mains");
+        var (combo, cola) = (AddCombo("Burger meal", mains), AddItem("Cola", 3m, mains, 1));
+        var drink = AddGroup(combo, min: 0);
+        var (hidden, soldOut) = (AddOption(drink, "Cola", 0m, 1), AddOption(drink, "Large cola", 1m, 2));
+        (hidden.LinkedMenuItemId, soldOut.LinkedMenuItemId) = (cola.Id, cola.Id);
+        _storeOptions.Add(new StoreModifierOption { ModifierOptionId = hidden.Id, IsHidden = true });
+        _soldOut.Add(new StoreSoldOut { ModifierOptionId = soldOut.Id });
+
+        var option = Resolved(combo).Groups.ShouldHaveSingleItem().Options.ShouldHaveSingleItem();
+
+        (option.Option.Name, option.IsSoldOut, option.Part!.IsSoldOut).ShouldBe(("Large cola", true, false));
+        Resolved(cola).IsSoldOut.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_link_to_another_combo_isnt_offered()
+    {
+        var mains = AddCategory("Mains");
+        var (combo, other) = (AddCombo("Burger meal", mains), AddCombo("Family meal", mains, 1));
+        AddOption(AddGroup(combo, min: 1), "Family meal", 0m, 1).LinkedMenuItemId = other.Id;
+
+        var resolved = Resolved(combo);
+
+        resolved.Groups.ShouldBeEmpty();
+        resolved.IsSoldOut.ShouldBeTrue();
+    }
+
+    [Fact]
     public void A_closed_store_says_when_it_opens()
     {
         _hours.Add(new StoreOpeningPeriod { Day = DayOfWeek.Wednesday, OpensAt = new(11, 0), ClosesAt = new(14, 0) });
@@ -164,6 +278,8 @@ public sealed class MenuResolverTests
 
     private static ResolvedItem Only(ResolvedMenu menu) => menu.Categories.ShouldHaveSingleItem().Items.ShouldHaveSingleItem();
 
+    private ResolvedItem Resolved(MenuItem item) => Resolve().Categories.SelectMany(category => category.Items).Single(row => row.Item == item);
+
     private Category AddCategory(string name, int place = 0)
     {
         var category = new Category { Id = Guid.NewGuid(), Name = name, SortOrder = place };
@@ -171,9 +287,11 @@ public sealed class MenuResolverTests
         return category;
     }
 
-    private MenuItem AddItem(string name, decimal price, Category category, int place = 0)
+    private MenuItem AddCombo(string name, Category category, int place = 0) => AddItem(name, 18m, category, place, MenuItemKind.Combo);
+
+    private MenuItem AddItem(string name, decimal price, Category category, int place = 0, MenuItemKind kind = MenuItemKind.Standard)
     {
-        var item = new MenuItem { Id = Guid.NewGuid(), Name = name, BasePrice = price, TaxCategoryId = Guid.NewGuid() };
+        var item = new MenuItem { Id = Guid.NewGuid(), Kind = kind, Name = name, BasePrice = price, TaxCategoryId = Guid.NewGuid() };
         _items.Add(item);
         _categoryItems.Add(new CategoryItem { CategoryId = category.Id, MenuItemId = item.Id, SortOrder = place });
         return item;

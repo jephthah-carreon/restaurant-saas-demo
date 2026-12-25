@@ -62,6 +62,7 @@ public sealed record CategoryResponse(Guid Id, string Name, IReadOnlyList<Guid> 
 
 /// <summary>Something the restaurant sells.</summary>
 /// <param name="Id">The item's id.</param>
+/// <param name="Kind">Whether it is a combo. It never changes.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="Description">What it is; null for none.</param>
 /// <param name="BasePrice">The price before modifiers, at stores without their own.</param>
@@ -73,6 +74,7 @@ public sealed record CategoryResponse(Guid Id, string Name, IReadOnlyList<Guid> 
 /// <param name="Etag">The version to send in If-Match when changing or archiving it.</param>
 public sealed record MenuItemResponse(
     Guid Id,
+    MenuItemKind Kind,
     string Name,
     string? Description,
     Money BasePrice,
@@ -86,6 +88,7 @@ public sealed record MenuItemResponse(
     internal static MenuItemResponse From(
         MenuItem item, string currency, IEnumerable<Guid> categoryIds, IEnumerable<MenuItemModifierGroup> groups, MenuImageResponse? image) => new(
         item.Id,
+        item.Kind,
         item.Name,
         item.Description,
         new Money(item.BasePrice, currency),
@@ -149,7 +152,7 @@ public sealed record ModifierGroupResponse(
         group.MaxSelections,
         group.FreeSelections,
         [.. options.OrderBy(option => option.SortOrder).ThenBy(option => option.Id).Select(option =>
-            new ModifierOptionResponse(option.Id, option.Name, new Money(option.PriceDelta, currency), option.TaxCategoryId, option.IsDefault))],
+            new ModifierOptionResponse(option.Id, option.Name, new Money(option.PriceDelta, currency), option.TaxCategoryId, option.LinkedMenuItemId, option.IsDefault))],
         ETags.For(group.RowVersion));
 }
 
@@ -157,6 +160,7 @@ public sealed record ModifierGroupResponse(
 /// <param name="Id">The option's id.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="PriceDelta">What it adds to the item's price.</param>
-/// <param name="TaxCategoryId">Its own tax category; null uses the item's.</param>
+/// <param name="TaxCategoryId">Its own tax category; null uses the item's. Always null for a part, which is taxed as the item it stands for.</param>
+/// <param name="LinkedMenuItemId">The item it stands for in a combo, which may be archived; null for a plain choice.</param>
 /// <param name="IsDefault">Chosen until the customer changes it.</param>
-public sealed record ModifierOptionResponse(Guid Id, string Name, Money PriceDelta, Guid? TaxCategoryId, bool IsDefault);
+public sealed record ModifierOptionResponse(Guid Id, string Name, Money PriceDelta, Guid? TaxCategoryId, Guid? LinkedMenuItemId, bool IsDefault);

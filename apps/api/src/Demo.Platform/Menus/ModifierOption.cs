@@ -22,6 +22,12 @@ public sealed class ModifierOption : IHasStandardColumns, ITenantOwned, IArchiva
     /// <summary>The option's own tax category; <see langword="null"/> uses the item's.</summary>
     public Guid? TaxCategoryId { get; set; }
 
+    /// <summary>
+    /// The standard item this option of a combo stands for. It brings its own choices and tax category, and it is sold out
+    /// or hidden with the item. <see langword="null"/> for a plain choice.
+    /// </summary>
+    public Guid? LinkedMenuItemId { get; set; }
+
     /// <summary>Chosen until the customer changes it.</summary>
     public bool IsDefault { get; set; }
 

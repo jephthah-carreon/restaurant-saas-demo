@@ -38,6 +38,7 @@ const schema = z.object({
         name: nameSchema.min(1, 'Enter a name.'),
         price: priceSchema,
         taxCategoryId: z.string(),
+        linkedMenuItemId: z.string().nullable(),
         isDefault: z.boolean(),
       }),
     )
@@ -73,6 +74,7 @@ const newOption: Option = {
   name: '',
   price: '0.00',
   taxCategoryId: '',
+  linkedMenuItemId: null,
   isDefault: false,
 };
 
@@ -83,12 +85,11 @@ function valuesOf(group: ModifierGroup | null): Values {
     minSelections: countText(group?.minSelections ?? 0),
     maxSelections: countText(group?.maxSelections),
     freeSelections: countText(group?.freeSelections ?? 0),
-    options: group?.options.map(({ id, name, priceDelta, taxCategoryId, isDefault }) => ({
+    options: group?.options.map(({ id, priceDelta, taxCategoryId, ...option }) => ({
+      ...option,
       optionId: id,
-      name,
       price: majorUnits(priceDelta.amount),
       taxCategoryId: taxCategoryId ?? '',
-      isDefault,
     })) ?? [newOption],
   };
 }
@@ -119,12 +120,11 @@ export function ModifierGroupForm({
     const body = {
       ...values,
       kitchenName: kitchenName || null,
-      options: options.map(({ optionId, name, price, taxCategoryId, isDefault }) => ({
+      options: options.map(({ optionId, price, taxCategoryId, ...option }) => ({
+        ...option,
         id: optionId,
-        name,
         priceDelta: { amount: price, currency: menu.currency },
         taxCategoryId: taxCategoryId || null,
-        isDefault,
       })),
     };
     await save<ModifierGroup>(

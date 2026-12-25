@@ -38,5 +38,9 @@ public sealed record ResolvedGroup(ModifierGroup Group, int MinSelections, int? 
 /// <summary>One thing to choose.</summary>
 /// <param name="Option">The shared option.</param>
 /// <param name="PriceDelta">What it adds to the item's price at the store.</param>
-/// <param name="IsSoldOut">Whether it can't be chosen.</param>
-public sealed record ResolvedOption(ModifierOption Option, Money PriceDelta, bool IsSoldOut);
+/// <param name="IsSoldOut">Whether it can't be chosen, also because the item it stands for is sold out.</param>
+public sealed record ResolvedOption(ModifierOption Option, Money PriceDelta, bool IsSoldOut)
+{
+    /// <summary>The item this option of a combo stands for, as the store sells it; <see langword="null"/> for a plain choice.</summary>
+    public ResolvedItem? Part { get; init; }
+}

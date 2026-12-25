@@ -175,7 +175,7 @@ export function ItemForm({
         )}
       />
       {menu.modifierGroups.length > 0 || current?.modifierGroups.length ? (
-        <ItemGroups form={form} menu={menu} />
+        <ItemGroups form={form} menu={menu} isCombo={current?.kind === 'combo'} />
       ) : null}
       <div className="flex justify-end gap-3">
         <Dialog.Close render={<Button variant="ghost" />}>Cancel</Dialog.Close>

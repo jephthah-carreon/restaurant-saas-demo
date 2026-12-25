@@ -13,6 +13,15 @@ public enum DietaryTag
     Spicy,
 }
 
+/// <summary>What a menu item is.</summary>
+public enum MenuItemKind
+{
+    Standard,
+
+    /// <summary>A set sold at one price: the options of its groups can stand for standard items (D9.3).</summary>
+    Combo,
+}
+
 /// <summary>Something the tenant sells at every store, unless a store hides it.</summary>
 public sealed class MenuItem : IHasStandardColumns, ITenantOwned, IArchivable
 {
@@ -25,6 +34,9 @@ public sealed class MenuItem : IHasStandardColumns, ITenantOwned, IArchivable
     public Guid Id { get; init; }
 
     public Guid TenantId { get; init; }
+
+    /// <summary>Set when it is added; it never changes, since links and past orders depend on it.</summary>
+    public MenuItemKind Kind { get; init; }
 
     public required string Name { get; set; }
 

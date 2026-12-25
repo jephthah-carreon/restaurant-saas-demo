@@ -1830,7 +1830,7 @@
           "Menu"
         ],
         "summary": "Add an item",
-        "description": "Adds an item at the end of each category you name. Refused in a shared demo restaurant, and when the menu has 50 items.",
+        "description": "Adds an item or a combo at the end of each category you name. A combo's groups can have options that stand for items. Refused in a shared demo restaurant, and when the menu has 50 items.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -9584,9 +9584,27 @@
         "additionalProperties": false,
         "description": "An uploaded photo or a preset image, in two sizes."
       },
+      "MenuItemKind": {
+        "enum": [
+          "standard",
+          "combo"
+        ],
+        "description": "What a menu item is."
+      },
       "MenuItemRequest": {
         "type": "object",
         "properties": {
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Whether it is a combo. It can't change afterwards. Leave it out for a standard item, or when changing one.",
+                "$ref": "#/components/schemas/MenuItemKind"
+              }
+            ]
+          },
           "name": {
             "type": [
               "null",
@@ -9673,6 +9691,7 @@
       "MenuItemResponse": {
         "required": [
           "id",
+          "kind",
           "name",
           "description",
           "basePrice",
@@ -9689,6 +9708,10 @@
             "type": "string",
             "description": "The item's id.",
             "format": "uuid"
+          },
+          "kind": {
+            "description": "Whether it is a combo. It never changes.",
+            "$ref": "#/components/schemas/MenuItemKind"
           },
           "name": {
             "type": "string",
@@ -10260,7 +10283,15 @@
               "null",
               "string"
             ],
-            "description": "Its own tax category; null uses the item's.",
+            "description": "Its own tax category; null uses the item's, and must be null for a part.",
+            "format": "uuid"
+          },
+          "linkedMenuItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The standard item it stands for in a combo; null for a plain choice. Only combos can offer such a group.",
             "format": "uuid"
           },
           "isDefault": {
@@ -10277,6 +10308,7 @@
           "name",
           "priceDelta",
           "taxCategoryId",
+          "linkedMenuItemId",
           "isDefault"
         ],
         "type": "object",
@@ -10299,7 +10331,15 @@
               "null",
               "string"
             ],
-            "description": "Its own tax category; null uses the item's.",
+            "description": "Its own tax category; null uses the item's. Always null for a part, which is taxed as the item it stands for.",
+            "format": "uuid"
+          },
+          "linkedMenuItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The item it stands for in a combo, which may be archived; null for a plain choice.",
             "format": "uuid"
           },
           "isDefault": {

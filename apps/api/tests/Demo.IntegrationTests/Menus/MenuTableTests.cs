@@ -96,6 +96,29 @@ public sealed class MenuTableTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_option_cannot_stand_for_another_tenants_item_or_have_two_tax_categories()
+    {
+        var foreignItem = await AddItemAsync(_tenantB, "Ramen");
+        var ownItem = await AddItemAsync(_tenantA, "Chowder");
+        var taxCategoryId = await PreparedFoodAsync(_tenantA);
+
+        await ShouldBreakAConstraintAsync(db => Add(db, new() { Name = "Ramen", LinkedMenuItemId = foreignItem }));
+        await ShouldBreakAConstraintAsync(db => Add(db, new() { Name = "Chowder", LinkedMenuItemId = ownItem, TaxCategoryId = taxCategoryId }));
+
+        static void Add(DemoDbContext db, ModifierOption option)
+        {
+            var group = db.ModifierGroups.Add(new ModifierGroup { Name = "Main" }).Entity;
+            db.ModifierOptions.Add(new ModifierOption
+            {
+                ModifierGroupId = group.Id,
+                Name = option.Name,
+                LinkedMenuItemId = option.LinkedMenuItemId,
+                TaxCategoryId = option.TaxCategoryId,
+            });
+        }
+    }
+
+    [Fact]
     public async Task An_archived_item_is_hidden_and_kept()
     {
         var id = await AddItemAsync(_tenantA, "Chowder");

@@ -96,7 +96,7 @@ internal static class ModifierGroupEndpoints
         var options = await OptionsAsync(db, modifierGroupId, cancellationToken);
         var uses = await db.MenuItemModifierGroups
             .Where(link => link.ModifierGroupId == modifierGroupId)
-            .Join(db.MenuItems, link => link.MenuItemId, item => item.Id, (link, item) => new ItemLimits(item.Name, link.MinSelections, link.MaxSelections))
+            .Join(db.MenuItems, link => link.MenuItemId, item => item.Id, (link, item) => new ItemLimits(item.Name, item.Kind, link.MinSelections, link.MaxSelections))
             .ToListAsync(cancellationToken);
         if (await ProblemsAsync(db, edit, request, options, uses, cancellationToken) is { Count: > 0 } errors)
         {
@@ -115,6 +115,11 @@ internal static class ModifierGroupEndpoints
                 || request.Options.Any(option => MenuText.Clean(option.Name) != options.Single(row => row.Id == option.Id).Name))
             {
                 return MenuEdit.TextRefused();
+            }
+
+            if (request.Options.Any(option => option.LinkedMenuItemId != options.Single(row => row.Id == option.Id).LinkedMenuItemId))
+            {
+                return MenuEdit.PartsRefused();
             }
         }
 
@@ -194,6 +199,7 @@ internal static class ModifierGroupEndpoints
             option.Name = MenuText.Clean(wanted.Name)!;
             option.PriceDelta = wanted.PriceDelta!.Amount;
             option.TaxCategoryId = wanted.TaxCategoryId;
+            option.LinkedMenuItemId = wanted.LinkedMenuItemId;
             option.IsDefault = wanted.IsDefault;
             option.SortOrder = index;
             kept.Add(option);
@@ -225,6 +231,10 @@ internal static class ModifierGroupEndpoints
         }
 
         var taxCategoryIds = await db.TaxCategories.Select(category => category.Id).ToListAsync(cancellationToken);
+        var linkedIds = options.Select(option => option.LinkedMenuItemId).OfType<Guid>().Distinct().ToList();
+        var parts = await db.MenuItems.Where(item => linkedIds.Contains(item.Id)).ToDictionaryAsync(item => item.Id, item => item.Kind, cancellationToken);
+        var notCombo = uses.Find(item => item.Kind != MenuItemKind.Combo);
+        var savedLinks = existing.ToDictionary(option => option.Id, option => option.LinkedMenuItemId);
         var left = existing.Select(option => option.Id).ToHashSet();
         foreach (var (index, option) in options.Index())
         {
@@ -234,6 +244,13 @@ internal static class ModifierGroupEndpoints
             Refuse($"{field}.{nameof(option.PriceDelta)}", edit.PriceProblem(option.PriceDelta));
             Refuse($"{field}.{nameof(option.TaxCategoryId)}", option.TaxCategoryId is { } taxCategoryId && !taxCategoryIds.Contains(taxCategoryId)
                 ? "Choose one of the restaurant's tax categories, or none."
+                : option is { TaxCategoryId: not null, LinkedMenuItemId: not null } ? "A menu item brings its own tax category."
+                : null);
+            Refuse($"{field}.{nameof(option.LinkedMenuItemId)}", option.LinkedMenuItemId is not { } linkedId ? null
+                : option.Id is { } savedId && savedLinks.GetValueOrDefault(savedId) == linkedId ? null
+                : !parts.TryGetValue(linkedId, out var kind) ? "This item is no longer on the menu. Choose another."
+                : kind == MenuItemKind.Combo ? "A combo can't be a part of a combo."
+                : notCombo is not null ? $"{notCombo.Name} offers this group and isn't a combo, so its options can't be menu items."
                 : null);
         }
 
@@ -260,7 +277,7 @@ internal static class ModifierGroupEndpoints
     }
 
     /// <summary>An item that offers the group, and its own limits for it.</summary>
-    private sealed record ItemLimits(string Name, int? Min, int? Max);
+    private sealed record ItemLimits(string Name, MenuItemKind Kind, int? Min, int? Max);
 }
 
 /// <summary>A modifier group as it should be, with every option. Fields are nullable so an unknown group answers 404 first.</summary>
@@ -300,8 +317,11 @@ public sealed record ModifierOptionRequest
     /// <summary>What it adds to the item's price, from 0 to 10,000. Required.</summary>
     public Money? PriceDelta { get; init; }
 
-    /// <summary>Its own tax category; null uses the item's.</summary>
+    /// <summary>Its own tax category; null uses the item's, and must be null for a part.</summary>
     public Guid? TaxCategoryId { get; init; }
+
+    /// <summary>The standard item it stands for in a combo; null for a plain choice. Only combos can offer such a group.</summary>
+    public Guid? LinkedMenuItemId { get; init; }
 
     /// <summary>Chosen until the customer changes it.</summary>
     public bool IsDefault { get; init; }

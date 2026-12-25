@@ -19,6 +19,7 @@ const option = (id: string, name: string, price = 0, extra = {}) => ({
   name,
   priceDelta: usd(price),
   taxCategoryId: null as string | null,
+  linkedMenuItemId: null as string | null,
   isDefault: false,
   ...extra,
 });
@@ -148,8 +149,8 @@ test('adding a group sends its limits and options in order', async () => {
     maxSelections: 1,
     freeSelections: 0,
     options: [
-      { id: null, name: 'Regular', priceDelta: usd(0), taxCategoryId: null, isDefault: true },
-      { id: null, name: 'Large', priceDelta: usd(150), taxCategoryId: 't-drink', isDefault: false },
+      { ...option('', 'Regular', 0, { isDefault: true }), id: null },
+      { ...option('', 'Large', 150, { taxCategoryId: 't-drink' }), id: null },
     ],
   });
 });
@@ -157,7 +158,8 @@ test('adding a group sends its limits and options in order', async () => {
 test('editing a group reprices, reorders, adds and removes options under its version', async () => {
   const user = userEvent.setup();
   const ifMatch: (string | null)[] = [];
-  const three = { ...side, options: [...side.options, option('o4', 'Soup', 100)] };
+  const rings = option('o2', 'Onion rings', 200, { linkedMenuItemId: 'i1' });
+  const three = { ...side, options: [side.options[0], rings, option('o4', 'Soup', 100)] };
   const sent = serve({
     ...me,
     [`GET ${path}`]: menu({ modifierGroups: [three] }),
@@ -191,16 +193,7 @@ test('editing a group reprices, reorders, adds and removes options under its ver
     minSelections: 1,
     maxSelections: 1,
     freeSelections: 0,
-    options: [
-      {
-        id: 'o2',
-        name: 'Onion rings',
-        priceDelta: usd(250),
-        taxCategoryId: null,
-        isDefault: false,
-      },
-      { id: 'o1', name: 'Fries', priceDelta: usd(0), taxCategoryId: null, isDefault: true },
-    ],
+    options: [{ ...rings, priceDelta: usd(250) }, option('o1', 'Fries', 0, { isDefault: true })],
   });
 });
 

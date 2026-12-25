@@ -1084,6 +1084,14 @@ namespace Demo.Data.Migrations
                     b.Property<Guid?>("ImageId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)")
+                        .HasDefaultValue("Standard");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1238,6 +1246,9 @@ namespace Demo.Data.Migrations
                     b.Property<bool>("IsDefault")
                         .HasColumnType("bit");
 
+                    b.Property<Guid?>("LinkedMenuItemId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("ModifierGroupId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1274,12 +1285,16 @@ namespace Demo.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId", "LinkedMenuItemId");
+
                     b.HasIndex("TenantId", "ModifierGroupId");
 
                     b.HasIndex("TenantId", "TaxCategoryId");
 
                     b.ToTable("ModifierOption", "app", t =>
                         {
+                            t.HasCheckConstraint("CK_ModifierOption_OneTaxCategory", "[LinkedMenuItemId] IS NULL OR [TaxCategoryId] IS NULL");
+
                             t.HasCheckConstraint("CK_ModifierOption_PriceDelta", "[PriceDelta] >= 0");
                         });
                 });
@@ -1911,8 +1926,6 @@ namespace Demo.Data.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("RowVersion");
 
                     b.HasIndex("RowVersion")
                         .HasAnnotation("SqlServer:Online", true);
@@ -2664,8 +2677,6 @@ namespace Demo.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasAlternateKey("TenantId", "Id");
-
-                    b.HasIndex("RowVersion");
 
                     b.HasIndex("RowVersion")
                         .HasAnnotation("SqlServer:Online", true);
@@ -4545,6 +4556,12 @@ namespace Demo.Data.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("Demo.Platform.Menus.MenuItem", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LinkedMenuItemId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("Demo.Platform.Menus.ModifierGroup", null)
                         .WithMany()

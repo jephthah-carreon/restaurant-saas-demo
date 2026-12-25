@@ -13,6 +13,7 @@ const option = (
   priceDelta: usd(delta),
   isDefault: false,
   isSoldOut: false,
+  part: null,
   ...extra,
 });
 const group = (extra: Partial<ModifierGroup>): ModifierGroup => ({
