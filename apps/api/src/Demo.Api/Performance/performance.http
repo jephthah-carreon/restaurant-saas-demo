@@ -5,7 +5,7 @@
 ### The server, its edition, the orders and when the summaries were built: 200
 GET {{baseUrl}}/api/backoffice/performance
 
-### Start one: 202; 200 with a result less than a minute old; 409 while another runs; 429 within 10 seconds of your last
+### Start one: 202; 200 with a result less than half an hour old; 409 while another runs; 429 within 10 seconds of your last
 POST {{baseUrl}}/api/backoffice/performance/comparison
 Content-Type: application/json
 

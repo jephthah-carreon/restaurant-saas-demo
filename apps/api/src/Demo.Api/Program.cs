@@ -97,6 +97,7 @@ builder.Services.AddScoped<PaymentEvents>();
 builder.Services.AddOptions<ReportOptions>().BindConfiguration(ReportOptions.SectionName);
 builder.Services.AddScoped<SalesReports>();
 builder.Services.AddSingleton<ReportCache>();
+builder.Services.AddSingleton<LiveReportLimit>();
 builder.Services.AddScoped<ReportComparisons>();
 builder.Services.AddSingleton<ComparisonRuns>();
 builder.Services.ConfigureHttpJsonOptions(options => JsonDefaults.Apply(options.SerializerOptions));

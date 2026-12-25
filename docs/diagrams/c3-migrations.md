@@ -66,4 +66,8 @@ flowchart LR
 
 Every placement uses the `main` database key, so there is one database. The bundle and the `migrate` service run locally and in CI, and CI builds the `migrate` image on every pull request that touches .NET code. The edition check runs inside each migration's transaction; resumable index builds aren't used because SQL Server refuses them inside a transaction.
 
-Later: a placement on its own database (a dedicated tier) needs the bundle run against each database in the catalog. Production (M6) runs the same `migrate` image before the new API version starts.
+Production (M6) runs the same `migrate` image before the new API version starts.
+
+## As built at M8
+
+There is a second database, `DemoPerformance`. The `performance` profile runs the same bundle for it and then fills it. The rest of the demo doesn't wait for that, so after an update the profile has to run again.

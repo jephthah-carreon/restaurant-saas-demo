@@ -9,7 +9,7 @@ internal enum StartOutcome
     /// <summary>The same comparison is running already.</summary>
     Joined,
 
-    /// <summary>It ended less than a minute ago.</summary>
+    /// <summary>It ended less than half an hour ago.</summary>
     Fresh,
 
     /// <summary>Another comparison is running.</summary>
@@ -50,8 +50,9 @@ internal sealed record ComparisonProgress(ComparisonState State, int Step, IRead
 /// </summary>
 internal sealed partial class ComparisonRuns(TimeProvider timeProvider, IHostApplicationLifetime lifetime, ILogger<ComparisonRuns> logger)
 {
-    /// <summary>How long a result is given again instead of measured again.</summary>
-    public static readonly TimeSpan FreshFor = TimeSpan.FromSeconds(60);
+    /// <summary>How long a result is given again instead of measured again. The orders never change, and a loop over every
+    /// report and period would else keep the server busy all the time.</summary>
+    public static readonly TimeSpan FreshFor = TimeSpan.FromMinutes(30);
 
     /// <summary>How long a visitor waits before starting another.</summary>
     public static readonly TimeSpan BetweenStarts = TimeSpan.FromSeconds(10);

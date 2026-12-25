@@ -53,7 +53,9 @@ internal static class ReportEndpoints
                 [AsParameters] ReportQuery query, DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, ReportCache cache, TimeProvider timeProvider, CancellationToken cancellationToken) =>
             ReportAsync("refunds", query, db, members, tenant, cache, timeProvider, static async (reports, request, token) => RefundReportResponse.Of(await reports.RefundsAsync(request, token)), cancellationToken))
             .WithSummary("Refunds by reason and discounts")
-            .WithDescription("What was given back for each reason, and what each promo code and the staff took off. Notes and what staff wrote aren't in it. Answers can be 30 seconds old.");
+            .WithDescription("What was given back for each reason, and what each promo code and the staff took off. Notes and what staff wrote aren't in it. Answers can be 30 seconds old. In the restaurant with a million orders all visitors share a few a minute, 429 after that.")
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .AddEndpointFilter(static (context, next) => context.HttpContext.RequestServices.GetRequiredService<LiveReportLimit>().InvokeAsync(context, next));
     }
 
     /// <summary>Answers a report that takes nothing but a period and stores.</summary>

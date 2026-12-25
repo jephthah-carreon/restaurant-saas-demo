@@ -5765,7 +5765,7 @@ export interface paths {
         };
         /**
          * Refunds by reason and discounts
-         * @description What was given back for each reason, and what each promo code and the staff took off. Notes and what staff wrote aren't in it. Answers can be 30 seconds old.
+         * @description What was given back for each reason, and what each promo code and the staff took off. Notes and what staff wrote aren't in it. Answers can be 30 seconds old. In the restaurant with a million orders all visitors share a few a minute, 429 after that.
          */
         get: {
             parameters: {
@@ -5823,6 +5823,15 @@ export interface paths {
                 };
                 /** @description Not Found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5960,7 +5969,7 @@ export interface paths {
         put?: never;
         /**
          * Compare a report read in three ways
-         * @description Runs in the background: 202, then read it with GET. A result less than a minute old is given again with 200. One runs at a time, 409 while it is another, and a visitor starts one in 10 seconds, 429 before that.
+         * @description Runs in the background: 202, then read it with GET. A result less than half an hour old is given again with 200. One runs at a time, 409 while it is another, and a visitor starts one in 10 seconds, 429 before that.
          */
         post: {
             parameters: {

@@ -77,12 +77,12 @@ public sealed class ComparisonRunsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_result_is_given_again_for_a_minute()
+    public async Task A_result_is_given_again_for_half_an_hour()
     {
         Start(_days, _ana);
         await EndAsync();
 
-        _time.Advance(TimeSpan.FromSeconds(59));
+        _time.Advance(TimeSpan.FromMinutes(30) - TimeSpan.FromSeconds(1));
         Start(_days, _ben).ShouldBe(StartOutcome.Fresh);
         _time.Advance(TimeSpan.FromSeconds(1));
         Start(_days, _ben).ShouldBe(StartOutcome.Started);
