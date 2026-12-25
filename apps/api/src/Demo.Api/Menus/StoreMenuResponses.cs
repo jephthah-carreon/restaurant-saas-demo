@@ -49,6 +49,7 @@ public sealed record StoreMenuItemResponse(
 /// <param name="ModifierGroupId">The group it is in.</param>
 /// <param name="ModifierGroupName">The group's name.</param>
 /// <param name="Name">The option's name.</param>
+/// <param name="LinkedMenuItemId">The item it stands for in a combo; one that isn't in items was archived. The option can't be had while the store hides that item or is out of it. Null for a plain choice.</param>
 /// <param name="BasePriceDelta">What it adds at stores without their own price for it.</param>
 /// <param name="PriceDelta">What it adds at this store; null uses the base.</param>
 /// <param name="IsHidden">The store doesn't offer it.</param>
@@ -59,6 +60,7 @@ public sealed record StoreModifierOptionResponse(
     Guid ModifierGroupId,
     string ModifierGroupName,
     string Name,
+    Guid? LinkedMenuItemId,
     Money BasePriceDelta,
     Money? PriceDelta,
     bool IsHidden,
@@ -71,6 +73,7 @@ public sealed record StoreModifierOptionResponse(
         option.ModifierGroupId,
         groupName,
         option.Name,
+        option.LinkedMenuItemId,
         new Money(option.PriceDelta, currency),
         saved?.PriceDelta is { } priceDelta ? new Money(priceDelta, currency) : null,
         saved?.IsHidden ?? false,

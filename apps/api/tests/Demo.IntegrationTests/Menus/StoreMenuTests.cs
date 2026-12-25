@@ -114,6 +114,16 @@ public sealed class StoreMenuTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_option_names_the_item_it_stands_for()
+    {
+        Rings(await MenuAsync(_chicago)).GetProperty("linkedMenuItemId").ValueKind.ShouldBe(JsonValueKind.Null);
+
+        await InTenantAsync(db => db.ModifierOptions.Where(option => option.Id == _rings).ExecuteUpdateAsync(set => set.SetProperty(option => option.LinkedMenuItemId, _burger), Ct));
+
+        Rings(await MenuAsync(_chicago)).GetProperty("linkedMenuItemId").GetGuid().ShouldBe(_burger);
+    }
+
+    [Fact]
     public async Task A_store_sets_its_own_price_and_hiding_for_an_option()
     {
         using var saved = await PutAsync(Option(_chicago), NeverSaved, new { priceDelta = Usd(0), isHidden = true });

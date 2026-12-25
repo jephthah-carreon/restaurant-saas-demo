@@ -4,7 +4,7 @@ import { formatMoney } from '@demo/ui/money';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { backoffice } from '../../shared/api';
 import { ConfirmButton } from '../../shared/confirm-button';
-import { menuQuery, type ModifierGroup } from './menu-query';
+import { isMadeOfItems, menuQuery, type ModifierGroup } from './menu-query';
 import { ModifierGroupForm } from './modifier-group-form';
 import { useMenuChanges } from './use-menu-changes';
 
@@ -124,6 +124,7 @@ function GroupSummary({ group, uses }: { group: ModifierGroup; uses: number }) {
           )
           .join(', ')}
       </p>
+      {isMadeOfItems(group) ? <p className="text-sm">Made of menu items, for combos</p> : null}
       {group.kitchenName ? (
         <p className="text-muted-foreground text-sm">The kitchen sees {group.kitchenName}</p>
       ) : null}

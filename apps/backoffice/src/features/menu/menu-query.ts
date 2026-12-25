@@ -5,8 +5,13 @@ import { backoffice, read } from '../../shared/api';
 export type Menu = BackofficeSchemas['MenuResponse'];
 export type MenuCategory = BackofficeSchemas['CategoryResponse'];
 export type MenuItem = BackofficeSchemas['MenuItemResponse'];
+export type MenuItemKind = BackofficeSchemas['MenuItemKind'];
 export type ModifierGroup = BackofficeSchemas['ModifierGroupResponse'];
 export type DietaryTag = BackofficeSchemas['DietaryTag'];
+
+/** Whether an option of the group stands for a menu item, so that only a combo can offer it. */
+export const isMadeOfItems = ({ options }: ModifierGroup) =>
+  options.some(({ linkedMenuItemId }) => linkedMenuItemId !== null);
 
 export function menuQuery() {
   return queryOptions({

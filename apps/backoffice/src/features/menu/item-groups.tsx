@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { useFieldArray, useFormState, type UseFormReturn } from 'react-hook-form';
 import { countText } from './count';
 import type { ItemOutput, ItemValues } from './item-schema';
-import type { Menu } from './menu-query';
+import { isMadeOfItems, type Menu } from './menu-query';
 import { MoveButtons } from './move-buttons';
 
 /** The modifier groups an item offers, in order, each with the item's own limits when they differ from the group's. */
@@ -28,8 +28,7 @@ export function ItemGroups({
   const groupsById = new Map(menu.modifierGroups.map((group) => [group.id, group]));
   const chosen = new Set(fields.map(({ modifierGroupId }) => modifierGroupId));
   const others = menu.modifierGroups.filter(
-    ({ id, options }) =>
-      !chosen.has(id) && (isCombo || options.every((option) => option.linkedMenuItemId === null)),
+    (group) => !chosen.has(group.id) && (isCombo || !isMadeOfItems(group)),
   );
 
   function add() {

@@ -12971,6 +12971,7 @@
           "modifierGroupId",
           "modifierGroupName",
           "name",
+          "linkedMenuItemId",
           "basePriceDelta",
           "priceDelta",
           "isHidden",
@@ -12996,6 +12997,14 @@
           "name": {
             "type": "string",
             "description": "The option's name."
+          },
+          "linkedMenuItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The item it stands for in a combo; one that isn't in items was archived. The option can't be had while the store hides that item or is out of it. Null for a plain choice.",
+            "format": "uuid"
           },
           "basePriceDelta": {
             "description": "What it adds at stores without their own price for it.",

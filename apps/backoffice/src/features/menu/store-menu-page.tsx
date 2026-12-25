@@ -108,11 +108,13 @@ function StoreMenuEditor({ menu }: { menu: StoreMenu }) {
       ) : null}
       {groupsOf(menu.options).map(({ id, name, options }) => (
         <Entries key={id} id={id} name={name}>
-          {options.map((option) => (
-            <EntryRow key={option.modifierOptionId} entry={optionEntry(option)}>
-              {actions(optionEntry(option))}
-            </EntryRow>
-          ))}
+          {options
+            .map((option) => optionEntry(option, menu.items))
+            .map((entry) => (
+              <EntryRow key={entry.id} entry={entry}>
+                {actions(entry)}
+              </EntryRow>
+            ))}
         </Entries>
       ))}
       {dialog(
@@ -149,7 +151,7 @@ function Entries({ id, name, children }: { id: string; name: string; children: R
 }
 
 function EntryRow({ entry, children }: { entry: StoreMenuEntry; children: ReactNode }) {
-  const { name, base, own, isHidden, soldOut } = entry;
+  const { name, base, own, isHidden, soldOut, standsFor } = entry;
   return (
     <li className="flex flex-wrap items-center gap-3 p-3">
       <div className="min-w-48 flex-1">
@@ -158,6 +160,7 @@ function EntryRow({ entry, children }: { entry: StoreMenuEntry; children: ReactN
           {own ? <span className="font-medium">{formatMoney(own)} here</span> : null}
           <span className="text-muted-foreground">Base price {formatMoney(base)}</span>
         </p>
+        {standsFor ? <p className="text-sm">{`Stands for ${standsFor}`}</p> : null}
         {isHidden ? <p className="text-sm">Hidden here</p> : null}
         {soldOut ? (
           <p className="text-sm">
