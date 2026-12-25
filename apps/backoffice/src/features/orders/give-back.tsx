@@ -286,12 +286,15 @@ export function GiveBack({ order }: { order: Order }) {
             </Field.Select>
             <Field.Error />
           </Field.Root>
-          <Field.Root error={errors.note?.message}>
-            <Field.Label>Note</Field.Label>
-            <Field.Control autoComplete="off" maxLength={160} {...form.register('note')} />
-            <Field.Hint>Optional, for your team. The customer doesn&rsquo;t see it.</Field.Hint>
-            <Field.Error />
-          </Field.Root>
+          {/* A note on an order whose details were erased wouldn't be kept. */}
+          {order.detailsErased ? null : (
+            <Field.Root error={errors.note?.message}>
+              <Field.Label>Note</Field.Label>
+              <Field.Control autoComplete="off" maxLength={160} {...form.register('note')} />
+              <Field.Hint>Optional, for your team. The customer doesn&rsquo;t see it.</Field.Hint>
+              <Field.Error />
+            </Field.Root>
+          )}
           <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={isSubmitting || stale}>
               {isSubmitting ? 'Working it out…' : canRefund ? 'See what goes back' : 'Next'}

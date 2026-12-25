@@ -64,6 +64,8 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(Ct));
         (await PersonalAsync(id)).ShouldAllBe(row => row.Value == null);
+        var listed = await owner.GetFromJsonAsync<JsonElement>($"/api/backoffice/stores/{_place.Stores[0]}/orders", Ct);
+        listed.GetProperty("orders").EnumerateArray().Select(order => order.GetProperty("detailsErased").GetBoolean()).ShouldBe([true, false], ignoreOrder: true);
         (await PersonalAsync(other)).ShouldBe(others);
         (await FiguresAsync()).ShouldBe(before);
         await SalesRows.InTenantAsync(sql, _place.TenantId, async db =>

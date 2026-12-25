@@ -17,6 +17,7 @@ import {
   type Customer,
   type CustomerOrder,
 } from './customers-query';
+import { EraseCustomer } from './erase-customer';
 import { MoreRows } from './more-rows';
 
 const helper = dataTableColumns<CustomerOrder>();
@@ -31,6 +32,7 @@ export function CustomerPage({ customerId }: { customerId: string }) {
       {data ? (
         <>
           <Details customer={data} />
+          <EraseCustomer customer={data} />
           <Orders customerId={customerId} />
         </>
       ) : error instanceof ProblemError && error.status === 404 ? (

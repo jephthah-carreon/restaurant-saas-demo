@@ -86,6 +86,7 @@ export const summary = (number: number, etag: string, total = 2465) => ({
   status: 'awaitingPayment' as const,
   paymentStatus: 'unpaid' as const,
   customerName: 'Sam Diaz',
+  detailsErased: false,
   tableNumber: null,
   pickupAt: null,
   total: usd(total),

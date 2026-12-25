@@ -142,6 +142,14 @@ test('items go back by how many, with some of the tip and a note', async () => {
   ]);
 });
 
+test('an order whose customer was erased takes no note', async () => {
+  const { dialog } = await openOrder({ ...paid, detailsErased: true });
+  await start(dialog);
+
+  expect(dialog.getByLabelText('Why')).toBeVisible();
+  expect(dialog.queryByLabelText('Note')).not.toBeInTheDocument();
+});
+
 test('only what is left can go back', async () => {
   const { dialog } = await openOrder({
     ...partly,

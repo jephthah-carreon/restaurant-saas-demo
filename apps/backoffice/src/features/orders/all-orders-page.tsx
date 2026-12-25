@@ -156,7 +156,11 @@ function columnsFor(open: (order: OrderSummary) => void) {
       header: 'Placed',
       cell: ({ getValue }) => <span className="whitespace-nowrap">{zonedTime(getValue())}</span>,
     }),
-    helper.accessor('customerName', { header: 'Customer' }),
+    helper.accessor('customerName', {
+      header: 'Customer',
+      cell: ({ row: { original } }) =>
+        original.detailsErased ? 'Erased customer' : original.customerName,
+    }),
     helper.accessor('type', { header: 'Type', cell: ({ getValue }) => typeNames[getValue()] }),
     helper.accessor('status', {
       header: 'Status',
