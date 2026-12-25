@@ -344,6 +344,208 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/settings/customer-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How long customer details are kept
+         * @description How many days after an order was placed its customer's details are emptied, and whether you can change that.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerDetailsSettingsResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change how long customer details are kept
+         * @description Null keeps them. Otherwise a job empties older finished orders, and the customers with no other orders, as erasing a customer does. That can't be undone. Needs If-Match with the ETag read. Read-only in a shared demo restaurant.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CustomerDetailsSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        /** @description The version to send in If-Match when changing the resource. */
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerDetailsSettingsResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/settings/customer-details/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What keeping customer details for so long would empty
+         * @description Counts the finished orders that are older already, which go within the hour once it is saved, and says when the next one goes.
+         */
+        get: {
+            parameters: {
+                query: {
+                    keepDays: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerDetailsPreviewResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backoffice/notices": {
         parameters: {
             query?: never;
@@ -7622,6 +7824,46 @@ export interface components {
             left: components["schemas"]["Money"];
             /** @description Each tax at each rate. Several can be on the same sale, so what they are on isn't added up. */
             taxes: components["schemas"]["TaxRowResponse"][];
+        };
+        /** @description What keeping customer details for so many days would empty. */
+        CustomerDetailsPreviewResponse: {
+            /**
+             * Format: int32
+             * @description The finished orders that are older already.
+             */
+            orders: number;
+            /**
+             * Format: date-time
+             * @description They were placed before this.
+             */
+            placedBefore: unknown;
+            /**
+             * Format: date-time
+             * @description When the next order's details go; null when there is no newer order.
+             */
+            nextAt: unknown;
+        };
+        /** @description How long to keep customers' details on orders. */
+        CustomerDetailsSettingsRequest: {
+            /**
+             * Format: int32
+             * @description How many days after an order was placed its customer's details are emptied, from 30 to 3650; null keeps them.
+             */
+            keepDays: null | number;
+        };
+        /** @description How long the restaurant keeps its customers' details on orders. */
+        CustomerDetailsSettingsResponse: {
+            /**
+             * Format: int32
+             * @description How many days after an order was placed its customer's details are emptied; null keeps them.
+             */
+            keepDays: null | number;
+            /** @description Whether you can change it. */
+            canChange: boolean;
+            /** @description Why you can't, to show beside it; null when you can. */
+            readOnlyReason: null | string;
+            /** @description The version to send in If-Match when changing it. */
+            etag: string;
         };
         /** @description One page of a customer's orders, the latest first. */
         CustomerOrderPageResponse: {

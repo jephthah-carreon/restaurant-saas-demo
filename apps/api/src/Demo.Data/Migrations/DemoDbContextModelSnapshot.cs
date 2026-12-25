@@ -1931,6 +1931,12 @@ namespace Demo.Data.Migrations
 
                     b.HasIndex("TenantId", "MenuId");
 
+                    b.HasIndex("TenantId", "PlacedAtUtc")
+                        .HasFilter("[DetailsErasedAtUtc] IS NULL")
+                        .HasAnnotation("SqlServer:Online", true);
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "PlacedAtUtc"), new[] { "Status" });
+
                     b.HasIndex("TenantId", "TrackingTokenHash")
                         .IsUnique()
                         .HasFilter("[TrackingTokenHash] IS NOT NULL");
@@ -4083,6 +4089,9 @@ namespace Demo.Data.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("KeepOrderDetailsDays")
+                        .HasColumnType("int");
+
                     b.Property<bool>("RequireStaffMfa")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -4111,7 +4120,10 @@ namespace Demo.Data.Migrations
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("TenantSettings", "app");
+                    b.ToTable("TenantSettings", "app", t =>
+                        {
+                            t.HasCheckConstraint("CK_TenantSettings_KeepOrderDetailsDays", "[KeepOrderDetailsDays] BETWEEN 30 AND 3650");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>

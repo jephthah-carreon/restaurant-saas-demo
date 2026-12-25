@@ -64,6 +64,68 @@ public sealed class CustomerErasing(DemoDbContext db, BulkAudit bulk, ITenantCon
         return CustomerErasure.Erased;
     }
 
+    /// <summary>The finished orders placed by then that still have details.</summary>
+    public static IQueryable<Order> WithDetails(IQueryable<Order> orders, DateTime placedByUtc) => orders.Where(order =>
+        order.DetailsErasedAtUtc == null && order.PlacedAtUtc <= placedByUtc && OrderSteps.Finished.Contains(order.Status));
+
+    /// <summary>Empties up to <paramref name="most"/> of the finished orders placed by then, the oldest first. Returns how many.</summary>
+    public async Task<int> EraseOrdersAsync(DateTime placedByUtc, int most, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var orderIds = await WithDetails(db.Orders, placedByUtc)
+            .OrderBy(order => order.PlacedAtUtc)
+            .Select(order => order.Id)
+            .Take(most)
+            .ToListAsync(cancellationToken);
+        if (orderIds.Count > 0)
+        {
+            await bulk.ExecuteSqlAsync(
+                EmptyOrders(orderIds, time.GetUtcNow().UtcDateTime),
+                new("order.details_expired", nameof(Order), Details: new { PlacedByUtc = placedByUtc }),
+                cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return orderIds.Count;
+    }
+
+    /// <summary>Empties up to <paramref name="most"/> customers who ordered nothing since and have no order with details left. Returns how many it looked at.</summary>
+    public async Task<int> EraseCustomersAsync(DateTime lastOrderByUtc, int most, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var done = db.Customers.Where(customer => customer.ErasedAtUtc == null
+            && customer.LastOrderAtUtc <= lastOrderByUtc
+            && !db.Orders.Any(order => order.CustomerId == customer.Id && order.DetailsErasedAtUtc == null));
+        var customerIds = await done.OrderBy(customer => customer.Id).Select(customer => customer.Id).Take(most).ToListAsync(cancellationToken);
+        if (customerIds.Count == 0)
+        {
+            return 0;
+        }
+
+        foreach (var customerId in customerIds)
+        {
+            await db.LockUntilCommitAsync(LockName(customerId), cancellationToken);
+        }
+
+        // Asked again under the locks: one of them may have ordered just now.
+        var (utc, by) = (time.GetUtcNow().UtcDateTime, actor.Id);
+        await bulk.ExecuteUpdateAsync(
+            done.Where(customer => customerIds.Contains(customer.Id)),
+            customer => customer
+                .SetProperty(row => row.Name, (string?)null)
+                .SetProperty(row => row.Email, (string?)null)
+                .SetProperty(row => row.EmailHash, (byte[]?)null)
+                .SetProperty(row => row.Phone, (string?)null)
+                .SetProperty(row => row.MarketingConsent, false)
+                .SetProperty(row => row.ErasedAtUtc, utc)
+                .SetProperty(row => row.UpdatedAtUtc, utc)
+                .SetProperty(row => row.UpdatedBy, by),
+            new("customer.details_expired", Details: new { LastOrderByUtc = lastOrderByUtc }),
+            cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return customerIds.Count;
+    }
+
     /// <summary>Empties each column marked as personal on the orders and what belongs to them. The rows it reports are the orders.</summary>
     private FormattableString EmptyOrders(IReadOnlyList<Guid> orderIds, DateTime utc)
     {

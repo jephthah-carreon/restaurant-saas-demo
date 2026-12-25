@@ -140,6 +140,7 @@ InviteEndpoints.MapAuth(routeGroups.Auth);
 PasswordResetEndpoints.Map(routeGroups.Auth);
 InviteEndpoints.MapBackoffice(routeGroups.Backoffice);
 SecuritySettingsEndpoints.Map(routeGroups.Backoffice);
+CustomerDetailsSettingsEndpoints.Map(routeGroups.Backoffice);
 MeEndpoints.Map(routeGroups.Backoffice);
 NoticeEndpoints.Map(routeGroups.Backoffice);
 AuditLogEndpoints.Map(routeGroups.Backoffice);

@@ -598,6 +598,7 @@ erDiagram
         uniqueidentifier Id PK
         datetime2 CreatedAtUtc
         uniqueidentifier CreatedBy "null"
+        int KeepOrderDetailsDays "null"
         bit RequireStaffMfa
         rowversion RowVersion
         uniqueidentifier TenantId FK,UK

@@ -97,6 +97,7 @@ function Shell({ me }: { me: Me }) {
             <Can permission="settings.read">
               <NavItem to="/settings/payments">Payments</NavItem>
               <NavItem to="/settings/taxes">Taxes</NavItem>
+              <NavItem to="/settings/customer-details">Customer details</NavItem>
             </Can>
             {me.features.includes('devices') ? (
               <Can permission="devices.manage">
