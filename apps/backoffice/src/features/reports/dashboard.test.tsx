@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test } from 'vitest';
-import { dashboard, figures, nothing, sales } from '../../test/reports';
+import { dashboard, figures, nothing, sales, topProducts } from '../../test/reports';
 import { austin, open, owner, problem, serve } from '../../test/serve';
 import { changeText } from './figures';
 import { rangeProblem, readPeriod } from './period';
@@ -12,16 +12,22 @@ const me = { ...owner, permissions: ['reports.read'] };
 function openDashboard(
   replies: (Response | Promise<Response>)[] = [Response.json(dashboard())],
   path = '/manage/',
+  products: Response[] = [Response.json(topProducts())],
 ) {
   const asked: Record<string, string>[] = [];
+  const askedProducts: Record<string, string>[] = [];
   serve({
     'GET /api/backoffice/me': Response.json(me),
     'GET /api/backoffice/reports/dashboard': async (request) => {
       asked.push(Object.fromEntries(new URL(request.url).searchParams));
       return (await (replies.length > 1 ? replies.shift()! : replies[0]!)).clone();
     },
+    'GET /api/backoffice/reports/top-products': (request) => {
+      askedProducts.push(Object.fromEntries(new URL(request.url).searchParams));
+      return (products.length > 1 ? products.shift()! : products[0]!).clone();
+    },
   });
-  return { asked, ...open(path) };
+  return { asked, askedProducts, ...open(path) };
 }
 
 const tile = async (name: string) => {
@@ -67,6 +73,114 @@ test('the chart has a table with the same numbers', async () => {
     '12:00 PM (a part of it)$300.0010',
   ]);
 });
+
+const rowsOf = async (table: string) =>
+  within(await screen.findByRole('table', { name: table }))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => [...row.children].map((cell) => cell.textContent));
+
+test('sales are split by where they came from, how they were ordered and the store', async () => {
+  openDashboard();
+
+  expect(await rowsOf('Sales by source')).toEqual([
+    ['Website', '$900.00', '30', '75%'],
+    ['Kiosk', '$300.00', '10', '25%'],
+  ]);
+  // More went back than was sold, so a share would say nothing.
+  expect(await rowsOf('Sales by order type')).toEqual([
+    ['Pickup', '$1,300.00', '40', '–'],
+    ['Delivery', '-$100.00', '0', '–'],
+  ]);
+  expect((await rowsOf('Sales by store')).map(([name]) => name)).toEqual(['Austin', 'Chicago']);
+});
+
+test('one store is not split by store', async () => {
+  openDashboard([
+    Response.json(dashboard({ currencies: [sales({ byStore: sales().byStore.slice(0, 1) })] })),
+  ]);
+
+  await screen.findByRole('table', { name: 'Sales by source' });
+  expect(screen.queryByRole('table', { name: 'Sales by store' })).not.toBeInTheDocument();
+});
+
+test('tips, refunds and each tax have their own card', async () => {
+  openDashboard();
+
+  const card = async (name: string) => (await screen.findByRole('region', { name })).textContent;
+  expect(await card('Tips')).toBe('Tips$3.00Less what was given back');
+  expect(await card('Refunds')).toBe('Refunds$2.00Money went back once');
+  expect(await card('Tax')).toBe('Tax$8.25Sales tax 8.25%$8.25');
+});
+
+test('the hours of the week start with the first of a trading day and show their sales as text', async () => {
+  openDashboard([
+    Response.json(dashboard({ trendStep: 'day', from: '2026-12-18', to: '2026-12-24' })),
+  ]);
+
+  const rows = await rowsOf('Net sales by hour and weekday');
+  // 11 AM to 1 AM, and not the night in between.
+  expect([rows.length, rows[0]![0], rows.at(-1)![0]]).toEqual([15, '11 AM', '1 AM']);
+  expect(rows[0]).toEqual(['11 AM', '–', '–', '–', '$900', '–', '–', '–']);
+  expect(rows.at(-1)![5]).toBe('$200');
+});
+
+test('one day has its hours in the chart only', async () => {
+  openDashboard();
+
+  await screen.findByRole('table', { name: 'Sales by source' });
+  expect(
+    screen.queryByRole('table', { name: 'Net sales by hour and weekday' }),
+  ).not.toBeInTheDocument();
+});
+
+test('top products go by sales or by how many were sold', async () => {
+  const { askedProducts } = openDashboard(undefined, '/manage/?period=lastMonth');
+
+  expect(await rowsOf('Top products')).toEqual([
+    ['Ribeye', '12', '$480.00'],
+    ['Fries', '40', '$200.00'],
+  ]);
+  await userEvent.selectOptions(screen.getByLabelText('Order by'), 'How many were sold');
+
+  await waitFor(() =>
+    expect(askedProducts).toEqual([
+      { period: 'lastMonth', by: 'netSales' },
+      { period: 'lastMonth', by: 'quantity' },
+    ]),
+  );
+});
+
+test('top products that do not load leave the rest and can be tried again', async () => {
+  openDashboard(undefined, '/manage/', [
+    problem(500, 'server.error'),
+    problem(500, 'server.error'),
+    Response.json(topProducts()),
+  ]);
+
+  expect(
+    await screen.findByText(/top products didn.t load/, undefined, { timeout: 8_000 }),
+  ).toBeVisible();
+  expect((await tile('Net sales')).getByText('$1,200.00')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+  expect(await rowsOf('Top products')).toHaveLength(2);
+  expect(screen.getByLabelText('Order by')).toHaveFocus();
+}, 20_000);
+
+test('an order of the top products that does not load can be changed back', async () => {
+  openDashboard(undefined, '/manage/', [
+    Response.json(topProducts()),
+    problem(500, 'server.error'),
+  ]);
+  await rowsOf('Top products');
+
+  await userEvent.selectOptions(screen.getByLabelText('Order by'), 'How many were sold');
+  await screen.findByText(/top products didn.t load/, undefined, { timeout: 8_000 });
+  await userEvent.selectOptions(screen.getByLabelText('Order by'), 'Net sales');
+
+  expect(await rowsOf('Top products')).toHaveLength(2);
+}, 20_000);
 
 test('another period asks for it and stays in the address', async () => {
   const { asked, history } = openDashboard();

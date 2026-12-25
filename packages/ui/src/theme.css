@@ -16,4 +16,11 @@
   --color-border: var(--color-zinc-200);
   --color-ring: var(--color-zinc-500);
   --color-chart: #257de0;
+  /* From quiet to busy. Text in the foreground colour is readable on each. */
+  --color-heat-1: #e6f1fe;
+  --color-heat-2: #cce3fd;
+  --color-heat-3: #b6d5f8;
+  --color-heat-4: #9dc8f7;
+  --color-heat-5: #84b9f3;
+  --color-heat-6: #6aabf1;
 }

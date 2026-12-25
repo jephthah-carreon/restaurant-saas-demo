@@ -1,4 +1,10 @@
-import type { CurrencySales, Dashboard, SalesFigures } from '../features/reports/reports-query';
+import type {
+  CurrencySales,
+  Dashboard,
+  SalesFigures,
+  TopProducts,
+} from '../features/reports/reports-query';
+import { austin, chicago } from './serve';
 
 const money = (amount: number) => ({ amount, currency: 'USD' });
 
@@ -36,11 +42,24 @@ export const sales = (changes: Partial<CurrencySales> = {}): CurrencySales => ({
     { start: '2026-12-24', hour: 11, isPartial: false, netSales: money(90_000), orders: 30 },
     { start: '2026-12-24', hour: 12, isPartial: true, netSales: money(30_000), orders: 10 },
   ],
-  bySource: [],
-  byType: [],
-  byStore: [],
-  byHour: [],
-  taxes: [],
+  bySource: [
+    { source: 'web', netSales: money(90_000), orders: 30 },
+    { source: 'kiosk', netSales: money(30_000), orders: 10 },
+  ],
+  byType: [
+    { type: 'pickup', netSales: money(130_000), orders: 40 },
+    { type: 'delivery', netSales: money(-10_000), orders: 0 },
+  ],
+  byStore: [
+    { storeId: austin.id, name: 'Austin', netSales: money(120_000), orders: 40 },
+    { storeId: chicago.id, name: 'Chicago', netSales: money(0), orders: 0 },
+  ],
+  byHour: [
+    { weekday: 'thursday', hour: 11, netSales: money(90_000), orders: 30 },
+    { weekday: 'friday', hour: 1, netSales: money(20_040), orders: 8 },
+    { weekday: 'friday', hour: 22, netSales: money(10_000), orders: 2 },
+  ],
+  taxes: [{ code: 'TX_SALES', name: 'Sales tax', rate: 0.0825, tax: money(825) }],
   ...changes,
 });
 
@@ -51,5 +70,16 @@ export const dashboard = (changes: Partial<Dashboard> = {}): Dashboard => ({
   trendStep: 'hour',
   changesUpTo: new Date().toISOString(),
   currencies: [sales()],
+  ...changes,
+});
+
+export const topProducts = (changes: Partial<TopProducts> = {}): TopProducts => ({
+  from: '2026-12-24',
+  to: '2026-12-24',
+  changesUpTo: new Date().toISOString(),
+  products: [
+    { menuItemId: 'm1', name: 'Ribeye', quantity: 12, netSales: money(48_000) },
+    { menuItemId: 'm2', name: 'Fries', quantity: 40, netSales: money(20_000) },
+  ],
   ...changes,
 });
