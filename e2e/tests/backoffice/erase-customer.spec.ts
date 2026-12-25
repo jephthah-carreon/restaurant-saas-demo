@@ -46,7 +46,9 @@ test('an owner erases a customer once their order is finished, and the order sta
   await openCustomer();
   await backOffice.getByRole('button', { name: 'Erase details' }).click();
   await dialog.getByRole('button', { name: 'Erase details' }).click();
-  await expect(backOffice.getByRole('heading', { name: 'Erased customer' })).toBeVisible();
+  await expect(
+    backOffice.getByRole('heading', { name: 'Erased customer', exact: true }),
+  ).toBeVisible();
   await expect(backOffice.getByText('The details are erased.')).toBeFocused();
   await expect(backOffice.getByText(email)).toBeHidden();
 
