@@ -1,0 +1,15 @@
+# One report read in three ways, in the restaurant with a million orders. Start it with the performance profile (db/README.md)
+# and sign in there as the analyst with auth.http. In every other restaurant this is 403.
+@baseUrl = https://big-data-bistro.demo.localhost
+
+### The server, its edition, the orders and when the summaries were built: 200
+GET {{baseUrl}}/api/backoffice/performance
+
+### Start one: 202; 200 with a result less than a minute old; 409 while another runs; 429 within 10 seconds of your last
+POST {{baseUrl}}/api/backoffice/performance/comparison
+Content-Type: application/json
+
+{ "report": "days", "years": 3 }
+
+### Read it until state isn't running: 200. report is days, products or taxes, years is 1 or 3; anything else 400
+GET {{baseUrl}}/api/backoffice/performance/comparison?report=days&years=3

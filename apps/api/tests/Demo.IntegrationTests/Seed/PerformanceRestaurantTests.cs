@@ -111,29 +111,9 @@ public sealed class PerformanceRestaurantTests(SqlServerFixture sql) : IAsyncLif
         (await Should.ThrowAsync<InvalidOperationException>(() => RegisterAsync())).Message.ShouldContain("big-data-bistro");
     }
 
-    private async Task<VolumeTotals?> FillAsync(int orders = Orders)
-    {
-        await using var services = SeedRows.Services(_performance, DbLogin.TenantApi,
-        [
-            new("Seed:BaseDomain", "demo.localhost"),
-            new("Volume:Orders", $"{orders}"),
-            new("Volume:Days", "30"),
-        ]);
-        return await services.GetRequiredService<OrderVolumeSeeder>().RunAsync(Ct);
-    }
+    private Task<VolumeTotals?> FillAsync(int orders = Orders) => PerformanceRestaurant.FillAsync(_performance, orders);
 
-    private async Task RegisterAsync()
-    {
-        await using var services = SeedRows.Services(sql, DbLogin.TenantApi,
-        [
-            new("ConnectionStrings:DemoPerformance", _performance.ConnectionStringFor(DbLogin.TenantApi)),
-            new("ConnectionStrings:DemoPerformancePlatform", _performance.ConnectionStringFor(DbLogin.PlatformApi)),
-            new("Seed:BaseDomain", "demo.localhost"),
-            new("Volume:Register", "true"),
-            new("Volume:RegisterWithin", "00:00:00"),
-        ]);
-        await services.GetRequiredService<VolumeRegistration>().RunAsync(Ct);
-    }
+    private Task RegisterAsync() => PerformanceRestaurant.RegisterAsync(sql, _performance);
 
     private async Task<CatalogRow?> CatalogAsync()
     {

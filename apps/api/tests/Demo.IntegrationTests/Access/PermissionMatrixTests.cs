@@ -287,7 +287,8 @@ public sealed class PermissionMatrixTests(SqlServerFixture sql) : IAsyncLifetime
             await InviteRows.LimitToFirstStoreAsync(sql, tenant, membership);
         }
 
-        return new Actor(name, email, systemKey, role.Permissions, allStores);
+        // This restaurant has no performance page, so nobody in it may run a comparison, whatever their role.
+        return new Actor(name, email, systemKey, RolePermissions.Effective(systemKey, role.Permissions, hasPerformancePage: false), allStores);
     }
 
     private async Task<Guid> AddMemberAsync(Guid tenant, Guid userId, Guid roleId)

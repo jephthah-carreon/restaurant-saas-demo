@@ -71,6 +71,9 @@ public static class ErrorCatalogue
     /// <summary>The action needs MFA in the last 5 minutes: step up first (D7.3 (3)).</summary>
     public static ErrorDefinition StepUpRequired { get; } = new("auth.step_up_required", "Confirm it's you", 403);
 
+    /// <summary>The performance page compares one report at a time in the whole app (D13.1).</summary>
+    public static ErrorDefinition ComparisonRunning { get; } = new("performance.running", "Another run is in progress", 409);
+
     /// <summary>Every place for a visitor's own restaurant is taken (D10.2).</summary>
     public static ErrorDefinition DemoRestaurantsFull { get; } = new("demo.restaurants_full", "All demo places are in use", 409);
 
@@ -216,6 +219,7 @@ public static class ErrorCatalogue
         PreconditionRequired, PreconditionFailed,
         IdempotencyKeyRequired, IdempotencyKeyReused, IdempotencyInProgress,
         PermissionDenied, AllStoresRequired,
+        ComparisonRunning,
         SignInFailed, SecondFactorFailed, MfaSetupRequired, StepUpRequired,
         DemoPersona, MfaDemoPersona, MfaAuthenticatorOn, MfaCodeInvalid, MfaOff, MfaRequiredByTenant, MfaPasskeyLimit, MfaPasskeyInvalid,
         CsrfOriginRefused, CsrfTokenInvalid,

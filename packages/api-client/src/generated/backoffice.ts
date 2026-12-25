@@ -5840,6 +5840,212 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The database the comparisons run on */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComparedDatabaseResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/performance/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last comparison of a report
+         * @description Ask again until state isn't running. Server-Timing has the median time of each way.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description days, products or taxes. days when left out. */
+                    report?: string;
+                    /** @description 1 or 3; 1 when left out. */
+                    years?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComparisonResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Compare a report read in three ways
+         * @description Runs in the background: 202, then read it with GET. A result less than a minute old is given again with 200. One runs at a time, 409 while it is another, and a member starts one in 10 seconds, 429 before that.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartComparisonRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComparisonResponse"];
+                    };
+                };
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComparisonResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backoffice/customers/search": {
         parameters: {
             query?: never;
@@ -7756,6 +7962,66 @@ export interface components {
              */
             appliesOn: string;
         };
+        /** @description What the figures are measured on. */
+        ComparedDatabaseResponse: {
+            /** @description The database server, such as SQL Server 2025. */
+            server: string;
+            /** @description Its edition. */
+            edition: string;
+            /**
+             * Format: int64
+             * @description The orders in the database.
+             */
+            orders: number;
+            /**
+             * Format: date-time
+             * @description When the summaries were last brought up to date.
+             */
+            summariesBuiltAt: unknown;
+        };
+        /** @description A comparison: where it is, and the last result. */
+        ComparisonResponse: {
+            /** @description none until someone has run it. */
+            state: components["schemas"]["ComparisonState"];
+            /**
+             * Format: int32
+             * @description The steps done of a running one.
+             */
+            step: number;
+            /**
+             * Format: int32
+             * @description The steps it has.
+             */
+            steps: number;
+            result: null | components["schemas"]["ComparisonResultResponse"];
+        };
+        /** @description One report read in three ways. */
+        ComparisonResultResponse: {
+            /**
+             * Format: date
+             * @description The first trading day.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last trading day.
+             */
+            to: string;
+            /**
+             * Format: date-time
+             * @description When it was measured.
+             */
+            measuredAt: unknown;
+            /** @description From the orders without the columnstore indexes, from the orders with them, and from the summaries. */
+            ways: components["schemas"]["WayResponse"][];
+            /** @description What it was measured on. */
+            database: components["schemas"]["ComparedDatabaseResponse"];
+        };
+        /**
+         * @description Where a comparison is.
+         * @enum {unknown}
+         */
+        ComparisonState: "none" | "running" | "done" | "timedOut" | "failed";
         /** @description A code from the authenticator app being set up. */
         ConfirmAuthenticatorRequest: {
             /** @description The 6-digit code the app shows now. */
@@ -9546,6 +9812,11 @@ export interface components {
          * @enum {unknown}
          */
         RefundStatus: "pending" | "succeeded" | "failed";
+        /**
+         * @description Where a report's figures are read from.
+         * @enum {unknown}
+         */
+        ReportWay: "orders" | "columnstore" | "summaries";
         /** @description The sales figures. Every amount but Tax and Collected is without tax. */
         SalesFiguresResponse: {
             /**
@@ -9702,6 +9973,16 @@ export interface components {
             netSales: components["schemas"]["Money"];
             /** Format: int32 */
             orders: number;
+        };
+        /** @description What to compare. */
+        StartComparisonRequest: {
+            /** @description days, products or taxes. */
+            report: string;
+            /**
+             * Format: int32
+             * @description 1 or 3, back from the last day with sales.
+             */
+            years: number;
         };
         /** @description A store's whole week and its closeout hour; send both. */
         StoreHoursRequest: {
@@ -10279,6 +10560,38 @@ export interface components {
              */
             deliveryFeeMinor?: null | number;
             surcharge?: null | components["schemas"]["StoreSurchargeRequest"];
+        };
+        /** @description What one way took. */
+        WayResponse: {
+            /** @description Where the figures were read from. */
+            way: components["schemas"]["ReportWay"];
+            /**
+             * Format: double
+             * @description The time of the middle run, in milliseconds.
+             */
+            medianMs: number;
+            /** @description The time of each run, after one to warm up. */
+            runsMs: number[];
+            /**
+             * Format: int64
+             * @description The 8 KB pages it read.
+             */
+            pagesRead: number;
+            /**
+             * Format: int64
+             * @description The rows it read to work out the report.
+             */
+            rowsRead: number;
+            /**
+             * Format: int32
+             * @description The rows of the report.
+             */
+            rows: number;
+            /**
+             * Format: int32
+             * @description How many of them aren't the same, to the cent, as those from the orders.
+             */
+            rowsThatDiffer: number;
         };
     };
     responses: never;
