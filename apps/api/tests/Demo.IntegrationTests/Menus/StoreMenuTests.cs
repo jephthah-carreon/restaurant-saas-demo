@@ -142,6 +142,21 @@ public sealed class StoreMenuTests(SqlServerFixture sql) : IAsyncLifetime
         lacking.GetProperty("menuItemId").GetGuid().ShouldBe(_burger);
         lacking.GetProperty("modifierGroupNames").EnumerateArray().Select(name => name.GetString()).ShouldBe(["Choose a side"]);
         (await MenuAsync(_austin)).GetProperty("lacking").GetArrayLength().ShouldBe(0);
+
+        var meal = await InTenantAsync(async db =>
+        {
+            // The burger is sold only in the meal from now on.
+            var taxes = await db.MenuItems.Where(item => item.Id == _burger).Select(item => item.TaxCategoryId).SingleAsync(Ct);
+            var meal = db.MenuItems.Add(new MenuItem { Kind = MenuItemKind.Combo, Name = "Burger meal", BasePrice = 18m, TaxCategoryId = taxes }).Entity;
+            var main = db.ModifierGroups.Add(new ModifierGroup { Name = "Main" }).Entity;
+            db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = main.Id, Name = "Burger", LinkedMenuItemId = _burger });
+            db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = meal.Id, ModifierGroupId = main.Id, MinSelections = 1 });
+            await db.SaveChangesAsync(Ct);
+            await db.CategoryItems.Where(link => link.MenuItemId == _burger).ExecuteUpdateAsync(set => set.SetProperty(link => link.MenuItemId, meal.Id), Ct);
+            return meal.Id;
+        });
+
+        (await MenuAsync(_chicago)).GetProperty("lacking").EnumerateArray().Select(row => row.GetProperty("menuItemId").GetGuid()).ShouldBe([meal, _burger], ignoreOrder: true);
     }
 
     [Fact]

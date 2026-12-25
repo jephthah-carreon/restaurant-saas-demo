@@ -112,7 +112,7 @@ function StoreMenuEditor({ menu }: { menu: StoreMenu }) {
       {groupsOf(menu.options).map(({ id, name, options }) => (
         <Entries key={id} id={id} name={name}>
           {options
-            .map((option) => optionEntry(option, menu.items))
+            .map((option) => optionEntry(option, menu))
             .map((entry) => (
               <EntryRow key={entry.id} entry={entry}>
                 {actions(entry)}

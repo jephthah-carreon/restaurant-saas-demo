@@ -492,6 +492,11 @@ test('choosing another menu item changes the name that came from the one before'
   expect(name).toHaveValue(long.slice(0, 60));
   await user.selectOptions(item, 'Burger');
   expect(name).toHaveValue('Burger');
+  await user.selectOptions(item, 'None, a choice of its own');
+  expect(name).toHaveValue('Burger');
+  await user.selectOptions(item, long);
+  expect(name).toHaveValue(long.slice(0, 60));
+  await user.selectOptions(item, 'Burger');
   await user.type(name, ' deluxe');
   await user.selectOptions(item, long);
   expect(name).toHaveValue('Burger deluxe');

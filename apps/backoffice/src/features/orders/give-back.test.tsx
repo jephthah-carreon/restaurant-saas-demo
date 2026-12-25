@@ -211,15 +211,46 @@ test('two of the same combo are told apart by a number', async () => {
     id: `${line.id}2`,
     parentLineId: line.parentLineId && `${line.parentLineId}2`,
   }));
-  const { dialog } = await openOrder({ ...paid, lines: [...mealLines, ...again] });
+  const { dialog } = await openOrder(
+    { ...paid, lines: [...mealLines, ...again] },
+    {
+      [`POST ${orderPath}/refunds/preview`]: [
+        Response.json({
+          amount: usd(263),
+          tax: usd(20),
+          tip: usd(0),
+          lines: [{ lineId: 'c2', quantity: 1, amount: usd(263) }],
+        }),
+        Response.json({
+          amount: usd(1624),
+          tax: usd(124),
+          tip: usd(0),
+          lines: [
+            { lineId: 'm2', quantity: 1, amount: usd(1624) },
+            { lineId: 'b2', quantity: 1, amount: usd(1361) },
+            { lineId: 'c2', quantity: 1, amount: usd(263) },
+          ],
+        }),
+      ],
+    },
+  );
   await start(dialog);
   await userEvent.click(dialog.getByRole('radio', { name: 'Some items' }));
 
   expect(dialog.getByLabelText('Cola (from Burger meal, 1 of 2)')).toBeVisible();
   expect(dialog.getByLabelText('Cola (from Burger meal, 2 of 2)')).toBeVisible();
+  await userEvent.selectOptions(dialog.getByLabelText('Cola (from Burger meal, 2 of 2)'), '1');
+  await userEvent.selectOptions(dialog.getByLabelText('Why'), 'Late');
+  await userEvent.click(dialog.getByRole('button', { name: 'See what goes back' }));
+  expect(await dialog.findByText('1 × Cola, from Burger meal, 2 of 2')).toBeVisible();
+
+  await userEvent.click(dialog.getByRole('button', { name: 'Change' }));
   await userEvent.selectOptions(dialog.getByLabelText('Burger meal, 2 of 2'), '1');
   expect(dialog.queryByLabelText('Cola (from Burger meal, 2 of 2)')).toBeNull();
   expect(dialog.getByLabelText('Cola (from Burger meal, 1 of 2)')).toBeVisible();
+  await userEvent.click(dialog.getByRole('button', { name: 'See what goes back' }));
+  expect(await dialog.findByText('1 × Burger meal, 2 of 2')).toBeVisible();
+  expect(dialog.getByText('1 × Cola')).toBeVisible();
 });
 
 test('a combo whose parts went back before is not listed again', async () => {

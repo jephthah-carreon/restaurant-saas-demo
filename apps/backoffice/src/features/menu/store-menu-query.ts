@@ -66,7 +66,7 @@ export const itemEntry = (item: StoreItem, { lacking }: StoreMenu): StoreMenuEnt
   etag: item.etag,
 });
 
-export const optionEntry = (option: StoreOption, items: StoreItem[]): StoreMenuEntry => ({
+export const optionEntry = (option: StoreOption, menu: StoreMenu): StoreMenuEntry => ({
   kind: 'option',
   id: option.modifierOptionId,
   name: option.name,
@@ -75,12 +75,12 @@ export const optionEntry = (option: StoreOption, items: StoreItem[]): StoreMenuE
   isHidden: option.isHidden,
   sortOrder: null,
   soldOut: option.soldOut,
-  standsFor: standsFor(option, items),
+  standsFor: standsFor(option, menu),
   lacking: [],
   etag: option.etag,
 });
 
-function standsFor({ linkedMenuItemId }: StoreOption, items: StoreItem[]) {
+function standsFor({ linkedMenuItemId }: StoreOption, { items, lacking }: StoreMenu) {
   if (linkedMenuItemId === null) {
     return null;
   }
@@ -92,7 +92,9 @@ function standsFor({ linkedMenuItemId }: StoreOption, items: StoreItem[]) {
       ? `${item.name}, which is hidden here`
       : item.soldOut
         ? `${item.name}, which is sold out`
-        : item.name;
+        : lacking.some(({ menuItemId }) => menuItemId === linkedMenuItemId)
+          ? `${item.name}, which has too little left to choose from`
+          : item.name;
 }
 
 /** The entry as the menu has it now, if it is still there. */
@@ -100,7 +102,7 @@ export function findEntry(menu: StoreMenu, { kind, id }: StoreMenuEntry) {
   const entries =
     kind === 'item'
       ? menu.items.map((item) => itemEntry(item, menu))
-      : menu.options.map((option) => optionEntry(option, menu.items));
+      : menu.options.map((option) => optionEntry(option, menu));
   return entries.find((entry) => entry.id === id);
 }
 

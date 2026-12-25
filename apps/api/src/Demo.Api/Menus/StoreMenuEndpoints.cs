@@ -118,6 +118,10 @@ internal static class StoreMenuEndpoints
         var store = await db.Stores.AsNoTracking().SingleAsync(row => row.Id == storeId, cancellationToken);
         var sold = await resolver.ResolveAsync(store, currency, MenuChannel.Web, now, cancellationToken);
 
+        // A part can be in no category, so it is looked for in the combos too.
+        var offered = sold.Categories.SelectMany(category => category.Items).ToList();
+        var parts = offered.SelectMany(item => item.Groups).SelectMany(group => group.Options).Select(option => option.Part).OfType<ResolvedItem>();
+
         var readOnlyReason = SupportAuthentication.Visit(context) is { ChangesAllowed: false } ? SupportReason
             : member?.Has(Permissions.Menus.Write) != true ? NoPermissionReason
             : null;
@@ -131,7 +135,7 @@ internal static class StoreMenuEndpoints
             [.. options.Select(row => StoreModifierOptionResponse.From(
                 row.Option, row.GroupName, savedOptions.GetValueOrDefault(row.Option.Id), soldOutById.GetValueOrDefault(row.Option.Id), currency))],
             [
-                .. sold.Categories.SelectMany(category => category.Items).DistinctBy(item => item.Item.Id).Where(item => item.Lacking.Count > 0)
+                .. offered.Concat(parts).DistinctBy(item => item.Item.Id).Where(item => item.Lacking.Count > 0)
                     .Select(item => new LackingItemResponse(item.Item.Id, [.. item.Lacking.Select(group => group.Name)])),
             ]));
     }

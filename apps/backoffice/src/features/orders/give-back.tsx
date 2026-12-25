@@ -359,13 +359,22 @@ function Review({
   const { currency } = amount;
   const card = order.payments.find(({ state }) => state === 'succeeded');
   const listed = new Set(lines.map(({ lineId }) => lineId));
+  /** The line's name, and which combo it is of when that doesn't go back with it. */
+  const nameIn = (line: Order['lines'][number]) => {
+    const combo = order.lines.find(({ id }) => id === line.parentLineId);
+    return line.kind === 'combo'
+      ? withOptions({ ...line, name: comboName(line, order) })
+      : combo && !listed.has(combo.id)
+        ? `${withOptions(line)}, from ${comboName(combo, order)}`
+        : withOptions(line);
+  };
   const backs = lines.map((back) => {
     const line = order.lines.find(({ id }) => id === back.lineId);
     // A combo's amount has those of its parts in it.
     const isInCombo = line?.parentLineId != null && listed.has(line.parentLineId);
     // All that was left of it can be its row, when its parts went back before.
     const isGone = line?.kind === 'combo' && back.amount.amount === 0;
-    return { ...back, name: line ? withOptions(line) : '', isInCombo, isGone };
+    return { ...back, name: line ? nameIn(line) : '', isInCombo, isGone };
   });
   const items = backs.filter(({ quantity, isGone }) => quantity > 0 && !isGone);
   const off = backs

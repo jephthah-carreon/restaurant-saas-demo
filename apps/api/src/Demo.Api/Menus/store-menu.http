@@ -7,7 +7,7 @@
 @modifierOptionId = 00000000-0000-0000-0000-000000000000
 @etag = "AAAAAAAAAAA="
 
-### Read: 200 { storeId, storeName, currency, canChange, readOnlyReason, items[], options[] }
+### Read: 200 { storeId, storeName, currency, canChange, readOnlyReason, items[], options[], lacking[] }
 GET {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu
 
 ### Set the store's price, hiding and place for an item: 200 + ETag; 412 when stale (never saved is "AAAAAAAAAAA=")

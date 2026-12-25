@@ -17,7 +17,12 @@ export type MenuItem = Grouped<StorefrontSchemas['StorefrontItemResponse']>;
 export type StorefrontMenu = Omit<SentMenu, 'items' | 'parts'> & { items: MenuItem[] };
 
 /** Puts each part at the options that stand for it: the menu has it once, however many combos it is in. */
-function withParts({ items, parts, ...menu }: SentMenu): StorefrontMenu {
+function withParts(sent: SentMenu | null): StorefrontMenu | null {
+  if (!sent) {
+    return null;
+  }
+
+  const { items, parts, ...menu } = sent;
   const partsById = new Map<string, Part>();
   const grouped = <T extends { modifierGroups: SentGroup[] }>(dish: T) => ({
     ...dish,
@@ -49,14 +54,14 @@ export const storesQuery = queryOptions({
 export function menuQuery(storeSlug: string) {
   return queryOptions({
     queryKey: ['menu', storeSlug],
-    queryFn: async () => {
-      const menu = readOrNull(
+    queryFn: async () =>
+      readOrNull(
         await storefront.GET('/api/storefront/{storeSlug}/menu', {
           params: { path: { storeSlug } },
         }),
-      );
-      return menu && withParts(menu);
-    },
+      ),
+    // Not in the query itself, so an unchanged menu is compared as it was sent, with each part once.
+    select: withParts,
     refetchInterval,
   });
 }
