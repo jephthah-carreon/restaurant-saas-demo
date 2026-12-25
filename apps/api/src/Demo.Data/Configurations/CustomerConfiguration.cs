@@ -17,5 +17,7 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(customer => customer.EmailHash).HasMaxLength(SHA256.HashSizeInBytes).IsFixedLength();
         builder.Property(customer => customer.Phone).HasMaxLength(Customer.MaxPhoneLength);
         builder.HasIndex(customer => new { customer.TenantId, customer.EmailHash }).IsUnique().HasFilter("[EmailHash] IS NOT NULL");
+        // The list of customers goes by who ordered last.
+        builder.HasIndex(customer => new { customer.TenantId, customer.LastOrderAtUtc, customer.Id }).IsCreatedOnline();
     }
 }

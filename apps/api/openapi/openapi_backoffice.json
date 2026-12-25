@@ -6163,6 +6163,217 @@
         }
       }
     },
+    "/api/backoffice/customers/search": {
+      "post": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "Find customers",
+        "description": "Everyone who ordered from the restaurant, in any store, those who ordered last first. Changes nothing; it is a POST so that what is searched for is in no address.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/customers/{customerId}": {
+      "get": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "One customer",
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backoffice/customers/{customerId}/orders": {
+      "get": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "A customer's orders",
+        "description": "Those in the stores you work in, the latest first, also the ones that weren't paid. So there can be fewer or more than orderCount says.",
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The nextCursor of the page before, for the page after it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Orders a page, 1 to 200; 50 when left out.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrderPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/sign-in": {
       "post": {
         "tags": [
@@ -7903,6 +8114,213 @@
         },
         "additionalProperties": false,
         "description": "The taxes in one currency."
+      },
+      "CustomerOrderPageResponse": {
+        "required": [
+          "orders",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerOrderResponse"
+            },
+            "description": "The orders in the stores you work in."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last page."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of a customer's orders, the latest first."
+      },
+      "CustomerOrderResponse": {
+        "required": [
+          "id",
+          "storeId",
+          "storeName",
+          "number",
+          "businessDate",
+          "placedAt",
+          "type",
+          "status",
+          "paymentStatus",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The order.",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "description": "The store it is from.",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "description": "The store's name."
+          },
+          "number": {
+            "type": "integer",
+            "description": "What people call it by; it starts again at 1 every trading day.",
+            "format": "int32"
+          },
+          "businessDate": {
+            "type": "string",
+            "description": "The trading day it counts towards.",
+            "format": "date"
+          },
+          "placedAt": {
+            "description": "When it was placed.",
+            "format": "date-time"
+          },
+          "type": {
+            "description": "How the customer gets it.",
+            "$ref": "#/components/schemas/OrderType"
+          },
+          "status": {
+            "description": "Where it is.",
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "paymentStatus": {
+            "description": "What has been paid, or given back.",
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "total": {
+            "description": "What the customer pays.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "additionalProperties": false,
+        "description": "An order of a customer."
+      },
+      "CustomerPageResponse": {
+        "required": [
+          "customers",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerResponse"
+            },
+            "description": "The customers."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last page."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One page of the restaurant's customers, those who ordered last first."
+      },
+      "CustomerResponse": {
+        "required": [
+          "id",
+          "name",
+          "email",
+          "phone",
+          "marketingConsent",
+          "isErased",
+          "orderCount",
+          "firstOrderAt",
+          "lastOrderAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The customer.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their name on their latest order; null when it was erased."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their email address; null when it was erased."
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their phone number; null when it was erased."
+          },
+          "marketingConsent": {
+            "type": "boolean",
+            "description": "Whether they agreed to marketing."
+          },
+          "isErased": {
+            "type": "boolean",
+            "description": "Whether their details were erased."
+          },
+          "orderCount": {
+            "type": "integer",
+            "description": "The orders they paid for, in all of the restaurant's stores.",
+            "format": "int32"
+          },
+          "firstOrderAt": {
+            "description": "When they first ordered; null when they never paid.",
+            "format": "date-time"
+          },
+          "lastOrderAt": {
+            "description": "When they last ordered; null when they never paid.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Someone who ordered from the restaurant."
+      },
+      "CustomerSearchRequest": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A part of the name or the email address, or at least 4 digits of the phone number. Everyone when left out."
+          },
+          "cursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The nextCursor of the page before, for the page after it."
+          },
+          "limit": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Customers a page, 1 to 200; 50 when left out.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Which customers to list."
       },
       "DashboardResponse": {
         "required": [
@@ -13351,6 +13769,9 @@
     },
     {
       "name": "Reports"
+    },
+    {
+      "name": "Customers"
     },
     {
       "name": "Auth"

@@ -4,7 +4,7 @@ import { DataTable, dataTableColumns } from '@demo/ui/data-table';
 import { formatMoney } from '@demo/ui/money';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ProblemError } from '../../shared/api';
 import { capitalized, shortDay, zonedTime } from '../../shared/dates';
 import { ChosenStore, StoreProblem } from '../../shared/store-page';
@@ -43,39 +43,8 @@ function AllOrders({ storeId, focusHeading }: { storeId: string; focusHeading: (
   const changes = useChanges<Pick<OrderSummary, 'id' | 'number'>>(ordersKey(storeId));
   const count = useRef<HTMLParagraphElement>(null);
   const orders = list.data?.pages.flatMap((page) => page.orders) ?? [];
-  const columns = helper.columns([
-    helper.accessor('number', {
-      header: 'Order',
-      cell: ({ row: { original } }) => (
-        <Button
-          variant="secondary"
-          aria-label={`Order ${original.number}`}
-          onClick={() => changes.open(original)}
-        >
-          #{original.number}
-        </Button>
-      ),
-    }),
-    helper.accessor('businessDate', {
-      header: 'Day',
-      cell: ({ getValue }) => <span className="whitespace-nowrap">{shortDay(getValue())}</span>,
-    }),
-    helper.accessor('placedAt', {
-      header: 'Placed',
-      cell: ({ getValue }) => <span className="whitespace-nowrap">{zonedTime(getValue())}</span>,
-    }),
-    helper.accessor('customerName', { header: 'Customer' }),
-    helper.accessor('type', { header: 'Type', cell: ({ getValue }) => typeNames[getValue()] }),
-    helper.accessor('status', {
-      header: 'Status',
-      cell: ({ getValue }) => capitalized(statusNames[getValue()]),
-    }),
-    helper.accessor('paymentStatus', {
-      header: 'Payment',
-      cell: ({ getValue }) => paymentNames[getValue()],
-    }),
-    helper.accessor('total', { header: 'Total', cell: ({ getValue }) => formatMoney(getValue()) }),
-  ]);
+  const { open } = changes;
+  const columns = useMemo(() => columnsFor(open), [open]);
 
   async function loadMore() {
     const { isFetchNextPageError } = await list.fetchNextPage();
@@ -163,4 +132,40 @@ function counted(orders: number, hasMore: boolean) {
     : hasMore
       ? `The newest ${orders} orders`
       : `${orders} orders`;
+}
+
+function columnsFor(open: (order: OrderSummary) => void) {
+  return helper.columns([
+    helper.accessor('number', {
+      header: 'Order',
+      cell: ({ row: { original } }) => (
+        <Button
+          variant="secondary"
+          aria-label={`Order ${original.number}`}
+          onClick={() => open(original)}
+        >
+          #{original.number}
+        </Button>
+      ),
+    }),
+    helper.accessor('businessDate', {
+      header: 'Day',
+      cell: ({ getValue }) => <span className="whitespace-nowrap">{shortDay(getValue())}</span>,
+    }),
+    helper.accessor('placedAt', {
+      header: 'Placed',
+      cell: ({ getValue }) => <span className="whitespace-nowrap">{zonedTime(getValue())}</span>,
+    }),
+    helper.accessor('customerName', { header: 'Customer' }),
+    helper.accessor('type', { header: 'Type', cell: ({ getValue }) => typeNames[getValue()] }),
+    helper.accessor('status', {
+      header: 'Status',
+      cell: ({ getValue }) => capitalized(statusNames[getValue()]),
+    }),
+    helper.accessor('paymentStatus', {
+      header: 'Payment',
+      cell: ({ getValue }) => paymentNames[getValue()],
+    }),
+    helper.accessor('total', { header: 'Total', cell: ({ getValue }) => formatMoney(getValue()) }),
+  ]);
 }

@@ -1,7 +1,7 @@
 import { Banner } from '@demo/ui/banner';
 import { Dialog } from '@demo/ui/dialog';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { savingKey } from './use-save';
 import { useWrite } from './use-write';
 
@@ -18,11 +18,12 @@ export function useChanges<TOpened>(refreshes: QueryKey) {
   const refresh = () => queryClient.invalidateQueries({ queryKey: refreshes });
   const { run, busy, message, setMessage } = useWrite({ onRefused: () => void refresh() });
 
-  function open(next: TOpened) {
+  // The same one at every render, for columns that are made once: a cell that is made again loses its button, and the focus.
+  const open = useCallback((next: TOpened) => {
     const opener = document.activeElement;
     focusOnClose.current = opener instanceof HTMLElement ? opener : null;
     setOpened(next);
-  }
+  }, []);
 
   /** Says what happened and moves there, for when the button that was pressed is gone. */
   function announce(text: string) {

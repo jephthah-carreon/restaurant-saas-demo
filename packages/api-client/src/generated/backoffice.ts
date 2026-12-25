@@ -5634,6 +5634,223 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backoffice/customers/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find customers
+         * @description Everyone who ordered from the restaurant, in any store, those who ordered last first. Changes nothing; it is a POST so that what is searched for is in no address.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CustomerSearchRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerPageResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/customers/{customerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One customer */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backoffice/customers/{customerId}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's orders
+         * @description Those in the stores you work in, the latest first, also the ones that weren't paid. So there can be fewer or more than orderCount says.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The nextCursor of the page before, for the page after it. */
+                    cursor?: string;
+                    /** @description Orders a page, 1 to 200; 50 when left out. */
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerOrderPageResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -7330,6 +7547,103 @@ export interface components {
             left: components["schemas"]["Money"];
             /** @description Each tax at each rate. Several can be on the same sale, so what they are on isn't added up. */
             taxes: components["schemas"]["TaxRowResponse"][];
+        };
+        /** @description One page of a customer's orders, the latest first. */
+        CustomerOrderPageResponse: {
+            /** @description The orders in the stores you work in. */
+            orders: components["schemas"]["CustomerOrderResponse"][];
+            /** @description Pass as `cursor` for the next page; null on the last page. */
+            nextCursor: null | string;
+        };
+        /** @description An order of a customer. */
+        CustomerOrderResponse: {
+            /**
+             * Format: uuid
+             * @description The order.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The store it is from.
+             */
+            storeId: string;
+            /** @description The store's name. */
+            storeName: string;
+            /**
+             * Format: int32
+             * @description What people call it by; it starts again at 1 every trading day.
+             */
+            number: number;
+            /**
+             * Format: date
+             * @description The trading day it counts towards.
+             */
+            businessDate: string;
+            /**
+             * Format: date-time
+             * @description When it was placed.
+             */
+            placedAt: unknown;
+            /** @description How the customer gets it. */
+            type: components["schemas"]["OrderType"];
+            /** @description Where it is. */
+            status: components["schemas"]["OrderStatus"];
+            /** @description What has been paid, or given back. */
+            paymentStatus: components["schemas"]["PaymentStatus"];
+            /** @description What the customer pays. */
+            total: components["schemas"]["Money"];
+        };
+        /** @description One page of the restaurant's customers, those who ordered last first. */
+        CustomerPageResponse: {
+            /** @description The customers. */
+            customers: components["schemas"]["CustomerResponse"][];
+            /** @description Pass as `cursor` for the next page; null on the last page. */
+            nextCursor: null | string;
+        };
+        /** @description Someone who ordered from the restaurant. */
+        CustomerResponse: {
+            /**
+             * Format: uuid
+             * @description The customer.
+             */
+            id: string;
+            /** @description Their name on their latest order; null when it was erased. */
+            name: null | string;
+            /** @description Their email address; null when it was erased. */
+            email: null | string;
+            /** @description Their phone number; null when it was erased. */
+            phone: null | string;
+            /** @description Whether they agreed to marketing. */
+            marketingConsent: boolean;
+            /** @description Whether their details were erased. */
+            isErased: boolean;
+            /**
+             * Format: int32
+             * @description The orders they paid for, in all of the restaurant's stores.
+             */
+            orderCount: number;
+            /**
+             * Format: date-time
+             * @description When they first ordered; null when they never paid.
+             */
+            firstOrderAt: unknown;
+            /**
+             * Format: date-time
+             * @description When they last ordered; null when they never paid.
+             */
+            lastOrderAt: unknown;
+        };
+        /** @description Which customers to list. */
+        CustomerSearchRequest: {
+            /** @description A part of the name or the email address, or at least 4 digits of the phone number. Everyone when left out. */
+            search?: null | string;
+            /** @description The nextCursor of the page before, for the page after it. */
+            cursor?: null | string;
+            /**
+             * Format: int32
+             * @description Customers a page, 1 to 200; 50 when left out.
+             */
+            limit?: null | number;
         };
         /** @description What the dashboard shows for a period and stores. */
         DashboardResponse: {
