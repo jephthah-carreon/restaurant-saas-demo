@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Demo.Data;
+using Demo.Data.Customers;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
@@ -258,6 +259,32 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
         var customer = (await InTenantAsync(db => db.Customers.ToListAsync(Ct))).ShouldHaveSingleItem();
         (customer.Name, customer.OrderCount, customer.MarketingConsent).ShouldBe(("Ana Reyes", 0, false));
         (await OrdersAsync()).ShouldAllBe(order => order.CustomerId == customer.Id);
+    }
+
+    [Fact]
+    public async Task An_order_placed_while_its_customer_is_erased_waits_and_makes_them_a_new_customer()
+    {
+        using var first = await PlaceAsync(Order());
+        var (second, waited) = await InTenantAsync(async db =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+            var customer = await db.Customers.AsTracking().SingleAsync(Ct);
+            await db.LockUntilCommitAsync(CustomerErasing.LockName(customer.Id), Ct);
+            var placing = PlaceAsync(Order());
+            var waited = await Task.WhenAny(placing, Task.Delay(TimeSpan.FromSeconds(2), Ct)) != placing;
+            customer.Erase(DateTime.UtcNow);
+            await db.SaveChangesAsync(Ct);
+            await transaction.CommitAsync(Ct);
+            return (await placing, waited);
+        });
+
+        using var response = second;
+        waited.ShouldBeTrue();
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        var customers = await InTenantAsync(db => db.Customers.ToListAsync(Ct));
+        customers.Count.ShouldBe(2);
+        customers.Count(customer => customer is { ErasedAtUtc: not null, Email: null, Name: null }).ShouldBe(1);
+        customers.Count(customer => customer is { ErasedAtUtc: null, Name: "Ana Reyes" }).ShouldBe(1);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ namespace Demo.Data.Email;
 /// <inheritdoc cref="IEmailOutbox"/>
 internal sealed class EmailOutbox(DemoDbContext db, TimeProvider timeProvider) : IEmailOutbox
 {
-    public void Enqueue(EmailMessage message)
+    public void Enqueue(EmailMessage message, Guid? orderId)
     {
         ArgumentNullException.ThrowIfNull(message);
         ArgumentException.ThrowIfNullOrWhiteSpace(message.To);
@@ -26,6 +26,7 @@ internal sealed class EmailOutbox(DemoDbContext db, TimeProvider timeProvider) :
         db.OutgoingEmails.Add(new OutgoingEmail
         {
             Id = SequentialIds.New(),
+            OrderId = orderId,
             To = message.To,
             Subject = message.Subject,
             TextBody = message.TextBody,

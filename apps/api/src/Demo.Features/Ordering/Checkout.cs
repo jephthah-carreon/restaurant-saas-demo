@@ -1,4 +1,5 @@
 using Demo.Data;
+using Demo.Data.Customers;
 using Demo.Data.Payments;
 using Demo.Platform.Audit;
 using Demo.Platform.Identity;
@@ -275,7 +276,12 @@ public sealed partial class Checkout(
         var known = db.Customers.Where(customer => customer.EmailHash == hash).Select(customer => (Guid?)customer.Id);
         if (await known.SingleOrDefaultAsync(cancellationToken) is { } id)
         {
-            return id;
+            await db.LockUntilCommitAsync(CustomerErasing.LockName(id), cancellationToken);
+            // They may have been erased while this waited; then this order makes them a new customer.
+            if (await known.SingleOrDefaultAsync(cancellationToken) is { } still)
+            {
+                return still;
+            }
         }
 
         await db.LockUntilCommitAsync($"customers:{tenantId}", cancellationToken);

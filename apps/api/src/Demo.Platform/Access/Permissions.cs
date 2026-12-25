@@ -88,6 +88,7 @@ public static class Permissions
     public static class Customers
     {
         public const string Read = "customers.read";
+        public const string Erase = "customers.erase";
     }
 
     public static class Pos

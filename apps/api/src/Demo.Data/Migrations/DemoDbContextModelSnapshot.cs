@@ -469,6 +469,9 @@ namespace Demo.Data.Migrations
                     b.Property<DateTime>("NextAttemptAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("ProviderMessageId")
                         .HasMaxLength(200)
                         .IsUnicode(false)
@@ -513,6 +516,9 @@ namespace Demo.Data.Migrations
                     b.HasIndex("TenantId", "NextAttemptAtUtc")
                         .HasDatabaseName("IX_OutgoingEmail_Pending")
                         .HasFilter("[Status] = 'Pending'");
+
+                    b.HasIndex("TenantId", "OrderId")
+                        .HasFilter("[OrderId] IS NOT NULL");
 
                     b.ToTable("OutgoingEmail", "ops");
                 });

@@ -76,6 +76,14 @@ public sealed class Customer : IHasStandardColumns, ITenantOwned
         }
     }
 
+    /// <summary>Empties who they are. The row stays for its orders, and the same person ordering again is a new customer.</summary>
+    public void Erase(DateTime utc)
+    {
+        (Name, Email, EmailHash, Phone) = (null, null, null, null);
+        MarketingConsent = false;
+        ErasedAtUtc = utc;
+    }
+
     /// <summary>The same for an email however its letters are cased or spaced around.</summary>
     public static byte[] HashOf(string email)
     {

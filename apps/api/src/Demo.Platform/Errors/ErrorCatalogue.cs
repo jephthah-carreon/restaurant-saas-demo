@@ -200,6 +200,9 @@ public static class ErrorCatalogue
     /// <summary>There is nothing to give back for the order: nobody paid for it, all of it went back, or another provider has the money.</summary>
     public static ErrorDefinition OrderNotRefundable { get; } = new("order.not_refundable", "Order can't be refunded", 409);
 
+    /// <summary>One of the customer's orders isn't finished, so their details are still needed.</summary>
+    public static ErrorDefinition CustomerOrderUnderWay { get; } = new("customer.order_under_way", "Customer has an order under way", 409);
+
     /// <summary>Every code, in catalogue order.</summary>
     public static IReadOnlyList<ErrorDefinition> All { get; } =
     [
@@ -218,6 +221,7 @@ public static class ErrorCatalogue
         CheckoutTotalChanged, CheckoutNotOrderable, CheckoutPickupTimeGone, CheckoutTableCodeInvalid, CheckoutAlreadyPaid,
         CheckoutTotalTooSmall, CheckoutPaymentUnavailable, CheckoutOrderLimitReached,
         OrderMoved, OrderStepRefused, OrderPaymentStarted, OrderNotRefundable,
+        CustomerOrderUnderWay,
     ];
 
     private static readonly Dictionary<string, ErrorDefinition> _byCode = All.ToDictionary(error => error.Code);

@@ -111,7 +111,8 @@ public sealed class RefundDesk(
             TipMinor = plan.TipMinor,
             TaxMinor = plan.TaxMinor,
             Reason = asked.Reason,
-            Note = asked.Note,
+            // Erasing went over the order already, so nothing would empty a note written now.
+            Note = order.DetailsErasedAtUtc is null ? asked.Note : null,
             BusinessDate = day.BusinessDate,
             LocalHour = day.LocalHour,
             Lines = [.. plan.Lines],
