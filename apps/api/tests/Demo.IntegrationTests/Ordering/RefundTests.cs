@@ -452,8 +452,9 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         using var blind = await RefundAsync(body, "");
         using var unkeyed = await RefundAsync(body, key: "");
 
-        answers.Count(answer => answer.StatusCode == HttpStatusCode.OK).ShouldBe(1);
-        answers.Count(answer => answer.StatusCode == HttpStatusCode.PreconditionFailed).ShouldBe(4);
+        var bodies = await Task.WhenAll(answers.Select(async answer => $"{answer.StatusCode} {await answer.Content.ReadAsStringAsync(Ct)}"));
+        answers.Count(answer => answer.StatusCode == HttpStatusCode.OK).ShouldBe(1, string.Join('\n', bodies));
+        answers.Count(answer => answer.StatusCode == HttpStatusCode.PreconditionFailed).ShouldBe(4, string.Join('\n', bodies));
         blind.StatusCode.ShouldBe(HttpStatusCode.PreconditionRequired);
         unkeyed.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await SavedAsync()).RefundedMinor.ShouldBe(2000);
