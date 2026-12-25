@@ -22,5 +22,6 @@ public interface ITenantHostLookup
 /// <summary>The tenant a host belongs to.</summary>
 /// <param name="Id">The tenant.</param>
 /// <param name="IsPrivate">A visitor's own restaurant, which only that visitor's browser may open (D1.2m).</param>
+/// <param name="IsReadOnly">A restaurant without a storefront, which takes no orders.</param>
 [ImmutableObject(true)]
-public sealed record HostTenant(Guid Id, bool IsPrivate);
+public sealed record HostTenant(Guid Id, bool IsPrivate, bool IsReadOnly = false);

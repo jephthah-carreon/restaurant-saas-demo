@@ -11,7 +11,7 @@ namespace Demo.Api.Tenancy;
 /// An endpoint that names a kind of host answers 404 on any other kind, and on a tenant host no tenant owns. On a
 /// tenant's host, the request is scoped to that tenant; on the admin host, it connects as the platform login (D6.5). A
 /// visitor's own restaurant (D1.2m) is there only for the browser that was let in: any other gets the 404 of a host no
-/// tenant owns, before anything else runs.
+/// tenant owns, before anything else runs. So does a storefront request to a read-only restaurant.
 /// </summary>
 internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<AppOptions> options)
 {
@@ -76,7 +76,8 @@ internal sealed class HostResolutionMiddleware(RequestDelegate next, IOptions<Ap
     }
 
     private static bool MayEnter(HttpContext context, HostTenant tenant, VisitorPasses passes) =>
-        context.GetEndpoint()?.Metadata.GetMetadata<SwapsVisitCode>() is null
+        (!tenant.IsReadOnly || context.GetEndpoint()?.Metadata.GetMetadata<ServesCustomers>() is null)
+        && (context.GetEndpoint()?.Metadata.GetMetadata<SwapsVisitCode>() is null
             ? !tenant.IsPrivate || passes.HasCookie(context.Request, tenant.Id)
-            : tenant.IsPrivate && passes.EndOf(context.Request, tenant.Id) is not null;
+            : tenant.IsPrivate && passes.EndOf(context.Request, tenant.Id) is not null);
 }

@@ -70,6 +70,7 @@ internal static class PlatformTenantEndpoints
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         tenants.MapPost("/{id:guid}/suspend", SuspendAsync)
+            .WithMetadata(new WorksFromCatalog())
             .RequireRecentMfa()
             .WithSummary("Suspend a tenant")
             .WithDescription("Its hosts stop being served and every session in it ends. Needs MFA in the last 5 minutes. Suspending a suspended tenant changes nothing.")
@@ -77,12 +78,14 @@ internal static class PlatformTenantEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         tenants.MapPost("/{id:guid}/reactivate", ReactivateAsync)
+            .WithMetadata(new WorksFromCatalog())
             .WithSummary("Reactivate a suspended tenant")
             .WithDescription("Its hosts are served again; ended sessions stay ended. Reactivating an active tenant changes nothing.")
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         tenants.MapDelete("/{id:guid}", DeleteAsync)
+            .WithMetadata(new WorksFromCatalog())
             .RequireRecentMfa()
             .WithSummary("Delete a tenant")
             .WithDescription("A soft delete: the tenant leaves every list, its hosts stop being served, its sessions end and its slug stays taken. "

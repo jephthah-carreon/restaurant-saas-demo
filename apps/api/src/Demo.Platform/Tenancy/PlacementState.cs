@@ -4,4 +4,7 @@ namespace Demo.Platform.Tenancy;
 public enum PlacementState
 {
     Active,
+
+    /// <summary>Staff can sign in and read, and customers get no storefront: the tenant takes no orders.</summary>
+    ReadOnly,
 }

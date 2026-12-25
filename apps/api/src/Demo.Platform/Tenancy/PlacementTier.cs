@@ -4,4 +4,7 @@ namespace Demo.Platform.Tenancy;
 public enum PlacementTier
 {
     Shared,
+
+    /// <summary>The tenant has a database of its own.</summary>
+    Dedicated,
 }

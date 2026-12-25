@@ -42,6 +42,8 @@ public sealed class FactoryConnectionInterceptorTests
 
         public DbConnection Create(string databaseKey, DatabaseLogin login = DatabaseLogin.App) => databaseKey == DatabaseKeys.Main ? Main : throw new ArgumentOutOfRangeException(nameof(databaseKey));
 
+        public string ConnectionString(string databaseKey, DatabaseLogin login = DatabaseLogin.App) => throw new NotSupportedException();
+
         public DbConnection CreateMaster(string databaseKey) => databaseKey == DatabaseKeys.Main ? Master : throw new ArgumentOutOfRangeException(nameof(databaseKey));
 
         public Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken) => throw new NotSupportedException();

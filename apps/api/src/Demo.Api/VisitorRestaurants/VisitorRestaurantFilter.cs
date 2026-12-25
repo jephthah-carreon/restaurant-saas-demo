@@ -30,7 +30,8 @@ internal sealed class VisitorRestaurantFilter(DemoDbContext db, UserManager<Plat
     private static Task<bool> IsVisibleAsync(DemoDbContext db, Guid tenantId, Guid visitorId, CancellationToken cancellationToken) =>
         db.Tenants.AnyAsync(tenant => tenant.Id == tenantId && (tenant.VisitorId == null || tenant.VisitorId == visitorId), cancellationToken);
 
-    private static Guid? TenantIdOf(HttpContext context)
+    /// <summary>The tenant in the request's route, if it has one.</summary>
+    public static Guid? TenantIdOf(HttpContext context)
     {
         var underTenants = context.Request.Path.StartsWithSegments("/api/platform/tenants", StringComparison.OrdinalIgnoreCase);
         var value = context.GetRouteValue("tenantId") ?? (underTenants ? context.GetRouteValue("id") : null);

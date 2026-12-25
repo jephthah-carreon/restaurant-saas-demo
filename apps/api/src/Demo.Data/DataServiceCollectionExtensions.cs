@@ -61,6 +61,7 @@ public static class DataServiceCollectionExtensions
         services.AddDbContext<DemoDbContext>((provider, options) => DemoDbContextOptions
             .Configure(options, provider.GetRequiredService<IDbConnectionFactory>(), provider.GetRequiredService<DatabaseLoginContext>())
             .AddInterceptors(
+                new TenantDatabaseInterceptor(provider.GetRequiredService<IDbConnectionFactory>(), provider.GetRequiredService<ITenantCatalog>(), provider.GetRequiredService<DatabaseLoginContext>()),
                 provider.GetRequiredService<TenantStampingInterceptor>(),
                 provider.GetRequiredService<StoreScopeInterceptor>(),
                 provider.GetRequiredService<StandardColumnsInterceptor>(),

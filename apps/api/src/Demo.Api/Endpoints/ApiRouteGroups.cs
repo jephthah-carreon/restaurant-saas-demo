@@ -1,5 +1,6 @@
 using Demo.Api.Access;
 using Demo.Api.OpenApi;
+using Demo.Api.PlatformTenants;
 using Demo.Api.Security;
 using Demo.Api.Tenancy;
 using Demo.Api.Text;
@@ -26,13 +27,14 @@ internal sealed record ApiRouteGroups(
     RouteGroupBuilder Hubs)
 {
     public static ApiRouteGroups Map(IEndpointRouteBuilder endpoints) => new(
-        Restaurant: endpoints.MapGroup("/api/storefront").WithGroupName(ApiDocuments.Storefront).RequireTenantHost().EnforceEndpointAccess(),
-        Storefront: endpoints.MapGroup("/api/storefront/{storeSlug}").WithGroupName(ApiDocuments.Storefront).RequireTenantHost().EnforceEndpointAccess(),
+        Restaurant: endpoints.MapGroup("/api/storefront").WithGroupName(ApiDocuments.Storefront).RequireTenantHost().ServesCustomers().EnforceEndpointAccess(),
+        Storefront: endpoints.MapGroup("/api/storefront/{storeSlug}").WithGroupName(ApiDocuments.Storefront).RequireTenantHost().ServesCustomers().EnforceEndpointAccess(),
         Backoffice: endpoints.MapGroup("/api/backoffice").WithGroupName(ApiDocuments.Backoffice).RequireTenantHost().EnforceEndpointAccess()
                 .AddEndpointFilter<RouteGroupBuilder, VisitorTextFilter>(),
         Auth: endpoints.MapGroup("/api/auth").WithGroupName(ApiGroupNames.Auth).RequireTenantHost().EnforceEndpointAccess(),
         Platform: endpoints.MapGroup("/api/platform").WithGroupName(ApiDocuments.Platform).RequireHost(HostKind.Platform).EnforceEndpointAccess()
-                .AddEndpointFilter<RouteGroupBuilder, VisitorRestaurantFilter>(),
+                .AddEndpointFilter<RouteGroupBuilder, VisitorRestaurantFilter>()
+                .AddEndpointFilter<RouteGroupBuilder, OwnDatabaseFilter>(),
         Webhooks: endpoints.MapGroup("/api/webhooks").ExcludeFromDescription().RequireHost(HostKind.Landing).DisableCsrfDefences().EnforceEndpointAccess(),
         Hubs: endpoints.MapGroup("/hubs").ExcludeFromDescription().RequireHost(HostKind.Tenant).EnforceEndpointAccess());
 }

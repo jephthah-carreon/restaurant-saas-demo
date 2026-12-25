@@ -77,7 +77,10 @@ public sealed class TenantHostLookup(HybridCache cache, IServiceScopeFactory sco
                 db.Tenants.Where(tenant => tenant.Status == TenantStatus.Active),
                 row => row.TenantId,
                 tenant => tenant.Id,
-                (_, tenant) => new HostTenant(tenant.Id, tenant.VisitorId != null))
+                (_, tenant) => new HostTenant(
+                    tenant.Id,
+                    tenant.VisitorId != null,
+                    db.TenantPlacements.Any(placement => placement.TenantId == tenant.Id && placement.State == PlacementState.ReadOnly)))
             .SingleOrDefaultAsync(cancellationToken);
     }
 }
