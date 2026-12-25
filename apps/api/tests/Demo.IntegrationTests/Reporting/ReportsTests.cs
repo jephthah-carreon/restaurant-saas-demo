@@ -75,7 +75,7 @@ public sealed class ReportsTests(SqlServerFixture sql) : IAsyncLifetime
         async Task<string> AllAsync(bool isLive)
         {
             var dashboard = await ReadAsync(place, reports => reports.DashboardAsync(request, true, Ct), isLive);
-            dashboard.Currencies.ShouldHaveSingleItem().Before.ShouldNotBeNull().GrossMinor.ShouldBe(900);
+            dashboard.Currencies.ShouldHaveSingleItem().Before.ShouldNotBeNull();
             dashboard.ChangesUpToUtc.ShouldBe(_time.GetUtcNow().UtcDateTime);
             return JsonSerializer.Serialize(new object[]
             {

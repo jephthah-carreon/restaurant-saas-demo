@@ -1,8 +1,10 @@
 # Benchmarks: a million orders on SQL Server Express
 
-Measured on 25 December 2026 for issue #349, before the performance page (M8) is built. The question was whether the reports still work on the small server that production will use.
+Measured in December 2026, on the small server that production will use as far as a PC can stand in for it. The first part, for issue #349, asked whether the reports still work there. [The second part](#many-visitors-at-once-and-the-performance-page-m8), for issue #398, has ten visitors read them at once, with and without the summary tables.
 
 **In short:** the summary tables answer the sales, product and tax reports in under 0.1 seconds. Refunds by reason and discounts by code have no summary, and take 2 to 4 seconds for a year. Read live, the figures that have one take 1 to 14 seconds for prices without tax and 2 to 36 seconds for prices with tax inside. All ways give the same totals to the cent. The columnstore index, which was meant to speed up the live reads, hardly does on this server.
+
+**With ten visitors at once,** every report is there in a median of 0.05 to 0.11 seconds with the summary tables. Without them 42% of the requests fail, and the dashboard never opens.
 
 ## How it was measured
 
@@ -88,3 +90,54 @@ Go ahead, with three changes to the plan (D13.1):
 The live query over three years takes up to 36 seconds, 22 of them processor time. On a public page it needs the limits that D13.1 plans: a role of its own, one run at a time and a stored result.
 
 The columnstore indexes stay until M8 has measured them on the real server. If they give no more there, dropping them saves space and work on every order.
+
+## Many visitors at once, and the performance page (M8)
+
+Measured on 26 December 2026 on the US restaurant, made again with 1,000,000 orders and 2,497,746 lines after combos were added (M7).
+
+|          |                                                                                                                                                                                                                |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hardware | A laptop with an Intel Core Ultra 5 225U and 16 GB of memory, which ran the test, the API and SQL Server. SQL Server 2025 Express in a container with 2 CPUs and 2,500 MB.                                     |
+| Code     | Commit `6a672b6`                                                                                                                                                                                               |
+| Load     | [`load/reports.js`](../load/reports.js) with k6: ten visitors for 3 minutes. Each opens the dashboard, sales by day, products and taxes for 30 to 365 days of their own, and looks at each for 1 to 3 seconds. |
+| The two  | As it is, with the summary tables; and with `Reports:ReadLive`, where the same endpoints read every day from the orders                                                                                        |
+
+### Ten visitors at once
+
+| Report       | Summary tables, median | 95% within | Failed | Read live, median | 95% within | Failed   |
+| ------------ | ---------------------- | ---------- | ------ | ----------------- | ---------- | -------- |
+| Dashboard    | 112 ms                 | 253 ms     | 0%     | none answered     |            | 16 of 16 |
+| Sales by day | 64 ms                  | 91 ms      | 0%     | 20.2 s            | 43.4 s     | 1 of 16  |
+| Products     | 62 ms                  | 87 ms      | 0%     | 14.6 s            | 33.2 s     | 2 of 15  |
+| Taxes        | 47 ms                  | 67 ms      | 0%     | 51.8 s            | 53.9 s     | 6 of 10  |
+
+The times are of the requests that were answered. The others ran into the API's limit of 30 seconds for a query, or k6's of 60 seconds for an answer. In the same 3 minutes the ten visitors got 876 reports with the summaries and 32 without.
+
+One visitor alone waits a median of 14.6 seconds for the dashboard without the summaries, 3.6 for sales by day, 3.3 for products and 7.8 for taxes, and nothing fails. Those are six visits, so take them as a rough size. So the live reads don't only take long, they also get in each other's way: two processors are busy with a single one.
+
+### The three ways again, on the performance page
+
+The page's own measurements: the median of three runs after one to warm up, both stores, at most two processors for a query.
+
+| Report                | Way                      | Time      | Pages read | Against the orders |
+| --------------------- | ------------------------ | --------- | ---------- | ------------------ |
+| Sales by day, 3 years | Orders                   | 12,684 ms | 333,761    |                    |
+|                       | Orders, with columnstore | 11,121 ms | 267,575    | 1.1 times faster   |
+|                       | Summary tables           | 61 ms     | 319        | 210 times faster   |
+| Sales by day, 1 year  | Orders                   | 5,962 ms  | 186,338    |                    |
+|                       | Orders, with columnstore | 4,286 ms  | 120,191    | 1.4 times faster   |
+|                       | Summary tables           | 17 ms     | 112        | 350 times faster   |
+| Products, 1 year      | Orders                   | 7,599 ms  | 166,150    |                    |
+|                       | Orders, with columnstore | 2,517 ms  | 51,648     | 3 times faster     |
+|                       | Summary tables           | 16 ms     | 172        | 480 times faster   |
+| Taxes, 1 year         | Orders                   | 12,772 ms | 384,266    |                    |
+|                       | Orders, with columnstore | 12,160 ms | 333,634    | About the same     |
+|                       | Summary tables           | 9 ms      | 43         | 1,400 times faster |
+
+All ways gave the same rows to the cent. Other work ran on the PC during the first one, taxes, so it may look slower than it is. The columnstore index does better here than in the first part, above all for products. The summaries are still what makes the difference.
+
+### What only the real server can show (M6)
+
+- The same comparisons on the performance page, once it is live. A rented server has slower processors and disks than this laptop.
+- Whether the columnstore indexes are worth their space there. If they aren't, they go, and ADR-0008 gets a successor or a note.
+- Whether a comparison slows the other restaurants down. Load tests never run against the live demo, so that is watched in the server's own numbers.
