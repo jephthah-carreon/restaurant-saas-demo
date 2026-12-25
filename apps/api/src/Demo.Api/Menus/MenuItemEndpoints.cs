@@ -327,7 +327,7 @@ internal static class MenuItemEndpoints
 
         Refuse(nameof(request.MealUpgradeComboId), request.MealUpgradeComboId is not { } mealId ? null
             : kind == MenuItemKind.Combo ? "A combo is a meal already."
-            : await HasPartAsync(db, mealId, itemId, cancellationToken) ? null
+            : itemId is { } id && await HasPartAsync(db, mealId, id, cancellationToken) ? null
             : "Choose a combo that has this item as one of its options.");
 
         var categoryIds = request.CategoryIds?.Distinct().ToList();
@@ -377,7 +377,7 @@ internal static class MenuItemEndpoints
         return errors;
     }
 
-    private static Task<bool> HasPartAsync(DemoDbContext db, Guid comboId, Guid? itemId, CancellationToken cancellationToken) =>
+    private static Task<bool> HasPartAsync(DemoDbContext db, Guid comboId, Guid itemId, CancellationToken cancellationToken) =>
         db.MenuItems.AnyAsync(
             combo => combo.Id == comboId && combo.Kind == MenuItemKind.Combo
                 && db.MenuItemModifierGroups.Any(link => link.MenuItemId == comboId

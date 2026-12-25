@@ -254,7 +254,8 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         using var twice = await RefundAsync(Lines((combo, 2)), order: order.Id);
         using var less = await RefundAsync(Lines((combo, 1), (burger, -1)), order: order.Id);
         using var none = await RefundAsync(Lines((combo, 1), (cola, 0)), order: order.Id);
-        foreach (var response in new[] { tooMany, twice, less, none })
+        using var absurd = await RefundAsync(Lines((combo, 1), (cola, int.MaxValue)), order: order.Id);
+        foreach (var response in new[] { tooMany, twice, less, none, absurd })
         {
             await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.BadRequest, "request.invalid");
         }

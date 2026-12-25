@@ -293,7 +293,8 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         var burger = await CreatedAsync(Items, Item("Burger", 1450, []));
         var soup = await CreatedAsync(Items, Item("Soup", 700, []));
         var main = await CreatedAsync(Groups, Group("Main", 1, 1, Option("Burger") with { LinkedMenuItemId = Id(burger) }));
-        var meal = await CreatedAsync(Items, Item("Burger meal", 1800, [], [new { modifierGroupId = Id(main) }]) with { Kind = "combo" });
+        var dip = await CreatedAsync(Groups, Group("Dip", 0, 1, Option("Mayo")));
+        var meal = await CreatedAsync(Items, Item("Burger meal", 1800, [], [new { modifierGroupId = Id(main) }, new { modifierGroupId = Id(dip) }]) with { Kind = "combo" });
 
         using var notInIt = await SendAsync(HttpMethod.Put, Items, soup, Etag(soup), Item("Soup", 700, []) with { MealUpgradeComboId = Id(meal) });
         using var notACombo = await SendAsync(HttpMethod.Put, Items, burger, Etag(burger), Item("Burger", 1450, []) with { MealUpgradeComboId = Id(soup) });
