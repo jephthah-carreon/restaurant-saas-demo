@@ -80,7 +80,7 @@ export function GiveBack({ order }: { order: Order }) {
     refreshes: ordersKey(storeId),
   });
   const { errors, isSubmitting } = form.formState;
-  const chosen = useWatch({ control: form.control, name: 'kind' });
+  const [chosen, quantities] = useWatch({ control: form.control, name: ['kind', 'quantities'] });
   const kinds = kindsOf(left);
   const kind = kinds.includes(chosen) ? chosen : 'full';
   const lookedAt = unsureOf ?? etag;
@@ -245,18 +245,27 @@ export function GiveBack({ order }: { order: Order }) {
             </label>
           ) : null}
           {canRefund && kind === 'lines'
-            ? left.lines.map(({ id: lineId, name, quantity }) => (
-                <Field.Root key={lineId}>
-                  <Field.Label>{name}</Field.Label>
-                  <Field.Select {...form.register(`quantities.${lineId}`)}>
-                    {Array.from({ length: quantity + 1 }, (_, count) => (
-                      <option key={count} value={count}>
-                        {count}
-                      </option>
-                    ))}
-                  </Field.Select>
-                </Field.Root>
-              ))
+            ? left.lines
+                .filter(({ comboId }) => comboId === null || !Number(quantities[comboId] ?? 0))
+                .map(({ id: lineId, comboId, name, quantity }) => {
+                  const combo = order.lines.find((line) => line.id === comboId);
+                  const isCombo = order.lines.some((line) => line.parentLineId === lineId);
+                  return (
+                    <Field.Root key={lineId}>
+                      <Field.Label>{combo ? `${name} (from ${combo.name})` : name}</Field.Label>
+                      <Field.Select {...form.register(`quantities.${lineId}`)}>
+                        {Array.from({ length: quantity + 1 }, (_, count) => (
+                          <option key={count} value={count}>
+                            {count}
+                          </option>
+                        ))}
+                      </Field.Select>
+                      {isCombo ? (
+                        <Field.Hint>With all of its parts that are left.</Field.Hint>
+                      ) : null}
+                    </Field.Root>
+                  );
+                })
             : null}
           {canRefund && kind === 'amount' ? (
             <Field.Root error={errors.amount?.message}>
@@ -333,9 +342,16 @@ function Review({
   const { amount, tax, tip, lines } = preview;
   const { currency } = amount;
   const card = order.payments.find(({ state }) => state === 'succeeded');
-  const items = lines.filter(({ quantity }) => quantity > 0);
-  const off = lines
-    .filter(({ quantity }) => quantity === 0)
+  const listed = new Set(lines.map(({ lineId }) => lineId));
+  const backs = lines.map((back) => {
+    const line = order.lines.find(({ id }) => id === back.lineId);
+    // A combo's amount has those of its parts in it.
+    const isInCombo = line?.parentLineId != null && listed.has(line.parentLineId);
+    return { ...back, name: line?.name ?? '', isInCombo };
+  });
+  const items = backs.filter(({ quantity }) => quantity > 0);
+  const off = backs
+    .filter(({ quantity, isInCombo }) => quantity === 0 && !isInCombo)
     .reduce((sum, line) => sum + line.amount.amount, 0);
   const cancels = body.cancelOrder ?? false;
   const money = formatMoney(amount);
@@ -352,13 +368,15 @@ function Review({
         <p>No money is left to go back.</p>
       ) : (
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 [&>dd]:text-right">
-          {items.map(({ lineId, quantity, amount: part }) => (
-            <Part
-              key={lineId}
-              name={`${quantity} × ${order.lines.find(({ id }) => id === lineId)?.name ?? ''}`}
-              amount={part}
-            />
-          ))}
+          {items.map(({ lineId, quantity, name, isInCombo, amount: part }) =>
+            isInCombo ? (
+              <dd key={lineId} className="col-span-2 pl-4 text-left! break-words">
+                {`${quantity} × ${name}`}
+              </dd>
+            ) : (
+              <Part key={lineId} name={`${quantity} × ${name}`} amount={part} />
+            ),
+          )}
           {off > 0 ? <Part name="Off the order" amount={{ amount: off, currency }} /> : null}
           {tip.amount > 0 ? <Part name="Tip" amount={tip} /> : null}
           <dt className="font-semibold">Total</dt>

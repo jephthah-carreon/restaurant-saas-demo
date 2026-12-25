@@ -10,7 +10,8 @@ export interface Left {
   /** What is left of the lines, tax included, without the tip. */
   amount: number;
   tip: number;
-  lines: { id: string; name: string; quantity: number }[];
+  /** A part of a combo names its combo, which goes back with all of its parts. */
+  lines: { id: string; comboId: string | null; name: string; quantity: number }[];
 }
 
 /** What can still go back of an order. The server has the last word; this is what the form offers. */
@@ -24,13 +25,24 @@ export function leftOf(order: Order): Left {
     back.set(lineId, (back.get(lineId) ?? 0) + quantity);
   }
 
+  const quantityLeft = ({ id, quantity }: Order['lines'][number]) => quantity - (back.get(id) ?? 0);
   return {
     amount: order.total.amount - order.refunded.amount - tip,
     tip,
     // A line that cost nothing has nothing to give back.
-    lines: order.lines.flatMap(({ id, name, quantity, total, discount }) => {
-      const left = quantity - (back.get(id) ?? 0);
-      return total.amount > discount.amount && left > 0 ? [{ id, name, quantity: left }] : [];
+    lines: order.lines.flatMap((line) => {
+      const { id, parentLineId, name, total, discount } = line;
+      const parts = order.lines.filter((part) => part.parentLineId === id);
+      // Without a price of its own, a combo is worth what is left of its parts.
+      const isOnlyParts =
+        parts.length > 0 &&
+        parts.reduce((sum, part) => sum + part.total.amount, 0) === total.amount;
+      const left = isOnlyParts
+        ? Math.min(quantityLeft(line), Math.max(...parts.map(quantityLeft)))
+        : quantityLeft(line);
+      return total.amount > discount.amount && left > 0
+        ? [{ id, comboId: parentLineId, name, quantity: left }]
+        : [];
     }),
   };
 }
@@ -56,13 +68,15 @@ export function kindsOf(left: Left): RefundValues['kind'][] {
 
 /** The form without what it no longer offers, since the order can change under it and a hidden field keeps its value. */
 export function offered(values: RefundValues, left: Left): RefundValues {
+  const withCombo = (comboId: string | null) =>
+    comboId !== null && Number(values.quantities[comboId] ?? 0) > 0;
   return {
     ...values,
     kind: kindsOf(left).includes(values.kind) ? values.kind : 'full',
     quantities: Object.fromEntries(
-      left.lines.map(({ id, quantity }) => [
+      left.lines.map(({ id, comboId, quantity }) => [
         id,
-        String(Math.min(Number(values.quantities[id] ?? 0), quantity)),
+        withCombo(comboId) ? '0' : String(Math.min(Number(values.quantities[id] ?? 0), quantity)),
       ]),
     ),
     tip: left.tip > 0 ? values.tip : '',

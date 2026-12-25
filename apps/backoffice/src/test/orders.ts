@@ -92,3 +92,36 @@ export const summary = (number: number, etag: string, total = 2465) => ({
   total: usd(total),
   etag,
 });
+
+/** Two meals for 30.00, each of a burger without pickles and a cola. The API shows a combo at the price of the whole. */
+export const mealLines: BackofficeSchemas['OrderResponse']['lines'] = [
+  {
+    ...details.lines[0]!,
+    id: 'm',
+    kind: 'combo',
+    name: 'Burger meal',
+    options: [],
+    unitPrice: usd(1500),
+    total: usd(3000),
+  },
+  {
+    ...details.lines[0]!,
+    id: 'b',
+    kind: 'comboPart',
+    parentLineId: 'm',
+    name: 'Burger',
+    options: ['No pickles'],
+    unitPrice: usd(1257),
+    total: usd(2514),
+  },
+  {
+    ...details.lines[0]!,
+    id: 'c',
+    kind: 'comboPart',
+    parentLineId: 'm',
+    name: 'Cola',
+    options: [],
+    unitPrice: usd(243),
+    total: usd(486),
+  },
+];
