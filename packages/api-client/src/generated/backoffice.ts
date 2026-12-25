@@ -8932,7 +8932,7 @@ export interface components {
              * @description How many; 0 for its share of an amount.
              */
             quantity: number;
-            /** @description What went back for it, tax included. */
+            /** @description What went back for it, tax included. For a combo it has the amounts of its parts in it, which are listed as well: to add the lines up, leave out each part whose combo is listed. */
             amount: components["schemas"]["Money"];
         };
         /** @description What a refund would give back. */
@@ -8949,7 +8949,7 @@ export interface components {
         /** @description Money to give back for a paid order. */
         OrderRefundRequest: {
             kind?: null | components["schemas"]["RefundKind"];
-            /** @description For `lines`: which, and how many of each. Each goes back with its discount and tax share. */
+            /** @description For `lines`: which, and how many of each. Each goes back with its discount and tax share, and a combo with what is left of its parts. */
             lines?: null | components["schemas"]["OrderRefundLineRequest"][];
             amount?: null | components["schemas"]["Money"];
             tip?: null | components["schemas"]["Money"];

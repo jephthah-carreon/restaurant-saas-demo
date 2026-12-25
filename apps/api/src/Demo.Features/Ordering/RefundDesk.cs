@@ -22,7 +22,7 @@ public enum RefundKind
 
 /// <summary>A refund as staff ask for it.</summary>
 /// <param name="Kind">What it is of.</param>
-/// <param name="Quantities">How many of each line; for <see cref="RefundKind.Lines"/>.</param>
+/// <param name="Quantities">How many of each line, where a combo takes its parts with it; for <see cref="RefundKind.Lines"/>.</param>
 /// <param name="AmountMinor">How much, tax included; for <see cref="RefundKind.Amount"/>.</param>
 /// <param name="TipMinor">How much of the tip; a full refund gives all of it.</param>
 /// <param name="Reason">Why.</param>
@@ -220,7 +220,8 @@ public sealed class RefundDesk(
         }
 
         var left = OrderRefunding.LeftOf(order);
-        if (Impossible(asked, left) is { } impossible)
+        var quantities = OrderRefunding.WithParts(order, asked.Quantities);
+        if (Impossible(asked, quantities, left) is { } impossible)
         {
             return (new(impossible, left), null);
         }
@@ -229,14 +230,14 @@ public sealed class RefundDesk(
         {
             RefundKind.Full => OrderRefunding.Everything(order),
             RefundKind.Amount when asked.AmountMinor > 0 => OrderRefunding.OfAmount(order, asked.AmountMinor, asked.TipMinor),
-            _ => OrderRefunding.OfLines(order, asked.Quantities, asked.TipMinor),
+            _ => OrderRefunding.OfLines(order, quantities, asked.TipMinor),
         };
         return plan.AmountMinor == 0
             ? (new(asked.Kind == RefundKind.Lines ? StaffRefundOutcome.LinesNotPossible : StaffRefundOutcome.AmountNotPossible, left), null)
             : (new(StaffRefundOutcome.Made, left, plan), payment);
     }
 
-    private static StaffRefundOutcome? Impossible(StaffRefund asked, RefundLeft left)
+    private static StaffRefundOutcome? Impossible(StaffRefund asked, IReadOnlyDictionary<Guid, int> quantities, RefundLeft left)
     {
         if (asked.Kind == RefundKind.Full)
         {
@@ -253,6 +254,6 @@ public sealed class RefundDesk(
             return asked.AmountMinor < 0 || asked.AmountMinor > left.AmountMinor ? StaffRefundOutcome.AmountNotPossible : null;
         }
 
-        return asked.Quantities.Any(line => line.Value < 1 || line.Value > left.QuantityOf(line.Key)) ? StaffRefundOutcome.LinesNotPossible : null;
+        return asked.Quantities.Values.Any(quantity => quantity < 1) || quantities.Any(line => line.Value > left.QuantityOf(line.Key)) ? StaffRefundOutcome.LinesNotPossible : null;
     }
 }

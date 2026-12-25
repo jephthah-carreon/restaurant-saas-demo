@@ -250,7 +250,7 @@ public sealed record OrderRefundResponse(
 /// <summary>A line's part of a refund.</summary>
 /// <param name="LineId">The line.</param>
 /// <param name="Quantity">How many; 0 for its share of an amount.</param>
-/// <param name="Amount">What went back for it, tax included.</param>
+/// <param name="Amount">What went back for it, tax included. For a combo it has the amounts of its parts in it, which are listed as well: to add the lines up, leave out each part whose combo is listed.</param>
 public sealed record OrderRefundLineResponse(Guid LineId, int Quantity, Money Amount);
 
 /// <summary>What a refund would give back.</summary>
@@ -266,7 +266,7 @@ public sealed record OrderRefundRequest
     /// <summary><c>full</c> for all that is left, the tip too; <c>lines</c> or <c>amount</c> for a part. Required.</summary>
     public RefundKind? Kind { get; init; }
 
-    /// <summary>For <c>lines</c>: which, and how many of each. Each goes back with its discount and tax share.</summary>
+    /// <summary>For <c>lines</c>: which, and how many of each. Each goes back with its discount and tax share, and a combo with what is left of its parts.</summary>
     public IReadOnlyList<OrderRefundLineRequest>? Lines { get; init; }
 
     /// <summary>For <c>amount</c>: how much, tax included and without the tip. It is shared over the lines and taxes.</summary>

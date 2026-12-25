@@ -33,9 +33,9 @@ public sealed class OrderEmails(DemoDbContext db, IEmailOutbox outbox, IOptions<
             .OrderByDescending(row => row.IsPrimary).ThenBy(row => row.CreatedAtUtc)
             .Select(row => row.Host)
             .FirstAsync(cancellationToken);
-        var lines = await db.Set<OrderLine>().Where(line => line.OrderId == order.Id && (line.Kind == OrderLineKind.Item || line.Kind == OrderLineKind.Combo))
+        var lines = await db.Set<OrderLine>().Where(line => line.OrderId == order.Id && line.MenuItemId != null)
             .OrderBy(line => line.SortOrder)
-            .Select(line => new { line.Name, line.Quantity })
+            .Select(line => new { line.Id, line.ParentLineId, line.Name, line.Quantity, line.TotalMinor, Options = line.Options.OrderBy(option => option.SortOrder).Select(option => option.Name).ToList() })
             .ToListAsync(cancellationToken);
 
         var (token, hash) = AccountTokens.New();
@@ -44,7 +44,20 @@ public sealed class OrderEmails(DemoDbContext db, IEmailOutbox outbox, IOptions<
         var body = new StringBuilder()
             .Append(CultureInfo.InvariantCulture, $"Thank you for your order at {tenant.Name}.\n\n")
             .Append(CultureInfo.InvariantCulture, $"Order {order.Number} at {store.Name}\n");
-        lines.ForEach(line => body.Append(CultureInfo.InvariantCulture, $"{line.Quantity} x {line.Name}\n"));
+        foreach (var line in lines)
+        {
+            body.Append(line.ParentLineId is null ? "" : "   ")
+                .Append(CultureInfo.InvariantCulture, $"{line.Quantity} x {line.Name}")
+                .Append(line.Options.Count > 0 ? $" ({string.Join(", ", line.Options)})" : "");
+            if (line.ParentLineId is null)
+            {
+                var price = Money.FromMinor(lines.Where(row => row.Id == line.Id || row.ParentLineId == line.Id).Sum(row => row.TotalMinor), order.Currency);
+                body.Append(CultureInfo.InvariantCulture, $": {price.Amount:0.00}");
+            }
+
+            body.Append('\n');
+        }
+
         var total = Money.FromMinor(order.TotalMinor, order.Currency);
         body.Append(CultureInfo.InvariantCulture, $"Total paid: {total.Amount:0.00} {total.Currency}\n\n");
         if (order.PickupAtUtc is { } pickup)

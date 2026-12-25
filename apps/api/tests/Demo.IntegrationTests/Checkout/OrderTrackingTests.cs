@@ -189,7 +189,7 @@ public sealed partial class OrderTrackingTests(SqlServerFixture sql) : IAsyncLif
         await PayAsync(_visitor, placed.Secret);
 
         var body = (await EmailsAsync()).ShouldHaveSingleItem().TextBody;
-        body.Split('\n').Where(line => line.Contains(" x ", StringComparison.Ordinal)).ShouldBe(["1 x Burger"]);
+        body.Split('\n').Where(line => line.Contains(" x ", StringComparison.Ordinal)).ShouldBe(["1 x Burger: 15.50"]);
         body.ShouldNotContain("1 Main St");
         // The letters can be in the link's random token.
         Link().Replace(body, "").ShouldNotContain("Ana");

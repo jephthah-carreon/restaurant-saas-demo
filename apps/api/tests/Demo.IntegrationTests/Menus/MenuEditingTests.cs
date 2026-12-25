@@ -316,6 +316,7 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
 
     [Theory]
     [InlineData("""{ "name": " " }""", "Name")]
+    [InlineData("""{ "name": "Soup\nof the day" }""", "Name")]
     [InlineData("""{ "description": "too long" }""", "Description")]
     [InlineData("""{ "basePrice": null }""", "BasePrice")]
     [InlineData("""{ "basePrice": { "amount": -1, "currency": "USD" } }""", "BasePrice")]
@@ -345,7 +346,7 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         using var tooMany = await PostAsync(Groups, Group("Side", 3, null, Option("A"), Option("B")));
         using var crossed = await PostAsync(Groups, Group("Side", 2, 1, Option("A"), Option("B")));
         using var defaults = await PostAsync(Groups, Group("Side", 0, 1, Option("A", isDefault: true), Option("B", isDefault: true)));
-        using var option = await PostAsync(Groups, Group("Side", 0, 1, Option("A"), Option(" ")));
+        using var option = await PostAsync(Groups, Group("Side", 0, 1, Option("A\u0007"), Option(" ")));
         using var price = await PostAsync(Groups, Group("Side", 0, 1, Option("A", -5)));
         using var free = await PostAsync(Groups, Group("Side", 0, 1, Option("A")) with { FreeSelections = 2 });
         using var hole = await PostAsync(Groups, new { name = "Side", minSelections = 0, options = new object?[] { null } });
@@ -355,7 +356,7 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         await ShouldRefuseAsync(tooMany, "MinSelections");
         await ShouldRefuseAsync(crossed, "MaxSelections");
         await ShouldRefuseAsync(defaults, "Options");
-        await ShouldRefuseAsync(option, "Options[1].Name");
+        await ShouldRefuseAsync(option, "Options[0].Name", "Options[1].Name");
         await ShouldRefuseAsync(price, "Options[0].PriceDelta");
         await ShouldRefuseAsync(free, "FreeSelections");
     }
@@ -617,10 +618,10 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         (await BodyAsync(response)).GetProperty("code").GetString().ShouldBe(error.Code);
     }
 
-    private static async Task ShouldRefuseAsync(HttpResponseMessage response, string field)
+    private static async Task ShouldRefuseAsync(HttpResponseMessage response, params string[] fields)
     {
         await ShouldBeProblemAsync(response, HttpStatusCode.BadRequest, ErrorCatalogue.ValidationFailed);
-        (await BodyAsync(response)).GetProperty("errors").EnumerateObject().Select(error => error.Name).ShouldBe([field]);
+        (await BodyAsync(response)).GetProperty("errors").EnumerateObject().Select(error => error.Name).ShouldBe(fields);
     }
 
     private async Task<JsonElement> MenuAsync(HttpClient? browser = null)

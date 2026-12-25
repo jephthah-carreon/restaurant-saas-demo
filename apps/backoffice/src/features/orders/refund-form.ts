@@ -27,7 +27,7 @@ export function leftOf(order: Order): Left {
   return {
     amount: order.total.amount - order.refunded.amount - tip,
     tip,
-    // A line that cost nothing, such as a part of a combo, has nothing to give back.
+    // A line that cost nothing has nothing to give back.
     lines: order.lines.flatMap(({ id, name, quantity, total, discount }) => {
       const left = quantity - (back.get(id) ?? 0);
       return total.amount > discount.amount && left > 0 ? [{ id, name, quantity: left }] : [];

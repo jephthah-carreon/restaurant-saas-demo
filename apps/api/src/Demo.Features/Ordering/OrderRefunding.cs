@@ -34,7 +34,16 @@ public static class OrderRefunding
     public static RefundLeft LeftOf(Order order)
     {
         var lines = LinesLeft(order);
-        return new(lines.Sum(line => line.Net + line.Taxes.Sum(tax => tax.Minor)), TipLeft(order), lines.ToDictionary(line => line.Id, line => line.Quantity));
+        var parts = order.Lines.Where(line => line.ParentLineId is not null).ToLookup(line => line.ParentLineId, line => line.Id);
+        var quantities = lines.ToDictionary(line => line.Id, line => line.Quantity);
+        return new(lines.Sum(MoneyIn), TipLeft(order), lines.ToDictionary(line => line.Id, QuantityOf));
+
+        static long MoneyIn(LineLeft line) => line.Net + line.Taxes.Sum(tax => tax.Minor);
+
+        // A combo without money of its own is gone once all of its parts went back alone.
+        int QuantityOf(LineLeft line) => parts.Contains(line.Id) && MoneyIn(line) == 0
+            ? Math.Min(line.Quantity, parts[line.Id].Max(id => quantities[id]))
+            : line.Quantity;
     }
 
     /// <summary>All that is left, the tip too.</summary>
@@ -42,9 +51,30 @@ public static class OrderRefunding
         [.. LinesLeft(order).Select(line => Back(order, line.Id, line.Quantity, line.Net, line.Taxes)).Where(line => line.Quantity > 0 || line.AmountMinor > 0)],
         TipLeft(order));
 
+    /// <summary>
+    /// What was asked with the parts of each combo added, as a combo's money is on its parts: as many of each as of the combo,
+    /// without those that went back alone before. A part asked for beside its combo goes back as well.
+    /// </summary>
+    public static IReadOnlyDictionary<Guid, int> WithParts(Order order, IReadOnlyDictionary<Guid, int> quantities)
+    {
+        ArgumentNullException.ThrowIfNull(quantities);
+        var all = quantities.ToDictionary();
+        var given = GivenBack(order);
+        foreach (var part in order.Lines.Where(line => line.ParentLineId is not null))
+        {
+            var withCombo = Math.Min(quantities.GetValueOrDefault(part.ParentLineId!.Value), part.Quantity - given.GetValueOrDefault(part.Id));
+            if (withCombo > 0)
+            {
+                all[part.Id] = all.GetValueOrDefault(part.Id) + withCombo;
+            }
+        }
+
+        return all;
+    }
+
     /// <summary>Some of the lines.</summary>
     /// <param name="order">The order.</param>
-    /// <param name="quantities">How many of each line; never more than are left.</param>
+    /// <param name="quantities">How many of each line, a combo's parts included; never more than are left.</param>
     /// <param name="tipMinor">The part of the tip to give back as well.</param>
     public static RefundPlan OfLines(Order order, IReadOnlyDictionary<Guid, int> quantities, long tipMinor)
     {
