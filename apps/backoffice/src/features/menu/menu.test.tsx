@@ -438,16 +438,54 @@ test('a meal the item was taken out of is no longer chosen', async () => {
     comboOf('m1', 'Burger meal', 'g1'),
     comboOf('m2', 'Soup set', 'g2'),
   ];
-  serve({
+  const sent = serve({
     ...me,
     [`GET ${path}`]: menu({ items, modifierGroups: [madeOf('g1', 'i1'), madeOf('g2', 'i2')] }),
+    [`PUT ${path}/items/i1`]: Response.json(burger),
   });
   open('/manage/menu');
 
   await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
-
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByLabelText('Offer as a meal')).toHaveValue('');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+
+  expect(await screen.findByText('Burger saved.')).toHaveFocus();
+  expect(sent.findLast(({ method }) => method === 'PUT')?.body).toMatchObject({
+    mealUpgradeComboId: null,
+  });
+});
+
+test('a meal that loses the item while the form is open is dropped by reloading', async () => {
+  const user = userEvent.setup();
+  const items = [{ ...burger, mealUpgradeComboId: 'm1' }, comboOf('m1', 'Burger meal', 'g1')];
+  const bodies: unknown[] = [];
+  serve({
+    ...me,
+    [`GET ${path}`]: [
+      menu({ items, modifierGroups: [madeOf('g1', 'i1')] }),
+      menu({ items, modifierGroups: [madeOf('g1', 'i2')] }),
+    ],
+    [`PUT ${path}/items/i1`]: async (request: Request) => {
+      bodies.push(await request.json());
+      return bodies.length === 1
+        ? problem(400, 'request.invalid', {
+            errors: { MealUpgradeComboId: ['Choose a combo that has this item.'] },
+          })
+        : Response.json(burger);
+    },
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+  await user.click(await within(dialog).findByRole('button', { name: 'Reload' }));
+  await waitFor(() => expect(within(dialog).queryByLabelText('Offer as a meal')).toBeNull());
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+
+  expect(await screen.findByText('Burger saved.')).toHaveFocus();
+  expect(bodies).toMatchObject([{ mealUpgradeComboId: 'm1' }, { mealUpgradeComboId: null }]);
 });
 
 test('only an item that is in a combo can be offered as a meal', async () => {

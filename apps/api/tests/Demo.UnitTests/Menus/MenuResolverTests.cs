@@ -266,6 +266,7 @@ public sealed class MenuResolverTests
     [InlineData("the combo is sold out", false)]
     [InlineData("the combo is archived", false)]
     [InlineData("the combo is in no category", false)]
+    [InlineData("the item is sold out", false)]
     [InlineData("the item is sold out in it", false)]
     [InlineData("the item is hidden in it", false)]
     [InlineData("the item was taken out of it", false)]
@@ -284,6 +285,7 @@ public sealed class MenuResolverTests
             "the combo is sold out" => Add(_soldOut, new() { MenuItemId = combo.Id }),
             "the combo is archived" => _items.Remove(combo),
             "the combo is in no category" => _categoryItems.RemoveAll(link => link.MenuItemId == combo.Id) == 1,
+            "the item is sold out" => Add(_soldOut, new() { MenuItemId = burger.Id }),
             "the item is sold out in it" => Add(_soldOut, new() { ModifierOptionId = option.Id }),
             "the item is hidden in it" => Add(_storeOptions, new() { ModifierOptionId = option.Id, IsHidden = true }),
             "the item was taken out of it" => _options.Remove(option),

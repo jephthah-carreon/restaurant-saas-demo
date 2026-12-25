@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 import { trackConsoleErrors } from '../../support/console';
 import { makeRestaurant } from '../../support/own-restaurant';
 
-test('an owner makes a combo of two dishes and sees it on the menu', async ({ page }) => {
+test('an owner makes a combo of two dishes and offers one of them as that meal', async ({
+  page,
+}) => {
   test.setTimeout(90_000);
   const name = `Combo ${test.info().project.name}`;
   const restaurant = await makeRestaurant(page, name);
@@ -49,6 +51,17 @@ test('an owner makes a combo of two dishes and sees it on the menu', async ({ pa
       .getByRole('listitem')
       .filter({ has: office.getByRole('heading', { level: 3, name: 'Lunch combo' }) });
     await expect(row.getByText('Combo', { exact: true })).toBeVisible();
+
+    await office.getByRole('button', { name: 'Edit Caesar salad' }).click();
+    const dish = office.getByRole('dialog', { name: 'Edit Caesar salad' });
+    await dish.getByLabel('Offer as a meal').selectOption({ label: 'Lunch combo' });
+    await dish.getByRole('button', { name: 'Save item' }).click();
+    await expect(office.getByText('Caesar salad saved.')).toBeFocused();
+    await office.getByRole('button', { name: 'Edit Caesar salad' }).click();
+    await expect(
+      dish.getByLabel('Offer as a meal').getByRole('option', { selected: true }),
+    ).toHaveText('Lunch combo');
+    await dish.getByRole('button', { name: 'Cancel' }).click();
 
     const width = await office.evaluate(() => document.documentElement.scrollWidth);
     expect(width).toBeLessThanOrEqual(office.viewportSize()?.width ?? 0);
