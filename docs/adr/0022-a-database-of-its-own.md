@@ -6,7 +6,7 @@
 
 ## Context
 
-[ADR-0004](0004-tenancy-and-row-level-security.md) puts all restaurants in one database and leaves a way to move a large one out. The performance page is the first that needs it. It reads a restaurant with a million orders in slow ways on purpose. In the shared database those orders would take most of the memory and disk, and the nightly reset and every migration would have to deal with them.
+[ADR-0004](0004-tenancy-and-row-level-security.md) puts all restaurants in one database and leaves a way to move a large one out. The performance page is the first that needs it. It reads a restaurant with a million orders in slow ways on purpose. In the shared database those orders would take most of the memory and disk, and the planned nightly reset and every migration would have to deal with them.
 
 ## Decision
 
@@ -23,9 +23,10 @@
 
 ## Not supported there
 
-- **The admin app** reads and writes the main database. For such a restaurant it shows what the catalog has, can suspend it, and refuses the rest with `tenant.own_database`. A support session can't open it either.
+- **The admin app** reads and writes the main database. For such a restaurant it shows what the catalog has, can suspend it, and refuses the rest with `tenant.own_database`. (Big Data Bistro itself can't be suspended, like the demo's other shared restaurants.) A support session can't open it either.
 - **Figures across restaurants** leave it out.
-- **Moving a restaurant** from one database to another isn't built. The IDs are unique across databases, so the rows could be copied as they are.
+- **Accounts and job runs** are kept in each database. The admin app doesn't list or lock the accounts in the second one, and its health page doesn't show that worker's jobs.
+- **Moving a restaurant** from one database to another isn't built. The IDs are unique across databases, so the restaurant's own rows could be copied as they are. Accounts would have to be matched by email.
 - **A transaction over both databases** isn't possible. Suspending ends the sessions in the restaurant's database first: if the rest fails, its people only have to sign in again.
 
 ## Options considered
@@ -37,9 +38,9 @@
 
 ## Trade-offs
 
-- Every migration runs once for each database, and both have to succeed before a release is up.
-- A slow comparison still takes processor time from the other restaurants. That is why only one runs at a time, on at most two processors.
-- Row-level security costs little in the reports: up to 20% on live reads and nearly nothing on the summaries ([benchmarks](../benchmarks.md)). So it stays on where one restaurant is alone, and one set of code serves both.
+- Every migration runs once for each database. The app starts when the main one is done, so after an update the profile has to run again, or the pages of the performance restaurant can fail.
+- A slow comparison still takes processor time from the other restaurants. Two processors are all that the planned server gives SQL Server, so the real limits are that only one runs at a time and a query stops after a minute.
+- Row-level security costs little in the reports: up to 20% on live reads and a few milliseconds on the summaries ([benchmarks](../benchmarks.md)). So it stays on where one restaurant is alone, and one set of code serves both.
 
 ## Consequences
 

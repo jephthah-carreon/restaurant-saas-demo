@@ -22,7 +22,7 @@ Many restaurants share one deployment. One restaurant's data must never reach an
 
 **Store scope** works inside a tenant. A member works in all stores or in a list. Store-owned rows are filtered the same way, and another store's data answers 404.
 
-**Hybrid seam:** a tenant catalog holds a placement for each tenant (database key, region). One connection factory opens every connection, EF Core's and raw SQL's alike. Today every placement is the main database; routing by placement arrives with the first second database (the performance tenant, M5). IDs are sequential GUIDs generated in the app, so they stay unique across databases.
+**Hybrid seam:** a tenant catalog holds a placement for each tenant (database key, region). One connection factory opens every connection, EF Core's and raw SQL's alike. Today every placement is the main database; routing by placement arrives with the first second database (the performance tenant, M5). IDs are sequential GUIDs generated in the app, so they stay unique across databases. (Note added in M8: routing by placement is built, and the performance restaurant has its own database, see [ADR-0022](0022-a-database-of-its-own.md).)
 
 ## Options considered
 
