@@ -24,6 +24,25 @@ public sealed class OrderDiscountingTests
         (order.TaxMinor, order.TotalMinor).ShouldBe((173, 3372));
     }
 
+    [Theory]
+    [InlineData("Austin", 1500, 124)]
+    [InlineData("Sydney", 1500, 136)]
+    public void A_combo_is_discounted_on_its_parts(string preset, long taxable, long tax)
+    {
+        // The combo's own line holds no money.
+        var order = Make(
+            preset == "Austin" ? TaxPresets.Austin : TaxPresets.Sydney,
+            [(0, TaxCategoryKind.PreparedFood), (2500, TaxCategoryKind.PreparedFood), (500, TaxCategoryKind.NonTaxable)]);
+
+        OrderDiscounting.TakeOff(order, Money.FromMinor(1200, order.Currency));
+
+        order.Lines.Select(line => line.DiscountMinor).ShouldBe([0, 1000, 200]);
+        order.SubtotalMinor.ShouldBe(3000);
+        order.TaxMinor.ShouldBe(tax);
+        order.TotalMinor.ShouldBe(order.PricesIncludeTax ? 1800 : 1800 + tax);
+        order.Taxes[0].TaxableMinor.ShouldBeInRange(taxable - tax, taxable);
+    }
+
     [Fact]
     public void A_surcharge_shrinks_with_the_items()
     {

@@ -247,7 +247,9 @@ public sealed class OrderPricerTests
             (drink.Option.Id, cola.Item.Id, "Cola", 2, 2.57m, 5.14m),
         ]);
         order.Subtotal.Amount.ShouldBe(30m);
-        order.Taxes.Single(tax => tax.Code == "CHI_SOFT_DRINK").Taxable.Amount.ShouldBe(5.14m);
+        order.Taxes.Select(tax => (tax.Code, tax.Taxable.Amount, tax.Tax.Amount)).ShouldBe(
+            [("IL_SALES", 30m, 3.15m), ("CHI_RESTAURANT", 30m, 0.15m), ("MPEA_FOOD", 30m, 0.30m), ("CHI_SOFT_DRINK", 5.14m, 0.15m)]);
+        order.Total.Amount.ShouldBe(33.75m);
         order.CanBePlaced.ShouldBeTrue();
     }
 
@@ -315,6 +317,7 @@ public sealed class OrderPricerTests
         order.Lines.Select(line => line.Problem).ShouldBe([
             null, LineProblem.WrongChoices, LineProblem.ChoiceNotOffered, LineProblem.ChoiceNotOffered, LineProblem.ChoiceSoldOut, LineProblem.ChoiceNotOffered,
         ]);
+        order.Lines.Select(line => line.Parts[0].Line.Problem).ShouldBe([null, LineProblem.WrongChoices, LineProblem.ChoiceNotOffered, null, null, LineProblem.WrongChoices]);
         order.Lines[4].Parts.Select(part => (part.Line.Name, part.IsSoldOut)).ShouldBe([("Burger", false), ("Cola", true)]);
         order.Lines[4].WholeTotal.Amount.ShouldBe(0m);
         order.Subtotal.Amount.ShouldBe(14m);
@@ -349,6 +352,7 @@ public sealed class OrderPricerTests
             var sold = order.Lines.SelectMany(line => line.Parts.Select(p => p.Line).Prepend(line)).ToList();
             sold.ShouldAllBe(line => line.Total.Minor == line.UnitPrice.Minor * line.Quantity && line.Discount.Minor >= 0 && line.Discount.Minor <= line.Total.Minor);
             order.Subtotal.Minor.ShouldBe(sold.Sum(line => line.Total.Minor));
+            order.Total.Minor.ShouldBe(order.Subtotal.Minor - (order.Promo?.Discount.Minor ?? 0) + (order.PricesIncludeTax ? 0 : order.Tax.Minor));
             sold.Sum(line => line.Discount.Minor).ShouldBe(order.Promo?.Discount.Minor ?? 0);
             var again = tests.PriceAsync(OrderType.Pickup, null, lines).GetAwaiter().GetResult();
             again.Lines.SelectMany(line => line.Parts.Select(p => p.Line.UnitPrice)).ShouldBe(order.Lines.SelectMany(line => line.Parts.Select(p => p.Line.UnitPrice)));

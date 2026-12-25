@@ -190,7 +190,7 @@ public sealed record CartLineRequest
     /// <summary>The options chosen, from all of the item's groups, up to 100.</summary>
     public IReadOnlyList<Guid>? OptionIds { get; init; }
 
-    /// <summary>For a combo: the choices made for the items among its options. One without choices can be left out.</summary>
+    /// <summary>For a combo: the choices made for the items among its options. One without choices can be left out. Up to 100 parts, with up to 100 choices together.</summary>
     public IReadOnlyList<CartPartRequest?>? Parts { get; init; }
 }
 
@@ -255,7 +255,7 @@ public sealed record QuoteResponse(
                 QuoteOptionResponse.From(line.Options),
                 [
                     .. line.Parts.Select(part => new QuotePartResponse(
-                        part.ModifierOptionId, part.Line.MenuItemId, part.Line.Name!, part.Price, QuoteOptionResponse.From(part.Line.Options), part.IsSoldOut)),
+                        part.ModifierOptionId, part.Line.MenuItemId, part.Line.Name!, part.Price, QuoteOptionResponse.From(part.Line.Options), part.IsSoldOut, part.Line.Problem)),
                 ],
                 line.WholeUnitPrice,
                 line.WholeTotal,
@@ -313,8 +313,9 @@ public sealed record QuoteLineResponse(
 /// <param name="Price">What choosing it adds to one combo; zero when it is a free choice.</param>
 /// <param name="Options">Its own choices, in menu order.</param>
 /// <param name="IsSoldOut">Whether it is sold out, which stops the line.</param>
+/// <param name="Problem">What is wrong with its own choices, which stops the line; null when nothing is.</param>
 public sealed record QuotePartResponse(
-    Guid OptionId, Guid MenuItemId, string Name, Money Price, IReadOnlyList<QuoteOptionResponse> Options, bool IsSoldOut);
+    Guid OptionId, Guid MenuItemId, string Name, Money Price, IReadOnlyList<QuoteOptionResponse> Options, bool IsSoldOut, LineProblem? Problem);
 
 /// <summary>A choice on a line.</summary>
 /// <param name="Id">The option.</param>
