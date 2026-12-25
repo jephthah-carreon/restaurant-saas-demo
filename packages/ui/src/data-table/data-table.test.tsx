@@ -71,3 +71,24 @@ test('the keyboard reaches a table that is wider than the page', async () => {
 
   expect(screen.getByRole('group', { name: 'Restaurants, table' })).toHaveFocus();
 });
+
+test('the focus stays with its row when a new row comes in above it', () => {
+  const orders = dataTableColumns<{ id: string }>();
+  const buttons = orders.columns([
+    orders.accessor('id', {
+      header: 'Order',
+      cell: ({ getValue }) => <button type="button">{getValue()}</button>,
+    }),
+  ]);
+  const tableOf = (...ids: string[]) => (
+    <DataTable.Root data={ids.map((id) => ({ id }))} columns={buttons}>
+      <DataTable.Table caption="Orders" />
+    </DataTable.Root>
+  );
+  const { rerender } = render(tableOf('15'));
+  screen.getByRole('button', { name: '15' }).focus();
+
+  rerender(tableOf('16', '15'));
+
+  expect(screen.getByRole('button', { name: '15' })).toHaveFocus();
+});

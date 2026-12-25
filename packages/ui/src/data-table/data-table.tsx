@@ -37,8 +37,13 @@ interface RootProps<TData extends RowData> {
   children: ReactNode;
 }
 
+/** A row with an id keeps its elements, and so the focus, when rows come in above it. */
+function getRowId(row: RowData, index: number) {
+  return typeof row === 'object' && row !== null && 'id' in row ? String(row.id) : String(index);
+}
+
 function Root<TData extends RowData>({ data, columns, children }: RootProps<TData>) {
-  const table = useTable({ features, columns, data });
+  const table = useTable({ features, columns, data, getRowId });
   return <TableContext value={table as unknown as AnyTable}>{children}</TableContext>;
 }
 
