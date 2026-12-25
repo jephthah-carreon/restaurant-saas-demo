@@ -118,7 +118,7 @@ internal static class MenuItemEndpoints
         MenuItemRequest request, DemoDbContext db, MenuEdit edit, MediaUrls media, TimeProvider time, HttpContext context, CancellationToken cancellationToken)
     {
         var kind = request.Kind ?? MenuItemKind.Standard;
-        if (await ProblemsAsync(db, edit, request, kind, cancellationToken) is { Count: > 0 } errors)
+        if (await ProblemsAsync(db, edit, request, null, kind, cancellationToken) is { Count: > 0 } errors)
         {
             return ApiProblems.Validation(errors);
         }
@@ -166,7 +166,7 @@ internal static class MenuItemEndpoints
             return version;
         }
 
-        if (await ProblemsAsync(db, edit, request, item.Kind, cancellationToken) is { Count: > 0 } errors)
+        if (await ProblemsAsync(db, edit, request, item.Id, item.Kind, cancellationToken) is { Count: > 0 } errors)
         {
             return ApiProblems.Validation(errors);
         }
@@ -219,6 +219,7 @@ internal static class MenuItemEndpoints
         }
 
         item.ArchivedAtUtc = time.GetUtcNow().UtcDateTime;
+        (await db.MenuItems.AsTracking().Where(other => other.MealUpgradeComboId == menuItemId).ToListAsync(cancellationToken)).ForEach(other => other.MealUpgradeComboId = null);
         db.CategoryItems.RemoveRange(await db.CategoryItems.AsTracking().Where(link => link.MenuItemId == menuItemId).ToListAsync(cancellationToken));
         db.MenuItemModifierGroups.RemoveRange(await db.MenuItemModifierGroups.AsTracking().Where(link => link.MenuItemId == menuItemId).ToListAsync(cancellationToken));
         await edit.SaveAsync(cancellationToken);
@@ -236,6 +237,7 @@ internal static class MenuItemEndpoints
         item.TaxCategoryId = request.TaxCategoryId!.Value;
         item.DietaryTags = [.. request.DietaryTags!.Distinct().Order()];
         item.PresetImageKey = request.PresetImageKey;
+        item.MealUpgradeComboId = request.MealUpgradeComboId;
     }
 
     /// <summary>Makes the item's links match the request; it goes last in each category it joins.</summary>
@@ -291,7 +293,7 @@ internal static class MenuItemEndpoints
     }
 
     private static async Task<Dictionary<string, string[]>> ProblemsAsync(
-        DemoDbContext db, MenuEdit edit, MenuItemRequest request, MenuItemKind kind, CancellationToken cancellationToken)
+        DemoDbContext db, MenuEdit edit, MenuItemRequest request, Guid? itemId, MenuItemKind kind, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         void Refuse(string field, string? problem)
@@ -322,6 +324,11 @@ internal static class MenuItemEndpoints
             : !PresetImages.Has(request.PresetImageKey) ? "Choose one of the preset images."
             : request.ImageId is not null ? "Choose a preset image or an uploaded photo, not both."
             : null);
+
+        Refuse(nameof(request.MealUpgradeComboId), request.MealUpgradeComboId is not { } mealId ? null
+            : kind == MenuItemKind.Combo ? "A combo is a meal already."
+            : await HasPartAsync(db, mealId, itemId, cancellationToken) ? null
+            : "Choose a combo that has this item as one of its options.");
 
         var categoryIds = request.CategoryIds?.Distinct().ToList();
         Refuse(nameof(request.CategoryIds), categoryIds is not null
@@ -369,6 +376,13 @@ internal static class MenuItemEndpoints
 
         return errors;
     }
+
+    private static Task<bool> HasPartAsync(DemoDbContext db, Guid comboId, Guid? itemId, CancellationToken cancellationToken) =>
+        db.MenuItems.AnyAsync(
+            combo => combo.Id == comboId && combo.Kind == MenuItemKind.Combo
+                && db.MenuItemModifierGroups.Any(link => link.MenuItemId == comboId
+                    && db.ModifierOptions.Any(option => option.ModifierGroupId == link.ModifierGroupId && option.LinkedMenuItemId == itemId)),
+            cancellationToken);
 
     private static async Task<MenuItemResponse> ReadAsync(DemoDbContext db, MenuItem item, string currency, MediaUrls media, CancellationToken cancellationToken)
     {
@@ -418,6 +432,9 @@ public sealed record MenuItemRequest
 
     /// <summary>The preset image it shows instead of an uploaded photo; null for none.</summary>
     public string? PresetImageKey { get; init; }
+
+    /// <summary>The combo offered to who buys this item alone; null for none. One of its groups needs an option that stands for the item.</summary>
+    public Guid? MealUpgradeComboId { get; init; }
 }
 
 /// <summary>A preset dish to add. It brings its own name, description, tax category and dietary tags.</summary>

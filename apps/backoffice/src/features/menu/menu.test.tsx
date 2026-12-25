@@ -31,6 +31,7 @@ const item = (id: string, name: string, categoryIds: string[], extra = {}) => ({
     small: { url: 'https://media.test/p1-400.webp', width: 400, height: 300 },
     large: { url: 'https://media.test/p1-1600.webp', width: 1600, height: 1200 },
   },
+  mealUpgradeComboId: null as string | null,
   etag: `"${id}-1"`,
   ...extra,
 });
@@ -156,6 +157,7 @@ test('a price edit sends the whole item with its version and keeps its modifier 
     modifierGroups: burger.modifierGroups,
     imageId: 'p1',
     presetImageKey: null,
+    mealUpgradeComboId: null,
   });
 });
 
@@ -193,6 +195,7 @@ test('adding an item sends the chosen categories, tags and tax', async () => {
     modifierGroups: [],
     imageId: null,
     presetImageKey: null,
+    mealUpgradeComboId: null,
   });
 });
 
@@ -376,6 +379,94 @@ test('a combo is added as one and is marked on the menu', async () => {
     name: 'Set',
     modifierGroups: [{ modifierGroupId: 'g1' }],
   });
+});
+
+const madeOf = (id: string, ...itemIds: string[]) => ({
+  id,
+  name: `Group ${id}`,
+  kitchenName: null,
+  minSelections: 1,
+  maxSelections: 1,
+  freeSelections: 0,
+  options: itemIds.map((linkedMenuItemId) => ({
+    id: `${id}-${linkedMenuItemId}`,
+    name: linkedMenuItemId,
+    priceDelta: usd(0),
+    taxCategoryId: null,
+    linkedMenuItemId,
+    isDefault: false,
+  })),
+  etag: `"${id}-1"`,
+});
+const comboOf = (id: string, name: string, groupId: string) =>
+  item(id, name, [], {
+    kind: 'combo',
+    modifierGroups: [{ modifierGroupId: groupId, minSelections: null, maxSelections: null }],
+  });
+
+test('an item is offered as one of the meals it is in', async () => {
+  const user = userEvent.setup();
+  const items = [burger, soup, comboOf('m1', 'Burger meal', 'g1'), comboOf('m2', 'Soup set', 'g2')];
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: menu({ items, modifierGroups: [madeOf('g1', 'i1'), madeOf('g2', 'i2')] }),
+    [`PUT ${path}/items/i1`]: Response.json({ ...burger, mealUpgradeComboId: 'm1' }),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+  const dialog = await screen.findByRole('dialog');
+  const meal = within(dialog).getByLabelText('Offer as a meal');
+  expect(
+    within(meal)
+      .getAllByRole('option')
+      .map(({ textContent }) => textContent),
+  ).toEqual(['No meal', 'Burger meal']);
+  await user.selectOptions(meal, 'Burger meal');
+  await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+
+  expect(await screen.findByText('Burger saved.')).toHaveFocus();
+  expect(sent.findLast(({ method }) => method === 'PUT')?.body).toMatchObject({
+    mealUpgradeComboId: 'm1',
+  });
+});
+
+test('a meal the item was taken out of is no longer chosen', async () => {
+  const user = userEvent.setup();
+  const items = [
+    { ...burger, mealUpgradeComboId: 'm2' },
+    comboOf('m1', 'Burger meal', 'g1'),
+    comboOf('m2', 'Soup set', 'g2'),
+  ];
+  serve({
+    ...me,
+    [`GET ${path}`]: menu({ items, modifierGroups: [madeOf('g1', 'i1'), madeOf('g2', 'i2')] }),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
+
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByLabelText('Offer as a meal')).toHaveValue('');
+});
+
+test('only an item that is in a combo can be offered as a meal', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: menu({
+      items: [burger, soup, comboOf('m2', 'Soup set', 'g2')],
+      modifierGroups: [madeOf('g2', 'i2')],
+    }),
+  });
+  open('/manage/menu');
+
+  for (const name of ['Burger', 'Soup set']) {
+    await user.click(await screen.findByRole('button', { name: `Edit ${name}` }, wait));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByLabelText('Offer as a meal')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  }
 });
 
 test('a refusal shows on its field', async () => {

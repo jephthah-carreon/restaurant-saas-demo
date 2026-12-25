@@ -85,6 +85,16 @@ If-Match: {{etag}}
   "taxCategoryId": "{{taxCategoryId}}", "dietaryTags": [], "categoryIds": [], "modifierGroups": []
 }
 
+### Offer an item as a meal: 200 + ETag; 400 MealUpgradeComboId unless the combo has the item as one of its options
+PUT {{baseUrl}}/api/backoffice/menu/items/{{menuItemId}}
+Content-Type: application/json
+If-Match: {{etag}}
+
+{
+  "name": "Harbor burger", "basePrice": { "amount": 1525, "currency": "USD" }, "taxCategoryId": "{{taxCategoryId}}",
+  "dietaryTags": [], "categoryIds": ["{{categoryId}}"], "modifierGroups": [], "mealUpgradeComboId": "{{comboId}}"
+}
+
 ### Upload a photo: 201 with its id and two sizes; 403 demo.action_blocked in a shared demo restaurant. Save an item with "imageId" to show it
 POST {{baseUrl}}/api/backoffice/menu/images
 Content-Type: application/octet-stream

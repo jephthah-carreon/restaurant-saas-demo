@@ -163,6 +163,7 @@ erDiagram
         nvarchar DietaryTags
         uniqueidentifier ImageId FK "null"
         varchar Kind
+        uniqueidentifier MealUpgradeComboId FK "null"
         nvarchar Name
         nvarchar PresetImageKey "null"
         rowversion RowVersion
@@ -964,6 +965,7 @@ erDiagram
     Menu ||--o{ Order : "TenantId, MenuId"
     MenuImage |o--o{ MenuItem : "TenantId, ImageId"
     MenuItem ||--o{ CategoryItem : "TenantId, MenuItemId"
+    MenuItem |o--o{ MenuItem : "TenantId, MealUpgradeComboId"
     MenuItem ||--o{ MenuItemModifierGroup : "TenantId, MenuItemId"
     MenuItem |o--o{ ModifierOption : "TenantId, LinkedMenuItemId"
     MenuItem |o--o{ OrderLine : "TenantId, MenuItemId"

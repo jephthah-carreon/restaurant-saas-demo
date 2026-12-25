@@ -8453,6 +8453,11 @@ export interface components {
             imageId?: null | string;
             /** @description The preset image it shows instead of an uploaded photo; null for none. */
             presetImageKey?: null | string;
+            /**
+             * Format: uuid
+             * @description The combo offered to who buys this item alone; null for none. One of its groups needs an option that stands for the item.
+             */
+            mealUpgradeComboId?: null | string;
         };
         /** @description Something the restaurant sells. */
         MenuItemResponse: {
@@ -8481,6 +8486,11 @@ export interface components {
             /** @description The choices it offers, in order. */
             modifierGroups: components["schemas"]["ItemModifierGroupResponse"][];
             image: null | components["schemas"]["MenuImageResponse"];
+            /**
+             * Format: uuid
+             * @description The combo offered to who buys it alone; null for none. It is only offered while the item is one of its options.
+             */
+            mealUpgradeComboId: null | string;
             /** @description The version to send in If-Match when changing or archiving it. */
             etag: string;
         };

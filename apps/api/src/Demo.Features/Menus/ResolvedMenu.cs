@@ -26,7 +26,11 @@ public sealed record ResolvedCategory(Category Category, IReadOnlyList<ResolvedI
 /// <param name="Image">Its uploaded photo, if any.</param>
 /// <param name="IsSoldOut">It can't be ordered: someone marked it sold out, or a required group has too few options left.</param>
 /// <param name="Groups">The choices it offers, in order.</param>
-public sealed record ResolvedItem(MenuItem Item, Money Price, MenuImage? Image, bool IsSoldOut, IReadOnlyList<ResolvedGroup> Groups);
+public sealed record ResolvedItem(MenuItem Item, Money Price, MenuImage? Image, bool IsSoldOut, IReadOnlyList<ResolvedGroup> Groups)
+{
+    /// <summary>The combo to offer with it: on the menu, and to be had with this item now (D14.2). <see langword="null"/> for none.</summary>
+    public Guid? MealId { get; init; }
+}
 
 /// <summary>A modifier group on one item.</summary>
 /// <param name="Group">The shared group.</param>
