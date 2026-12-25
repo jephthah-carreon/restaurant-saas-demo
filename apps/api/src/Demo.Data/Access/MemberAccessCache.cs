@@ -66,7 +66,7 @@ public sealed class MemberAccessCache(HybridCache cache, IServiceScopeFactory sc
         }
 
         stored.ReportIgnoredKeys(logger);
-        var placement = await scope.ServiceProvider.GetRequiredService<ITenantCatalog>().GetPlacementAsync(tenantId, cancellationToken);
-        return stored with { HasPerformancePage = placement?.DatabaseKey == DatabaseKeys.Performance };
+        var catalog = scope.ServiceProvider.GetRequiredService<ITenantCatalog>();
+        return stored with { HasPerformancePage = await catalog.HasPerformancePageAsync(tenantId, cancellationToken) };
     }
 }

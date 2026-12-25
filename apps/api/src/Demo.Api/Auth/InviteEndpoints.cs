@@ -4,6 +4,7 @@ using Demo.Api.Errors;
 using Demo.Api.RateLimiting;
 using Demo.Data;
 using Demo.Data.Access;
+using Demo.Data.Connections;
 using Demo.Platform.Access;
 using Demo.Platform.Email;
 using Demo.Platform.Errors;
@@ -68,6 +69,7 @@ internal static class InviteEndpoints
         IMemberAccessProvider members,
         InviteWriter invites,
         ITenantContext tenant,
+        ITenantCatalog catalog,
         HttpContext context,
         CancellationToken cancellationToken)
     {
@@ -96,7 +98,8 @@ internal static class InviteEndpoints
         var rolePermissions = RolePermissions.Effective(
             role.SystemKey,
             await db.RolePermissions.Where(permission => permission.RoleId == role.Id).Select(permission => permission.PermissionKey)
-                .ToListAsync(cancellationToken));
+                .ToListAsync(cancellationToken),
+            await catalog.HasPerformancePageAsync(tenant.TenantId!.Value, cancellationToken));
         var stores = request.AllStores ? StoreScope.All : StoreScope.Only(storeIds);
         var check = GrantCeiling.CheckAssign(access.AsGrantor(), membershipId, rolePermissions, stores);
         if (!check.IsAllowed)

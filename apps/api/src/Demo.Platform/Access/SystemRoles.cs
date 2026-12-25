@@ -76,15 +76,14 @@ public static class RolePermissions
     /// A system role's set from code; a tenant's own role's stored keys, without keys the catalogue no longer has or
     /// reserved POS keys. A custom role never gains a permission it didn't store (D8.3 (3)).
     /// </summary>
-    public static FrozenSet<string> Effective(string? systemKey, IEnumerable<string> storedKeys)
+    /// <param name="systemKey">The system role's key; <see langword="null"/> for a role of the tenant's own.</param>
+    /// <param name="storedKeys">The keys stored with a role of the tenant's own.</param>
+    /// <param name="hasPerformancePage">Whether the restaurant has that page. In all others nobody holds its permission (D13.1).</param>
+    public static FrozenSet<string> Effective(string? systemKey, IEnumerable<string> storedKeys, bool hasPerformancePage)
     {
-        if (systemKey is not null)
-        {
-            return SystemRoles.Find(systemKey)?.Permissions ?? FrozenSet<string>.Empty;
-        }
-
-        return storedKeys
-            .Where(key => PermissionCatalogue.TryGet(key, out var permission) && permission.Surface != PermissionSurface.Pos)
-            .ToFrozenSet(StringComparer.Ordinal);
+        IEnumerable<string> keys = systemKey is not null
+            ? SystemRoles.Find(systemKey)?.Permissions ?? FrozenSet<string>.Empty
+            : storedKeys.Where(key => PermissionCatalogue.TryGet(key, out var permission) && permission.Surface != PermissionSurface.Pos);
+        return keys.Where(key => hasPerformancePage || key != Permissions.Performance.Run).ToFrozenSet(StringComparer.Ordinal);
     }
 }

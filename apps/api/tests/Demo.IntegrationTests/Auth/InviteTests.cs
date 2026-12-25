@@ -149,6 +149,16 @@ public sealed class InviteTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_owner_can_invite_another_owner()
+    {
+        using var owner = await SignedInAsync(_owner);
+
+        using var invited = await InviteAsync(owner, NewAddress("partner"), await InviteRows.RoleIdAsync(sql, _tenant, SystemRoleKeys.Owner));
+
+        invited.StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
+    [Fact]
     public async Task An_inviter_can_give_only_a_role_and_stores_within_their_own()
     {
         var manager = SignInRows.NewEmail("manager");
