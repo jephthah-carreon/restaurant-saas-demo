@@ -5,6 +5,8 @@ import { adminUrl, tenantUrl } from './hosts';
 export const personas = {
   'harbor-grill': ['owner', 'manager', 'reports', 'auditor'],
   sunrise: ['owner'],
+  // From the Compose profile "performance" (db/README.md).
+  'big-data-bistro': ['analyst'],
 } as const;
 
 export type SeededTenant = keyof typeof personas;

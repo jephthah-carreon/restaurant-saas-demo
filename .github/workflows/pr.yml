@@ -253,6 +253,14 @@ jobs:
       - name: Start the stack, serving the built apps
         run: docker compose -f docker-compose.yml -f deploy/docker-compose.static.yml up -d --wait caddy worker
 
+      # Enough orders to compare, and few enough to make in a minute.
+      - name: Make the performance restaurant
+        env:
+          PERFORMANCE_ORDERS: 3000
+        run: |
+          docker compose --profile performance -f docker-compose.yml -f deploy/docker-compose.static.yml up -d performance-worker performance-register
+          docker compose --profile performance wait performance-register
+
       - name: Seed the smoke tenants and keep a store open
         env:
           SQLCMDPASSWORD: ${{ env.MSSQL_SA_PASSWORD }}
