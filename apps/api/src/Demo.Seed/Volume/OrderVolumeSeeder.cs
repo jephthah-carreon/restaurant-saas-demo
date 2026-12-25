@@ -1,6 +1,7 @@
 using Demo.Data;
 using Demo.Data.Connections;
 using Demo.Features.DemoRestaurants;
+using Demo.Platform.Menus;
 using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
 using Demo.Platform.Tenancy;
@@ -73,7 +74,7 @@ public sealed partial class OrderVolumeSeeder(IServiceScopeFactory scopes, DemoS
         var stores = await db.Stores.AsNoTracking().ToListAsync(cancellationToken);
         var taxes = await db.TaxComponents.AsNoTracking().ToListAsync(cancellationToken);
         var kinds = await db.TaxCategories.AsNoTracking().ToDictionaryAsync(category => category.Id, category => category.Kind, cancellationToken);
-        var items = await db.MenuItems.AsNoTracking().ToListAsync(cancellationToken);
+        var items = await db.MenuItems.AsNoTracking().Where(item => item.Kind == MenuItemKind.Standard).ToListAsync(cancellationToken);
         return new(
             seed.Currency,
             seed.Market.PricesIncludeTax(),

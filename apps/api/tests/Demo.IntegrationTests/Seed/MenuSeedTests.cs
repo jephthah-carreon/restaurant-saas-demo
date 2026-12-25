@@ -50,6 +50,78 @@ public sealed class MenuSeedTests(SqlServerFixture sql) : IAsyncLifetime
         });
     }
 
+    [Theory]
+    [InlineData("harbor-grill", "Harbor burger meal", "Harbor burger", "Canned cola")]
+    [InlineData("sunrise", "Ramen set", "Tonkotsu ramen", "Canned lemonade")]
+    public async Task Each_restaurant_has_a_combo_that_costs_less_than_its_parts(string slug, string name, string main, string drink)
+    {
+        await InTenantAsync(slug, async db =>
+        {
+            var combo = await db.MenuItems.SingleAsync(item => item.Kind == MenuItemKind.Combo, Ct);
+            combo.Name.ShouldBe(name);
+            var groups = await db.MenuItemModifierGroups.Where(link => link.MenuItemId == combo.Id).OrderBy(link => link.SortOrder).Select(link => link.ModifierGroupId).ToListAsync(Ct);
+            var options = await db.ModifierOptions.Where(option => groups.Contains(option.ModifierGroupId)).ToListAsync(Ct);
+            var items = await db.MenuItems.ToDictionaryAsync(item => item.Id, Ct);
+            options.ShouldAllBe(option => option.LinkedMenuItemId != null && items[option.LinkedMenuItemId.Value].Kind == MenuItemKind.Standard);
+            var chosen = groups.SelectMany(group => options.Where(option => option.ModifierGroupId == group && option.IsDefault)).Select(option => items[option.LinkedMenuItemId!.Value]).ToList();
+            chosen.ShouldContain(item => item.Name == main);
+            chosen.ShouldContain(item => item.Name == drink);
+            combo.BasePrice.ShouldBeLessThan(chosen.Sum(item => item.BasePrice));
+        });
+    }
+
+    [Fact]
+    public async Task A_restaurant_made_before_combos_gets_one_from_the_dishes_it_still_has()
+    {
+        await RemoveCombosAsync();
+        await InTenantAsync("harbor-grill", async db =>
+        {
+            (await db.MenuItems.SingleAsync(item => item.Name == "Harbor burger", Ct)).Name = "Our burger";
+            (await db.MenuItems.SingleAsync(item => item.Name == "Canned cola", Ct)).ArchivedAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync(Ct);
+        });
+
+        await SeedRows.SeedAsync(sql);
+        await SeedRows.SeedAsync(sql);
+
+        await InTenantAsync("harbor-grill", async db =>
+        {
+            var combo = await db.MenuItems.SingleAsync(item => item.Kind == MenuItemKind.Combo, Ct);
+            var options = await db.ModifierOptions.Where(option => option.LinkedMenuItemId != null).Select(option => new { option.Name, option.IsDefault }).ToListAsync(Ct);
+            options.Select(option => option.Name).ShouldBe(["Smokehouse burger", "Garden burger", "Fountain soda", "Iced tea"], ignoreOrder: true);
+            options.Where(option => option.IsDefault).Select(option => option.Name).ShouldBe(["Smokehouse burger", "Fountain soda"], ignoreOrder: true);
+            var category = await db.CategoryItems.Where(link => link.MenuItemId == combo.Id).Select(link => link.CategoryId).SingleAsync(Ct);
+            (await db.Categories.OrderBy(row => row.SortOrder).LastAsync(Ct)).Id.ShouldBe(category, "the categories a visitor arranged stay where they are");
+        });
+    }
+
+    [Fact]
+    public async Task No_combo_is_added_without_dishes_for_it_or_after_it_was_archived()
+    {
+        await RemoveCombosAsync();
+        await InTenantAsync("harbor-grill", async db =>
+        {
+            (await db.MenuItems.Where(item => item.Name.EndsWith("burger")).ToListAsync(Ct)).ForEach(item => item.ArchivedAtUtc = DateTime.UtcNow);
+            await db.SaveChangesAsync(Ct);
+        });
+        await InTenantAsync("sunrise", async db =>
+        {
+            db.MenuItems.Add(new MenuItem { Kind = MenuItemKind.Combo, Name = "Old set", BasePrice = 1m, TaxCategoryId = await db.TaxCategories.Select(category => category.Id).FirstAsync(Ct), ArchivedAtUtc = DateTime.UtcNow });
+            await db.SaveChangesAsync(Ct);
+        });
+
+        await SeedRows.SeedAsync(sql);
+
+        foreach (var slug in new[] { "harbor-grill", "sunrise" })
+        {
+            await InTenantAsync(slug, async db =>
+            {
+                (await db.MenuItems.AnyAsync(item => item.Kind == MenuItemKind.Combo, Ct)).ShouldBeFalse();
+                (await db.Categories.AnyAsync(category => category.Name == "Meals", Ct)).ShouldBeFalse();
+            });
+        }
+    }
+
     [Fact]
     public async Task Seeding_again_keeps_edited_archived_and_added_items()
     {
@@ -82,6 +154,26 @@ public sealed class MenuSeedTests(SqlServerFixture sql) : IAsyncLifetime
         await SeedRows.SeedAsync(sql);
 
         (await InTenantAsync("harbor-grill", PricesAsync)).ShouldBe(before);
+    }
+
+    /// <summary>Leaves both restaurants as they were seeded before combos.</summary>
+    private async Task RemoveCombosAsync()
+    {
+        foreach (var slug in new[] { "harbor-grill", "sunrise" })
+        {
+            await InTenantAsync(slug, async db =>
+            {
+                var combo = await db.MenuItems.Where(item => item.Kind == MenuItemKind.Combo).Select(item => item.Id).SingleAsync(Ct);
+                var groups = await db.MenuItemModifierGroups.Where(link => link.MenuItemId == combo).Select(link => link.ModifierGroupId).ToListAsync(Ct);
+                var category = await db.CategoryItems.Where(link => link.MenuItemId == combo).Select(link => link.CategoryId).SingleAsync(Ct);
+                await db.MenuItemModifierGroups.Where(link => link.MenuItemId == combo).ExecuteDeleteAsync(Ct);
+                await db.ModifierOptions.Where(option => groups.Contains(option.ModifierGroupId)).ExecuteDeleteAsync(Ct);
+                await db.ModifierGroups.Where(group => groups.Contains(group.Id)).ExecuteDeleteAsync(Ct);
+                await db.CategoryItems.Where(link => link.MenuItemId == combo).ExecuteDeleteAsync(Ct);
+                await db.Categories.Where(row => row.Id == category).ExecuteDeleteAsync(Ct);
+                await db.MenuItems.Where(item => item.Id == combo).ExecuteDeleteAsync(Ct);
+            });
+        }
     }
 
     private static Task<List<string>> PricesAsync(DemoDbContext db) => db.MenuItems.IncludeArchived()
