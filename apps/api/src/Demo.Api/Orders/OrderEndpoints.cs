@@ -636,7 +636,15 @@ internal static partial class OrderEndpoints
             order.Instructions,
             order.DetailsErasedAtUtc is not null,
             [.. order.Lines.OrderBy(line => line.SortOrder).Select(line => new OrderLineResponse(
-                line.Id, line.Kind, line.ParentLineId, line.Name, line.Quantity, Options(line), Of(line.UnitPriceMinor), Of(line.TotalMinor), Of(line.DiscountMinor)))],
+                line.Id,
+                line.Kind,
+                line.ParentLineId,
+                line.Name,
+                line.Quantity,
+                Options(line),
+                Of(order.WholeOf(line, row => row.UnitPriceMinor)),
+                Of(order.WholeOf(line, row => row.TotalMinor)),
+                Of(order.WholeOf(line, row => row.DiscountMinor))))],
             [.. order.Discounts.OrderBy(discount => discount.CreatedAtUtc).Select(discount =>
                 new OrderDiscountResponse(discount.Kind, discount.Code, discount.Reason, Of(discount.AmountMinor)))],
             [.. order.Taxes.OrderBy(tax => tax.SortOrder).Select(tax => new OrderTaxResponse(tax.Name, tax.Rate, Of(tax.TaxMinor)))],

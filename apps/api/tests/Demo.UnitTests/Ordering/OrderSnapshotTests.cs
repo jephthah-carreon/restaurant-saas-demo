@@ -126,6 +126,48 @@ public sealed class OrderSnapshotTests
     }
 
     [Fact]
+    public async Task A_combo_is_a_line_with_a_line_for_each_part()
+    {
+        var (burger, can) = (new MenuItem { Id = Guid.NewGuid(), Name = "Burger", BasePrice = 15m, TaxCategoryId = _food }, new MenuItem { Id = Guid.NewGuid(), Name = "Cola", BasePrice = 5m, TaxCategoryId = _softDrink });
+        ResolvedGroup Choice(ResolvedOption option) => new(new ModifierGroup { Id = Guid.NewGuid(), Name = "Choice" }, 0, 1, [option]);
+        ResolvedOption Option(string name, ResolvedItem? part) =>
+            new(new ModifierOption { Id = Guid.NewGuid(), Name = name }, Money.Zero("USD"), IsSoldOut: false) { Part = part };
+        ResolvedItem Of(MenuItem item, params ResolvedGroup[] groups) => new(item, new Money(item.BasePrice, "USD"), null, IsSoldOut: false, groups);
+        var (pickles, dip) = (Option("No pickles", null), Option("Dip", null));
+        var (main, drink) = (Option("Burger", Of(burger, Choice(pickles))), Option("Cola", Of(can)));
+        var meal = new MenuItem { Id = Guid.NewGuid(), Kind = MenuItemKind.Combo, Name = "Burger meal", BasePrice = 16m, TaxCategoryId = _food };
+        var (terms, cart, _) = await PriceAsync(OrderType.Delivery, TaxPresets.Chicago, pricesIncludeTax: false, isOpen: true);
+        terms = terms with { Menu = terms.Menu with { Categories = [new(_mains, [Of(meal, Choice(main), Choice(drink), Choice(dip)), .. terms.Menu.Categories[0].Items])] } };
+        cart = cart with
+        {
+            Lines =
+            [
+                new(meal.Id, 2, [main.Option.Id, drink.Option.Id, dip.Option.Id]) { PartOptionIds = new Dictionary<Guid, IReadOnlyList<Guid>> { [main.Option.Id] = [pickles.Option.Id] } },
+                .. cart.Lines,
+            ],
+        };
+        var priced = await new OrderPricer(new TaxCalculator()).PriceAsync(terms, cart, null, TestContext.Current.CancellationToken);
+
+        var order = OrderSnapshot.Of(_store, terms, cart, priced, 7, _placedAt);
+
+        order.Lines.Select(line => (line.Kind, line.MenuItemId, line.Name, line.Quantity, line.UnitPriceMinor, line.TotalMinor, line.SortOrder)).ShouldBe([
+            (OrderLineKind.Combo, meal.Id, "Burger meal", 2, 0, 0, 0),
+            (OrderLineKind.ComboPart, burger.Id, "Burger", 2, 1200, 2400, 1),
+            (OrderLineKind.ComboPart, can.Id, "Cola", 2, 400, 800, 2),
+            (OrderLineKind.Item, _meal.Id, "Meal", 2, 2200, 4400, 3),
+            (OrderLineKind.DeliveryFee, null, "Delivery fee", 1, 499, 499, 4),
+        ]);
+        order.Lines[0].Id.ShouldNotBe(Guid.Empty);
+        order.Lines.Select(line => line.ParentLineId).ShouldBe([null, order.Lines[0].Id, order.Lines[0].Id, null, null]);
+        order.Lines.Select(line => string.Join(", ", line.Options.Select(option => option.Name))).ShouldBe(["Dip", "No pickles", "", "Canned cola", ""]);
+        order.Lines[2].Taxes.Select(share => share.OrderTax!.Code).ShouldContain("CHI_SOFT_DRINK");
+        order.Lines[1].Taxes.Select(share => share.OrderTax!.Code).ShouldNotContain("CHI_SOFT_DRINK");
+        order.WholeOf(order.Lines[0], line => line.TotalMinor).ShouldBe(3200);
+        order.WholeOf(order.Lines[1], line => line.TotalMinor).ShouldBe(2400);
+        order.SubtotalMinor.ShouldBe(7600);
+    }
+
+    [Fact]
     public async Task A_cart_with_a_problem_never_becomes_an_order()
     {
         var closed = await PriceAsync(OrderType.Pickup, TaxPresets.Chicago, pricesIncludeTax: false, isOpen: false);

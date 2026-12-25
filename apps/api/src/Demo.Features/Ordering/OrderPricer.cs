@@ -1,5 +1,6 @@
 using Demo.Features.Menus;
 using Demo.Features.Taxes;
+using Demo.Platform.Menus;
 using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
 using Demo.Platform.Taxes;
@@ -15,18 +16,8 @@ public sealed class OrderPricer(ITaxCalculator taxes)
         ArgumentNullException.ThrowIfNull(cart);
         var items = terms.Menu.Categories.SelectMany(category => category.Items).DistinctBy(item => item.Item.Id).ToDictionary(item => item.Item.Id);
         var taxable = new List<TaxableLine>();
-        var parts = new List<Range>();
-        IReadOnlyList<PricedLine> lines =
-        [
-            .. cart.Lines.Select(line =>
-            {
-                var start = taxable.Count;
-                var priced = PriceLine(terms, items.GetValueOrDefault(line.MenuItemId), line, taxable);
-                parts.Add(start..taxable.Count);
-                return priced;
-            }),
-        ];
-        var subtotal = lines.Aggregate(Money.Zero(terms.Currency), (sum, line) => sum + line.Total);
+        IReadOnlyList<PricedLine> lines = [.. cart.Lines.Select(line => PriceLine(terms, items.GetValueOrDefault(line.MenuItemId), line, taxable))];
+        var subtotal = lines.Aggregate(Money.Zero(terms.Currency), (sum, line) => sum + line.WholeTotal);
         var pricedPromo = promo is null ? null : PricePromo(promo, subtotal);
         var discount = pricedPromo?.Discount ?? Money.Zero(terms.Currency);
         var discounted = subtotal - discount;
@@ -80,7 +71,7 @@ public sealed class OrderPricer(ITaxCalculator taxes)
         var tax = await taxes.CalculateAsync(new(terms.PricesIncludeTax, terms.Currency, terms.Taxes, taxable), cancellationToken);
         return new(
             terms.PricesIncludeTax,
-            [.. lines.Zip(parts, (line, part) => line with { Discount = shares.Take(part).Aggregate(Money.Zero(terms.Currency), (sum, share) => sum + share), Taxes = SharesOf(tax, part) })],
+            [.. lines.Select(WithShares)],
             subtotal,
             pricedPromo,
             fee,
@@ -91,6 +82,13 @@ public sealed class OrderPricer(ITaxCalculator taxes)
             tax.Taxes,
             fee is null ? [] : SharesOf(tax, feeAt..(feeAt + 1)),
             problems);
+
+        PricedLine WithShares(PricedLine line) => line with
+        {
+            Discount = shares.Take(line.Taxed).Aggregate(Money.Zero(terms.Currency), (sum, share) => sum + share),
+            Taxes = SharesOf(tax, line.Taxed),
+            Parts = [.. line.Parts.Select(part => part with { Line = WithShares(part.Line) })],
+        };
     }
 
     /// <summary>What each tax takes from some of the taxed amounts; nothing when there are none.</summary>
@@ -129,28 +127,77 @@ public sealed class OrderPricer(ITaxCalculator taxes)
             return new(line.MenuItemId, null, line.Quantity, [], zero, zero, zero, [], LineProblem.NotOnMenu);
         }
 
-        var chosen = item.Groups.SelectMany(group => Charged(group, line.OptionIds, zero)).ToList();
-        IReadOnlyList<PricedOption> options = [.. chosen.Select(choice => new PricedOption(choice.Option.Option.Id, choice.Option.Option.Name, choice.Price, choice.Option.IsSoldOut))];
-        if (ProblemOf(item, line, chosen.ConvertAll(choice => choice.Option)) is { } problem)
+        var chosen = Chosen(item, line.OptionIds);
+        var choices = chosen.FindAll(choice => choice.Option.Part is null);
+        var parts = chosen.Where(choice => choice.Option.Part is not null)
+            .Select(choice => (Choice: choice, Item: choice.Option.Part!, OptionIds: line.PartOptionIds.GetValueOrDefault(choice.Option.Option.Id, [])))
+            .Select(part => (part.Choice, part.Item, Choices: Chosen(part.Item, part.OptionIds), Problem: ProblemOf(part.Item, part.OptionIds)))
+            .ToList();
+        var problem = ProblemOf(item, line.OptionIds)
+            ?? (line.PartOptionIds.Keys.Except(parts.Select(part => part.Choice.Option.Option.Id)).Any() ? LineProblem.ChoiceNotOffered : (LineProblem?)null)
+            ?? parts.Select(part => part.Problem).FirstOrDefault(found => found is not null);
+        if (problem is not null)
         {
-            return new(line.MenuItemId, item.Item.Name, line.Quantity, options, zero, zero, zero, [], problem);
+            return new(item.Item.Id, item.Item.Name, line.Quantity, Options(choices), zero, zero, zero, [], problem)
+            {
+                Kind = item.Item.Kind,
+                Parts =
+                [
+                    .. parts.Select(part => new PricedPart(
+                        part.Choice.Option.Option.Id,
+                        part.Choice.Price,
+                        part.Choice.Option.IsSoldOut,
+                        new(part.Item.Item.Id, part.Choice.Option.Option.Name, line.Quantity, Options(part.Choices), zero, zero, zero, [], part.Problem))),
+                ],
+            };
         }
 
-        var unit = chosen.Aggregate(item.Price, (sum, choice) => sum + choice.Price);
-        taxable.Add(new(item.Price * line.Quantity, terms.TaxKinds[item.Item.TaxCategoryId]));
-        taxable.AddRange(chosen.Select(choice =>
-            new TaxableLine(choice.Price * line.Quantity, terms.TaxKinds[choice.Option.Option.TaxCategoryId ?? item.Item.TaxCategoryId])));
-        return new(line.MenuItemId, item.Item.Name, line.Quantity, options, unit, unit * line.Quantity, zero, [], null);
+        // The parts take a combo's price in the proportions they sell for alone, so that each is taxed as what it is (D9.3).
+        List<decimal> weights = parts.ConvertAll(part => part.Item.Price.Amount);
+        var shares = weights.Exists(weight => weight > 0) ? item.Price.Allocate(weights) : null;
+        return Sold(item.Item, item.Item.Name, shares is null ? item.Price : null, choices) with
+        {
+            Kind = item.Item.Kind,
+            Parts =
+            [
+                .. parts.Select((part, index) => new PricedPart(
+                    part.Choice.Option.Option.Id,
+                    part.Choice.Price,
+                    part.Choice.Option.IsSoldOut,
+                    Sold(part.Item.Item, part.Choice.Option.Option.Name, (shares?[index] ?? zero) + part.Choice.Price, part.Choices))),
+            ],
+        };
+
+        List<(ResolvedOption Option, Money Price)> Chosen(ResolvedItem from, IReadOnlyList<Guid> optionIds) =>
+            [.. from.Groups.SelectMany(group => Charged(group, optionIds, zero))];
+
+        static IReadOnlyList<PricedOption> Options(List<(ResolvedOption Option, Money Price)> choices) =>
+            [.. choices.Select(choice => new PricedOption(choice.Option.Option.Id, choice.Option.Option.Name, choice.Price, choice.Option.IsSoldOut))];
+
+        PricedLine Sold(MenuItem sold, string name, Money? price, List<(ResolvedOption Option, Money Price)> choices)
+        {
+            var start = taxable.Count;
+            if (price is not null)
+            {
+                taxable.Add(new(price * line.Quantity, terms.TaxKinds[sold.TaxCategoryId]));
+            }
+
+            taxable.AddRange(choices.Select(choice =>
+                new TaxableLine(choice.Price * line.Quantity, terms.TaxKinds[choice.Option.Option.TaxCategoryId ?? sold.TaxCategoryId])));
+            var unit = choices.Aggregate(price ?? zero, (sum, choice) => sum + choice.Price);
+            return new(sold.Id, name, line.Quantity, Options(choices), unit, unit * line.Quantity, zero, [], null) { Taxed = start..taxable.Count };
+        }
     }
 
-    private static LineProblem? ProblemOf(ResolvedItem item, CartLine line, List<ResolvedOption> chosen)
+    private static LineProblem? ProblemOf(ResolvedItem item, IReadOnlyList<Guid> optionIds)
     {
+        var chosen = item.Groups.SelectMany(group => group.Options).Where(option => optionIds.Contains(option.Option.Id)).ToList();
         if (item.IsSoldOut)
         {
             return LineProblem.SoldOut;
         }
 
-        if (chosen.Count < line.OptionIds.Count)
+        if (chosen.Count < optionIds.Count)
         {
             return LineProblem.ChoiceNotOffered;
         }

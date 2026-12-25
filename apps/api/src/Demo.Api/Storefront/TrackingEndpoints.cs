@@ -105,7 +105,7 @@ public sealed record TrackedOrderResponse(
                 line.Name,
                 line.Quantity,
                 [.. line.Options.OrderBy(option => option.SortOrder).Select(option => option.Name)],
-                Of(line.TotalMinor)))],
+                Of(order.WholeOf(line, row => row.TotalMinor))))],
             Of(order.SubtotalMinor),
             Of(order.DiscountMinor),
             Of(order.Discounts.Where(discount => discount.Kind == OrderDiscountKind.Comp).Sum(discount => discount.AmountMinor)),
@@ -146,7 +146,7 @@ public sealed record TrackedStepResponse(OrderStatus Status, DateTimeOffset At);
 /// <param name="Name">Its name when it was sold.</param>
 /// <param name="Quantity">How many.</param>
 /// <param name="Options">The choices made for it.</param>
-/// <param name="Total">The price of all of them.</param>
+/// <param name="Total">The price of all of them. A combo's includes its parts, whose own totals are their shares of it.</param>
 public sealed record TrackedLineResponse(
     Guid Id, OrderLineKind Kind, Guid? ParentLineId, string Name, int Quantity, IReadOnlyList<string> Options, Money Total);
 

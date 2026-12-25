@@ -8845,7 +8845,7 @@ export interface components {
          * @enum {unknown}
          */
         OrderLineKind: "item" | "combo" | "comboPart" | "deliveryFee" | "surcharge";
-        /** @description A line of an order, as it was sold. */
+        /** @description A line of an order, as it was sold. A combo's amounts include its parts, whose own are their shares of them. */
         OrderLineResponse: {
             /**
              * Format: uuid

@@ -68,6 +68,35 @@ public sealed partial class OrderTrackingTests(SqlServerFixture sql) : IAsyncLif
     }
 
     [Fact]
+    public async Task A_combo_is_kept_with_its_parts_and_shows_the_price_of_the_whole()
+    {
+        var meal = await InTenantAsync(OrderableStore.AddMealAsync);
+        using var quoted = await _visitor.PostAsJsonAsync("/api/storefront/austin/quote", new { orderType = "pickup", lines = new[] { meal.Line(2) } }, Ct);
+        var quote = (await quoted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("lines")[0];
+
+        var placed = await PlaceAsync(_visitor, lines: [meal.Line(2)], total: 3248);
+
+        (Minor(quote, "unitPrice"), Minor(quote, "total"), quote.GetProperty("options").GetArrayLength()).ShouldBe((1500, 3000, 0));
+        var parts = quote.GetProperty("parts");
+        parts.EnumerateArray().Select(part => (part.GetProperty("optionId").GetGuid(), part.GetProperty("menuItemId").GetGuid(), part.GetProperty("name").GetString(), Minor(part, "price")))
+            .ShouldBe([(meal.Burger, _burger, "Burger", 0), (meal.Cola, meal.ColaId, "Cola", 0)]);
+        parts[0].GetProperty("options")[0].GetProperty("name").GetString().ShouldBe("No pickles");
+        var lines = await InTenantAsync(db => db.Set<OrderLine>().Include(line => line.Options).Include(line => line.Taxes).OrderBy(line => line.SortOrder).ToListAsync(Ct));
+        lines.Select(line => (line.Kind, line.Name, line.Quantity, line.UnitPriceMinor, line.TotalMinor)).ShouldBe([
+            (OrderLineKind.Combo, "Burger meal", 2, 0, 0),
+            (OrderLineKind.ComboPart, "Burger", 2, 1257, 2514),
+            (OrderLineKind.ComboPart, "Cola", 2, 243, 486),
+        ]);
+        lines.Select(line => line.ParentLineId).ShouldBe([null, lines[0].Id, lines[0].Id]);
+        lines[1].Options.ShouldHaveSingleItem().Name.ShouldBe("No pickles");
+        lines.Sum(line => line.Taxes.Sum(share => share.TaxMinor)).ShouldBe(248);
+        using var response = await TrackAsync(_visitor, placed.Token);
+        (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("lines").EnumerateArray()
+            .Select(line => (line.GetProperty("name").GetString(), Minor(line, "total")))
+            .ShouldBe([("Burger meal", 3000), ("Burger", 2514), ("Cola", 486)]);
+    }
+
+    [Fact]
     public async Task A_wrong_or_missing_token_or_one_of_another_restaurant_finds_nothing()
     {
         var placed = await PlaceAsync(_visitor);
@@ -267,14 +296,17 @@ public sealed partial class OrderTrackingTests(SqlServerFixture sql) : IAsyncLif
     private static Task<HttpResponseMessage> TrackAsync(HttpClient browser, string? token) =>
         browser.PostAsJsonAsync("/api/storefront/orders/tracking", new { token }, Ct);
 
-    private async Task<(string Token, string Secret)> PlaceAsync(HttpClient browser, string email = "ana@example.test", object? address = null)
+    private static long Minor(JsonElement element, string name) => element.GetProperty(name).GetProperty("amount").GetInt64();
+
+    private async Task<(string Token, string Secret)> PlaceAsync(
+        HttpClient browser, string email = "ana@example.test", object? address = null, object[]? lines = null, long? total = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/storefront/austin/orders")
         {
             Content = JsonContent.Create(new
             {
-                cart = new { orderType = address is null ? "pickup" : "delivery", lines = new[] { new { menuItemId = _burger, optionIds = Array.Empty<Guid>(), quantity = 1 } } },
-                total = new { amount = address is null ? 1678 : 2218, currency = "USD" },
+                cart = new { orderType = address is null ? "pickup" : "delivery", lines = lines ?? [new { menuItemId = _burger, optionIds = Array.Empty<Guid>(), quantity = 1 }] },
+                total = new { amount = total ?? (address is null ? 1678 : 2218), currency = "USD" },
                 contact = new { name = "Ana Reyes", email, phone = "(312) 555-0101" },
                 instructions = "No onions",
                 address,

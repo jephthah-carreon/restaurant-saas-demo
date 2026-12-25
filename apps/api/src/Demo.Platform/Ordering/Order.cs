@@ -189,6 +189,14 @@ public sealed class Order : IHasStandardColumns, ITenantOwned, IStoreOwned
 
     public List<OrderLine> Lines { get; } = [];
 
+    /// <summary>An amount of a line as the customer sees it: a combo's own amount holds none of its parts', so they are added.</summary>
+    public long WholeOf(OrderLine line, Func<OrderLine, long> amount)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        ArgumentNullException.ThrowIfNull(amount);
+        return amount(line) + Lines.Where(part => part.ParentLineId == line.Id).Sum(amount);
+    }
+
     /// <summary>Each tax on the whole order, as it is filed.</summary>
     public List<OrderTax> Taxes { get; } = [];
 

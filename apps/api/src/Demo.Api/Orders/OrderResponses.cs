@@ -190,7 +190,7 @@ public sealed record OrderCustomerResponse(string? Name, string? Email, string? 
 /// <param name="PostalCode">The postal code.</param>
 public sealed record OrderAddressResponse(string? Line1, string? Line2, string? City, string? Region, string? PostalCode);
 
-/// <summary>A line of an order, as it was sold.</summary>
+/// <summary>A line of an order, as it was sold. A combo's amounts include its parts, whose own are their shares of them.</summary>
 /// <param name="Id">The line.</param>
 /// <param name="Kind">What it is for.</param>
 /// <param name="ParentLineId">The combo a part belongs to.</param>

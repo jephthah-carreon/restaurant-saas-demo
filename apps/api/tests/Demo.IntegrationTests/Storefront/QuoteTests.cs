@@ -223,6 +223,21 @@ public sealed class QuoteTests(SqlServerFixture sql) : IAsyncLifetime
         (await ErrorFieldsAsync(new { orderType = "pickup", lines = new[] { Line(0), Line(51), Line(1, _onionRings, _onionRings), null, new { quantity = 1 } } }))
             .ShouldBe(["Lines[0].Quantity", "Lines[1].Quantity", "Lines[2].OptionIds", "Lines[3].MenuItemId", "Lines[4].MenuItemId"], ignoreOrder: true);
         (await ErrorFieldsAsync(new { orderType = "pickup", lines = new[] { Line(1, [.. Enumerable.Range(0, 101).Select(_ => Guid.NewGuid())]) } })).ShouldBe(["Lines[0].OptionIds"]);
+        object Combo(params object?[] parts) => new { menuItemId = _burger, quantity = 1, parts };
+        object Part(Guid? optionId, params Guid[] optionIds) => new { optionId, optionIds };
+        (await ErrorFieldsAsync(new
+        {
+            orderType = "pickup",
+            lines = new[]
+            {
+                Combo(Part(_burger, _onionRings)),
+                Combo(Part(null)),
+                Combo([null]),
+                Combo(Part(_burger), Part(_burger)),
+                Combo(Part(_burger, _onionRings, _onionRings)),
+                Combo(Part(_burger, [.. Enumerable.Range(0, 60).Select(_ => Guid.NewGuid())]), Part(_onionRings, [.. Enumerable.Range(0, 41).Select(_ => Guid.NewGuid())])),
+            },
+        })).ShouldBe(["Lines[1].Parts", "Lines[2].Parts", "Lines[3].Parts", "Lines[4].Parts", "Lines[5].Parts"], ignoreOrder: true);
         (await ErrorFieldsAsync(new { orderType = "pickup", lines = new[] { Line() }, tip = new { percent = 10, amount = new { amount = 100, currency = "USD" } } })).ShouldBe(["Tip"]);
         (await ErrorFieldsAsync(new { orderType = "pickup", lines = new[] { Line() }, tip = new { amount = new { amount = 100, currency = "AUD" } } })).ShouldBe(["Tip.Amount"]);
         (await ErrorFieldsAsync(new { orderType = "pickup", lines = new[] { Line() }, tip = new { amount = new { amount = -1, currency = "USD" } } })).ShouldBe(["Tip.Amount"]);
