@@ -136,8 +136,20 @@ The page's own measurements: the median of three runs after one to warm up, both
 
 All ways gave the same rows to the cent. Other work ran on the PC during the first one, taxes, so it may look slower than it is. The columnstore index does better here than in the first part, above all for products. The summaries are still what makes the difference.
 
+### What the other restaurants notice
+
+One person at Harbor Grill, asking again and again for 45 seconds while a comparison of taxes ran for Big Data Bistro:
+
+| Request          | Alone, median | 95% within | During a comparison, median | 95% within |
+| ---------------- | ------------- | ---------- | --------------------------- | ---------- |
+| Storefront menu  | 63 ms         | 83 ms      | 60 ms                       | 157 ms     |
+| Back office menu | 43 ms         | 59 ms      | 42 ms                       | 102 ms     |
+| Refunds report   | 17 ms         | 27 ms      | 16 ms                       | 84 ms      |
+
+So most requests are as fast as ever, and the slowest take two to three times as long.
+
 ### What only the real server can show (M6)
 
 - The same comparisons on the performance page, once it is live. A rented server has slower processors and disks than this laptop.
 - Whether the columnstore indexes are worth their space there. If they aren't, they go, and ADR-0008 gets a successor or a note.
-- Whether a comparison slows the other restaurants down. Load tests never run against the live demo, so that is watched in the server's own numbers.
+- Whether a comparison slows the other restaurants down more than here. Load tests never run against the live demo, so that is watched in the server's own numbers.
