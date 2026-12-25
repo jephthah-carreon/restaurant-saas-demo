@@ -63,6 +63,7 @@ test('it says what goes and what stays, and leaves everything when the answer is
   const dialog = within(await screen.findByRole('dialog', { name: 'Erase Dana Rivers?' }));
   expect(dialog.getByText(/name, email address, phone number/)).toBeVisible();
   expect(dialog.getByText(/reasons staff gave for discounts/)).toBeVisible();
+  expect(dialog.getByText(/audit log keeps the reasons/)).toBeVisible();
   expect(dialog.getByText(/amounts, items, taxes and payments stay/)).toBeVisible();
   await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
 
