@@ -52,6 +52,7 @@ const rings = {
   modifierGroupId: 'g1',
   modifierGroupName: 'Choose a side',
   name: 'Onion rings',
+  linkedMenuItemId: null as string | null,
   basePriceDelta: usd(200),
   priceDelta: null as ReturnType<typeof usd> | null,
   isHidden: false,
@@ -73,6 +74,50 @@ const row = async (name: string) => {
   const heading = await screen.findByRole('heading', { level: 3, name }, wait);
   return heading.closest('li')!;
 };
+
+test('an option that stands for an item says when the store has none of it', async () => {
+  const part = (id: string, name: string, linkedMenuItemId: string | null) => ({
+    ...rings,
+    modifierOptionId: id,
+    name,
+    linkedMenuItemId,
+  });
+  serve({
+    ...manager,
+    [`GET ${path}`]: menu({
+      items: [
+        burger,
+        {
+          ...burger,
+          menuItemId: 'i2',
+          name: 'Chowder',
+          soldOut: { until: null, setBy: 'Mia Chen' },
+        },
+        { ...burger, menuItemId: 'i3', name: 'Pie', isHidden: true },
+      ],
+      options: [
+        part('o1', 'My burger', 'i1'),
+        part('o2', 'A bowl', 'i2'),
+        part('o3', 'A slice', 'i3'),
+        part('o4', 'A gone dish', 'i9'),
+      ],
+    }),
+  });
+  open('/manage/menu/store');
+
+  expect(within(await row('My burger')).getByText('Stands for Burger')).toBeVisible();
+  expect(
+    within(await row('A bowl')).getByText('Stands for Chowder, which is sold out'),
+  ).toBeVisible();
+  expect(
+    within(await row('A slice')).getByText('Stands for Pie, which is hidden here'),
+  ).toBeVisible();
+  expect(
+    within(await row('A gone dish')).getByText(
+      'Stands for an item that was archived, so it can’t be ordered',
+    ),
+  ).toBeVisible();
+});
 
 test('a one-store manager sees the base price next to the store’s own', async () => {
   serve({

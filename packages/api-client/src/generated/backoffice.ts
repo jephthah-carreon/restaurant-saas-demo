@@ -9791,6 +9791,11 @@ export interface components {
             modifierGroupName: string;
             /** @description The option's name. */
             name: string;
+            /**
+             * Format: uuid
+             * @description The item it stands for in a combo; one that isn't in items was archived. The option can't be had while the store hides that item or is out of it. Null for a plain choice.
+             */
+            linkedMenuItemId: null | string;
             /** @description What it adds at stores without their own price for it. */
             basePriceDelta: components["schemas"]["Money"];
             priceDelta: null | components["schemas"]["Money"];

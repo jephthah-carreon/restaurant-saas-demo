@@ -1,3 +1,4 @@
+import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
 import { Field } from '@demo/ui/field';
@@ -17,23 +18,34 @@ import {
   type ItemOutput,
   type ItemValues,
 } from './item-schema';
-import { menuQuery, tagNames, type Menu, type MenuItem } from './menu-query';
+import {
+  isMadeOfItems,
+  menuQuery,
+  tagNames,
+  type Menu,
+  type MenuItem,
+  type MenuItemKind,
+} from './menu-query';
 import { FormProblem, StaleBanner } from '../../shared/use-save';
 import { useWrite } from '../../shared/use-write';
 import { useMenuSave } from './use-save';
 
 const tagOptions = tags.map((id) => ({ id, name: tagNames[id] }));
 
-/** Adds an item, or changes `item`. A shared demo restaurant's name and description are there to read. */
+/** Adds an item or a combo, or changes `item`. A shared demo restaurant's name and description are there to read. */
 export function ItemForm({
   item,
+  kind,
   menu,
   onSaved,
 }: {
   item: MenuItem | null;
+  kind: MenuItemKind;
   menu: Menu;
   onSaved: (saved: MenuItem) => Promise<void>;
 }) {
+  const isCombo = kind === 'combo';
+  const thing = isCombo ? 'combo' : 'item';
   const [current, setCurrent] = useState(item);
   const form = useForm<ItemValues, unknown, ItemOutput>({
     resolver: zodResolver(itemSchema),
@@ -42,7 +54,7 @@ export function ItemForm({
   const { save, stale, reload } = useMenuSave(
     form,
     itemField,
-    "Couldn't save the item. Try again.",
+    `Couldn't save the ${thing}. Try again.`,
   );
   const upload = useWrite();
   const { errors, isSubmitting } = form.formState;
@@ -51,6 +63,7 @@ export function ItemForm({
     async ({ price, description, categoryIds, image, ...values }) => {
       const body = {
         ...values,
+        kind,
         description: description || null,
         categoryIds: stillOnMenu(categoryIds, menu),
         basePrice: { amount: price, currency: menu.currency },
@@ -96,16 +109,18 @@ export function ItemForm({
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-      <Dialog.Title>{current ? `Edit ${current.name}` : 'Add an item'}</Dialog.Title>
+      <Dialog.Title>
+        {current ? `Edit ${current.name}` : `Add ${isCombo ? 'a combo' : 'an item'}`}
+      </Dialog.Title>
       {stale ? (
         <StaleBanner
-          thing="item"
+          thing={thing}
           isNew={!current}
           onReload={() =>
             void reload(
               menuQuery(),
               show,
-              'This item is no longer on the menu. Close this to see what is.',
+              `This ${thing} is no longer on the menu. Close this to see what is.`,
             )
           }
         />
@@ -135,6 +150,9 @@ export function ItemForm({
       <Field.Root error={errors.price?.message}>
         <Field.Label>Price ({menu.currency})</Field.Label>
         <Field.Control inputMode="decimal" autoComplete="off" {...form.register('price')} />
+        {isCombo ? (
+          <Field.Hint>For the whole combo, before what its options add.</Field.Hint>
+        ) : null}
         <Field.Error />
       </Field.Root>
       <Field.Root error={errors.taxCategoryId?.message}>
@@ -174,13 +192,19 @@ export function ItemForm({
           />
         )}
       />
+      {isCombo && !menu.modifierGroups.some(isMadeOfItems) ? (
+        <Banner.Info>
+          Make a modifier group of menu items first, on the Modifier groups page. A combo is made of
+          such groups, for example one for the main and one for the drink.
+        </Banner.Info>
+      ) : null}
       {menu.modifierGroups.length > 0 || current?.modifierGroups.length ? (
-        <ItemGroups form={form} menu={menu} isCombo={current?.kind === 'combo'} />
+        <ItemGroups form={form} menu={menu} isCombo={isCombo} />
       ) : null}
       <div className="flex justify-end gap-3">
         <Dialog.Close render={<Button variant="ghost" />}>Cancel</Dialog.Close>
         <Button type="submit" disabled={isSubmitting || stale || upload.busy}>
-          {isSubmitting ? 'Saving…' : current ? 'Save item' : 'Add item'}
+          {isSubmitting ? 'Saving…' : `${current ? 'Save' : 'Add'} ${thing}`}
         </Button>
       </div>
     </form>

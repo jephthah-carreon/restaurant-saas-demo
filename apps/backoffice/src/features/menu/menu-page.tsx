@@ -9,13 +9,20 @@ import { backoffice } from '../../shared/api';
 import { ConfirmButton } from '../../shared/confirm-button';
 import { AddCategory, RenameCategory } from './category-forms';
 import { ItemForm } from './item-form';
-import { menuQuery, tagNames, type MenuCategory, type MenuItem } from './menu-query';
+import {
+  menuQuery,
+  tagNames,
+  type MenuCategory,
+  type MenuItem,
+  type MenuItemKind,
+} from './menu-query';
 import { moved, MoveButtons } from './move-buttons';
 import { PresetForm } from './preset-form';
 import { useMenuChanges } from './use-menu-changes';
 
 type Opened =
-  | { kind: 'item'; item: MenuItem | null }
+  | { kind: 'item'; item: MenuItem }
+  | { kind: 'new'; itemKind: MenuItemKind }
   | { kind: 'preset' }
   | { kind: 'rename'; category: MenuCategory };
 
@@ -127,7 +134,7 @@ export function MenuPage() {
         <ConfirmButton
           title={`Archive ${item.name}?`}
           description="It comes off the menu at every store. You can't bring it back, only add it again."
-          confirm="Archive item"
+          confirm={item.kind === 'combo' ? 'Archive combo' : 'Archive item'}
           aria-label={`Archive ${item.name}`}
           disabled={busy}
           onConfirm={() => void archiveItem(item)}
@@ -164,9 +171,18 @@ export function MenuPage() {
       ) : (
         <div className="flex flex-wrap gap-3">
           {textLocked ? null : (
-            <Button disabled={busy} onClick={() => open({ kind: 'item', item: null })}>
-              Add an item
-            </Button>
+            <>
+              <Button disabled={busy} onClick={() => open({ kind: 'new', itemKind: 'standard' })}>
+                Add an item
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => open({ kind: 'new', itemKind: 'combo' })}
+              >
+                Add a combo
+              </Button>
+            </>
           )}
           <Button
             variant={textLocked ? 'primary' : 'secondary'}
@@ -225,8 +241,16 @@ export function MenuPage() {
         opened?.kind === 'item' ? (
           <ItemForm
             item={opened.item}
+            kind={opened.item.kind}
             menu={menu}
-            onSaved={({ name }) => done(`${name} ${opened.item ? 'saved' : 'added'}.`)}
+            onSaved={({ name }) => done(`${name} saved.`)}
+          />
+        ) : opened?.kind === 'new' ? (
+          <ItemForm
+            item={null}
+            kind={opened.itemKind}
+            menu={menu}
+            onSaved={({ name }) => done(`${name} added.`)}
           />
         ) : opened?.kind === 'preset' ? (
           <PresetForm menu={menu} onSaved={({ name }) => done(`${name} added.`)} />
@@ -281,6 +305,7 @@ function ItemRow({ item, children }: { item: MenuItem; children: ReactNode }) {
           <h3 className="font-medium">{item.name}</h3>
           <p className="tabular-nums">{formatMoney(item.basePrice)}</p>
         </div>
+        {item.kind === 'combo' ? <p className="text-sm">Combo</p> : null}
         {item.description ? (
           <p className="text-muted-foreground text-sm">{item.description}</p>
         ) : null}

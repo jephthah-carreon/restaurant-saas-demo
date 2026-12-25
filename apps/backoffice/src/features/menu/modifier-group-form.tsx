@@ -38,7 +38,7 @@ const schema = z.object({
         name: nameSchema.min(1, 'Enter a name.'),
         price: priceSchema,
         taxCategoryId: z.string(),
-        linkedMenuItemId: z.string().nullable(),
+        linkedMenuItemId: z.string(),
         isDefault: z.boolean(),
       }),
     )
@@ -51,10 +51,10 @@ type Option = Values['options'][number];
 
 /** The form's field for one the API names; an option's price is the only one called something else. */
 function formField(field: string): FieldPath<Values> | undefined {
-  const option = /^options\[(\d+)\]\.(name|priceDelta|taxCategoryId)$/.exec(field);
+  const option = /^options\[(\d+)\]\.(name|priceDelta|taxCategoryId|linkedMenuItemId)$/.exec(field);
   if (option) {
     const name = option[2] === 'priceDelta' ? 'price' : option[2];
-    return `options.${Number(option[1])}.${name as 'name' | 'price' | 'taxCategoryId'}`;
+    return `options.${Number(option[1])}.${name as 'name' | 'price' | 'taxCategoryId' | 'linkedMenuItemId'}`;
   }
 
   return topFields.find((name) => name === field);
@@ -74,7 +74,7 @@ const newOption: Option = {
   name: '',
   price: '0.00',
   taxCategoryId: '',
-  linkedMenuItemId: null,
+  linkedMenuItemId: '',
   isDefault: false,
 };
 
@@ -85,12 +85,15 @@ function valuesOf(group: ModifierGroup | null): Values {
     minSelections: countText(group?.minSelections ?? 0),
     maxSelections: countText(group?.maxSelections),
     freeSelections: countText(group?.freeSelections ?? 0),
-    options: group?.options.map(({ id, priceDelta, taxCategoryId, ...option }) => ({
-      ...option,
-      optionId: id,
-      price: majorUnits(priceDelta.amount),
-      taxCategoryId: taxCategoryId ?? '',
-    })) ?? [newOption],
+    options: group?.options.map(
+      ({ id, priceDelta, taxCategoryId, linkedMenuItemId, ...option }) => ({
+        ...option,
+        optionId: id,
+        price: majorUnits(priceDelta.amount),
+        taxCategoryId: taxCategoryId ?? '',
+        linkedMenuItemId: linkedMenuItemId ?? '',
+      }),
+    ) ?? [newOption],
   };
 }
 
@@ -120,11 +123,13 @@ export function ModifierGroupForm({
     const body = {
       ...values,
       kitchenName: kitchenName || null,
-      options: options.map(({ optionId, price, taxCategoryId, ...option }) => ({
+      options: options.map(({ optionId, price, taxCategoryId, linkedMenuItemId, ...option }) => ({
         ...option,
         id: optionId,
         priceDelta: { amount: price, currency: menu.currency },
-        taxCategoryId: taxCategoryId || null,
+        linkedMenuItemId: linkedMenuItemId || null,
+        // A menu item brings its own.
+        taxCategoryId: linkedMenuItemId ? null : taxCategoryId || null,
       })),
     };
     await save<ModifierGroup>(
@@ -232,6 +237,7 @@ function Options({ form, menu }: { form: UseFormReturn<Values, unknown, Output>;
   const addButton = useRef<HTMLButtonElement>(null);
   const { errors } = useFormState({ control: form.control });
   const problem = errors.options?.message ?? errors.options?.root?.message;
+  const hasItems = menu.items.some(({ kind }) => kind === 'standard');
   const isFull = fields.length >= menu.limits.optionsPerGroup;
 
   return (
@@ -262,7 +268,11 @@ function Options({ form, menu }: { form: UseFormReturn<Values, unknown, Output>;
           <Button
             ref={addButton}
             variant="secondary"
-            onClick={() => append(newOption, { focusName: `options.${fields.length}.name` })}
+            onClick={() =>
+              append(newOption, {
+                focusName: `options.${fields.length}.${hasItems ? 'linkedMenuItemId' : 'name'}`,
+              })
+            }
           >
             Add an option
           </Button>
@@ -288,14 +298,55 @@ function OptionFields({
   onMove: (step: -1 | 1) => void;
   onRemove: () => void;
 }) {
-  const typed = useWatch({ control: form.control, name: `options.${index}.name` });
+  const [typed, linkedId] = useWatch({
+    control: form.control,
+    name: [`options.${index}.name`, `options.${index}.linkedMenuItemId`],
+  });
   const { errors: all } = useFormState({ control: form.control, name: `options.${index}` });
   const errors = all.options?.[index];
   const name = typed?.trim() || `option ${index + 1}`;
+  const items = menu.items.filter(({ kind }) => kind === 'standard');
+
+  function nameAfter(itemId: string) {
+    const item = items.find(({ id }) => id === itemId);
+    if (item && !form.getValues(`options.${index}.name`).trim()) {
+      form.setValue(`options.${index}.name`, item.name.slice(0, 60), { shouldValidate: true });
+    }
+  }
 
   return (
     <fieldset className="border-border flex flex-col gap-3 rounded-md border p-3">
       <legend className="px-1 text-sm font-medium">Option {index + 1}</legend>
+      {menu.textLocked ? (
+        linkedId ? (
+          <p className="text-sm">
+            {`Stands for ${items.find(({ id }) => id === linkedId)?.name ?? 'an item that was archived'}`}
+          </p>
+        ) : null
+      ) : linkedId || items.length > 0 ? (
+        <Field.Root error={errors?.linkedMenuItemId?.message}>
+          <Field.Label>Menu item</Field.Label>
+          <Field.Select
+            {...form.register(`options.${index}.linkedMenuItemId`, {
+              onChange: (event: { target: { value: string } }) => nameAfter(event.target.value),
+            })}
+            // The items can change while the form is open.
+            value={linkedId}
+          >
+            <option value="">None, a choice of its own</option>
+            {linkedId && !items.some(({ id }) => id === linkedId) ? (
+              <option value={linkedId}>An item that was archived</option>
+            ) : null}
+            {items.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </Field.Select>
+          <Field.Hint>For a combo: the item a customer gets with this option.</Field.Hint>
+          <Field.Error />
+        </Field.Root>
+      ) : null}
       <Field.Root error={errors?.name?.message}>
         <Field.Label>Option name</Field.Label>
         <Field.Control
@@ -315,18 +366,20 @@ function OptionFields({
         />
         <Field.Error />
       </Field.Root>
-      <Field.Root error={errors?.taxCategoryId?.message}>
-        <Field.Label>Tax category</Field.Label>
-        <Field.Select {...form.register(`options.${index}.taxCategoryId`)}>
-          <option value="">Same as the item</option>
-          {menu.taxCategories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </Field.Select>
-        <Field.Error />
-      </Field.Root>
+      {linkedId ? null : (
+        <Field.Root error={errors?.taxCategoryId?.message}>
+          <Field.Label>Tax category</Field.Label>
+          <Field.Select {...form.register(`options.${index}.taxCategoryId`)}>
+            <option value="">Same as the item</option>
+            {menu.taxCategories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </Field.Select>
+          <Field.Error />
+        </Field.Root>
+      )}
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"

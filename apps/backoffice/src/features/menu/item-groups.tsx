@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { useFieldArray, useFormState, type UseFormReturn } from 'react-hook-form';
 import { countText } from './count';
 import type { ItemOutput, ItemValues } from './item-schema';
-import type { Menu } from './menu-query';
+import { isMadeOfItems, type Menu } from './menu-query';
 import { MoveButtons } from './move-buttons';
 
 /** The modifier groups an item offers, in order, each with the item's own limits when they differ from the group's. */
@@ -28,8 +28,7 @@ export function ItemGroups({
   const groupsById = new Map(menu.modifierGroups.map((group) => [group.id, group]));
   const chosen = new Set(fields.map(({ modifierGroupId }) => modifierGroupId));
   const others = menu.modifierGroups.filter(
-    ({ id, options }) =>
-      !chosen.has(id) && (isCombo || options.every((option) => option.linkedMenuItemId === null)),
+    (group) => !chosen.has(group.id) && (isCombo || !isMadeOfItems(group)),
   );
 
   function add() {
@@ -50,9 +49,15 @@ export function ItemGroups({
       {fields.map(({ id, modifierGroupId }, index) => {
         const group = groupsById.get(modifierGroupId);
         const name = group?.name ?? 'A group that was archived';
+        const problem = errors.modifierGroups?.[index]?.modifierGroupId?.message;
         return (
           <fieldset key={id} className="border-border flex flex-col gap-3 rounded-md border p-3">
             <legend className="px-1 text-sm font-medium">{name}</legend>
+            {problem ? (
+              <p role="alert" className="text-sm text-red-700">
+                {problem}
+              </p>
+            ) : null}
             <div className="grid grid-cols-2 gap-3">
               <Field.Root error={errors.modifierGroups?.[index]?.minSelections?.message}>
                 <Field.Label>Choose at least</Field.Label>
@@ -114,7 +119,7 @@ export function ItemGroups({
               ))}
             </Field.Select>
             <Button variant="secondary" onClick={add}>
-              Add to item
+              {isCombo ? 'Add to combo' : 'Add to item'}
             </Button>
           </div>
         </Field.Root>

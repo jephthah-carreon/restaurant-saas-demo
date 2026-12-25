@@ -44,6 +44,8 @@ export interface StoreMenuEntry {
   isHidden: boolean;
   sortOrder: number | null;
   soldOut: StoreItem['soldOut'];
+  /** What an option of a combo stands for, and why the store has none of it. */
+  standsFor: string | null;
   etag: string;
 }
 
@@ -56,10 +58,11 @@ export const itemEntry = (item: StoreItem): StoreMenuEntry => ({
   isHidden: item.isHidden,
   sortOrder: item.sortOrder,
   soldOut: item.soldOut,
+  standsFor: null,
   etag: item.etag,
 });
 
-export const optionEntry = (option: StoreOption): StoreMenuEntry => ({
+export const optionEntry = (option: StoreOption, items: StoreItem[]): StoreMenuEntry => ({
   kind: 'option',
   id: option.modifierOptionId,
   name: option.name,
@@ -68,12 +71,31 @@ export const optionEntry = (option: StoreOption): StoreMenuEntry => ({
   isHidden: option.isHidden,
   sortOrder: null,
   soldOut: option.soldOut,
+  standsFor: standsFor(option, items),
   etag: option.etag,
 });
 
+function standsFor({ linkedMenuItemId }: StoreOption, items: StoreItem[]) {
+  if (linkedMenuItemId === null) {
+    return null;
+  }
+
+  const item = items.find(({ menuItemId }) => menuItemId === linkedMenuItemId);
+  return !item
+    ? 'an item that was archived, so it can’t be ordered'
+    : item.isHidden
+      ? `${item.name}, which is hidden here`
+      : item.soldOut
+        ? `${item.name}, which is sold out`
+        : item.name;
+}
+
 /** The entry as the menu has it now, if it is still there. */
 export function findEntry(menu: StoreMenu, { kind, id }: StoreMenuEntry) {
-  const entries = kind === 'item' ? menu.items.map(itemEntry) : menu.options.map(optionEntry);
+  const entries =
+    kind === 'item'
+      ? menu.items.map(itemEntry)
+      : menu.options.map((option) => optionEntry(option, menu.items));
   return entries.find((entry) => entry.id === id);
 }
 
