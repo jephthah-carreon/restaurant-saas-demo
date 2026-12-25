@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { dayName } from '../../shared/dates';
 import { useSession } from '../../shared/session-provider';
 import { reasonNames } from '../orders/order-names';
+import { ComboField } from './combo-field';
 import type { PeriodSearch } from './period';
 import { rate } from './rate';
 import { ReportFrame } from './report-frame';
@@ -12,6 +13,7 @@ import {
   productReportQuery,
   refundReportQuery,
   taxReportQuery,
+  type ComboCounting,
   type ProductAmounts,
   type SalesFigures,
 } from './reports-query';
@@ -77,12 +79,26 @@ const figureValues = (figures: SalesFigures) => [
   figures.collected,
 ];
 
-export function ProductReportPage(props: PageProps) {
+export function ProductReportPage({
+  combos,
+  onCombosChange,
+  ...props
+}: PageProps & { combos: ComboCounting; onCombosChange: (combos: ComboCounting) => void }) {
   const { storeId } = useSession();
   return (
     <ReportFrame
       title="Sales by product"
-      query={productReportQuery(storeId, props.period)}
+      query={productReportQuery(storeId, props.period, combos)}
+      choices={
+        <>
+          <div className="self-start print:hidden">
+            <ComboField value={combos} onChange={onCombosChange} />
+          </div>
+          <p className="hidden print:block">
+            Combos are counted as {combos === 'whole' ? 'one product' : 'the items in them'}.
+          </p>
+        </>
+      }
       {...props}
     >
       {({ currencies }) =>

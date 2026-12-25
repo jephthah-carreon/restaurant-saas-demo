@@ -50,6 +50,23 @@ export function readPeriod(search: Record<string, unknown>): PeriodSearch {
   return period && period !== 'today' ? { period } : {};
 }
 
+/** What a report's address says: its period, and that combos are counted as one product. */
+export interface ReportSearch extends PeriodSearch {
+  combos?: 'whole';
+}
+
+export function readReportSearch(search: Record<string, unknown>): ReportSearch {
+  return withCombos(readPeriod(search), search.combos === 'whole');
+}
+
+export function periodOf({ period, from, to }: ReportSearch): PeriodSearch {
+  return { ...(period ? { period } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) };
+}
+
+export function withCombos(period: PeriodSearch, areWhole: boolean): ReportSearch {
+  return { ...period, ...(areWhole ? { combos: 'whole' } : {}) };
+}
+
 const maxDays = 366;
 
 const dayLength = 86_400_000;

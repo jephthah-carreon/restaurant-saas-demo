@@ -148,13 +148,13 @@ public sealed partial class SalesSummaries(DemoDbContext db, TimeProvider timePr
             WHERE [TenantId] = {tenantId} AND [StoreId] = {storeId} AND [BusinessDate] IN (SELECT [Day] FROM @Days)
             GROUP BY [TenantId], [StoreId], [BusinessDate], [LocalHour], [Currency];
 
-            INSERT INTO [rpt].[ProductDay] ([TenantId], [StoreId], [BusinessDate], [MenuItemId], [Currency],
+            INSERT INTO [rpt].[ProductDay] ([TenantId], [StoreId], [BusinessDate], [MenuItemId], [SoldAsId], [Currency],
                 [Quantity], [RefundedQuantity], [GrossMinor], [DiscountMinor], [RefundMinor])
-            SELECT [TenantId], [StoreId], [BusinessDate], [MenuItemId], [Currency],
+            SELECT [TenantId], [StoreId], [BusinessDate], [MenuItemId], [SoldAsId], [Currency],
                 SUM([Quantity]), SUM([RefundedQuantity]), SUM([GrossMinor]), SUM([DiscountMinor]), SUM([RefundMinor])
             FROM [rpt].[ProductEntry]
             WHERE [TenantId] = {tenantId} AND [StoreId] = {storeId} AND [BusinessDate] IN (SELECT [Day] FROM @Days)
-            GROUP BY [TenantId], [StoreId], [BusinessDate], [MenuItemId], [Currency];
+            GROUP BY [TenantId], [StoreId], [BusinessDate], [MenuItemId], [SoldAsId], [Currency];
 
             INSERT INTO [rpt].[TaxDay] ([TenantId], [StoreId], [BusinessDate], [Code], [Rate], [Name], [Currency],
                 [TaxableMinor], [TaxMinor], [TaxableRefundMinor], [TaxRefundMinor])

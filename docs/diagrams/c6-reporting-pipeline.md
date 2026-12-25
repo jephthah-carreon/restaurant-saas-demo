@@ -48,12 +48,13 @@ flowchart LR
 - **Nothing is missed.** The refresh reads row versions up to `MIN_ACTIVE_ROWVERSION()`, and moves its mark only when every day was built.
 - **The summaries are checked** by tests, which compare them with the views and the receipts to the cent. The daily job compares nothing: it builds the last 7 days again, so a missed change there is put right.
 - **Orders and refunds have their own days.** A refund next week lowers next week's sales and leaves the day of the order alone.
+- **A combo is counted as the items in it, or whole.** Each product row also has what it was sold as (`SoldAsId`): the combo it came in, or the item itself. Both ways come to the same net sales.
 - **Row-level security** covers the tables, so it covers the views. The summary tables are under the same policy.
 - **Refund reasons and discounts by code** are read from the orders for any period, through `rpt.RefundEntry` and `rpt.DiscountEntry`.
 
 ## As built at M5
 
-- Views: [`SalesFigures`](../../apps/api/src/Demo.Data/Migrations/20261230010000_SalesFigures.cs) and [`ReportReasons`](../../apps/api/src/Demo.Data/Migrations/20261230040000_ReportReasons.cs). Summaries: [`SalesSummaries`](../../apps/api/src/Demo.Data/Reporting/SalesSummaries.cs). Indexes: [`ReportIndexes`](../../apps/api/src/Demo.Data/Migrations/20261230030000_ReportIndexes.cs).
+- Views: [`SalesFigures`](../../apps/api/src/Demo.Data/Migrations/20261230010000_SalesFigures.cs) and [`ReportReasons`](../../apps/api/src/Demo.Data/Migrations/20261230040000_ReportReasons.cs). Combos (M7): [`SalesOfCombos`](../../apps/api/src/Demo.Data/Migrations/20261231020000_SalesOfCombos.cs). Summaries: [`SalesSummaries`](../../apps/api/src/Demo.Data/Reporting/SalesSummaries.cs). Indexes: [`ReportIndexes`](../../apps/api/src/Demo.Data/Migrations/20261230030000_ReportIndexes.cs).
 - Reads: [`SalesReports`](../../apps/api/src/Demo.Features/Reporting/SalesReports.cs) and [`ReportCache`](../../apps/api/src/Demo.Api/Reports/ReportCache.cs).
 - How fast each way is with a million orders: [benchmarks](../benchmarks.md) and [report speed](../report-speed.md).
 

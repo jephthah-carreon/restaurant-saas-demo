@@ -20,14 +20,19 @@ namespace Demo.IntegrationTests.Reporting;
 internal sealed record SalesPlace(Guid TenantId, TaxPreset Taxes, Guid MenuId, Guid FoodId, IReadOnlyList<Guid> Stores, IReadOnlyList<Guid> Items);
 
 /// <summary>What is sold: an item by its place in the menu, how many, the price of one, and how it is taxed.</summary>
-internal sealed record Sold(int Item, int Quantity, long Price, TaxCategoryKind Tax = TaxCategoryKind.PreparedFood);
+internal sealed record Sold(int Item, int Quantity, long Price, TaxCategoryKind Tax = TaxCategoryKind.PreparedFood)
+{
+    /// <summary>The combo this came in, by its place among what is sold.</summary>
+    public int? In { get; init; }
+}
 
 /// <summary>Orders for the reports, taxed and given back by the code that checkout and staff use.</summary>
 internal static class SalesRows
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<SalesPlace> AddPlaceAsync(SqlServerFixture sql, string slug, TaxPreset taxes, int stores = 1, int items = 2)
+    /// <summary>Adds a restaurant with a menu, of which the last <paramref name="combos"/> items are combos.</summary>
+    public static async Task<SalesPlace> AddPlaceAsync(SqlServerFixture sql, string slug, TaxPreset taxes, int stores = 1, int items = 2, int combos = 0)
     {
         var tenant = await TenantRows.AddPlacedTenantAsync(sql, slug);
         await TenantRows.SetMarketAsync(sql, tenant, taxes.Market, taxes.Currency);
@@ -40,7 +45,13 @@ internal static class SalesRows
         return await InTenantAsync(sql, tenant, async db =>
         {
             var food = await db.TaxCategories.Where(category => category.Kind == TaxCategoryKind.PreparedFood).Select(category => category.Id).SingleAsync(Ct);
-            var added = Enumerable.Range(1, items).Select(index => new MenuItem { Name = $"Item {index}", BasePrice = 10, TaxCategoryId = food }).ToList();
+            var added = Enumerable.Range(1, items).Select(index => new MenuItem
+            {
+                Name = $"Item {index}",
+                BasePrice = 10,
+                TaxCategoryId = food,
+                Kind = index > items - combos ? MenuItemKind.Combo : MenuItemKind.Standard,
+            }).ToList();
             db.MenuItems.AddRange(added);
             await db.SaveChangesAsync(Ct);
             return new SalesPlace(
@@ -135,7 +146,7 @@ internal static class SalesRows
             ? [.. sale.Items.Select(_ => Of(0))]
             : Of(sale.Discount).Allocate([.. sale.Items.Select(item => (decimal)(item.Price * item.Quantity))]);
         List<(OrderLineKind Kind, Guid? Item, int Quantity, long Price, long Discount, TaxCategoryKind Tax)> lines =
-            [.. sale.Items.Zip(off, (item, share) => (OrderLineKind.Item, (Guid?)place.Items[item.Item], item.Quantity, item.Price, share.Minor, item.Tax))];
+            [.. sale.Items.Zip(off, (item, share) => (KindOf(item), (Guid?)place.Items[item.Item], item.Quantity, item.Price, share.Minor, item.Tax))];
         if (sale.DeliveryFee > 0)
         {
             lines.Add((OrderLineKind.DeliveryFee, null, 1, sale.DeliveryFee, 0, TaxCategoryKind.DeliveryFee));
@@ -185,8 +196,11 @@ internal static class SalesRows
             TaxMinor = charge.Tax.Minor,
             SortOrder = index,
         }));
+        var ids = lines.ConvertAll(_ => Guid.NewGuid());
         order.Lines.AddRange(lines.Select((line, index) => new OrderLine
         {
+            Id = ids[index],
+            ParentLineId = index < sale.Items.Count && sale.Items[index].In is { } combo ? ids[combo] : null,
             Kind = line.Kind,
             MenuItemId = line.Item,
             Name = "Line",
@@ -208,6 +222,10 @@ internal static class SalesRows
         return order;
 
         Money Of(long minor) => Money.FromMinor(minor, currency);
+
+        OrderLineKind KindOf(Sold item) => item.In is not null
+            ? OrderLineKind.ComboPart
+            : sale.Items.Any(part => part.In is { } combo && ReferenceEquals(sale.Items[combo], item)) ? OrderLineKind.Combo : OrderLineKind.Item;
     }
 }
 

@@ -95,6 +95,16 @@ public enum ProductOrder
     Quantity,
 }
 
+/// <summary>How the products of a report count a combo. The money comes to the same either way (D12.2 (6)).</summary>
+public enum ComboCounting
+{
+    /// <summary>As the items in it. The combo has a row only for money of its own, such as a choice that costs more.</summary>
+    Parts,
+
+    /// <summary>As one product, with all of its money.</summary>
+    Whole,
+}
+
 /// <summary>The products of a report.</summary>
 /// <inheritdoc cref="Dashboard" path="/param"/>
 public sealed record ProductSales(DateOnly From, DateOnly To, DateTime? ChangesUpToUtc, IReadOnlyList<ProductFigures> Products);

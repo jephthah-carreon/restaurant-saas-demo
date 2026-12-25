@@ -41,6 +41,15 @@ test('an owner opens each report for the same period', async ({ page, browser })
       await expect(page.getByRole('heading', { name: link })).toBeVisible();
     }
 
+    if (link === 'Products') {
+      const whole = page.waitForResponse(/\/reports\/products\?.*combos=whole/);
+      await page.getByLabel('Combos').selectOption('As one product');
+      expect((await whole).status()).toBe(200);
+      await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+      await expect(page.getByRole('table', { name: table! })).toBeVisible();
+      await page.getByLabel('Combos').selectOption('As the items in them');
+    }
+
     // Nor is a name squeezed to a few letters a line.
     const name = page.locator('tbody th').first();
     if (await name.count()) {

@@ -5868,12 +5868,20 @@
           "Reports"
         ],
         "summary": "What sold the most in a period",
-        "description": "By net sales or by quantity, 10 for each currency by default. Answers can be 30 seconds old.",
+        "description": "By net sales or by quantity, 10 for each currency by default. A combo counts as the items in it, or as one product with combos=whole. Answers can be 30 seconds old.",
         "parameters": [
           {
             "name": "by",
             "in": "query",
             "description": "netSales or quantity. netSales when left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "combos",
+            "in": "query",
+            "description": "parts to count a combo as the items in it, whole to count it as one product. parts when left out.",
             "schema": {
               "type": "string"
             }
@@ -6079,8 +6087,16 @@
           "Reports"
         ],
         "summary": "The sales of each product",
-        "description": "Every item with sales or refunds in the period, the most net sales first, with their total. Answers can be 30 seconds old.",
+        "description": "Every item with sales or refunds in the period, the most net sales first, with their total. A combo counts as the items in it, or as one product with combos=whole; the total net sales are the same. Answers can be 30 seconds old.",
         "parameters": [
+          {
+            "name": "combos",
+            "in": "query",
+            "description": "parts to count a combo as the items in it, whole to count it as one product. parts when left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "period",
             "in": "query",

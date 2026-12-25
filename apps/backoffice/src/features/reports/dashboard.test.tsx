@@ -145,9 +145,21 @@ test('top products go by sales or by how many were sold', async () => {
 
   await waitFor(() =>
     expect(askedProducts).toEqual([
-      { period: 'lastMonth', by: 'netSales' },
-      { period: 'lastMonth', by: 'quantity' },
+      { period: 'lastMonth', by: 'netSales', combos: 'parts' },
+      { period: 'lastMonth', by: 'quantity', combos: 'parts' },
     ]),
+  );
+});
+
+test('top products can count combos whole', async () => {
+  const { askedProducts } = openDashboard(undefined, '/manage/?period=lastMonth');
+  await rowsOf('Top products');
+
+  expect(screen.getByLabelText('Combos')).toHaveDisplayValue('As the items in them');
+  await userEvent.selectOptions(screen.getByLabelText('Combos'), 'As one product');
+
+  await waitFor(() =>
+    expect(askedProducts.at(-1)).toEqual({ period: 'lastMonth', by: 'netSales', combos: 'whole' }),
   );
 });
 

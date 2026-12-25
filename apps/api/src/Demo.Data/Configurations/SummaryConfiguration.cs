@@ -33,7 +33,7 @@ internal sealed class ProductDayConfiguration : IEntityTypeConfiguration<Product
     public void Configure(EntityTypeBuilder<ProductDay> builder)
     {
         builder.ToTable(nameof(ProductDay), Schemas.Reporting);
-        builder.HasKey(row => new { row.TenantId, row.StoreId, row.BusinessDate, row.MenuItemId, row.Currency });
+        builder.HasKey(row => new { row.TenantId, row.StoreId, row.BusinessDate, row.MenuItemId, row.SoldAsId, row.Currency });
         builder.Property(row => row.Currency).HasMaxLength(3).IsUnicode(false).IsFixedLength();
         builder.BelongsTo<ProductDay, Store>(nameof(ProductDay.StoreId));
     }

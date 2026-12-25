@@ -32,7 +32,7 @@ internal static class ReportEndpoints
                 + "12 months against the 12 before. They are null while the summaries don't have those days yet. A custom period can't be compared and answers 400. Answers can be 30 seconds old.");
         reports.MapGet("/top-products", TopProductsAsync)
             .WithSummary("What sold the most in a period")
-            .WithDescription("By net sales or by quantity, 10 for each currency by default. Answers can be 30 seconds old.");
+            .WithDescription("By net sales or by quantity, 10 for each currency by default. A combo counts as the items in it, or as one product with combos=whole. Answers can be 30 seconds old.");
 
         reports.MapGet("/sales-by-day", (
                 [AsParameters] ReportQuery query, DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, ReportCache cache, TimeProvider timeProvider, CancellationToken cancellationToken) =>
@@ -40,10 +40,10 @@ internal static class ReportEndpoints
             .WithSummary("The sales of each trading day")
             .WithDescription("Every day of the period so far, with the same figures as the dashboard and their total. Answers can be 30 seconds old.");
         reports.MapGet("/products", (
-                [AsParameters] ReportQuery query, DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, ReportCache cache, TimeProvider timeProvider, CancellationToken cancellationToken) =>
-            ReportAsync("product-report", query, db, members, tenant, cache, timeProvider, static async (reports, request, token) => ProductReportResponse.Of(await reports.ProductsAsync(request, ProductOrder.NetSales, token)), cancellationToken))
+                [AsParameters] ProductReportQuery query, DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, ReportCache cache, TimeProvider timeProvider, CancellationToken cancellationToken) =>
+            ProductReportAsync(query, db, members, tenant, cache, timeProvider, cancellationToken))
             .WithSummary("The sales of each product")
-            .WithDescription("Every item with sales or refunds in the period, the most net sales first, with their total. Answers can be 30 seconds old.");
+            .WithDescription("Every item with sales or refunds in the period, the most net sales first, with their total. A combo counts as the items in it, or as one product with combos=whole; the total net sales are the same. Answers can be 30 seconds old.");
         reports.MapGet("/taxes", (
                 [AsParameters] ReportQuery query, DemoDbContext db, IMemberAccessProvider members, ITenantContext tenant, ReportCache cache, TimeProvider timeProvider, CancellationToken cancellationToken) =>
             ReportAsync("taxes", query, db, members, tenant, cache, timeProvider, static async (reports, request, token) => TaxReportResponse.Of(await reports.TaxesAsync(request, token)), cancellationToken))
@@ -77,6 +77,31 @@ internal static class ReportEndpoints
         return request is null
             ? MemberStores.NotFound()
             : TypedResults.Ok(await cache.GetAsync(name, request, (reports, token) => read(reports, request, token), cancellationToken));
+    }
+
+    private static async Task<Results<Ok<ProductReportResponse>, ValidationProblem, ProblemHttpResult>> ProductReportAsync(
+        ProductReportQuery query,
+        DemoDbContext db,
+        IMemberAccessProvider members,
+        ITenantContext tenant,
+        ReportCache cache,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        var (request, errors) = await ReadReportQuery.ReadAsync(query, db, await members.GetAsync(cancellationToken), tenant.TenantId!.Value, timeProvider.GetUtcNow(), cancellationToken);
+        var combos = ReadReportQuery.Value(query.Combos, "combos", ComboCounting.Parts, errors);
+        if (errors.Count > 0)
+        {
+            return ApiProblems.Validation(errors);
+        }
+
+        return request is null
+            ? MemberStores.NotFound()
+            : TypedResults.Ok(await cache.GetAsync(
+                $"product-report:{combos}",
+                request,
+                async (reports, token) => ProductReportResponse.Of(await reports.ProductsAsync(request, ProductOrder.NetSales, combos, token)),
+                cancellationToken));
     }
 
     private static async Task<Results<Ok<DashboardResponse>, ValidationProblem, ProblemHttpResult>> DashboardAsync(
@@ -120,6 +145,7 @@ internal static class ReportEndpoints
     {
         var (request, errors) = await ReadReportQuery.ReadAsync(query, db, await members.GetAsync(cancellationToken), tenant.TenantId!.Value, timeProvider.GetUtcNow(), cancellationToken);
         var order = ReadReportQuery.Value(query.By, "by", ProductOrder.NetSales, errors);
+        var combos = ReadReportQuery.Value(query.Combos, "combos", ComboCounting.Parts, errors);
         var limit = query.Limit ?? DefaultProducts;
         if (limit is < 1 or > MaxProducts)
         {
@@ -134,11 +160,11 @@ internal static class ReportEndpoints
         return request is null
             ? MemberStores.NotFound()
             : TypedResults.Ok(await cache.GetAsync(
-                $"products:{order}:{limit}",
+                $"products:{order}:{combos}:{limit}",
                 request,
                 async (reports, token) =>
                 {
-                    var sales = await reports.ProductsAsync(request, order, token);
+                    var sales = await reports.ProductsAsync(request, order, combos, token);
                     return new TopProductsResponse(
                         sales.From,
                         sales.To,
@@ -157,12 +183,26 @@ public sealed record DashboardQuery : ReportQuery
     public bool? Compare { get; init; }
 }
 
+/// <summary>What the product report is asked for.</summary>
+public sealed record ProductReportQuery : ReportQuery
+{
+    internal const string CombosDescription = "parts to count a combo as the items in it, whole to count it as one product. parts when left out.";
+
+    /// <summary>How to count combos.</summary>
+    [FromQuery(Name = "combos"), Description(CombosDescription)]
+    public string? Combos { get; init; }
+}
+
 /// <summary>Which products are asked for.</summary>
 public sealed record TopProductsQuery : ReportQuery
 {
     /// <summary>What to sort by.</summary>
     [FromQuery(Name = "by"), Description("netSales or quantity. netSales when left out.")]
     public string? By { get; init; }
+
+    /// <summary>How to count combos.</summary>
+    [FromQuery(Name = "combos"), Description(ProductReportQuery.CombosDescription)]
+    public string? Combos { get; init; }
 
     /// <summary>Products for each currency.</summary>
     [FromQuery(Name = "limit"), Description("Products for each currency, 1 to 100; 10 when left out.")]
