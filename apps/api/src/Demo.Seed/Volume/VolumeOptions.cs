@@ -20,5 +20,11 @@ public sealed class VolumeOptions
     /// <summary>Whether it is in Australia, with the tax inside its prices, instead of the United States.</summary>
     public bool PricesIncludeTax { get; set; }
 
+    /// <summary>Adds the restaurant to the main database's catalog, instead of making its orders.</summary>
+    public bool Register { get; set; }
+
+    /// <summary>How long registering waits for the summaries of its orders.</summary>
+    public TimeSpan RegisterWithin { get; set; } = TimeSpan.FromHours(1);
+
     public DateOnly FirstDay => LastDay.AddDays(1 - Days);
 }

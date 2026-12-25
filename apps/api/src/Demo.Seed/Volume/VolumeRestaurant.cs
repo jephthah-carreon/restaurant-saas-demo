@@ -18,6 +18,6 @@ internal sealed record VolumeRestaurant(
     public static SeedTenant SeedFor(VolumeOptions options)
     {
         var like = options.PricesIncludeTax ? DemoSeedData.Sunrise : DemoSeedData.HarborGrill;
-        return like with { Slug = "big-data-bistro", Name = "Big Data Bistro", HasUsOwnerTestAccount = false };
+        return like with { Id = BigDataBistro.TenantId, Slug = BigDataBistro.Slug, Name = BigDataBistro.Name, HasUsOwnerTestAccount = false };
     }
 }

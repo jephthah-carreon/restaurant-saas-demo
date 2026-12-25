@@ -43,4 +43,19 @@ The seed program (`apps/api/src/Demo.Seed`) can fill a new, migrated database wi
 | `Volume__RandomSeed`       | Another number makes other orders; the same settings make the same ones |
 | `Volume__PricesIncludeTax` | `true` for an Australian restaurant with the tax inside its prices      |
 
-It refuses a database that already has a restaurant. If it stops halfway, drop the database and start again.
+It refuses a database that has another restaurant, and leaves one that already has all the orders as it is. If it stops halfway, drop the database and start again.
+
+### The performance restaurant
+
+The performance page reads a restaurant like this, Big Data Bistro, in a database of its own (`DemoPerformance`), so its queries can't fill the main database or slow the other restaurants down by its size. A Compose profile makes it:
+
+```sh
+docker compose --profile performance up -d
+```
+
+1. `performance-init` and `performance-migrate` make the database, with the same logins, tables and row-level security as the main one.
+2. `performance-seed` fills it with `PERFORMANCE_ORDERS` orders (1,000,000 unless `.env` says otherwise).
+3. `performance-worker` is a second worker, connected to this database only. Its first job builds the summaries of the reports.
+4. `performance-register` waits for those summaries, then adds the restaurant to the main database's catalog, read-only: it has no storefront.
+
+Running it again changes nothing. To make the restaurant with another number of orders, stop `performance-worker`, drop `DemoPerformance` and run the profile again. The catalog keeps the restaurant, which has the same id each time; until the new one is ready, its host shows it half filled or gives errors.

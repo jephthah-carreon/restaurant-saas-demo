@@ -15,7 +15,8 @@ public sealed record VolumeTotals(int Orders, int Lines, long TotalMinor, long T
 
 /// <summary>
 /// Fills a database made for it with one restaurant and years of its orders (D13.1), for measuring the reports. A database
-/// that has any restaurant is refused, so it can never mix with the demo's own.
+/// that has any other restaurant is refused, so it can never mix with the demo's own, and one that already has all the
+/// orders is left as it is.
 /// </summary>
 public sealed partial class OrderVolumeSeeder(IServiceScopeFactory scopes, DemoSeeder demo, IOptions<VolumeOptions> options, ILogger<OrderVolumeSeeder> logger)
 {
@@ -23,15 +24,13 @@ public sealed partial class OrderVolumeSeeder(IServiceScopeFactory scopes, DemoS
 
     private readonly VolumeOptions _options = options.Value;
 
-    public async Task<VolumeTotals> RunAsync(CancellationToken cancellationToken)
+    /// <summary>Returns what was written, or nothing when the orders were there already.</summary>
+    public async Task<VolumeTotals?> RunAsync(CancellationToken cancellationToken)
     {
-        await using (var platform = scopes.CreateAsyncScope())
+        if (await IsFilledAsync(cancellationToken))
         {
-            platform.ServiceProvider.GetRequiredService<DatabaseLoginContext>().UsePlatform();
-            if (await platform.ServiceProvider.GetRequiredService<DemoDbContext>().Tenants.AnyAsync(cancellationToken))
-            {
-                throw new InvalidOperationException("This database already has a restaurant. Make a new, migrated database for the large one.");
-            }
+            LogFilled(_options.Orders);
+            return null;
         }
 
         var seed = VolumeRestaurant.SeedFor(_options);
@@ -60,6 +59,29 @@ public sealed partial class OrderVolumeSeeder(IServiceScopeFactory scopes, DemoS
 
         LogDone(totals);
         return totals;
+    }
+
+    /// <summary>Whether the orders are there already. Anything else in the database is an error.</summary>
+    private async Task<bool> IsFilledAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<DatabaseLoginContext>().UsePlatform();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var tenants = await db.Tenants.Select(tenant => tenant.Id).ToListAsync(cancellationToken);
+        if (tenants.Count == 0)
+        {
+            return false;
+        }
+
+        if (tenants is not [var only] || only != BigDataBistro.TenantId)
+        {
+            throw new InvalidOperationException("This database already has a restaurant. Make a new, migrated database for the large one.");
+        }
+
+        var orders = await db.Orders.IgnoreTenantFilter().CountAsync(cancellationToken);
+        return orders == _options.Orders
+            ? true
+            : throw new InvalidOperationException($"This database has {orders} of {_options.Orders} orders. Drop it, and make it again.");
     }
 
     private static VolumeTotals Add(VolumeTotals totals, List<Order> orders) => new(
@@ -93,6 +115,9 @@ public sealed partial class OrderVolumeSeeder(IServiceScopeFactory scopes, DemoS
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Orders} of {All} orders written, up to {Day}")]
     private partial void LogProgress(int orders, int all, DateOnly day);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The database already has all {Orders} orders")]
+    private partial void LogFilled(int orders);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The large restaurant is ready: {Totals}")]
     private partial void LogDone(VolumeTotals totals);

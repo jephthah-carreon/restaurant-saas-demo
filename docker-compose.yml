@@ -114,6 +114,8 @@ services:
       DataProtection__KeysPath: /keys
       ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_tenant_api;Password=${DEMO_TENANT_API_PASSWORD:?Set DEMO_TENANT_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       ConnectionStrings__DemoPlatform: Server=sql,1433;Database=Demo;User Id=demo_platform_api;Password=${DEMO_PLATFORM_API_PASSWORD:?Set DEMO_PLATFORM_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+      # Used only for a restaurant the catalog has there, so the database may be missing.
+      ConnectionStrings__DemoPerformance: Server=sql,1433;Database=DemoPerformance;User Id=demo_tenant_api;Password=${DEMO_TENANT_API_PASSWORD:?Set DEMO_TENANT_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       SigningKeys__AuditChain__CurrentKeyId: k1
       SigningKeys__AuditChain__Keys__k1: ${AUDIT_CHAIN_KEY:?Set AUDIT_CHAIN_KEY in .env (see .env.example)}
       SigningKeys__TableLinks__CurrentKeyId: k1
@@ -160,6 +162,59 @@ services:
       migrate:
         condition: service_completed_successfully
       mailpit:
+        condition: service_started
+
+  # The performance restaurant, off unless asked for (docker compose --profile performance up -d): its own database, a
+  # worker for that database, and its place in the catalog once its reports are ready. See db/README.md.
+  performance-init:
+    extends: sql-init
+    profiles: [performance]
+    environment:
+      DEMO_DATABASE: DemoPerformance
+    depends_on:
+      sql-init:
+        condition: service_completed_successfully
+
+  performance-migrate:
+    extends: migrate
+    profiles: [performance]
+    environment:
+      ConnectionStrings__Demo: Server=sql,1433;Database=DemoPerformance;User Id=demo_migrator;Password=${DEMO_MIGRATOR_PASSWORD:?Set DEMO_MIGRATOR_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+    depends_on:
+      performance-init:
+        condition: service_completed_successfully
+
+  performance-seed:
+    extends: seed
+    profiles: [performance]
+    environment:
+      Volume__Orders: ${PERFORMANCE_ORDERS:-1000000}
+      ConnectionStrings__Demo: Server=sql,1433;Database=DemoPerformance;User Id=demo_tenant_api;Password=${DEMO_TENANT_API_PASSWORD:?Set DEMO_TENANT_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+      ConnectionStrings__DemoPlatform: Server=sql,1433;Database=DemoPerformance;User Id=demo_platform_api;Password=${DEMO_PLATFORM_API_PASSWORD:?Set DEMO_PLATFORM_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+    depends_on:
+      performance-migrate:
+        condition: service_completed_successfully
+
+  performance-worker:
+    extends: worker
+    profiles: [performance]
+    environment:
+      ConnectionStrings__Demo: Server=sql,1433;Database=DemoPerformance;User Id=demo_jobs;Password=${DEMO_JOBS_PASSWORD:?Set DEMO_JOBS_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+      Email__Provider: InApp
+    depends_on:
+      performance-seed:
+        condition: service_completed_successfully
+
+  performance-register:
+    extends: seed
+    profiles: [performance]
+    environment:
+      Volume__Register: 'true'
+      ConnectionStrings__DemoPerformancePlatform: Server=sql,1433;Database=DemoPerformance;User Id=demo_platform_api;Password=${DEMO_PLATFORM_API_PASSWORD:?Set DEMO_PLATFORM_API_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      performance-worker:
         condition: service_started
 
   caddy:
