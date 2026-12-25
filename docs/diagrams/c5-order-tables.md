@@ -2,7 +2,7 @@
 
 The tables behind orders, payments, refunds and deliveries, without the standard columns. [C1](c1-erd.md) has every table and column, and [E5](e5-order-lifecycle.md) the states.
 
-**Decisions:** D9.4, D9.5, D10.1, D10.4, D25.2, D25.3, D1.10
+**Decisions:** D9.4, D9.5, D10.1, D10.4, D25.2, D25.3, D1.10, D9.3, [ADR-0021](../adr/0021-combos.md)
 **Key:** yellow = the order as it was sold, never changed by the menu · blue = money taken and given back · green = delivery · grey = tables outside the order · `"null"` = nullable column
 
 ```mermaid
@@ -167,7 +167,6 @@ erDiagram
 
 All of the above, and nothing fills these yet:
 
-- **Combos** (M7): the line kinds and the link from a part to its combo are there.
 - **POS and kiosk orders** (later), and orders from outside channels (`ExternalSource`, `ExternalId`).
 - **Delivery partners:** the store delivers its own orders (`Manual`). The columns for a courier, its fees and its tracking page wait.
 
@@ -176,3 +175,9 @@ All of the above, and nothing fills these yet:
 - `Order.DetailsErasedAtUtc` says when the customer's name, contacts, address and both link hashes were emptied, by hand or by the clean-up job ([`CustomerErasing`](../../apps/api/src/Demo.Data/Customers/CustomerErasing.cs)). Amounts, lines, taxes and payments stay.
 - A refund keeps its local hour beside its trading day, and an order email its order's id, so erasing finds it.
 - Orders and lines have a columnstore index for the reports ([C6](c6-reporting-pipeline.md)).
+
+## As built at M7
+
+- A combo is a line with a line for each part. Its price is on the parts, each with its share, so its own line holds only money that belongs to no part. Every sum of money over the lines stays right.
+- A part's line has the name of the combo's option, such as "Large fries", and points to the item it is.
+- A combo goes back with the parts that are left of it, and a part can go back alone.

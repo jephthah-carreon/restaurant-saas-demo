@@ -34,3 +34,4 @@ Each file records one architecture decision: the problem, what was chosen, the o
 | [0018](0018-support-access.md)                       | Support access through visible, audited sessions                             | Accepted                                       |
 | [0019](0019-menu-model.md)                           | Menu model: master menu with store overrides                                 | Accepted                                       |
 | [0020](0020-jobs-in-a-worker.md)                     | Background jobs as plain classes, run by a worker container                  | Accepted                                       |
+| [0021](0021-combos.md)                               | Combos: a menu item made of menu items, with its price on the parts          | Accepted                                       |

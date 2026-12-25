@@ -74,3 +74,7 @@ sequenceDiagram
 
 - The dashboard and the reports count a refund on its own trading day ([C6](c6-reporting-pipeline.md)).
 - Erasing a customer empties the notes of their refunds. Money still on its way goes on, without a receipt by email.
+
+## As built at M7
+
+- Giving back a combo gives back as many of each part as are left, up to the number asked. A part can also go back alone, for its share of the combo's price ([ADR-0021](../adr/0021-combos.md)).

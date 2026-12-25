@@ -2,7 +2,7 @@
 
 The tables behind a menu, without the standard columns, and what each store may change. [C1](c1-erd.md) has every table and column.
 
-**Decisions:** D9.3, D9.1, [ADR-0019](../adr/0019-menu-model.md)
+**Decisions:** D9.3, D9.1, D14.2, [ADR-0019](../adr/0019-menu-model.md), [ADR-0021](../adr/0021-combos.md)
 **Key:** yellow = shared by all stores · blue = one store's own rows · grey = tables outside the menu · `"null"` = nullable column
 
 ```mermaid
@@ -23,6 +23,7 @@ erDiagram
         int SortOrder
     }
     MenuItem {
+        varchar Kind "Standard or Combo"
         nvarchar Name
         nvarchar Description "null"
         decimal BasePrice
@@ -85,6 +86,8 @@ erDiagram
     ModifierGroup ||--o{ ModifierOption : has
     TaxCategory ||--o{ MenuItem : taxes
     TaxCategory |o--o{ ModifierOption : taxes
+    MenuItem |o--o{ ModifierOption : "is a part as"
+    MenuItem |o--o{ MenuItem : "is offered as the meal of"
     MenuItem ||--o{ StoreMenuItem : "changed by"
     ModifierOption ||--o{ StoreModifierOption : "changed by"
     MenuItem |o--o{ StoreSoldOut : "runs out in"
@@ -104,9 +107,16 @@ How [`MenuResolver`](../../apps/api/src/Demo.Features/Menus/MenuResolver.cs) tur
 2. Take the store's price and place where it has one, otherwise the master's.
 3. Take a dish's own limits for a modifier group where it has them, otherwise the group's.
 4. Mark what is sold out now. A mark without an end time lasts until someone removes it.
-5. Mark a dish as sold out when a required group has too few options left.
-6. Leave out groups and categories with nothing in them.
+5. Give each part of a combo the choices, tags and stock of its own item. A part whose item is hidden or archived is left out.
+6. Mark a dish as sold out when a required group has too few options left.
+7. Leave out groups and categories with nothing in them.
+8. Say which meal to offer with an item, while that combo is on the menu, is in stock and has the item in stock.
 
 ## As built at M3
 
-All of the above. A sold-out row names either a dish or an option, never both. A dish has an uploaded photo, a preset picture or neither. Combos (M7) add a link from an option to a dish. A dish can name the combo to offer when it is bought alone (`MealUpgradeComboId`).
+All of the above, except combos and the meal to offer (M7). A sold-out row names either a dish or an option, never both. A dish has an uploaded photo, a preset picture or neither.
+
+## As built at M7
+
+- A combo is a menu item with `Kind` Combo, and its options link to the items it is made of (`LinkedMenuItemId`). A database check keeps a linked option without a tax category of its own, since the part is taxed as the item it is.
+- `MealUpgradeComboId` names the combo to offer when an item is bought alone. The API accepts only a combo that has the item as an option, and archiving the combo ends the offer.
