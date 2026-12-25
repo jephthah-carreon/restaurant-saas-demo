@@ -22,3 +22,20 @@ X-XSRF-TOKEN: {{xsrfToken}}
 Content-Type: application/json
 
 {}
+
+### How long customer details are kept: 200 { keepDays, canChange, readOnlyReason, etag }; needs settings.read
+GET {{baseUrl}}/api/backoffice/settings/customer-details
+
+### What keeping them for 90 days would empty: 200 { orders, placedBefore, nextAt }; 400 below 30 or above 3650
+GET {{baseUrl}}/api/backoffice/settings/customer-details/preview?keepDays=90
+
+### Keep them for 90 days: 200; 412 with an older ETag; 428 without one; 403 demo.action_blocked in a shared demo restaurant
+PUT {{baseUrl}}/api/backoffice/settings/customer-details
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+If-Match: "AAAAAAAAAAA="
+Content-Type: application/json
+
+{
+  "keepDays": 90
+}

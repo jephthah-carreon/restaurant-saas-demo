@@ -38,6 +38,7 @@ import { Route as AppReportsIndexRouteImport } from './routes/_app/reports.index
 import { Route as AppReportsProductsRouteImport } from './routes/_app/reports.products'
 import { Route as AppReportsRefundsRouteImport } from './routes/_app/reports.refunds'
 import { Route as AppReportsTaxesRouteImport } from './routes/_app/reports.taxes'
+import { Route as AppSettingsCustomerDetailsRouteImport } from './routes/_app/settings/customer-details'
 import { Route as AppSettingsPaymentsRouteImport } from './routes/_app/settings/payments'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app/settings/security'
 import { Route as AppSettingsTaxesRouteImport } from './routes/_app/settings/taxes'
@@ -186,6 +187,12 @@ const AppReportsTaxesRoute = AppReportsTaxesRouteImport.update({
   path: '/taxes',
   getParentRoute: () => AppReportsRoute,
 } as any)
+const AppSettingsCustomerDetailsRoute =
+  AppSettingsCustomerDetailsRouteImport.update({
+    id: '/settings/customer-details',
+    path: '/settings/customer-details',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppSettingsPaymentsRoute = AppSettingsPaymentsRouteImport.update({
   id: '/settings/payments',
   path: '/settings/payments',
@@ -227,6 +234,7 @@ export interface FileRoutesByFullPath {
   '/reports/products': typeof AppReportsProductsRoute
   '/reports/refunds': typeof AppReportsRefundsRoute
   '/reports/taxes': typeof AppReportsTaxesRoute
+  '/settings/customer-details': typeof AppSettingsCustomerDetailsRoute
   '/settings/payments': typeof AppSettingsPaymentsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/settings/taxes': typeof AppSettingsTaxesRoute
@@ -256,6 +264,7 @@ export interface FileRoutesByTo {
   '/reports/products': typeof AppReportsProductsRoute
   '/reports/refunds': typeof AppReportsRefundsRoute
   '/reports/taxes': typeof AppReportsTaxesRoute
+  '/settings/customer-details': typeof AppSettingsCustomerDetailsRoute
   '/settings/payments': typeof AppSettingsPaymentsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/settings/taxes': typeof AppSettingsTaxesRoute
@@ -291,6 +300,7 @@ export interface FileRoutesById {
   '/_app/reports/products': typeof AppReportsProductsRoute
   '/_app/reports/refunds': typeof AppReportsRefundsRoute
   '/_app/reports/taxes': typeof AppReportsTaxesRoute
+  '/_app/settings/customer-details': typeof AppSettingsCustomerDetailsRoute
   '/_app/settings/payments': typeof AppSettingsPaymentsRoute
   '/_app/settings/security': typeof AppSettingsSecurityRoute
   '/_app/settings/taxes': typeof AppSettingsTaxesRoute
@@ -326,6 +336,7 @@ export interface FileRouteTypes {
     | '/reports/products'
     | '/reports/refunds'
     | '/reports/taxes'
+    | '/settings/customer-details'
     | '/settings/payments'
     | '/settings/security'
     | '/settings/taxes'
@@ -355,6 +366,7 @@ export interface FileRouteTypes {
     | '/reports/products'
     | '/reports/refunds'
     | '/reports/taxes'
+    | '/settings/customer-details'
     | '/settings/payments'
     | '/settings/security'
     | '/settings/taxes'
@@ -389,6 +401,7 @@ export interface FileRouteTypes {
     | '/_app/reports/products'
     | '/_app/reports/refunds'
     | '/_app/reports/taxes'
+    | '/_app/settings/customer-details'
     | '/_app/settings/payments'
     | '/_app/settings/security'
     | '/_app/settings/taxes'
@@ -610,6 +623,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReportsTaxesRouteImport
       parentRoute: typeof AppReportsRoute
     }
+    '/_app/settings/customer-details': {
+      id: '/_app/settings/customer-details'
+      path: '/settings/customer-details'
+      fullPath: '/settings/customer-details'
+      preLoaderRoute: typeof AppSettingsCustomerDetailsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/payments': {
       id: '/_app/settings/payments'
       path: '/settings/payments'
@@ -710,6 +730,7 @@ interface AppRouteChildren {
   AppReportsRoute: typeof AppReportsRouteWithChildren
   AppTablesRoute: typeof AppTablesRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppSettingsCustomerDetailsRoute: typeof AppSettingsCustomerDetailsRoute
   AppSettingsPaymentsRoute: typeof AppSettingsPaymentsRoute
   AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
   AppSettingsTaxesRoute: typeof AppSettingsTaxesRoute
@@ -730,6 +751,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppReportsRoute: AppReportsRouteWithChildren,
   AppTablesRoute: AppTablesRoute,
   AppIndexRoute: AppIndexRoute,
+  AppSettingsCustomerDetailsRoute: AppSettingsCustomerDetailsRoute,
   AppSettingsPaymentsRoute: AppSettingsPaymentsRoute,
   AppSettingsSecurityRoute: AppSettingsSecurityRoute,
   AppSettingsTaxesRoute: AppSettingsTaxesRoute,

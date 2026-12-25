@@ -33,6 +33,7 @@ internal static class WorkerServices
         services.AddPaymentGateway(configuration, builder.Environment);
         services.AddScheduledJob<UnpaidOrdersJob>(configuration, TimeSpan.FromMinutes(1));
         services.AddScheduledJob<VisitorRestaurantsJob>(configuration, TimeSpan.FromMinutes(1));
+        services.AddScheduledJob<CustomerDetailsJob>(configuration, TimeSpan.FromHours(1));
         // Customers' mail stays in the app unless this deployment says it isn't a demo.
         services.Configure<OrderEmailOptions>(options => options.StayInApp = configuration.GetValue("Demo:Enabled", defaultValue: true));
         services.AddScoped<RefundSettling>();

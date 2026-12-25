@@ -6,12 +6,9 @@ using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Reporting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
-using Demo.Platform.Audit;
 using Demo.Platform.Errors;
 using Demo.Platform.Ordering;
-using Demo.Platform.Payments;
 using Demo.Platform.Taxes;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -24,8 +21,6 @@ namespace Demo.IntegrationTests.Customers;
 [Collection(SqlServerCollectionDefinition.Name)]
 public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
 {
-    private const string Person = "Quillfeather";
-
     private static readonly DateOnly _day = new(2026, 12, 20);
 
     private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
@@ -49,24 +44,24 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task Everything_personal_goes_from_the_customer_and_all_their_orders_and_the_figures_stay()
     {
-        var id = await AddCustomerAsync(Person);
-        var other = await AddCustomerAsync("Someone Else");
-        await SellAsync(id, 0, OrderStatus.Delivered);
-        await SellAsync(id, 1, OrderStatus.Cancelled);
-        await SellAsync(other, 0, OrderStatus.Delivered);
+        var id = await CustomerRows.AddCustomerAsync(sql, _place, _day);
+        var other = await CustomerRows.AddCustomerAsync(sql, _place, _day, "Someone Else");
+        await CustomerRows.SellAsync(sql, _place, _day, id, 0, OrderStatus.Delivered);
+        await CustomerRows.SellAsync(sql, _place, _day, id, 1, OrderStatus.Cancelled);
+        await CustomerRows.SellAsync(sql, _place, _day, other, 0, OrderStatus.Delivered);
         var before = await FiguresAsync();
         before.ShouldContain("\"orders\":2");
-        (await PersonalAsync(id)).ShouldAllBe(row => row.Value != null);
-        var others = await PersonalAsync(other);
+        (await CustomerRows.PersonalAsync(sql, _place, id)).ShouldAllBe(row => row.Value != null);
+        var others = await CustomerRows.PersonalAsync(sql, _place, other);
         using var owner = await OwnerAsync();
 
         using var response = await owner.PostAsync(Erase(id), null, Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(Ct));
-        (await PersonalAsync(id)).ShouldAllBe(row => row.Value == null);
+        (await CustomerRows.PersonalAsync(sql, _place, id)).ShouldAllBe(row => row.Value == null);
         var listed = await owner.GetFromJsonAsync<JsonElement>($"/api/backoffice/stores/{_place.Stores[0]}/orders", Ct);
         listed.GetProperty("orders").EnumerateArray().Select(order => order.GetProperty("detailsErased").GetBoolean()).ShouldBe([true, false], ignoreOrder: true);
-        (await PersonalAsync(other)).ShouldBe(others);
+        (await CustomerRows.PersonalAsync(sql, _place, other)).ShouldBe(others);
         (await FiguresAsync()).ShouldBe(before);
         await SalesRows.InTenantAsync(sql, _place.TenantId, async db =>
         {
@@ -76,7 +71,7 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
             customer.MarketingConsent.ShouldBeFalse();
             orders.Count.ShouldBe(2);
             orders.ShouldAllBe(order => order.DetailsErasedAtUtc == customer.ErasedAtUtc);
-            orders.SelectMany(order => order.Discounts).ShouldAllBe(discount => discount.Reason == null || !discount.Reason.Contains(Person));
+            orders.SelectMany(order => order.Discounts).ShouldAllBe(discount => discount.Reason == null || !discount.Reason.Contains(CustomerRows.Person));
             // The two of the other customer, and the one that is about no order.
             (await db.OutgoingEmails.CountAsync(Ct)).ShouldBe(2);
             return true;
@@ -86,9 +81,9 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task The_audit_log_says_who_erased_whom_and_how_many_orders_and_nothing_personal()
     {
-        var id = await AddCustomerAsync(Person);
-        await SellAsync(id, 0, OrderStatus.Delivered);
-        await SellAsync(id, 1, OrderStatus.Expired);
+        var id = await CustomerRows.AddCustomerAsync(sql, _place, _day);
+        await CustomerRows.SellAsync(sql, _place, _day, id, 0, OrderStatus.Delivered);
+        await CustomerRows.SellAsync(sql, _place, _day, id, 1, OrderStatus.Expired);
         using var owner = await OwnerAsync();
 
         using var first = await owner.PostAsync(Erase(id), null, Ct);
@@ -101,7 +96,7 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
         entry.EntityKey.ShouldBe(id.ToString("D"));
         entry.ActorId.ShouldNotBeNull();
         entry.Changes.ShouldNotBeNull().ShouldContain("\"orders\":2", Case.Insensitive);
-        entry.Changes.ShouldNotContain(Person);
+        entry.Changes.ShouldNotContain(CustomerRows.Person);
     }
 
     [Theory]
@@ -110,23 +105,23 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData(OrderStatus.OutForDelivery)]
     public async Task An_order_that_isnt_finished_keeps_the_details_of_all(OrderStatus status)
     {
-        var id = await AddCustomerAsync(Person);
-        await SellAsync(id, 0, OrderStatus.Delivered);
-        await SellAsync(id, 1, status);
-        var before = await PersonalAsync(id);
+        var id = await CustomerRows.AddCustomerAsync(sql, _place, _day);
+        await CustomerRows.SellAsync(sql, _place, _day, id, 0, OrderStatus.Delivered);
+        await CustomerRows.SellAsync(sql, _place, _day, id, 1, status);
+        var before = await CustomerRows.PersonalAsync(sql, _place, id);
         using var owner = await OwnerAsync();
 
         using var response = await owner.PostAsync(Erase(id), null, Ct);
 
         await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.Conflict, "customer.order_under_way");
-        (await PersonalAsync(id)).ShouldBe(before);
+        (await CustomerRows.PersonalAsync(sql, _place, id)).ShouldBe(before);
         (await SalesRows.InTenantAsync(sql, _place.TenantId, db => db.AuditLog.AnyAsync(row => row.Action == "customer.erased", Ct))).ShouldBeFalse();
     }
 
     [Fact]
     public async Task It_needs_a_sign_in_of_the_last_five_minutes()
     {
-        var id = await AddCustomerAsync(Person);
+        var id = await CustomerRows.AddCustomerAsync(sql, _place, _day);
         var (email, owner) = await AddOwnerAsync();
         using var browser = owner;
         _time.Advance(TimeSpan.FromMinutes(6));
@@ -142,7 +137,7 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task Only_who_may_erase_customers_in_every_store_can()
     {
-        var id = await AddCustomerAsync(Person);
+        var id = await CustomerRows.AddCustomerAsync(sql, _place, _day);
         using var manager = await MemberAsync(SystemRoles.Manager.Permissions, null);
         using var oneStore = await MemberAsync([Permissions.Customers.Read, Permissions.Customers.Erase], _place.Stores[0]);
         using var visitor = SignInRows.Browser(_api, _host);
@@ -154,139 +149,36 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
         await ProblemResponse.ShouldBeAsync(asManager, HttpStatusCode.Forbidden, ErrorCatalogue.PermissionDenied.Code);
         await ProblemResponse.ShouldBeAsync(inOneStore, HttpStatusCode.Forbidden, ErrorCatalogue.AllStoresRequired.Code);
         asVisitor.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await PersonalAsync(id)).ShouldAllBe(row => row.Value != null);
+        (await CustomerRows.PersonalAsync(sql, _place, id)).ShouldAllBe(row => row.Value != null);
     }
 
     [Fact]
     public async Task Another_restaurants_customer_is_not_found()
     {
         var other = await SalesRows.AddPlaceAsync(sql, "erasing-too", TaxPresets.Austin);
-        var theirs = await AddCustomerAsync(Person, other);
+        var theirs = await CustomerRows.AddCustomerAsync(sql, other, _day);
         using var owner = await OwnerAsync();
 
         using var response = await owner.PostAsync(Erase(theirs), null, Ct);
 
         await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.NotFound, ErrorCatalogue.NotFound.Code);
-        (await SalesRows.InTenantAsync(sql, other.TenantId, db => db.Customers.Select(row => row.Name).SingleAsync(Ct))).ShouldBe(Person);
+        (await SalesRows.InTenantAsync(sql, other.TenantId, db => db.Customers.Select(row => row.Name).SingleAsync(Ct))).ShouldBe(CustomerRows.Person);
     }
 
     [Fact]
     public async Task Customers_of_a_shared_demo_restaurant_stay()
     {
-        var id = await AddCustomerAsync(Person);
+        var id = await CustomerRows.AddCustomerAsync(sql, _place, _day);
         await TenantRows.MarkSeededAsync(sql, _place.TenantId);
         using var owner = await OwnerAsync();
 
         using var response = await owner.PostAsync(Erase(id), null, Ct);
 
         await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
-        (await PersonalAsync(id)).ShouldAllBe(row => row.Value != null);
+        (await CustomerRows.PersonalAsync(sql, _place, id)).ShouldAllBe(row => row.Value != null);
     }
 
     private static string Erase(Guid id) => $"/api/backoffice/customers/{id}/erase";
-
-    private Task<Guid> AddCustomerAsync(string name, SalesPlace? place = null) => SalesRows.InTenantAsync(sql, (place ?? _place).TenantId, async db =>
-    {
-        var email = $"{Guid.NewGuid():N}@example.test";
-        var customer = db.Customers.Add(new()
-        {
-            Name = name,
-            Email = email,
-            EmailHash = Customer.HashOf(email),
-            Phone = "555 0188",
-            MarketingConsent = true,
-            FirstOrderAtUtc = _day.ToDateTime(new(12, 0), DateTimeKind.Utc),
-            LastOrderAtUtc = _day.ToDateTime(new(12, 0), DateTimeKind.Utc),
-            OrderCount = 2,
-        }).Entity;
-        await db.SaveChangesAsync(Ct);
-        return customer.Id;
-    });
-
-    /// <summary>An order with something in every personal column, on it and on what belongs to it, and an email about it.</summary>
-    private async Task SellAsync(Guid customerId, int store, OrderStatus status)
-    {
-        var comp = new OrderDiscount { Kind = OrderDiscountKind.Comp, Reason = $"{Person} waited", AmountMinor = 100, CreatedAtUtc = _time.GetUtcNow().UtcDateTime };
-        var sale = new Sale(_day, 12, [new(0, 1, 1000)])
-        {
-            Store = store,
-            Type = OrderType.Delivery,
-            Discount = 100,
-            Discounts = [comp],
-            IsPaid = status is not (OrderStatus.AwaitingPayment or OrderStatus.Expired),
-        };
-        var orderId = await SalesRows.SellAsync(sql, _place, sale, order =>
-        {
-            var utc = order.PlacedAtUtc;
-            order.CustomerId = customerId;
-            Fill(order);
-            if (status is OrderStatus.Expired)
-            {
-                order.ExpireUnpaid(utc);
-                return;
-            }
-
-            if (status is OrderStatus.Cancelled)
-            {
-                order.CancelPaid(utc, ActorType.StaffMember, null);
-            }
-
-            foreach (var step in new[] { OrderStatus.Preparing, OrderStatus.Ready, OrderStatus.OutForDelivery, OrderStatus.Delivered })
-            {
-                if (status == step || (status is OrderStatus.OutForDelivery or OrderStatus.Delivered && order.Status != status))
-                {
-                    order.MoveTo(step, utc, ActorType.StaffMember, null);
-                }
-            }
-
-            order.DeliveryJobs.ForEach(Fill);
-            if (status is OrderStatus.Delivered or OrderStatus.Cancelled)
-            {
-                var refund = new Refund { PaymentId = order.Payments[0].Id, AmountMinor = 100, Reason = RefundReason.Quality, BusinessDate = _day, LocalHour = 13 };
-                Fill(refund);
-                order.GiveBack(refund);
-            }
-        });
-        await SalesRows.InTenantAsync(sql, _place.TenantId, async db =>
-        {
-            foreach (var about in new Guid?[] { orderId, null })
-            {
-                if (about is null && await db.OutgoingEmails.AnyAsync(email => email.OrderId == null, Ct))
-                {
-                    continue;
-                }
-
-                db.OutgoingEmails.Add(new() { Id = Guid.NewGuid(), OrderId = about, To = "someone@example.test", Subject = "Order 1 is confirmed", TextBody = Person });
-            }
-
-            return await db.SaveChangesAsync(Ct);
-        });
-    }
-
-    /// <summary>Puts something in each column marked as personal, so one added later is tested too.</summary>
-    private static void Fill(object row)
-    {
-        foreach (var property in row.GetType().GetProperties().Where(property => property.IsDefined(typeof(PersonalDataAttribute), inherit: false)))
-        {
-            object value = Nullable.GetUnderlyingType(property.PropertyType) == typeof(decimal) ? 12.5m
-                : property.PropertyType == typeof(byte[]) ? System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)
-                : property.Name is nameof(Order.AddressPostalCode) or nameof(Order.AddressRegion) ? "TX" : Person;
-            property.SetValue(row, value);
-        }
-    }
-
-    /// <summary>What each personal column of the customer and of what they ordered has in it.</summary>
-    private Task<List<(string Column, string? Value)>> PersonalAsync(Guid customerId) => SalesRows.InTenantAsync(sql, _place.TenantId, async db =>
-    {
-        var customer = await db.Customers.SingleAsync(row => row.Id == customerId, Ct);
-        var orders = await db.Orders.AsSplitQuery().Include(order => order.DeliveryJobs).Include(order => order.Refunds)
-            .Where(order => order.CustomerId == customerId).OrderBy(order => order.Id).ToListAsync(Ct);
-        return new object[] { customer }.Concat(orders).Concat(orders.SelectMany(order => order.DeliveryJobs)).Concat(orders.SelectMany(order => order.Refunds))
-            .SelectMany(row => row.GetType().GetProperties()
-                .Where(property => property.IsDefined(typeof(PersonalDataAttribute), inherit: false))
-                .Select(property => ($"{row.GetType().Name}.{property.Name}", property.GetValue(row) is byte[] bytes ? Convert.ToHexString(bytes) : property.GetValue(row)?.ToString())))
-            .ToList();
-    });
 
     /// <summary>The reports of the day, as staff see them.</summary>
     private async Task<string> FiguresAsync()

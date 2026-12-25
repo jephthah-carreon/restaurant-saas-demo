@@ -8,7 +8,9 @@ internal sealed class TenantSettingsConfiguration : IEntityTypeConfiguration<Ten
 {
     public void Configure(EntityTypeBuilder<TenantSettings> builder)
     {
-        builder.ToTable(nameof(TenantSettings), Schemas.App);
+        builder.ToTable(nameof(TenantSettings), Schemas.App, table => table.HasCheckConstraint(
+            "CK_TenantSettings_KeepOrderDetailsDays",
+            $"[KeepOrderDetailsDays] BETWEEN {TenantSettings.MinKeepOrderDetailsDays} AND {TenantSettings.MaxKeepOrderDetailsDays}"));
 
         builder.HasIndex(settings => settings.TenantId).IsUnique();
         builder.Property(settings => settings.RequireStaffMfa).HasDefaultValue(false);
