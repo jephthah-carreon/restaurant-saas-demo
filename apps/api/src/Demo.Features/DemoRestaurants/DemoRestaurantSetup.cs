@@ -8,6 +8,7 @@ using Demo.Platform.Identity;
 using Demo.Platform.Menus;
 using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
+using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,8 @@ namespace Demo.Features.DemoRestaurants;
 public sealed partial class DemoRestaurantSetup(DemoDbContext db, UserManager<User> users, ILogger<DemoRestaurantSetup> logger)
 {
     private const int TablesPerStore = 4;
+
+    private const string CombosCategory = "Meals";
 
     public async Task AddAsync(SeedTenant seed, CancellationToken cancellationToken)
     {
@@ -40,6 +43,7 @@ public sealed partial class DemoRestaurantSetup(DemoDbContext db, UserManager<Us
         await db.ProvisionRolesAsync(cancellationToken);
         await db.ProvisionMenuAsync(cancellationToken);
         await AddMenuAsync(seed.Menu, cancellationToken);
+        await AddComboAsync(seed.Menu.Combo, cancellationToken);
         await AddPromoCodeAsync(seed, cancellationToken);
         foreach (var persona in seed.Personas)
         {
@@ -258,6 +262,72 @@ public sealed partial class DemoRestaurantSetup(DemoDbContext db, UserManager<Us
         }
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The menu's combo, unless the restaurant has ever had one, in a category of its own at the end. It is made of the dishes
+    /// the restaurant still has by that name, since a visitor may have changed the menu; without one to choose from in each
+    /// group it isn't added.
+    /// </summary>
+    private async Task AddComboAsync(SeedCombo seed, CancellationToken cancellationToken)
+    {
+        // Someone may be changing the menu now.
+        await using var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+        var menu = await db.Menus.Where(row => row.Name == Menu.MainName).Select(row => new { row.Id, row.TenantId }).SingleAsync(cancellationToken);
+        await db.LockUntilCommitAsync(TenantMenus.LockName(menu.TenantId), cancellationToken);
+        if (await db.MenuItems.IncludeArchived().AnyAsync(item => item.Kind == MenuItemKind.Combo, cancellationToken))
+        {
+            return;
+        }
+
+        var names = seed.Groups.SelectMany(group => group.Parts).Select(part => part.Item.Name).ToList();
+        var dishes = (await db.MenuItems.Where(item => names.Contains(item.Name)).Select(item => new { item.Id, item.Name }).ToListAsync(cancellationToken))
+            .ToLookup(item => item.Name, item => item.Id);
+        var groups = seed.Groups.Select(group => (group.Name, Parts: group.Parts.Where(part => dishes.Contains(part.Item.Name)).ToList())).ToList();
+        if (groups.Exists(group => group.Parts.Count == 0))
+        {
+            return;
+        }
+
+        var category = new Category
+        {
+            MenuId = menu.Id,
+            Name = CombosCategory,
+            SortOrder = await db.Categories.MaxAsync(row => (int?)row.SortOrder, cancellationToken) + 1 ?? 0,
+        };
+        db.Categories.Add(category);
+        var combo = new MenuItem
+        {
+            Kind = MenuItemKind.Combo,
+            Name = seed.Name,
+            Description = seed.Description,
+            BasePrice = seed.Price,
+            PresetImageKey = seed.ImageKey,
+            TaxCategoryId = await db.TaxCategories.Where(row => row.Kind == TaxCategoryKind.PreparedFood).Select(row => row.Id).SingleAsync(cancellationToken),
+        };
+        db.MenuItems.Add(combo);
+        db.CategoryItems.Add(new CategoryItem { CategoryId = category.Id, MenuItemId = combo.Id, SortOrder = 0 });
+        foreach (var (group, order) in groups.Select((group, order) => (group, order)))
+        {
+            var row = new ModifierGroup { Name = group.Name, MinSelections = 1, MaxSelections = 1 };
+            db.ModifierGroups.Add(row);
+            db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = combo.Id, ModifierGroupId = row.Id, SortOrder = order });
+            db.ModifierOptions.AddRange(group.Parts.Select((part, place) => new ModifierOption
+            {
+                ModifierGroupId = row.Id,
+                Name = part.Item.Name,
+                PriceDelta = part.Price,
+                IsDefault = place == 0,
+                LinkedMenuItemId = dishes[part.Item.Name].First(),
+                SortOrder = place,
+            }));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
     }
 
     /// <summary>The restaurant's promo code, unless it has ever had one.</summary>
