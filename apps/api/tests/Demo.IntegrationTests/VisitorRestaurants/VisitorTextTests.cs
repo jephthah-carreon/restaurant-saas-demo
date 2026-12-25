@@ -36,7 +36,8 @@ public sealed class VisitorTextTests
         ["Looked up or compared, never shown"] =
         [
             "AcceptInviteRequest.Password", "AcceptInviteRequest.Token", "CartRequest.PromoCode", "ConfirmAuthenticatorRequest.Code",
-            "ConfirmPasswordResetRequest.NewPassword", "ConfirmPasswordResetRequest.Token", "FindOrderPaymentRequest.Token",
+            "ConfirmPasswordResetRequest.NewPassword", "ConfirmPasswordResetRequest.Token", "CustomerSearchRequest.Cursor", "CustomerSearchRequest.Search",
+            "FindOrderPaymentRequest.Token",
             "FindTableRequest.Token", "InviteTokenRequest.Token", "PasswordResetRequest.Email", "PlaceOrderRequest.Replaces",
             "PlaceOrderRequest.Table", "QuoteRequest.Replaces", "SecondFactorRequest.Code", "SecondFactorRequest.RecoveryCode",
             "SignInRequest.Email", "SignInRequest.Password", "SupportSignInRequest.Code", "TestPaymentRequest.ClientSecret",
