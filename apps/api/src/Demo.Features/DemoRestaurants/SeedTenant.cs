@@ -40,5 +40,8 @@ public sealed record SeedTenant(
     SeedPromoCode PromoCode,
     bool HasUsOwnerTestAccount = false)
 {
+    /// <summary>A fixed id, for a restaurant two databases must know by the same one; otherwise it gets a new id.</summary>
+    public Guid? Id { get; init; }
+
     public string PersonaEmail(SeedPersona persona) => $"{persona.Key}@{Slug}.example.test";
 }

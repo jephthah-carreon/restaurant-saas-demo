@@ -19,6 +19,7 @@ public static class SeedServiceCollectionExtensions
         services.AddOptions<VolumeOptions>().Bind(configuration.GetSection(VolumeOptions.SectionName))
             .Validate(volume => volume is { Orders: >= 0, Days: >= 1 }, "The large restaurant needs zero or more orders and at least one day.");
         services.AddTransient<OrderVolumeSeeder>();
+        services.AddTransient<VolumeRegistration>();
         return services;
     }
 }

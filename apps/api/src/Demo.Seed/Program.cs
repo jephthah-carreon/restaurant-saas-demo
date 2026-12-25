@@ -8,7 +8,12 @@ builder.Services.AddDemoData();
 builder.Services.AddDemoSeed(builder.Configuration);
 
 using var host = builder.Build();
-if (host.Services.GetRequiredService<IOptions<VolumeOptions>>().Value.Orders > 0)
+var volume = host.Services.GetRequiredService<IOptions<VolumeOptions>>().Value;
+if (volume.Register)
+{
+    await host.Services.GetRequiredService<VolumeRegistration>().RunAsync(CancellationToken.None);
+}
+else if (builder.Configuration[$"{VolumeOptions.SectionName}:{nameof(VolumeOptions.Orders)}"] is not null)
 {
     await host.Services.GetRequiredService<OrderVolumeSeeder>().RunAsync(CancellationToken.None);
 }

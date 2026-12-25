@@ -72,13 +72,6 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         await ProvisionAsync();
         await MigrateAsync();
 
-        await using var connection = await OpenAsync();
-        _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
-        {
-            DbAdapter = DbAdapter.SqlServer,
-            TablesToIgnore = ["__EFMigrationsHistory", new Respawn.Graph.Table("platform", "Plan"), new Respawn.Graph.Table("platform", "PaymentAccount"), new Respawn.Graph.Table("platform", "DemoSlot")],
-        });
-
         Api = new ApiFactory(ConnectionStringFor(DbLogin.TenantApi), ConnectionStringFor(DbLogin.PlatformApi));
     }
 
@@ -94,7 +87,7 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
 
     /// <summary>
     /// The performance restaurant's database, made and migrated the first time a test asks. Every helper that takes a
-    /// fixture works on it. It is never reset, so its tests use new names.
+    /// fixture works on it. Resetting the main database leaves it alone; its own reset empties it.
     /// </summary>
     public async Task<SqlServerFixture> PerformanceAsync()
     {
@@ -114,6 +107,13 @@ public sealed partial class SqlServerFixture : IAsyncLifetime
         await using var services = CreateServices(TimeProvider.System, login: DbLogin.Migrator);
         await using var scope = services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Database.MigrateAsync(TestContext.Current.CancellationToken);
+
+        await using var connection = await OpenAsync();
+        _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
+        {
+            DbAdapter = DbAdapter.SqlServer,
+            TablesToIgnore = ["__EFMigrationsHistory", new Respawn.Graph.Table("platform", "Plan"), new Respawn.Graph.Table("platform", "PaymentAccount"), new Respawn.Graph.Table("platform", "DemoSlot")],
+        });
     }
 
     public string ConnectionStringFor(DbLogin login) => new SqlConnectionStringBuilder(ConnectionString)

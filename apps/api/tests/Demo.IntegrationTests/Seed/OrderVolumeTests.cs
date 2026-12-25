@@ -144,7 +144,7 @@ public sealed class OrderVolumeTests(SqlServerFixture sql) : IAsyncLifetime
             new("Volume:RandomSeed", $"{seed}"),
             new("Volume:PricesIncludeTax", $"{pricesIncludeTax}"),
         ]);
-        return await services.GetRequiredService<OrderVolumeSeeder>().RunAsync(Ct);
+        return (await services.GetRequiredService<OrderVolumeSeeder>().RunAsync(Ct)).ShouldNotBeNull();
     }
 
     private Task<VolumeTotals> StoredAsync() => InVolumeAsync(async db => new VolumeTotals(
