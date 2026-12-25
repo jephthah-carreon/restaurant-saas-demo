@@ -271,6 +271,10 @@ public sealed partial class DemoRestaurantSetup(DemoDbContext db, UserManager<Us
     /// </summary>
     private async Task AddComboAsync(SeedCombo seed, CancellationToken cancellationToken)
     {
+        // Someone may be changing the menu now.
+        await using var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+        var menu = await db.Menus.Where(row => row.Name == Menu.MainName).Select(row => new { row.Id, row.TenantId }).SingleAsync(cancellationToken);
+        await db.LockUntilCommitAsync(TenantMenus.LockName(menu.TenantId), cancellationToken);
         if (await db.MenuItems.IncludeArchived().AnyAsync(item => item.Kind == MenuItemKind.Combo, cancellationToken))
         {
             return;
@@ -287,7 +291,7 @@ public sealed partial class DemoRestaurantSetup(DemoDbContext db, UserManager<Us
 
         var category = new Category
         {
-            MenuId = await db.Menus.Where(menu => menu.Name == Menu.MainName).Select(menu => menu.Id).SingleAsync(cancellationToken),
+            MenuId = menu.Id,
             Name = CombosCategory,
             SortOrder = await db.Categories.MaxAsync(row => (int?)row.SortOrder, cancellationToken) + 1 ?? 0,
         };
@@ -320,6 +324,10 @@ public sealed partial class DemoRestaurantSetup(DemoDbContext db, UserManager<Us
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
     }
 
     /// <summary>The restaurant's promo code, unless it has ever had one.</summary>

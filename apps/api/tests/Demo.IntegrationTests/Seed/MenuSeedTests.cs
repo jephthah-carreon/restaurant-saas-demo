@@ -66,7 +66,10 @@ public sealed class MenuSeedTests(SqlServerFixture sql) : IAsyncLifetime
             var chosen = groups.SelectMany(group => options.Where(option => option.ModifierGroupId == group && option.IsDefault)).Select(option => items[option.LinkedMenuItemId!.Value]).ToList();
             chosen.ShouldContain(item => item.Name == main);
             chosen.ShouldContain(item => item.Name == drink);
-            combo.BasePrice.ShouldBeLessThan(chosen.Sum(item => item.BasePrice));
+            var dearest = groups.Max(group => options.Where(option => option.ModifierGroupId == group).Max(option => option.PriceDelta));
+            dearest.ShouldBeGreaterThan(0);
+            var dishes = groups.ConvertAll(group => options.Where(option => option.ModifierGroupId == group).Select(option => items[option.LinkedMenuItemId!.Value].BasePrice - option.PriceDelta).ToList());
+            combo.BasePrice.ShouldBeLessThan(dishes.Sum(prices => prices.Min()), "whichever dishes are chosen");
         });
     }
 

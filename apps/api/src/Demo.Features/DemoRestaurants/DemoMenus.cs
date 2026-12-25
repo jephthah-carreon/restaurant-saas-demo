@@ -87,7 +87,7 @@ public static class DemoMenus
             ]),
             new("Drinks", [soda, icedTea, cola]),
         ],
-        new("Harbor burger meal", "A burger with its side, and a drink.", "burger", 16.50m,
+        new("Harbor burger meal", "A burger with its side, and a drink.", "burger", 16.00m,
         [
             new("Choose a burger", [new(burger), new(smokehouse, 2.00m), new(garden)]),
             new("Choose a drink", [new(cola), new(soda), new(icedTea)]),

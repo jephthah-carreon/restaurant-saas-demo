@@ -1,5 +1,6 @@
 using Demo.IntegrationTests.Reporting;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Menus;
 using Demo.Platform.Ordering;
 using Demo.Platform.Reporting;
 using Demo.Seed.Volume;
@@ -86,6 +87,7 @@ public sealed class OrderVolumeTests(SqlServerFixture sql) : IAsyncLifetime
         await SeedAsync(pricesIncludeTax);
 
         var orders = await InVolumeAsync(db => db.Orders.Select(order => new { order.SubtotalMinor, order.DiscountMinor, order.TipMinor }).ToListAsync(Ct));
+        (await InVolumeAsync(db => db.MenuItems.Where(item => item.Kind == MenuItemKind.Combo).AnyAsync(item => db.Set<OrderLine>().Any(line => line.MenuItemId == item.Id), Ct))).ShouldBeFalse();
         var discounted = orders.Where(order => order.DiscountMinor > 0).ToList();
         discounted.Count.ShouldBeGreaterThan(20);
         discounted.Where(order => order.SubtotalMinor < minimum
