@@ -80,7 +80,7 @@ export function GiveBack({ order }: { order: Order }) {
     refreshes: ordersKey(storeId),
   });
   const { errors, isSubmitting } = form.formState;
-  const chosen = useWatch({ control: form.control, name: 'kind' });
+  const [chosen, quantities] = useWatch({ control: form.control, name: ['kind', 'quantities'] });
   const kinds = kindsOf(left);
   const kind = kinds.includes(chosen) ? chosen : 'full';
   const lookedAt = unsureOf ?? etag;
@@ -245,18 +245,37 @@ export function GiveBack({ order }: { order: Order }) {
             </label>
           ) : null}
           {canRefund && kind === 'lines'
-            ? left.lines.map(({ id: lineId, name, quantity }) => (
-                <Field.Root key={lineId}>
-                  <Field.Label>{name}</Field.Label>
-                  <Field.Select {...form.register(`quantities.${lineId}`)}>
-                    {Array.from({ length: quantity + 1 }, (_, count) => (
-                      <option key={count} value={count}>
-                        {count}
-                      </option>
-                    ))}
-                  </Field.Select>
-                </Field.Root>
-              ))
+            ? left.lines
+                .filter(({ comboId }) => comboId === null || !Number(quantities[comboId] ?? 0))
+                .map(({ id: lineId, comboId, name, quantity }) => {
+                  const combo = order.lines.find((line) => line.id === comboId);
+                  const options = order.lines.find((line) => line.id === lineId)?.options ?? [];
+                  const parts = order.lines.filter((line) => line.parentLineId === lineId);
+                  return (
+                    <Field.Root key={lineId}>
+                      <Field.Label>{combo ? `${name} (from ${combo.name})` : name}</Field.Label>
+                      <Field.Select {...form.register(`quantities.${lineId}`)}>
+                        {Array.from({ length: quantity + 1 }, (_, count) => (
+                          <option key={count} value={count}>
+                            {count}
+                          </option>
+                        ))}
+                      </Field.Select>
+                      {parts.length > 0 || options.length > 0 ? (
+                        <Field.Hint>
+                          {[
+                            ...options,
+                            ...(parts.length > 0
+                              ? [
+                                  `Goes back with what is left of its parts: ${parts.map(withOptions).join(', ')}`,
+                                ]
+                              : []),
+                          ].join('. ')}
+                        </Field.Hint>
+                      ) : null}
+                    </Field.Root>
+                  );
+                })
             : null}
           {canRefund && kind === 'amount' ? (
             <Field.Root error={errors.amount?.message}>
@@ -333,9 +352,18 @@ function Review({
   const { amount, tax, tip, lines } = preview;
   const { currency } = amount;
   const card = order.payments.find(({ state }) => state === 'succeeded');
-  const items = lines.filter(({ quantity }) => quantity > 0);
-  const off = lines
-    .filter(({ quantity }) => quantity === 0)
+  const listed = new Set(lines.map(({ lineId }) => lineId));
+  const backs = lines.map((back) => {
+    const line = order.lines.find(({ id }) => id === back.lineId);
+    // A combo's amount has those of its parts in it.
+    const isInCombo = line?.parentLineId != null && listed.has(line.parentLineId);
+    // All that was left of it can be its row, when its parts went back before.
+    const isGone = line?.kind === 'combo' && back.amount.amount === 0;
+    return { ...back, name: line ? withOptions(line) : '', isInCombo, isGone };
+  });
+  const items = backs.filter(({ quantity, isGone }) => quantity > 0 && !isGone);
+  const off = backs
+    .filter(({ quantity, isInCombo }) => quantity === 0 && !isInCombo)
     .reduce((sum, line) => sum + line.amount.amount, 0);
   const cancels = body.cancelOrder ?? false;
   const money = formatMoney(amount);
@@ -352,13 +380,15 @@ function Review({
         <p>No money is left to go back.</p>
       ) : (
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 [&>dd]:text-right">
-          {items.map(({ lineId, quantity, amount: part }) => (
-            <Part
-              key={lineId}
-              name={`${quantity} × ${order.lines.find(({ id }) => id === lineId)?.name ?? ''}`}
-              amount={part}
-            />
-          ))}
+          {items.map(({ lineId, quantity, name, isInCombo, amount: part }) =>
+            isInCombo ? (
+              <dd key={lineId} className="col-span-2 pl-4 text-left! break-words">
+                {`${quantity} × ${name}`}
+              </dd>
+            ) : (
+              <Part key={lineId} name={`${quantity} × ${name}`} amount={part} />
+            ),
+          )}
           {off > 0 ? <Part name="Off the order" amount={{ amount: off, currency }} /> : null}
           {tip.amount > 0 ? <Part name="Tip" amount={tip} /> : null}
           <dt className="font-semibold">Total</dt>
@@ -433,3 +463,7 @@ function outcomeOf(body: RefundRequest, { amount }: Preview, saved: Order) {
       return { text: `${cancelled}${money} went back to the customer.`, failed: false };
   }
 }
+
+/** Tells two lines of the same dish apart. */
+const withOptions = ({ name, options }: Pick<Order['lines'][number], 'name' | 'options'>) =>
+  options.length > 0 ? `${name} (${options.join(', ')})` : name;

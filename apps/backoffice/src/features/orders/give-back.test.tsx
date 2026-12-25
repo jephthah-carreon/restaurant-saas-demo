@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test } from 'vitest';
-import { details, page, summary, usd } from '../../test/orders';
+import { details, mealLines, page, summary, usd } from '../../test/orders';
 import { austin, open, owner, problem, serve } from '../../test/serve';
 
 const orderPath = `/api/backoffice/stores/${austin.id}/orders/order-12`;
@@ -140,6 +140,93 @@ test('items go back by how many, with some of the tip and a note', async () => {
       cancelOrder: false,
     },
   ]);
+});
+
+test('a combo goes back whole or by part, and its parts are not counted twice', async () => {
+  const meal = { ...paid, lines: mealLines };
+  const lines = [
+    { lineId: 'm', quantity: 1, amount: usd(1624) },
+    { lineId: 'b', quantity: 1, amount: usd(1361) },
+    { lineId: 'c', quantity: 1, amount: usd(263) },
+  ];
+  const { dialog, bodies } = await openOrder(meal, {
+    [`POST ${orderPath}/refunds/preview`]: [
+      Response.json({ amount: usd(1624), tax: usd(124), tip: usd(0), lines }),
+      Response.json({
+        amount: usd(500),
+        tax: usd(38),
+        tip: usd(0),
+        lines: lines.slice(1).map((line) => ({ ...line, quantity: 0, amount: usd(250) })),
+      }),
+      // With a choice of the combo's own that costs something, the combo has a line too.
+      Response.json({
+        amount: usd(500),
+        tax: usd(38),
+        tip: usd(0),
+        lines: lines.map((line) => ({
+          ...line,
+          quantity: 0,
+          amount: usd(line.lineId === 'm' ? 500 : 200),
+        })),
+      }),
+    ],
+    [`POST ${orderPath}/refunds`]: Response.json(partly),
+  });
+  await start(dialog);
+  await userEvent.click(dialog.getByRole('radio', { name: 'Some items' }));
+  expect(dialog.getByLabelText('Cola (from Burger meal)')).toBeVisible();
+  expect(dialog.getByLabelText('Burger (from Burger meal)')).toHaveAccessibleDescription(
+    'No pickles',
+  );
+  expect(dialog.getByLabelText('Burger meal')).toHaveAccessibleDescription(
+    'Goes back with what is left of its parts: Burger (No pickles), Cola',
+  );
+  await userEvent.selectOptions(dialog.getByLabelText('Burger meal'), '1');
+  expect(dialog.queryByLabelText('Cola (from Burger meal)')).toBeNull();
+  await userEvent.selectOptions(dialog.getByLabelText('Why'), 'Late');
+  await userEvent.click(dialog.getByRole('button', { name: 'See what goes back' }));
+
+  const review = within(await dialog.findByRole('region', { name: 'This goes back' }));
+  expect(review.getByText('1 × Burger meal')).toBeVisible();
+  expect(review.getByText('1 × Burger (No pickles)')).toBeVisible();
+  expect(review.getByText('1 × Cola')).toBeVisible();
+  expect(review.queryByText('$13.61')).toBeNull();
+  expect(bodies('/preview')).toMatchObject([{ lines: [{ lineId: 'm', quantity: 1 }] }]);
+
+  await userEvent.click(dialog.getByRole('button', { name: 'Change' }));
+  await userEvent.click(dialog.getByRole('radio', { name: 'An amount' }));
+  await userEvent.type(dialog.getByLabelText('Amount (USD)'), '5');
+  await userEvent.click(dialog.getByRole('button', { name: 'See what goes back' }));
+  const off = await dialog.findByText('Off the order');
+  expect(off.nextElementSibling).toHaveTextContent('$5.00');
+
+  await userEvent.click(dialog.getByRole('button', { name: 'Change' }));
+  await userEvent.click(dialog.getByRole('button', { name: 'See what goes back' }));
+  expect((await dialog.findByText('Off the order')).nextElementSibling).toHaveTextContent('$5.00');
+});
+
+test('a combo whose parts went back before is not listed again', async () => {
+  const { dialog } = await openOrder(
+    { ...paid, lines: [...mealLines, details.lines[0]!] },
+    {
+      [`POST ${orderPath}/refunds/preview`]: Response.json({
+        amount: usd(2165),
+        tax: usd(165),
+        tip: usd(0),
+        lines: [
+          { lineId: 'm', quantity: 2, amount: usd(0) },
+          { lineId: 'l1', quantity: 2, amount: usd(2165) },
+        ],
+      }),
+    },
+  );
+  await start(dialog);
+  await userEvent.selectOptions(dialog.getByLabelText('Why'), 'Late');
+  await userEvent.click(dialog.getByRole('button', { name: 'See what goes back' }));
+
+  const review = within(await dialog.findByRole('region', { name: 'This goes back' }));
+  expect(review.getByText('2 × Classic burger (No onion)')).toBeVisible();
+  expect(review.queryByText(/Burger meal/)).toBeNull();
 });
 
 test('an order whose customer was erased takes no note', async () => {
