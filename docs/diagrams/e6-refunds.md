@@ -69,4 +69,8 @@ sequenceDiagram
 
 - [`OrderRefunding`](../../apps/api/src/Demo.Features/Ordering/OrderRefunding.cs) works out the amounts, [`RefundDesk`](../../apps/api/src/Demo.Features/Ordering/RefundDesk.cs) records and sends, [`RefundSettling`](../../apps/api/src/Demo.Data/Payments/RefundSettling.cs) settles for the API, the worker and the webhook, and [`RefundsJob`](../../apps/api/src/Demo.Jobs/RefundsJob.cs) sends again.
 - Refunding needs `orders.refund`, and platform support can never do it.
-- Reports that use the refund's day come with M5.
+
+## As built at M5
+
+- The dashboard and the reports count a refund on its own trading day ([C6](c6-reporting-pipeline.md)).
+- Erasing a customer empties the notes of their refunds. Money still on its way goes on, without a receipt by email.
