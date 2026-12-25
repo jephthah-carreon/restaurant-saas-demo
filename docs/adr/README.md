@@ -21,7 +21,7 @@ Each file records one architecture decision: the problem, what was chosen, the o
 | [0005](0005-identity-and-tenant-host-cookies.md)     | ASP.NET Core Identity with a cookie per tenant host                          | Accepted                                       |
 | [0006](0006-permission-catalogue.md)                 | Permission catalogue in code, roles in the database                          | Accepted                                       |
 | [0007](0007-signalr-and-a-transactional-outbox.md)   | SignalR and a transactional outbox for realtime updates                      | Accepted                                       |
-| 0008                                                 | Summary tables with incremental refresh, plus a columnstore index            | Not written yet (M5)                           |
+| [0008](0008-reporting-in-the-order-database.md)      | Reports from the order database: views, columnstore and summary tables       | Accepted                                       |
 | [0009](0009-jobs-in-the-api-host.md)                 | Background jobs in the API host                                              | Superseded by [0020](0020-jobs-in-a-worker.md) |
 | [0010](0010-generated-api-client.md)                 | A generated TypeScript client: openapi-typescript and openapi-fetch          | Accepted                                       |
 | [0011](0011-test-stack.md)                           | Test stack and quality gates                                                 | Accepted                                       |
