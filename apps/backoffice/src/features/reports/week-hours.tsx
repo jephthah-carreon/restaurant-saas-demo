@@ -1,6 +1,6 @@
 import { formatMoney, formatMoneyShort } from '@demo/ui/money';
+import { TableBox } from '@demo/ui/table-box';
 import type { CurrencySales } from './reports-query';
-import { TableBox } from './table-box';
 
 type HourSales = CurrencySales['byHour'][number];
 

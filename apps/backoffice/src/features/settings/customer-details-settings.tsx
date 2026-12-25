@@ -59,9 +59,9 @@ export function CustomerDetailsSettings() {
   return (
     <>
       <p>
-        Orders keep the customer&rsquo;s name, contact details, address and instructions. You can
-        have them emptied once an order is old enough. What was ordered and the amounts always stay,
-        so your reports don&rsquo;t change.
+        Orders keep the customer&rsquo;s name, contact details, address and instructions, and what
+        staff wrote about refunds and discounts. You can have all of it emptied once an order is old
+        enough. What was ordered and the amounts always stay, so your reports don&rsquo;t change.
       </p>
       {settings.readOnlyReason ? <Banner.Info>{settings.readOnlyReason}</Banner.Info> : null}
       <p ref={status} tabIndex={-1} role="status" className="outline-none empty:hidden">

@@ -1,5 +1,5 @@
+import { TableBox } from '@demo/ui/table-box';
 import type { ReactNode } from 'react';
-import { TableBox } from './table-box';
 
 /** A titled table of figures: a name in front and numbers to its right, close enough together for a phone. */
 export function ReportTable({

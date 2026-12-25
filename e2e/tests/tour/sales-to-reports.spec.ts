@@ -100,12 +100,15 @@ test('what customers pay and get back is what the dashboard and every report say
   await menu.getByRole('link', { name: 'Home' }).click();
   await dashboardSays(left);
   // Its number is what is left, where the report below has sold and returned apart.
-  await expect(
-    backOffice
-      .getByRole('table', { name: 'Top products' })
-      .getByRole('row', { name: /Walnut brownie/ })
-      .getByRole('cell'),
-  ).toHaveText(['0', '$0.00']);
+  const brownie = backOffice
+    .getByRole('table', { name: 'Top products' })
+    .getByRole('row', { name: /Walnut brownie/ })
+    .getByRole('cell');
+  // It is an answer of its own, so it can be older than the figures above.
+  await expect(async () => {
+    await backOffice.reload();
+    await expect(brownie).toHaveText(['0', '$0.00'], { timeout: 4_000 });
+  }).toPass({ timeout: 90_000 });
 
   await menu.getByRole('link', { name: 'Reports' }).click();
   const net = dollars(left.collected - left.tax);

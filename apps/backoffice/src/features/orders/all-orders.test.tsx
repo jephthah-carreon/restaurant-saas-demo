@@ -130,6 +130,26 @@ test('older orders come when asked for', async () => {
   expect(screen.getByText('2 orders')).toHaveFocus();
 });
 
+test.each([
+  ['at first', [problem(404, 'request.not_found')]],
+  [
+    'when older orders are asked for',
+    [
+      Response.json({ ...page([summary(12, '"12"')]), nextCursor: 'older' }),
+      problem(404, 'request.not_found'),
+    ],
+  ],
+])('a store that is gone %s says so', async (_, replies) => {
+  openList(replies);
+  if (replies.length > 1) {
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  }
+
+  expect(await screen.findByText('This store is no longer one of yours.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Show my stores' })).toBeVisible();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+});
+
 test('a list that does not load can be tried again', async () => {
   // The app asks once more by itself.
   openList([

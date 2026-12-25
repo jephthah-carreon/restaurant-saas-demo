@@ -7,6 +7,7 @@ import {
   type RowData,
 } from '@tanstack/react-table';
 import { createContext, use, type ReactNode } from 'react';
+import { TableBox } from '../table-box/table-box';
 
 const features = tableFeatures({});
 
@@ -49,7 +50,7 @@ function Table({ caption }: { caption: string }) {
   }
 
   return (
-    <div className="border-border overflow-x-auto rounded-lg border">
+    <TableBox title={caption} className="border-border rounded-lg border">
       <table className="w-full border-collapse text-left text-sm tabular-nums">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-muted text-muted-foreground">
@@ -75,7 +76,7 @@ function Table({ caption }: { caption: string }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableBox>
   );
 }
 

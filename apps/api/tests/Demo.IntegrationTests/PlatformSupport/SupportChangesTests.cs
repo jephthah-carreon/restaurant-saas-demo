@@ -155,8 +155,10 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
         var erase = $"/api/backoffice/customers/{customer}/erase";
         using var browser = await SupportBrowserAsync();
 
+        (await RefusalAsync()).ShouldNotBeNull().ShouldContain("only look");
         using var readOnly = await browser.PostAsync(erase, null, Token);
         (await AllowAsync()).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await RefusalAsync()).ShouldBeNull();
         using var allowed = await browser.PostAsync(erase, null, Token);
 
         await ProblemResponse.ShouldBeAsync(readOnly, HttpStatusCode.Forbidden, ErrorCatalogue.SupportReadOnly.Code);
@@ -164,6 +166,9 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
         (await SalesRows.InTenantAsync(sql, _tenant, db => db.Customers.SingleAsync(row => row.Id == customer, Token))).Name.ShouldBeNull();
         var entry = (await EntriesAsync("customer.erased")).ShouldHaveSingleItem();
         (entry.ActorId, entry.SupportSessionId).ShouldBe((_adminId, _session));
+
+        async Task<string?> RefusalAsync() =>
+            (await browser.GetFromJsonAsync<JsonElement>($"/api/backoffice/customers/{customer}", Token)).GetProperty("eraseRefusal").GetString();
     }
 
     [Fact]

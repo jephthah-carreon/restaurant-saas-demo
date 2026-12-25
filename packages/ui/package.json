@@ -9,6 +9,7 @@
     "./permissions": "./src/permissions/permissions.tsx",
     "./button": "./src/button/button.tsx",
     "./data-table": "./src/data-table/data-table.tsx",
+    "./table-box": "./src/table-box/table-box.tsx",
     "./field": "./src/field/field.tsx",
     "./dish-image": "./src/dish-image/dish-image.tsx",
     "./dialog": "./src/dialog/dialog.tsx",
