@@ -24,6 +24,22 @@ X-XSRF-TOKEN: {{csrfToken}}
   "tip": { "percent": 15 }
 }
 
+### Price a combo: optionIds are the combo's own options; parts has the choices of the items they stand for
+POST {{baseUrl}}/api/storefront/{{storeSlug}}/quote
+Content-Type: application/json
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+{
+  "orderType": "pickup",
+  "lines": [
+    {
+      "menuItemId": "00000000-0000-0000-0000-000000000000", "quantity": 1, "optionIds": ["00000000-0000-0000-0000-000000000001"],
+      "parts": [{ "optionId": "00000000-0000-0000-0000-000000000001", "optionIds": ["00000000-0000-0000-0000-000000000002"] }]
+    }
+  ]
+}
+
 ### What to choose at checkout: 200 { pickupTimes[], sample, instructions, takesOwnDetails, payment { provider, publicKey } }.
 ### A demo restaurant takes only the sample details
 GET {{baseUrl}}/api/storefront/{{storeSlug}}/checkout

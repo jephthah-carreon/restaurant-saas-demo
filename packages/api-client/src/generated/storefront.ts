@@ -2116,6 +2116,18 @@ export interface components {
             quantity?: null | number;
             /** @description The options chosen, from all of the item's groups, up to 100. */
             optionIds?: null | string[];
+            /** @description For a combo: the choices made for the items among its options. One without choices can be left out. Up to 100 parts, with up to 100 choices together. */
+            parts?: null | components["schemas"]["CartPartRequest"][];
+        };
+        /** @description The choices made for an item in a combo. */
+        CartPartRequest: {
+            /**
+             * Format: uuid
+             * @description The combo's option that stands for the item; it must be in the line's optionIds. Required.
+             */
+            optionId?: null | string;
+            /** @description The options chosen, from all of the item's own groups. */
+            optionIds?: null | string[];
         };
         /** @description What a customer wants to order. Prices aren't part of it. */
         CartRequest: {
@@ -2472,9 +2484,11 @@ export interface components {
              * @description How many.
              */
             quantity: number;
-            /** @description Its choices, in menu order. */
+            /** @description Its choices, in menu order. A combo's choices that are items are in parts. */
             options: components["schemas"]["QuoteOptionResponse"][];
-            /** @description One with its choices; zero when the line has a problem. */
+            /** @description The items a combo is made of, in menu order; empty for any other item. */
+            parts: components["schemas"]["QuotePartResponse"][];
+            /** @description One with its choices and parts; zero when the line has a problem. */
             unitPrice: components["schemas"]["Money"];
             /** @description All of them; zero when the line has a problem. */
             total: components["schemas"]["Money"];
@@ -2493,6 +2507,28 @@ export interface components {
             price: components["schemas"]["Money"];
             /** @description Whether it is sold out, which stops the line. */
             isSoldOut: boolean;
+        };
+        /** @description An item in a combo. */
+        QuotePartResponse: {
+            /**
+             * Format: uuid
+             * @description The combo's option that stands for it.
+             */
+            optionId: string;
+            /**
+             * Format: uuid
+             * @description The item.
+             */
+            menuItemId: string;
+            /** @description What the combo calls it. */
+            name: string;
+            /** @description What choosing it adds to one combo; zero when it is a free choice. */
+            price: components["schemas"]["Money"];
+            /** @description Its own choices, in menu order. */
+            options: components["schemas"]["QuoteOptionResponse"][];
+            /** @description Whether it is sold out, which stops the line. */
+            isSoldOut: boolean;
+            problem: null | components["schemas"]["LineProblem"];
         };
         /** @description A promo code on the order. */
         QuotePromoResponse: {
@@ -2824,7 +2860,7 @@ export interface components {
             quantity: number;
             /** @description The choices made for it. */
             options: string[];
-            /** @description The price of all of them. */
+            /** @description The price of all of them. A combo's includes its parts, whose own totals are their shares of it. */
             total: components["schemas"]["Money"];
         };
         /** @description An order as anyone with its link sees it. */

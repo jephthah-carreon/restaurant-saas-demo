@@ -45,6 +45,29 @@ internal static class OrderableStore
         return burger.Id;
     }
 
+    /// <summary>
+    /// Adds a meal for 15.00, or 16.24 with its tax: the burger, which can come without pickles, and a cola that sells for
+    /// 3.00. The burger's share of its price is 12.57 and the cola's 2.43.
+    /// </summary>
+    public static async Task<OrderableMeal> AddMealAsync(DemoDbContext db)
+    {
+        var kinds = await db.TaxCategories.ToDictionaryAsync(category => category.Kind, category => category.Id, Ct);
+        var burger = await db.MenuItems.SingleAsync(item => item.Name == "Burger", Ct);
+        var cola = db.MenuItems.Add(new MenuItem { Name = "Cola", BasePrice = 3m, TaxCategoryId = kinds[TaxCategoryKind.SoftDrink] }).Entity;
+        var meal = db.MenuItems.Add(new MenuItem { Kind = MenuItemKind.Combo, Name = "Burger meal", BasePrice = 15m, TaxCategoryId = kinds[TaxCategoryKind.PreparedFood] }).Entity;
+        db.CategoryItems.Add(new CategoryItem { CategoryId = await db.Categories.Select(category => category.Id).SingleAsync(Ct), MenuItemId = meal.Id, SortOrder = 1 });
+        var ids = new OrderableMeal(meal.Id, cola.Id, Offer(meal.Id, 0, "Burger", burger.Id), Offer(meal.Id, 1, "Cola", cola.Id), Offer(burger.Id, 0, "No pickles", null));
+        await db.SaveChangesAsync(Ct);
+        return ids;
+
+        Guid Offer(Guid itemId, int place, string name, Guid? linkedItemId)
+        {
+            var group = db.ModifierGroups.Add(new ModifierGroup { Name = name, MinSelections = linkedItemId is null ? 0 : 1, MaxSelections = 1 }).Entity;
+            db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = itemId, ModifierGroupId = group.Id, SortOrder = place });
+            return db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = group.Id, Name = name, LinkedMenuItemId = linkedItemId }).Entity.Id;
+        }
+    }
+
     /// <summary>Adds a second store just like it, which sells the same burger.</summary>
     public static async Task<Guid> AddTwinAsync(DemoDbContext db)
     {
@@ -58,4 +81,16 @@ internal static class OrderableStore
         await db.SaveChangesAsync(Ct);
         return twin.Id;
     }
+}
+
+/// <param name="Id">The combo.</param>
+/// <param name="ColaId">The cola by itself.</param>
+/// <param name="Burger">The option that stands for the burger.</param>
+/// <param name="Cola">The option that stands for the cola.</param>
+/// <param name="NoPickles">The burger's own choice.</param>
+internal sealed record OrderableMeal(Guid Id, Guid ColaId, Guid Burger, Guid Cola, Guid NoPickles)
+{
+    /// <summary>A cart line with the meal, its burger without pickles.</summary>
+    public object Line(int quantity = 1) =>
+        new { menuItemId = Id, quantity, optionIds = new[] { Burger, Cola }, parts = new[] { new { optionId = Burger, optionIds = new[] { NoPickles } } } };
 }

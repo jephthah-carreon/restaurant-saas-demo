@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
 
@@ -30,6 +31,9 @@ public sealed record CartLine(Guid MenuItemId, int Quantity, IReadOnlyList<Guid>
     public const int MaxQuantity = 50;
 
     public const int MaxOptions = 100;
+
+    /// <summary>For a combo: what was chosen for the items its options stand for, by option.</summary>
+    public IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> PartOptionIds { get; init; } = ReadOnlyDictionary<Guid, IReadOnlyList<Guid>>.Empty;
 }
 
 /// <summary>One of the store's tip choices, or an amount of the customer's own.</summary>

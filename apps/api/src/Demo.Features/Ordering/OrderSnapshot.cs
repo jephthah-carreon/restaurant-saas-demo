@@ -1,5 +1,6 @@
 using Demo.Features.Taxes;
 using Demo.Platform.Audit;
+using Demo.Platform.Menus;
 using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
 using Demo.Platform.Tenancy;
@@ -61,28 +62,23 @@ public static class OrderSnapshot
             TaxMinor = tax.Tax.Minor,
             SortOrder = index,
         }));
-        order.Lines.AddRange(priced.Lines.Select((line, index) => new OrderLine
+        foreach (var line in priced.Lines)
         {
-            Kind = OrderLineKind.Item,
-            MenuItemId = line.MenuItemId,
-            Name = line.Name!,
-            Quantity = line.Quantity,
-            UnitPriceMinor = line.UnitPrice.Minor,
-            TotalMinor = line.Total.Minor,
-            DiscountMinor = line.Discount.Minor,
-            SortOrder = index,
-            Options =
-            [
-                .. line.Options.Select((option, position) => new OrderLineOption
-                {
-                    ModifierOptionId = option.ModifierOptionId,
-                    Name = option.Name,
-                    PriceMinor = option.Price.Minor,
-                    SortOrder = position,
-                }),
-            ],
-            Taxes = SharesOf(line.Taxes, order.Taxes),
-        }));
+            if (line.Kind != MenuItemKind.Combo)
+            {
+                order.Lines.Add(Sold(order, OrderLineKind.Item, line, Guid.Empty, null));
+                continue;
+            }
+
+            // Its parts name it, so it needs its id before it is saved.
+            var comboId = Guid.CreateVersion7();
+            order.Lines.Add(Sold(order, OrderLineKind.Combo, line, comboId, null));
+            foreach (var part in line.Parts)
+            {
+                order.Lines.Add(Sold(order, OrderLineKind.ComboPart, part.Line, Guid.Empty, comboId));
+            }
+        }
+
         if (priced.DeliveryFee is { } fee)
         {
             order.Lines.Add(Charge(order, OrderLineKind.DeliveryFee, DeliveryFeeName, fee, priced.DeliveryFeeTaxes));
@@ -108,6 +104,31 @@ public static class OrderSnapshot
         order.History.Add(new() { To = order.Status, AtUtc = utc, ActorType = ActorType.Customer });
         return order;
     }
+
+    private static OrderLine Sold(Order order, OrderLineKind kind, PricedLine line, Guid id, Guid? comboId) => new()
+    {
+        Id = id,
+        ParentLineId = comboId,
+        Kind = kind,
+        MenuItemId = line.MenuItemId,
+        Name = line.Name!,
+        Quantity = line.Quantity,
+        UnitPriceMinor = line.UnitPrice.Minor,
+        TotalMinor = line.Total.Minor,
+        DiscountMinor = line.Discount.Minor,
+        SortOrder = order.Lines.Count,
+        Options =
+        [
+            .. line.Options.Select((option, position) => new OrderLineOption
+            {
+                ModifierOptionId = option.ModifierOptionId,
+                Name = option.Name,
+                PriceMinor = option.Price.Minor,
+                SortOrder = position,
+            }),
+        ],
+        Taxes = SharesOf(line.Taxes, order.Taxes),
+    };
 
     private static OrderLine Charge(Order order, OrderLineKind kind, string name, Money amount, IReadOnlyList<TaxShare> taxes) => new()
     {

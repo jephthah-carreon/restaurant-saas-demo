@@ -228,6 +228,142 @@ public sealed class OrderPricerTests
     }
 
     [Fact]
+    public async Task A_combos_price_is_shared_by_its_parts_and_each_is_taxed_as_what_it_is()
+    {
+        _preset = TaxPresets.Chicago;
+        var burger = Item("Burger", 14.50m, _food);
+        var cola = Item("Cola", 3m, _softDrink);
+        var (main, drink) = (Part("Your burger", 0m, burger), Part("Cola", 0m, cola));
+        var meal = Combo("Meal", 15m, Group("Main", 1, 1, 0, main), Group("Drink", 1, 1, 0, drink));
+
+        var order = await PriceAsync(OrderType.Pickup, null, Line(meal, 2, main, drink));
+
+        var line = order.Lines.ShouldHaveSingleItem();
+        (line.Kind, line.UnitPrice.Amount, line.Total.Amount, line.WholeUnitPrice.Amount, line.WholeTotal.Amount).ShouldBe((MenuItemKind.Combo, 0m, 0m, 15m, 30m));
+        line.Options.ShouldBeEmpty();
+        // 15.00 shared as 14.50 to 3.00: 12.428... and 2.571...
+        line.Parts.Select(part => (part.ModifierOptionId, part.Line.MenuItemId, part.Line.Name, part.Line.Quantity, part.Line.UnitPrice.Amount, part.Line.Total.Amount)).ShouldBe([
+            (main.Option.Id, burger.Item.Id, "Your burger", 2, 12.43m, 24.86m),
+            (drink.Option.Id, cola.Item.Id, "Cola", 2, 2.57m, 5.14m),
+        ]);
+        order.Subtotal.Amount.ShouldBe(30m);
+        order.Taxes.Select(tax => (tax.Code, tax.Taxable.Amount, tax.Tax.Amount)).ShouldBe(
+            [("IL_SALES", 30m, 3.15m), ("CHI_RESTAURANT", 30m, 0.15m), ("MPEA_FOOD", 30m, 0.30m), ("CHI_SOFT_DRINK", 5.14m, 0.15m)]);
+        order.Total.Amount.ShouldBe(33.75m);
+        order.CanBePlaced.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task What_a_choice_adds_stays_with_the_part_it_is_for()
+    {
+        var extras = Group("Extras", 0, null, 0, Option("No pickles", 0m), Option("Bacon", 2m));
+        var burger = Item("Burger", 15m, _food, extras);
+        var (fries, rings) = (Item("Fries", 5m, _food), Item("Onion rings", 6m, _food));
+        var main = Part("Burger", 0m, burger);
+        var large = Part("Onion rings", 1.50m, rings);
+        var sauce = Option("Dip", 0.50m);
+        var meal = Combo("Meal", 14m, Group("Main", 1, 1, 0, main), Group("Side", 1, 1, 0, Part("Fries", 0m, fries), large), Group("Sauce", 0, 1, 0, sauce));
+
+        var order = await PriceAsync(OrderType.Pickup, null, Line(meal, 1, main, large, sauce) with
+        {
+            PartOptionIds = new Dictionary<Guid, IReadOnlyList<Guid>> { [main.Option.Id] = [.. extras.Options.Select(option => option.Option.Id)] },
+        });
+
+        var line = order.Lines.ShouldHaveSingleItem();
+        line.Options.Select(option => (option.Name, option.Price.Amount)).ShouldBe([("Dip", 0.50m)]);
+        line.UnitPrice.Amount.ShouldBe(0.50m);
+        // 14.00 shared as 15 to 6, plus what each part's choices add.
+        line.Parts.Select(part => (part.Price.Amount, part.Line.UnitPrice.Amount)).ShouldBe([(0m, 12m), (1.50m, 5.50m)]);
+        line.Parts[0].Line.Options.Select(option => option.Name).ShouldBe(["No pickles", "Bacon"]);
+        line.WholeTotal.Amount.ShouldBe(18m);
+        order.Total.ShouldBe(order.Subtotal + order.Tax);
+    }
+
+    [Fact]
+    public async Task A_combo_keeps_its_price_when_no_part_sells_for_anything_alone()
+    {
+        var toy = Part("Toy", 0m, Item("Toy", 0m, _food));
+        var meal = Combo("Meal", 9m, Group("Main", 0, 1, 0, toy));
+
+        var order = await PriceAsync(OrderType.Pickup, null, Line(meal, 1, toy), Line(meal, 1));
+
+        order.Lines.Select(line => (line.Kind, line.UnitPrice.Amount, line.Parts.Count)).ShouldBe([(MenuItemKind.Combo, 9m, 1), (MenuItemKind.Combo, 9m, 0)]);
+        order.Lines[0].Parts[0].Line.UnitPrice.Amount.ShouldBe(0m);
+        order.Lines.ShouldAllBe(line => line.Problem == null);
+        order.Subtotal.Amount.ShouldBe(18m);
+    }
+
+    [Fact]
+    public async Task A_combo_whose_parts_cant_be_ordered_like_this_is_named()
+    {
+        var cooked = Group("Cooked how?", 1, 1, 0, Option("Medium", 0m));
+        var main = Part("Burger", 0m, Item("Burger", 15m, _food, cooked));
+        var gone = Part("Cola", 0m, Item("Cola", 3m, _softDrink, isSoldOut: true));
+        var meal = Combo("Meal", 14m, Group("Main", 1, 1, 0, main), Group("Drink", 0, 1, 0, gone));
+        CartLine With(CartLine line, Guid option, params Guid[] chosen) =>
+            line with { PartOptionIds = new Dictionary<Guid, IReadOnlyList<Guid>>(line.PartOptionIds) { [option] = chosen } };
+        var medium = cooked.Options[0].Option.Id;
+
+        var order = await PriceAsync(
+            OrderType.Pickup,
+            null,
+            With(Line(meal, 1, main), main.Option.Id, medium),
+            Line(meal, 1, main),
+            With(Line(meal, 1, main), main.Option.Id, medium, Guid.NewGuid()),
+            With(With(Line(meal, 1, main), main.Option.Id, medium), gone.Option.Id),
+            With(Line(meal, 1, main, gone), main.Option.Id, medium),
+            Line(meal, 1, main) with { OptionIds = [main.Option.Id, medium] });
+
+        order.Lines.Select(line => line.Problem).ShouldBe([
+            null, LineProblem.WrongChoices, LineProblem.ChoiceNotOffered, LineProblem.ChoiceNotOffered, LineProblem.ChoiceSoldOut, LineProblem.ChoiceNotOffered,
+        ]);
+        order.Lines.Select(line => line.Parts[0].Line.Problem).ShouldBe([null, LineProblem.WrongChoices, LineProblem.ChoiceNotOffered, null, null, LineProblem.WrongChoices]);
+        order.Lines[4].Parts.Select(part => (part.Line.Name, part.IsSoldOut)).ShouldBe([("Burger", false), ("Cola", true)]);
+        order.Lines[4].WholeTotal.Amount.ShouldBe(0m);
+        order.Subtotal.Amount.ShouldBe(14m);
+    }
+
+    [Fact]
+    public void A_combos_parts_always_add_up_to_its_price()
+    {
+        var price = Gen.Int[0, 3_000].Select(minor => minor / 100m);
+        var part = Gen.Select(price, price, price, AnyOf(_food, _softDrink, _untaxed));
+        var combo = Gen.Select(price, part.Array[0, 6], price, Gen.Int[1, 9]);
+
+        Gen.Select(combo.Array[1, 4], AnyOf([.. TaxPresets.All]), Gen.Int[0, 5_000]).Sample((combos, preset, off) =>
+        {
+            var tests = new OrderPricerTests { _preset = preset };
+            tests._promo = off == 0 ? null : tests.Promo(amountMinor: off);
+            var lines = combos.Select(row =>
+            {
+                var parts = row.Item2.Select(p => (Group: Group("Extras", 0, null, 0, tests.Option("Extra", p.Item3)), Of: p))
+                    .Select(p => (p.Group, Option: tests.Part("Part", p.Of.Item2, tests.Item("Item", p.Of.Item1, p.Of.Item4, p.Group)))).ToList();
+                var dip = tests.Option("Dip", row.Item3);
+                var meal = tests.Combo("Meal", row.Item1, Group("Parts", 0, null, 0, [.. parts.Select(p => p.Option), dip]));
+                return Line(meal, row.Item4, [.. parts.Select(p => p.Option), dip]) with
+                {
+                    PartOptionIds = parts.ToDictionary(p => p.Option.Option.Id, p => (IReadOnlyList<Guid>)[p.Group.Options[0].Option.Id]),
+                };
+            }).ToArray();
+
+            var order = tests.PriceAsync(OrderType.Pickup, null, lines).GetAwaiter().GetResult();
+
+            order.Lines.Select(line => line.WholeUnitPrice.Amount).ShouldBe(combos.Select(row => row.Item1 + row.Item3 + row.Item2.Sum(p => p.Item2 + p.Item3)));
+            var sold = order.Lines.SelectMany(line => line.Parts.Select(p => p.Line).Prepend(line)).ToList();
+            sold.ShouldAllBe(line => line.Total.Minor == line.UnitPrice.Minor * line.Quantity && line.Discount.Minor >= 0 && line.Discount.Minor <= line.Total.Minor);
+            order.Subtotal.Minor.ShouldBe(sold.Sum(line => line.Total.Minor));
+            order.Total.Minor.ShouldBe(order.Subtotal.Minor - (order.Promo?.Discount.Minor ?? 0) + (order.PricesIncludeTax ? 0 : order.Tax.Minor));
+            sold.Sum(line => line.Discount.Minor).ShouldBe(order.Promo?.Discount.Minor ?? 0);
+            var again = tests.PriceAsync(OrderType.Pickup, null, lines).GetAwaiter().GetResult();
+            again.Lines.SelectMany(line => line.Parts.Select(p => p.Line.UnitPrice)).ShouldBe(order.Lines.SelectMany(line => line.Parts.Select(p => p.Line.UnitPrice)));
+            foreach (var (index, tax) in order.Taxes.Index())
+            {
+                sold.Sum(line => line.Taxes.Count == 0 ? 0 : line.Taxes[index].Tax.Minor).ShouldBe(tax.Tax.Minor);
+            }
+        }, iter: 500);
+    }
+
+    [Fact]
     public async Task A_closed_store_still_prices_the_cart_and_says_so()
     {
         _isOpen = false;
@@ -343,6 +479,17 @@ public sealed class OrderPricerTests
         _items.Add(item);
         return item;
     }
+
+    private ResolvedItem Combo(string name, decimal price, params ResolvedGroup[] groups)
+    {
+        var combo = new ResolvedItem(
+            new MenuItem { Id = Guid.NewGuid(), Kind = MenuItemKind.Combo, Name = name, BasePrice = price, TaxCategoryId = _food }, Of(price), null, false, groups);
+        _items.Add(combo);
+        return combo;
+    }
+
+    private ResolvedOption Part(string name, decimal price, ResolvedItem item) =>
+        Option(name, price) with { Part = item, IsSoldOut = item.IsSoldOut };
 
     private static CartLine Line(ResolvedItem item, int quantity, params ResolvedOption[] options) =>
         new(item.Item.Id, quantity, [.. options.Select(option => option.Option.Id)]);

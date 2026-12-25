@@ -1,4 +1,5 @@
 using Demo.Features.Taxes;
+using Demo.Platform.Menus;
 using Demo.Platform.Monetary;
 
 namespace Demo.Features.Ordering;
@@ -99,9 +100,9 @@ public sealed record PricedSurcharge(string Name, Money Amount, IReadOnlyList<Ta
 /// <param name="MenuItemId">The item asked for.</param>
 /// <param name="Name">Its name; <see langword="null"/> when it isn't on the menu.</param>
 /// <param name="Quantity">How many.</param>
-/// <param name="Options">The choices the store offers, in menu order.</param>
-/// <param name="UnitPrice">One with its choices; zero when the line has a problem.</param>
-/// <param name="Total">All of them.</param>
+/// <param name="Options">The choices the store offers, in menu order. The choices that are items are in <see cref="Parts"/>.</param>
+/// <param name="UnitPrice">One with its choices and without its parts, which have the price of a combo; zero when the line has a problem.</param>
+/// <param name="Total">All of them, without the parts.</param>
 /// <param name="Discount">Its share of the order's discount.</param>
 /// <param name="Taxes">Its share of each of the order's taxes, in their order; empty when the line has a problem.</param>
 /// <param name="Problem">Why it can't be ordered; <see langword="null"/> when it can.</param>
@@ -114,7 +115,29 @@ public sealed record PricedLine(
     Money Total,
     Money Discount,
     IReadOnlyList<TaxShare> Taxes,
-    LineProblem? Problem);
+    LineProblem? Problem)
+{
+    /// <summary>Whether it is sold as a combo.</summary>
+    public MenuItemKind Kind { get; init; }
+
+    /// <summary>What a combo is made of, in menu order; as many of each as there are combos.</summary>
+    public IReadOnlyList<PricedPart> Parts { get; init; } = [];
+
+    /// <summary>One with its choices and parts: what the customer sees.</summary>
+    public Money WholeUnitPrice => Parts.Aggregate(UnitPrice, (sum, part) => sum + part.Line.UnitPrice);
+
+    public Money WholeTotal => Parts.Aggregate(Total, (sum, part) => sum + part.Line.Total);
+
+    /// <summary>Which of the order's taxed amounts are the line's own.</summary>
+    internal Range Taxed { get; init; }
+}
+
+/// <summary>An item sold as a part of a combo.</summary>
+/// <param name="ModifierOptionId">The combo's option that stands for it.</param>
+/// <param name="Price">What choosing it adds to one combo; zero when it is one of the group's free choices.</param>
+/// <param name="IsSoldOut">Whether it is sold out, which stops the combo.</param>
+/// <param name="Line">The item with its own choices, and its share of the combo's price.</param>
+public sealed record PricedPart(Guid ModifierOptionId, Money Price, bool IsSoldOut, PricedLine Line);
 
 /// <param name="ModifierOptionId">The option.</param>
 /// <param name="Name">Its name.</param>

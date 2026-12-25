@@ -127,6 +127,11 @@ public record CartRequest
             {
                 errors[$"{field}.{nameof(line.OptionIds)}"] = ["Send each choice once."];
             }
+
+            if (line.Parts is { } parts && PartsProblem(parts) is { } problem)
+            {
+                errors[$"{field}.{nameof(line.Parts)}"] = [problem];
+            }
         }
 
         if (Tip is { Percent: not null, Amount: not null })
@@ -149,11 +154,27 @@ public record CartRequest
             : (new Cart(
                 OrderSource.Web,
                 OrderType!.Value,
-                [.. Lines.Select(line => new CartLine(line!.MenuItemId!.Value, line.Quantity!.Value, line.OptionIds ?? []))],
+                [.. Lines.Select(line => new CartLine(line!.MenuItemId!.Value, line.Quantity!.Value, line.OptionIds ?? [])
+                {
+                    PartOptionIds = (line.Parts ?? []).ToDictionary(part => part!.OptionId!.Value, part => part!.OptionIds ?? []),
+                })],
                 Tip is null ? null : new CartTip(Tip.Percent, Tip.Amount))
             {
                 PromoCode = promoCode,
             }, errors);
+    }
+
+    private static string? PartsProblem(IReadOnlyList<CartPartRequest?> parts)
+    {
+        if (parts.Count > CartLine.MaxOptions || parts.Sum(part => part?.OptionIds?.Count ?? 0) > CartLine.MaxOptions)
+        {
+            return $"Send up to {CartLine.MaxOptions} parts, with up to {CartLine.MaxOptions} choices together.";
+        }
+
+        return parts.Any(part => part?.OptionId is null) ? "Send the id of each part's option."
+            : parts.DistinctBy(part => part!.OptionId).Count() != parts.Count ? "Send each part once."
+            : parts.Any(part => part!.OptionIds is { } options && options.Distinct().Count() != options.Count) ? "Send each choice of a part once."
+            : null;
     }
 }
 
@@ -167,6 +188,19 @@ public sealed record CartLineRequest
     public int? Quantity { get; init; }
 
     /// <summary>The options chosen, from all of the item's groups, up to 100.</summary>
+    public IReadOnlyList<Guid>? OptionIds { get; init; }
+
+    /// <summary>For a combo: the choices made for the items among its options. One without choices can be left out. Up to 100 parts, with up to 100 choices together.</summary>
+    public IReadOnlyList<CartPartRequest?>? Parts { get; init; }
+}
+
+/// <summary>The choices made for an item in a combo.</summary>
+public sealed record CartPartRequest
+{
+    /// <summary>The combo's option that stands for the item; it must be in the line's optionIds. Required.</summary>
+    public Guid? OptionId { get; init; }
+
+    /// <summary>The options chosen, from all of the item's own groups.</summary>
     public IReadOnlyList<Guid>? OptionIds { get; init; }
 }
 
@@ -218,9 +252,13 @@ public sealed record QuoteResponse(
                 line.MenuItemId,
                 line.Name,
                 line.Quantity,
-                [.. line.Options.Select(option => new QuoteOptionResponse(option.ModifierOptionId, option.Name, option.Price, option.IsSoldOut))],
-                line.UnitPrice,
-                line.Total,
+                QuoteOptionResponse.From(line.Options),
+                [
+                    .. line.Parts.Select(part => new QuotePartResponse(
+                        part.ModifierOptionId, part.Line.MenuItemId, part.Line.Name!, part.Price, QuoteOptionResponse.From(part.Line.Options), part.IsSoldOut, part.Line.Problem)),
+                ],
+                line.WholeUnitPrice,
+                line.WholeTotal,
                 line.Problem)),
         ],
         order.Subtotal,
@@ -253,19 +291,42 @@ public sealed record QuoteSurchargeResponse(string Name, Money Amount);
 /// <param name="MenuItemId">The item.</param>
 /// <param name="Name">Its name; null when it isn't on the menu.</param>
 /// <param name="Quantity">How many.</param>
-/// <param name="Options">Its choices, in menu order.</param>
-/// <param name="UnitPrice">One with its choices; zero when the line has a problem.</param>
+/// <param name="Options">Its choices, in menu order. A combo's choices that are items are in parts.</param>
+/// <param name="Parts">The items a combo is made of, in menu order; empty for any other item.</param>
+/// <param name="UnitPrice">One with its choices and parts; zero when the line has a problem.</param>
 /// <param name="Total">All of them; zero when the line has a problem.</param>
 /// <param name="Problem">Why it can't be ordered; null when it can.</param>
 public sealed record QuoteLineResponse(
-    Guid MenuItemId, string? Name, int Quantity, IReadOnlyList<QuoteOptionResponse> Options, Money UnitPrice, Money Total, LineProblem? Problem);
+    Guid MenuItemId,
+    string? Name,
+    int Quantity,
+    IReadOnlyList<QuoteOptionResponse> Options,
+    IReadOnlyList<QuotePartResponse> Parts,
+    Money UnitPrice,
+    Money Total,
+    LineProblem? Problem);
+
+/// <summary>An item in a combo.</summary>
+/// <param name="OptionId">The combo's option that stands for it.</param>
+/// <param name="MenuItemId">The item.</param>
+/// <param name="Name">What the combo calls it.</param>
+/// <param name="Price">What choosing it adds to one combo; zero when it is a free choice.</param>
+/// <param name="Options">Its own choices, in menu order.</param>
+/// <param name="IsSoldOut">Whether it is sold out, which stops the line.</param>
+/// <param name="Problem">What is wrong with its own choices, which stops the line; null when nothing is.</param>
+public sealed record QuotePartResponse(
+    Guid OptionId, Guid MenuItemId, string Name, Money Price, IReadOnlyList<QuoteOptionResponse> Options, bool IsSoldOut, LineProblem? Problem);
 
 /// <summary>A choice on a line.</summary>
 /// <param name="Id">The option.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="Price">What it adds to one item; zero when it is a free choice.</param>
 /// <param name="IsSoldOut">Whether it is sold out, which stops the line.</param>
-public sealed record QuoteOptionResponse(Guid Id, string Name, Money Price, bool IsSoldOut);
+public sealed record QuoteOptionResponse(Guid Id, string Name, Money Price, bool IsSoldOut)
+{
+    internal static IReadOnlyList<QuoteOptionResponse> From(IReadOnlyList<PricedOption> options) =>
+        [.. options.Select(option => new QuoteOptionResponse(option.ModifierOptionId, option.Name, option.Price, option.IsSoldOut))];
+}
 
 /// <summary>One tax on the order.</summary>
 /// <param name="Name">What receipts call it.</param>
