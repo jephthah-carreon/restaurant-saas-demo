@@ -16,6 +16,7 @@ import { LoadProblem, Loading, NoStore } from '../../shared/load-problem';
 import { focusAfterMove } from '../../shared/title-focus';
 import { addToCart, limitText, useCart } from '../cart/cart-store';
 import { ItemDetails } from '../item/item-details';
+import type { Choices } from '../item/selection';
 import { TableNotice } from '../table/table-notice';
 import { useTable } from '../table/table-store';
 import {
@@ -89,13 +90,13 @@ function StoreMenu({ menu, openedId }: { menu: StorefrontMenu; openedId: string 
     }
   }
 
-  function add(optionIds: string[], price: MenuItem['price']) {
+  function add(choices: Choices, price: MenuItem['price']) {
     if (!opened) {
       return null;
     }
 
     const { id: menuItemId, name } = opened;
-    const limit = addToCart(store.slug, { menuItemId, name, optionIds, price });
+    const limit = addToCart(store.slug, { menuItemId, name, ...choices, price });
     if (limit) {
       return limitText[limit];
     }

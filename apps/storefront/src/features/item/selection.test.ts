@@ -1,13 +1,18 @@
 import { expect, test } from 'vitest';
 import type { ModifierGroup } from '../menu/menu-query';
-import { chosenIn, hintFor, missingFrom, priceOf, startingSelection } from './selection';
+import {
+  askedOf,
+  choicesOf,
+  chosenIn,
+  hintFor,
+  missingFrom,
+  priceOf,
+  selectionOf,
+  startingSelection,
+} from './selection';
 
 const usd = (amount: number) => ({ amount, currency: 'USD' });
-const option = (
-  id: string,
-  delta = 0,
-  extra: { isDefault?: boolean; isSoldOut?: boolean } = {},
-) => ({
+const option = (id: string, delta = 0, extra: Partial<ModifierGroup['options'][number]> = {}) => ({
   id,
   name: id,
   priceDelta: usd(delta),
@@ -93,3 +98,83 @@ test.each([
     expect(hintFor({ minSelections, maxSelections, freeSelections })).toBe(text);
   },
 );
+
+const cooked = group({
+  id: 'cooked',
+  name: 'How cooked?',
+  minSelections: 1,
+  maxSelections: 1,
+  options: [option('medium', 0, { isDefault: true }), option('well')],
+});
+const part = (menuItemId: string, modifierGroups: ModifierGroup[]) => ({
+  menuItemId,
+  dietaryTags: [],
+  modifierGroups,
+});
+const meal = {
+  price: usd(1600),
+  modifierGroups: [
+    group({
+      id: 'main',
+      name: 'Choose a burger',
+      minSelections: 1,
+      maxSelections: 1,
+      options: [
+        option('burger', 0, { isDefault: true, part: part('b1', [cooked, group({ id: 'more' })]) }),
+        option('smokehouse', 200, { part: part('b2', [cooked]) }),
+      ],
+    }),
+    group({
+      id: 'drink',
+      name: 'Drink',
+      minSelections: 1,
+      maxSelections: 1,
+      options: [option('cola', 0, { part: part('c1', []) })],
+    }),
+  ],
+};
+
+test('a combo asks for the choices of the parts that are chosen, each under its own name', () => {
+  const start = startingSelection(meal.modifierGroups);
+
+  expect(askedOf(meal.modifierGroups, start).map(({ name }) => name)).toEqual([
+    'Choose a burger',
+    'burger: How cooked?',
+    'burger: Extras',
+    'Drink',
+  ]);
+  const other = { ...start, main: ['smokehouse'], 'smokehouse/cooked': [] };
+  expect(missingFrom(askedOf(meal.modifierGroups, other), other).map(({ name }) => name)).toEqual([
+    'smokehouse: How cooked?',
+  ]);
+});
+
+test('a part there is no other choice than starts chosen', () => {
+  expect(startingSelection(meal.modifierGroups).drink).toEqual(['cola']);
+  const optional = group({ id: 'dip', options: [option('mayo')] });
+  const gone = group({
+    id: 'bun',
+    minSelections: 1,
+    options: [option('rye', 0, { isSoldOut: true, part: part('r1', []) })],
+  });
+  const plain = group({ id: 'side', minSelections: 1, options: [option('rings', 200)] });
+  expect(startingSelection([optional, gone, plain])).toEqual({ dip: [], bun: [], side: [] });
+});
+
+test('only the choices of chosen parts count for the price and go in the cart', () => {
+  const selection = {
+    ...startingSelection(meal.modifierGroups),
+    'burger/more': ['bacon'],
+    'smokehouse/cooked': ['well'],
+  };
+
+  expect(priceOf(meal, selection)).toEqual(usd(1850));
+  const choices = choicesOf(meal.modifierGroups, selection);
+  expect(choices).toEqual({
+    optionIds: ['burger', 'cola'],
+    parts: [{ optionId: 'burger', optionIds: ['medium', 'bacon'] }],
+  });
+  const again = selectionOf(meal.modifierGroups, choices);
+  expect(choicesOf(meal.modifierGroups, again)).toEqual(choices);
+  expect(priceOf(meal, { ...selection, main: ['smokehouse'] })).toEqual(usd(1800));
+});

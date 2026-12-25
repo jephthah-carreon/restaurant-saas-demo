@@ -41,6 +41,7 @@ const quote = {
       menuItemId: 's1',
       quantity: 1,
       options: [],
+      parts: [],
       unitPrice: usd(600),
       total: usd(600),
       problem: null,

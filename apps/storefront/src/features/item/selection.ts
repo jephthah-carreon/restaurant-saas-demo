@@ -1,26 +1,89 @@
 import type { MenuItem, ModifierGroup } from '../menu/menu-query';
 
-/** The chosen option ids by modifier group id. */
+/** The chosen option ids by modifier group id. A combo's parts can share a group, so theirs has the part's option before it. */
 export type Selection = Record<string, string[]>;
 
+/** The choices of a dish as the API takes them: its own options, and those of a combo's parts. */
+export interface Choices {
+  optionIds: string[];
+  parts?: { optionId: string; optionIds: string[] }[];
+}
+
+type Option = ModifierGroup['options'][number];
+
+const partGroups = ({ id, name, part }: Option) =>
+  part?.modifierGroups.map((group) => ({
+    ...group,
+    id: `${id}/${group.id}`,
+    name: `${name}: ${group.name}`,
+  })) ?? [];
+
+/** The dish's groups with those of every part that a combo could have. */
+const everyGroup = (groups: ModifierGroup[]) =>
+  groups.flatMap((group) => [group, ...group.options.flatMap(partGroups)]);
+
+/** The groups to choose from now: a chosen part's own come after the one it was chosen in. */
+export const askedOf = (groups: ModifierGroup[], selection: Selection) =>
+  groups.flatMap((group) => [group, ...chosenIn(group, selection).flatMap(partGroups)]);
+
+/** The defaults, and each fixed part of a combo: a required choice of one item. */
 export function startingSelection(groups: ModifierGroup[]): Selection {
   return Object.fromEntries(
-    groups.map(({ id, options }) => [
+    everyGroup(groups).map(({ id, options, minSelections }) => [
       id,
-      options.filter(({ isDefault }) => isDefault).map((option) => option.id),
+      options
+        .filter(
+          ({ isDefault, isSoldOut, part }) =>
+            isDefault || (part && minSelections > 0 && options.length === 1 && !isSoldOut),
+        )
+        .map((option) => option.id),
     ]),
   );
 }
 
-/** The choices a dish in the cart was given. */
-export function selectionOf(groups: ModifierGroup[], optionIds: string[]): Selection {
-  return Object.fromEntries(
-    groups.map(({ id, options }) => [
+/** The choices a dish in the cart was given. A part it doesn't have starts from the defaults. */
+export function selectionOf(
+  groups: ModifierGroup[],
+  { optionIds, parts = [] }: Choices,
+): Selection {
+  const pick = (from: ModifierGroup[], ids: string[]): [string, string[]][] =>
+    from.map(({ id, options }) => [
       id,
-      options.map((option) => option.id).filter((option) => optionIds.includes(option)),
+      options.map((option) => option.id).filter((option) => ids.includes(option)),
+    ]);
+  return {
+    ...startingSelection(groups),
+    ...Object.fromEntries([
+      ...pick(groups, optionIds),
+      ...groups
+        .flatMap(({ options }) => options)
+        .filter(({ id }) => optionIds.includes(id))
+        .flatMap((option) =>
+          pick(
+            partGroups(option),
+            parts.find(({ optionId }) => optionId === option.id)?.optionIds ?? [],
+          ),
+        ),
     ]),
-  );
+  };
 }
+
+export function choicesOf(groups: ModifierGroup[], selection: Selection): Choices {
+  const chosen = groups.flatMap((group) => chosenIn(group, selection));
+  const parts = chosen
+    .map((option) => ({
+      optionId: option.id,
+      optionIds: partGroups(option).flatMap((group) => idsIn(group, selection)),
+    }))
+    .filter(({ optionIds }) => optionIds.length > 0);
+  return {
+    optionIds: chosen.map(({ id }) => id),
+    ...(parts.length > 0 ? { parts } : {}),
+  };
+}
+
+const idsIn = (group: ModifierGroup, selection: Selection) =>
+  chosenIn(group, selection).map(({ id }) => id);
 
 /** The options chosen in a group that can still be had; none when they are more than a limit that was lowered since. */
 export function chosenIn({ id, options, maxSelections }: ModifierGroup, selection: Selection) {
@@ -34,7 +97,7 @@ export function chosenIn({ id, options, maxSelections }: ModifierGroup, selectio
 export function stillStanding(groups: ModifierGroup[], selection: Selection): Selection {
   const count = (of: Selection) => Object.values(of).reduce((sum, ids) => sum + ids.length, 0);
   const kept = Object.fromEntries(
-    groups.map((group) => [group.id, chosenIn(group, selection).map((option) => option.id)]),
+    everyGroup(groups).map((group) => [group.id, idsIn(group, selection)]),
   );
   return count(kept) === count(selection) ? selection : kept;
 }
@@ -44,7 +107,7 @@ export function priceOf(
   { price, modifierGroups }: Pick<MenuItem, 'price' | 'modifierGroups'>,
   selection: Selection,
 ) {
-  const added = modifierGroups.flatMap((group) =>
+  const added = askedOf(modifierGroups, selection).flatMap((group) =>
     chosenIn(group, selection)
       .map(({ priceDelta }) => priceDelta.amount)
       .sort((one, other) => other - one)

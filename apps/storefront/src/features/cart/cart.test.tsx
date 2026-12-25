@@ -44,7 +44,12 @@ const store = {
 
 interface Asked {
   orderType: string;
-  lines: { menuItemId: string; quantity: number; optionIds: string[] }[];
+  lines: {
+    menuItemId: string;
+    quantity: number;
+    optionIds: string[];
+    parts?: { optionId: string; optionIds: string[] }[];
+  }[];
 }
 
 /** Stands in for the API's prices with ones no sum in the browser could give, so a total on screen came from here. */
@@ -60,6 +65,7 @@ const quote = ({ lines }: Asked, extra: Record<string, unknown> = {}, line = {})
       price: usd(0),
       isSoldOut: false,
     })),
+    parts: [] as unknown[],
     unitPrice: usd(menuItemId === 'b1' ? (optionIds.includes('rings') ? 1650 : 1450) : 600),
     total: usd(1111 * quantity),
     problem: null,
@@ -436,4 +442,128 @@ test('an Australian cart shows the GST inside its total', async () => {
   open('/chicago/cart', [burgers]);
 
   expect(await screen.findByText('Includes Illinois sales tax', {}, wait)).toBeInTheDocument();
+});
+
+const meal = {
+  ...burger,
+  id: 'm1',
+  name: 'Burger meal',
+  price: usd(1600),
+  modifierGroups: [
+    {
+      ...side,
+      id: 'main',
+      name: 'Choose a burger',
+      options: [
+        {
+          ...option('burger', 'Burger', 0),
+          isDefault: true,
+          part: {
+            menuItemId: 'b1',
+            dietaryTags: ['containsNuts'],
+            modifierGroups: [
+              {
+                ...side,
+                id: 'leave',
+                name: 'Leave off',
+                minSelections: 0,
+                maxSelections: null,
+                options: [option('no-pickles', 'No pickles', 0)],
+              },
+            ],
+          },
+        },
+        {
+          ...option('smoky', 'Smokehouse', 200, true),
+          part: { menuItemId: 'b2', dietaryTags: [], modifierGroups: [] },
+        },
+      ],
+    },
+  ],
+};
+const partOf = (optionIds: string[], extra = {}) => ({
+  optionId: 'burger',
+  menuItemId: 'b1',
+  name: 'Burger',
+  price: usd(0),
+  options: optionIds.map((id) => ({ id, name: 'No pickles', price: usd(0), isSoldOut: false })),
+  isSoldOut: false,
+  problem: null,
+  ...extra,
+});
+
+test('a combo goes in the cart with the choices of its parts, which can be changed', async () => {
+  const user = userEvent.setup();
+  menu = {
+    ...menu,
+    items: [burger, soup, meal],
+    categories: [{ id: 'c1', name: 'Meals', itemIds: ['m1'] }],
+  };
+  answer = (cart) =>
+    quote(
+      cart,
+      {},
+      {
+        name: 'Burger meal',
+        options: [],
+        parts: [partOf(cart.lines[0]!.parts?.[0]?.optionIds ?? [])],
+      },
+    );
+  open('/chicago');
+
+  await user.click(await screen.findByRole('link', { name: 'Burger meal' }, wait));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByRole('radio', { name: 'Burger Contains nuts' })).toBeChecked();
+  expect(dialog.getByRole('radio', { name: 'Smokehouse Sold out' })).toBeDisabled();
+  await user.click(
+    within(dialog.getByRole('group', { name: 'Burger: Leave off' })).getByRole('checkbox', {
+      name: 'No pickles',
+    }),
+  );
+  await user.click(dialog.getByRole('button', { name: 'Add to cart' }));
+  await user.click(await screen.findByRole('link', { name: 'View cart, 1 item' }));
+
+  expect(await screen.findByText('Burger, No pickles', {}, wait)).toBeVisible();
+  expect(asked.at(-1)!.lines).toEqual([
+    {
+      menuItemId: 'm1',
+      quantity: 1,
+      optionIds: ['burger'],
+      parts: [{ optionId: 'burger', optionIds: ['no-pickles'] }],
+    },
+  ]);
+
+  await user.click(screen.getByRole('button', { name: 'Change choices of Burger meal' }));
+  const change = within(await screen.findByRole('dialog'));
+  expect(change.getByRole('checkbox', { name: 'No pickles' })).toBeChecked();
+  await user.click(change.getByRole('checkbox', { name: 'No pickles' }));
+  await user.click(change.getByRole('button', { name: 'Save choices' }));
+
+  await waitFor(() =>
+    expect(asked.at(-1)!.lines).toEqual([{ menuItemId: 'm1', quantity: 1, optionIds: ['burger'] }]),
+  );
+});
+
+test.each([
+  [{ isSoldOut: true }, 'choiceSoldOut', /^Burger is sold out\. Change your choices/],
+  [
+    {
+      problem: 'choiceSoldOut',
+      options: [{ id: 'no-pickles', name: 'No pickles', price: usd(0), isSoldOut: true }],
+    },
+    'choiceSoldOut',
+    /^No pickles is sold out\. Change your choices/,
+  ],
+  [{ problem: 'wrongChoices' }, 'wrongChoices', /^This dish needs other choices/],
+])('a part that stops its combo is named: %j', async (part, problem, text) => {
+  menu = { ...menu, items: [meal] };
+  answer = (cart) =>
+    quote(
+      cart,
+      { canBePlaced: false },
+      { name: 'Burger meal', options: [], parts: [partOf([], part)], problem },
+    );
+  open('/chicago/cart', [line('m1', 'Burger meal', ['burger'], 1, 1600)]);
+
+  expect(await screen.findByText(text, {}, wait)).toBeVisible();
 });

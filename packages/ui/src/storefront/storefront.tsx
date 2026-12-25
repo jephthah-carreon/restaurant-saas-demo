@@ -348,7 +348,7 @@ export function CartList({ children }: { children: ReactNode }) {
 /** One line of the cart. Its prices are null while they are asked for, or when it can't be ordered. */
 export function CartLineCard({
   name,
-  options,
+  details,
   unitPrice,
   total,
   notes,
@@ -359,7 +359,8 @@ export function CartLineCard({
   onRemove,
 }: {
   name: string;
-  options: string[];
+  /** Its choices, and a line for each part of a combo. */
+  details: string[];
   unitPrice: string | null;
   total: string | null;
   notes: string[];
@@ -378,9 +379,11 @@ export function CartLineCard({
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 className="font-medium wrap-break-word">{name}</h2>
-          {options.length > 0 ? (
-            <p className="text-muted-foreground text-sm wrap-break-word">{options.join(', ')}</p>
-          ) : null}
+          {details.map((detail, index) => (
+            <p key={index} className="text-muted-foreground text-sm wrap-break-word">
+              {detail}
+            </p>
+          ))}
           {unitPrice ? (
             <p className="text-muted-foreground text-sm tabular-nums">{`${unitPrice} each`}</p>
           ) : null}

@@ -123,7 +123,7 @@ function StoreCart({ menu }: { menu: StorefrontMenu }) {
                 <CartLineCard
                   key={key}
                   name={name}
-                  options={priced?.options.map((option) => option.name) ?? []}
+                  details={priced ? detailsOf(priced) : []}
                   unitPrice={priced && !priced.problem ? formatMoney(priced.unitPrice) : null}
                   total={priced && !priced.problem && isCurrent ? formatMoney(priced.total) : null}
                   notes={priced ? notesOf(line, priced) : []}
@@ -194,12 +194,12 @@ function StoreCart({ menu }: { menu: StorefrontMenu }) {
               key={changing.key}
               item={changingItem}
               pricesIncludeTax={pricesIncludeTax}
-              optionIds={changing.optionIds}
+              choices={changing}
               action={{
                 label: 'Save choices',
-                run: (optionIds, price) => {
+                run: (choices, price) => {
                   const { id: menuItemId, name } = changingItem;
-                  const line = { menuItemId, name, optionIds, price };
+                  const line = { menuItemId, name, ...choices, price };
                   const limit = changeLine(store.slug, changing.key, line);
                   if (limit) {
                     return limitText[limit];
@@ -279,19 +279,29 @@ function Totals({
   );
 }
 
+/** The choices, and under them each part of a combo with its own. */
+const detailsOf = ({ options, parts }: QuoteLine) =>
+  [options, ...parts.map((part) => [part, ...part.options])]
+    .map((names) => names.map(({ name }) => name).join(', '))
+    .filter((text) => text !== '');
+
 const fixChoices = 'Change your choices or remove it to order the rest.';
 
 /** What the customer should know about a line: why it can't be ordered, or that its price changed. */
-function notesOf({ price }: CartLine, { problem, options, unitPrice }: QuoteLine) {
+function notesOf({ price }: CartLine, { problem, options, parts, unitPrice }: QuoteLine) {
   switch (problem) {
     case 'soldOut':
       return ['Sold out. Remove it to order the rest.'];
     case 'notOnMenu':
       return ['No longer on the menu. Remove it to order the rest.'];
     case 'choiceSoldOut':
-      return options
-        .filter(({ isSoldOut }) => isSoldOut)
-        .map(({ name }) => `${name} is sold out. ${fixChoices}`);
+      return [
+        ...new Set(
+          [...options, ...parts.flatMap((part) => [part, ...part.options])]
+            .filter(({ isSoldOut }) => isSoldOut)
+            .map(({ name }) => `${name} is sold out. ${fixChoices}`),
+        ),
+      ];
     case 'choiceNotOffered':
       return [`A choice is no longer offered. ${fixChoices}`];
     case 'wrongChoices':
