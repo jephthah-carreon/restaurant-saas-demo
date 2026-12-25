@@ -205,6 +205,23 @@ test('a combo goes back whole or by part, and its parts are not counted twice', 
   expect((await dialog.findByText('Off the order')).nextElementSibling).toHaveTextContent('$5.00');
 });
 
+test('two of the same combo are told apart by a number', async () => {
+  const again = mealLines.map((line) => ({
+    ...line,
+    id: `${line.id}2`,
+    parentLineId: line.parentLineId && `${line.parentLineId}2`,
+  }));
+  const { dialog } = await openOrder({ ...paid, lines: [...mealLines, ...again] });
+  await start(dialog);
+  await userEvent.click(dialog.getByRole('radio', { name: 'Some items' }));
+
+  expect(dialog.getByLabelText('Cola (from Burger meal, 1 of 2)')).toBeVisible();
+  expect(dialog.getByLabelText('Cola (from Burger meal, 2 of 2)')).toBeVisible();
+  await userEvent.selectOptions(dialog.getByLabelText('Burger meal, 2 of 2'), '1');
+  expect(dialog.queryByLabelText('Cola (from Burger meal, 2 of 2)')).toBeNull();
+  expect(dialog.getByLabelText('Cola (from Burger meal, 1 of 2)')).toBeVisible();
+});
+
 test('a combo whose parts went back before is not listed again', async () => {
   const { dialog } = await openOrder(
     { ...paid, lines: [...mealLines, details.lines[0]!] },

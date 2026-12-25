@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { OrderChange } from '../../lib/realtime/live-updates';
-import { details, minutesAgo, page, summary, usd } from '../../test/orders';
+import { details, mealLines, minutesAgo, page, summary, usd } from '../../test/orders';
 import { austin, open, owner, problem, serve } from '../../test/serve';
 
 type Kitchen = BackofficeSchemas['KitchenResponse'];
@@ -357,6 +357,27 @@ test('a dish the customer got money back for says so', async () => {
   expect(
     within(waiting.getByRole('article', { name: 'Order 12' })).getByText('1 refunded'),
   ).toBeVisible();
+});
+
+test('a part of a combo says which combo it is in, on the card and in the details', async () => {
+  const lines = mealLines.map((line) => ({ ...line, givenBack: 0 }));
+  board([kitchen([order(12, { lines })])], {
+    [`GET /api/backoffice/stores/${austin.id}/orders/order-12`]: Response.json({
+      ...details,
+      lines: mealLines,
+    }),
+  });
+  const waiting = await column('New');
+  const card = within(waiting.getByRole('article', { name: 'Order 12' }));
+  expect(card.getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([
+    '2 × Burger meal',
+    '2 × Burger, part of Burger mealNo pickles',
+    '2 × Cola, part of Burger meal',
+  ]);
+
+  await userEvent.click(waiting.getByRole('button', { name: 'Details of order 12' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Order 12' }));
+  expect(await dialog.findByText('2 × Cola')).toHaveTextContent('2 × Cola, part of Burger meal');
 });
 
 test('the details show the customer, the amounts and who moved the order', async () => {

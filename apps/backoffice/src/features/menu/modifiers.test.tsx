@@ -474,6 +474,29 @@ test('choosing a menu item keeps a name that was typed, and an archived one is n
   expect(fields.getByLabelText('Option name')).toHaveValue('Old burger');
 });
 
+test('choosing another menu item changes the name that came from the one before', async () => {
+  const user = userEvent.setup();
+  const long = 'Pie with a name that is longer than an option can have, so it is cut';
+  const items = [
+    { ...burger, kind: 'standard' },
+    { ...burger, id: 'i2', kind: 'standard', name: long },
+  ];
+  serve({ ...me, [`GET ${path}`]: menu({ items }) });
+  open('/manage/menu/modifiers');
+
+  await user.click(await screen.findByRole('button', { name: 'Add a modifier group' }, wait));
+  const dialog = await screen.findByRole('dialog', { name: 'Add a modifier group' });
+  const fields = within(optionRow(dialog, 'Option 1'));
+  const [item, name] = [fields.getByLabelText('Menu item'), fields.getByLabelText('Option name')];
+  await user.selectOptions(item, long);
+  expect(name).toHaveValue(long.slice(0, 60));
+  await user.selectOptions(item, 'Burger');
+  expect(name).toHaveValue('Burger');
+  await user.type(name, ' deluxe');
+  await user.selectOptions(item, long);
+  expect(name).toHaveValue('Burger deluxe');
+});
+
 test('an item archived while it is chosen is shown as such, and can be let go', async () => {
   const user = userEvent.setup();
   const items = [

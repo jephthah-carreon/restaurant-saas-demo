@@ -253,7 +253,13 @@ export function GiveBack({ order }: { order: Order }) {
                   const parts = order.lines.filter((line) => line.parentLineId === lineId);
                   return (
                     <Field.Root key={lineId}>
-                      <Field.Label>{combo ? `${name} (from ${combo.name})` : name}</Field.Label>
+                      <Field.Label>
+                        {combo
+                          ? `${name} (from ${comboName(combo, order)})`
+                          : parts.length > 0
+                            ? comboName({ id: lineId, name }, order)
+                            : name}
+                      </Field.Label>
                       <Field.Select {...form.register(`quantities.${lineId}`)}>
                         {Array.from({ length: quantity + 1 }, (_, count) => (
                           <option key={count} value={count}>
@@ -462,6 +468,14 @@ function outcomeOf(body: RefundRequest, { amount }: Preview, saved: Order) {
     default:
       return { text: `${cancelled}${money} went back to the customer.`, failed: false };
   }
+}
+
+/** Tells two of the same combo in an order apart, as their parts can cost other amounts. */
+function comboName({ id, name }: Pick<Order['lines'][number], 'id' | 'name'>, { lines }: Order) {
+  const same = lines.filter((line) => line.kind === 'combo' && line.name === name);
+  return same.length > 1
+    ? `${name}, ${same.findIndex((line) => line.id === id) + 1} of ${same.length}`
+    : name;
 }
 
 /** Tells two lines of the same dish apart. */

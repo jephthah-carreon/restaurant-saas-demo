@@ -598,6 +598,28 @@ test('renaming and archiving a category send its version', async () => {
   expect(ifMatch).toEqual(['"c2-1"', '"c2-2"']);
 });
 
+test('archiving an item names the combos it is a choice in', async () => {
+  const user = userEvent.setup();
+  const items = [burger, soup, comboOf('m1', 'Burger meal', 'g1'), comboOf('m2', 'Soup set', 'g2')];
+  serve({
+    ...me,
+    [`GET ${path}`]: menu({ items, modifierGroups: [madeOf('g1', 'i1'), madeOf('g2', 'i2')] }),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Archive Burger' }, wait));
+  expect(
+    await screen.findByRole('dialog', { name: 'Archive Burger?' }),
+  ).toHaveAccessibleDescription(
+    /It is no longer a choice in Burger meal\. A combo can’t be ordered while a choice it needs has nothing left\./,
+  );
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  await user.click(screen.getByRole('button', { name: 'Archive Burger meal' }));
+  expect(
+    await screen.findByRole('dialog', { name: 'Archive Burger meal?' }),
+  ).not.toHaveAccessibleDescription(/no longer a choice/);
+});
+
 test('an archive refused because the item changed says why and reloads the menu', async () => {
   const user = userEvent.setup();
   const sent = serve({

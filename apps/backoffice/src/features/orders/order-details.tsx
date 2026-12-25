@@ -9,6 +9,7 @@ import { CancelUnpaid } from './cancel-unpaid';
 import { GiveBack } from './give-back';
 import { paymentStates, reasonNames, refundStates, statusNames, typeNames } from './order-names';
 import { orderQuery, type Order, type Refund } from './orders-query';
+import { PartOf } from './part-of';
 import { TakeOff } from './take-off';
 
 /** Everything about one order, inside a dialog. */
@@ -83,6 +84,7 @@ function Details({ order }: { order: Order }) {
           >
             <span className="min-w-0">
               {line.quantity} × {line.name}
+              <PartOf line={line} lines={order.lines} />
               {line.options.length > 0 ? (
                 <span className="text-muted-foreground block">{line.options.join(', ')}</span>
               ) : null}

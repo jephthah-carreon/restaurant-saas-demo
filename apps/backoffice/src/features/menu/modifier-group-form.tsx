@@ -307,10 +307,13 @@ function OptionFields({
   const name = typed?.trim() || `option ${index + 1}`;
   const items = menu.items.filter(({ kind }) => kind === 'standard');
 
+  const nameOf = (itemId: string) => items.find(({ id }) => id === itemId)?.name.slice(0, 60);
+
+  /** Names the option after its item, unless someone gave it a name of its own. */
   function nameAfter(itemId: string) {
-    const item = items.find(({ id }) => id === itemId);
-    if (item && !form.getValues(`options.${index}.name`).trim()) {
-      form.setValue(`options.${index}.name`, item.name.slice(0, 60), { shouldValidate: true });
+    const [next, current] = [nameOf(itemId), form.getValues(`options.${index}.name`).trim()];
+    if (next && (!current || current === nameOf(linkedId)?.trim())) {
+      form.setValue(`options.${index}.name`, next, { shouldValidate: true });
     }
   }
 
