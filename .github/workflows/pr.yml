@@ -255,11 +255,12 @@ jobs:
 
       # Enough orders to compare, and few enough to make in a minute.
       - name: Make the performance restaurant
+        timeout-minutes: 8
         env:
           PERFORMANCE_ORDERS: 3000
         run: |
           docker compose --profile performance -f docker-compose.yml -f deploy/docker-compose.static.yml up -d performance-worker performance-register
-          docker compose --profile performance wait performance-register
+          test "$(docker wait "$(docker compose --profile performance ps -aq performance-register)")" = 0
 
       - name: Seed the smoke tenants and keep a store open
         env:
@@ -276,7 +277,7 @@ jobs:
 
       - name: Stack logs
         if: ${{ (failure() || cancelled()) && env.MSSQL_SA_PASSWORD != '' }}
-        run: docker compose logs
+        run: docker compose --profile performance logs
 
       - name: Upload the Playwright report
         if: ${{ failure() || cancelled() }}

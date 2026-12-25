@@ -2,7 +2,7 @@ import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Field } from '@demo/ui/field';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef } from 'react';
+import { useRef } from 'react';
 import { ProblemError } from '../../shared/api';
 import { shortDay, zonedDateTime } from '../../shared/dates';
 import { useSession } from '../../shared/session-provider';
@@ -43,19 +43,22 @@ export function PerformancePage({
   const { me } = useSession();
   const heading = useRef<HTMLHeadingElement>(null);
   const { data: database } = useQuery(databaseQuery);
-  const query = comparisonQuery(report, years);
-  const { data: comparison, error, isFetching, refetch } = useQuery(query);
+  const { data: comparison, error, isFetching, refetch } = useQuery(comparisonQuery(report, years));
   const queryClient = useQueryClient();
   const start = useMutation({
-    mutationFn: () => startComparison(report, years),
-    onSuccess: (started) => queryClient.setQueryData(query.queryKey, started),
+    mutationFn: startComparison,
+    onSuccess: async (started, asked) => {
+      const { queryKey } = comparisonQuery(asked.report, asked.years);
+      // One asked before the start would say that nothing runs.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, started);
+    },
     networkMode: 'always',
   });
   const isRunning = comparison?.state === 'running';
-  const change = (next: ComparisonSearch) => {
-    start.reset();
-    onSearchChange(next);
-  };
+  const refused =
+    start.variables?.report === report && start.variables.years === years ? start.error : null;
+  const isLost = error instanceof ProblemError && error.status === 403;
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -81,14 +84,16 @@ export function PerformancePage({
         className="flex flex-wrap items-end gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          start.mutate();
+          start.mutate({ report, years });
         }}
       >
         <Field.Root>
           <Field.Label>Report</Field.Label>
           <Field.Select
             value={report}
-            onChange={({ target }) => change({ ...search, report: target.value as ComparedReport })}
+            onChange={({ target }) =>
+              onSearchChange({ ...search, report: target.value as ComparedReport })
+            }
           >
             {Object.entries(reportNames).map(([value, name]) => (
               <option key={value} value={value}>
@@ -102,27 +107,34 @@ export function PerformancePage({
           <Field.Select
             value={years}
             onChange={({ target }) =>
-              change({ report, ...(target.value === '3' ? { years: 3 as const } : {}) })
+              onSearchChange({ report, ...(target.value === '3' ? { years: 3 as const } : {}) })
             }
           >
             <option value={1}>One year</option>
             <option value={3}>Three years</option>
           </Field.Select>
         </Field.Root>
-        <Button type="submit" disabled={start.isPending || isRunning}>
+        <Button type="submit" focusableWhenDisabled disabled={start.isPending || isRunning}>
           Run the comparison
         </Button>
       </form>
-      {start.error ? <Banner.Warning>{refusal(start.error)}</Banner.Warning> : null}
-      {comparison ? (
-        <Figures comparison={comparison} />
+      {refused ? <Banner.Warning>{refusal(refused)}</Banner.Warning> : null}
+      {comparison && !isLost ? (
+        <>
+          {error ? (
+            <Banner.Warning>Couldn&rsquo;t read how the run is going. Trying again.</Banner.Warning>
+          ) : null}
+          <Figures comparison={comparison} />
+        </>
       ) : error ? (
         <StoreProblem
           error={error}
           isFetching={isFetching}
           focusHeading={() => heading.current?.focus()}
           onRetry={() => void refetch()}
-        />
+        >
+          The last run didn&rsquo;t load. Check your connection and try again.
+        </StoreProblem>
       ) : (
         <p role="status">Loading the last run…</p>
       )}
@@ -140,58 +152,54 @@ function refusal(error: Error) {
 }
 
 function Figures({ comparison }: { comparison: Comparison }) {
-  const { state, result } = comparison;
-  if (state === 'running') {
-    return (
-      <>
-        <Progress step={comparison.step} steps={comparison.steps} />
-        <WayTable ways={comparison.measured} />
-      </>
-    );
-  }
-
+  const { state, step, steps, result } = comparison;
+  const isRunning = state === 'running';
+  const ways = isRunning ? comparison.measured : result?.ways;
   return (
-    <>
+    <section aria-labelledby="result" className="flex flex-col gap-6">
+      <h2 id="result" className="sr-only">
+        Result
+      </h2>
       {state === 'timedOut' ? (
         <Banner.Warning>A query took longer than 60 seconds, so the run stopped.</Banner.Warning>
       ) : state === 'failed' ? (
         <Banner.Warning>The run failed. Try again.</Banner.Warning>
       ) : null}
-      {result ? <Result result={result} /> : null}
-      {state === 'none' ? (
-        <p>Nobody has run this comparison yet. It takes up to a few minutes.</p>
-      ) : null}
-    </>
-  );
-}
-
-function Progress({ step, steps }: { step: number; steps: number }) {
-  const label = useId();
-  return (
-    <div className="flex flex-col gap-2">
-      <p role="status">Measuring. Each way runs four times, which can take a few minutes.</p>
-      <p id={label} className="sr-only">
-        Steps done
+      {/* The same element all along, so a screen reader says what changes in it. */}
+      <p role="status" className={isRunning || !result ? undefined : 'text-xl font-semibold'}>
+        {isRunning
+          ? 'Measuring. Each way runs four times, which can take a few minutes.'
+          : result
+            ? outcome(result.ways)
+            : 'There is no result for this comparison yet. A run can take a few minutes.'}
       </p>
-      <progress aria-labelledby={label} value={step} max={steps} className="w-full max-w-md" />
-    </div>
+      {isRunning ? (
+        <progress aria-label="Steps done" value={step} max={steps} className="w-full max-w-md" />
+      ) : null}
+      {result && (state === 'timedOut' || state === 'failed') ? (
+        <p>These figures are from the run before.</p>
+      ) : null}
+      {ways ? <WayTable ways={ways} /> : null}
+      {result && !isRunning ? <Proof result={result} /> : null}
+    </section>
   );
 }
 
-function Result({ result }: { result: NonNullable<Comparison['result']> }) {
-  const { ways, database } = result;
+function outcome(ways: readonly WayFigures[]) {
   const orders = ways.find(({ way }) => way === 'orders');
   const summaries = ways.find(({ way }) => way === 'summaries');
-  const differing = ways.filter(({ rowsThatDiffer }) => rowsThatDiffer > 0);
   const gain = orders && summaries ? orders.medianMs / summaries.medianMs : 1;
+  return gain >= fasterFrom
+    ? `The summary tables are ${short.format(gain)} times faster.`
+    : 'The summary tables aren’t faster here.';
+}
+
+/** Whether the ways agree, and how they were measured. */
+function Proof({ result }: { result: NonNullable<Comparison['result']> }) {
+  const { ways, database } = result;
+  const differing = ways.filter(({ rowsThatDiffer }) => rowsThatDiffer > 0);
   return (
-    <div className="flex flex-col gap-6">
-      <p role="status" className="text-xl font-semibold">
-        {gain >= fasterFrom
-          ? `The summary tables are ${short.format(gain)} times faster.`
-          : 'The summary tables aren’t faster here.'}
-      </p>
-      <WayTable ways={ways} />
+    <>
       {differing.length > 0 ? (
         <Banner.Danger>
           The ways don’t agree:{' '}
@@ -204,7 +212,7 @@ function Result({ result }: { result: NonNullable<Comparison['result']> }) {
           .
         </Banner.Danger>
       ) : (
-        <p>All three ways give the same {whole.format(orders?.rows ?? 0)} rows, to the cent.</p>
+        <p>All three ways give the same {whole.format(ways[0]?.rows ?? 0)} rows, to the cent.</p>
       )}
       <div className="text-muted-foreground flex max-w-prose flex-col gap-2 text-sm">
         <p>
@@ -219,7 +227,7 @@ function Result({ result }: { result: NonNullable<Comparison['result']> }) {
           </p>
         ) : null}
       </div>
-    </div>
+    </>
   );
 }
 

@@ -7,7 +7,7 @@ How a change is checked against the running stack before its PR asks for review.
 From the repo root, on the Windows laptop:
 
 1. `cp .env.example .env` and set the values listed in [`deploy/README.md`](../deploy/README.md#run-locally).
-2. `docker compose up -d --wait`: returns once SQL Server and the API pass their healthchecks and Caddy has started.
+2. `docker compose up -d --wait`: returns once SQL Server and the API pass their healthchecks and Caddy has started. The performance page and its Playwright spec also need Big Data Bistro: `docker compose --profile performance up -d`, with `PERFORMANCE_ORDERS=3000` in `.env` for one that is made in a minute.
 3. Trust the local CA once: `powershell -ExecutionPolicy Bypass -File deploy\trust-local-ca.ps1`.
 4. `pnpm dev` in a second terminal (it keeps running): the four apps' dev servers, which Caddy serves on the hosts below. To check the production build instead, see the static mode in `deploy/README.md`.
 5. For `.http` clients, .NET and Node, which don't resolve `*.localhost` themselves, add the hosts from an elevated PowerShell: `powershell -ExecutionPolicy Bypass -File deploy\hosts-entries.ps1 -Tenants demo-tenant`. Pass every tenant slug the check uses, comma-separated (`-Tenants demo-tenant,second-tenant`); `-Remove` takes the entries out.

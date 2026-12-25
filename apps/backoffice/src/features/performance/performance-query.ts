@@ -1,5 +1,6 @@
 import type { BackofficeSchemas } from '@demo/api-client/backoffice';
 import { queryOptions } from '@tanstack/react-query';
+import { z } from 'zod';
 import { backoffice, read } from '../../shared/api';
 
 export type Comparison = BackofficeSchemas['ComparisonResponse'];
@@ -15,15 +16,17 @@ export interface ComparisonSearch {
   years?: 3;
 }
 
+const reports = Object.keys(reportNames) as [ComparedReport, ...ComparedReport[]];
+
+const schema = z.object({
+  report: z.enum(reports).exclude(['days']).optional().catch(undefined),
+  years: z.literal(3).optional().catch(undefined),
+});
+
 /** The comparison in an address; what isn't one, or is what the page starts with, is left out. */
 export function readComparison(search: Record<string, unknown>): ComparisonSearch {
-  const { report, years } = search;
-  return {
-    ...(typeof report === 'string' && report !== 'days' && report in reportNames
-      ? { report: report as ComparedReport }
-      : {}),
-    ...(Number(years) === 3 ? { years: 3 } : {}),
-  };
+  const { report, years } = schema.parse(search);
+  return { ...(report ? { report } : {}), ...(years ? { years } : {}) };
 }
 
 export const databaseQuery = queryOptions({
@@ -47,7 +50,13 @@ export function comparisonQuery(report: ComparedReport, years: number) {
   });
 }
 
-export async function startComparison(report: ComparedReport, years: number) {
+export async function startComparison({
+  report,
+  years,
+}: {
+  report: ComparedReport;
+  years: number;
+}) {
   return read(
     await backoffice.POST('/api/backoffice/performance/comparison', { body: { report, years } }),
   );

@@ -70,7 +70,7 @@ const row = async (name: string) =>
   });
 
 test('an analyst starts a run and sees each way arrive, then how much faster the summaries are', async () => {
-  const sent = show([json(none), json(running), json(done)], {
+  const sent = show([json(none), json(none), json(none), json(running), json(done)], {
     [`POST ${path}/comparison`]: json({ ...running, step: 0, measured: [] }, 202),
   });
   const user = userEvent.setup();
@@ -78,10 +78,15 @@ test('an analyst starts a run and sees each way arrive, then how much faster the
   expect(await screen.findByText(/1,000,000 orders/)).toHaveTextContent(
     'SQL Server 2025 Express Edition',
   );
-  await user.selectOptions(await screen.findByLabelText('Report'), 'Sales by day');
-  await user.click(screen.getByRole('button', { name: 'Run the comparison' }));
+  await user.selectOptions(await screen.findByLabelText('Report'), 'Taxes');
+  await user.selectOptions(screen.getByLabelText('Period'), 'Three years');
+  const run = screen.getByRole('button', { name: 'Run the comparison' });
+  run.focus();
+  await user.keyboard('{Enter}');
 
   expect(await screen.findByRole('progressbar', { name: 'Steps done' })).toBeVisible();
+  expect(run).toHaveAttribute('aria-disabled', 'true');
+  expect(run).toHaveFocus();
   expect(await screen.findByRole('cell', { name: '13,594 ms' }, { timeout: 5000 })).toBeVisible();
   expect(await row('Summary tables')).toHaveTextContent('Waiting');
 
@@ -90,7 +95,7 @@ test('an analyst starts a run and sees each way arrive, then how much faster the
       timeout: 5000,
     }),
   ).toBeVisible();
-  expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({ report: 'days', years: 1 });
+  expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({ report: 'taxes', years: 3 });
   expect(await row('Summary tables')).toHaveTextContent(/68 ms.*320.*2,190.*200 times faster/);
   expect(await row('Orders, with columnstore')).toHaveTextContent('About the same');
   expect(screen.getByText(/to the cent/)).toHaveTextContent(
@@ -141,6 +146,53 @@ test('another run in progress and a run too soon are said, and the last result s
     await screen.findByText('You just started a run. Try again in a few seconds.'),
   ).toBeVisible();
   expect(await row('Summary tables')).toHaveTextContent('68 ms');
+
+  await user.selectOptions(screen.getByLabelText('Period'), 'Three years');
+  expect(screen.queryByText(/just started a run/)).toBeNull();
+});
+
+test('an answer from before the start does not hide the run', async () => {
+  let answerFirst: (answer: Response) => void = () => undefined;
+  const first = new Promise<Response>((resolve) => (answerFirst = resolve));
+  let reads = 0;
+  serve({
+    'GET /api/backoffice/me': json(me),
+    [`GET ${path}`]: json(database),
+    [`GET ${path}/comparison`]: () => (reads++ === 0 ? first : json(running)),
+    [`POST ${path}/comparison`]: json({ ...running, step: 0, measured: [] }, 202),
+  });
+  open('/manage/performance');
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Run the comparison' }));
+  expect(await screen.findByRole('progressbar')).toBeVisible();
+  answerFirst(json(none));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  expect(screen.getByRole('progressbar')).toBeVisible();
+});
+
+test('a run that can no longer be followed says so', async () => {
+  show([json(running), problem(500, 'server.error')]);
+
+  expect(
+    await screen.findByText('Couldn’t read how the run is going. Trying again.', undefined, {
+      timeout: 10_000,
+    }),
+  ).toBeVisible();
+  expect(screen.getByRole('progressbar')).toBeVisible();
+});
+
+test('the figures of an earlier run are marked when the last one stopped', async () => {
+  show(json({ ...done, state: 'timedOut' }));
+
+  expect(await screen.findByText('These figures are from the run before.')).toBeVisible();
+});
+
+test('an address with something else in it shows the first report', async () => {
+  show(json(done), {}, '/manage/performance?report=toString&years=7');
+
+  expect(await screen.findByLabelText('Report')).toHaveDisplayValue('Sales by day');
+  expect(screen.getByLabelText('Period')).toHaveDisplayValue('One year');
 });
 
 test.each([
@@ -156,6 +208,15 @@ test('a read that fails can be tried again', async () => {
   show([problem(500, 'server.error'), problem(500, 'server.error'), json(done)]);
   const user = userEvent.setup();
 
+  expect(
+    await screen.findByText(
+      'The last run didn’t load. Check your connection and try again.',
+      undefined,
+      {
+        timeout: 5000,
+      },
+    ),
+  ).toBeVisible();
   await user.click(await screen.findByRole('button', { name: 'Try again' }, { timeout: 5000 }));
 
   expect(await row('Summary tables')).toBeVisible();
