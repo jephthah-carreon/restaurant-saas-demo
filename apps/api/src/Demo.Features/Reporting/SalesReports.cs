@@ -11,7 +11,7 @@ namespace Demo.Features.Reporting;
 /// It asks for one store at a time. The indexes lead with the store, and the server scans the whole restaurant when a
 /// query names several (measured in docs/report-speed.md).
 /// </remarks>
-public sealed class SalesReports(DemoDbContext db, TimeProvider timeProvider)
+public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProvider)
 {
     /// <summary>A Sunday, to count weekdays from in SQL whatever the server takes for the first day of a week.</summary>
     private static readonly DateOnly _sunday = new(2000, 1, 2);
@@ -23,7 +23,7 @@ public sealed class SalesReports(DemoDbContext db, TimeProvider timeProvider)
     {
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
         var stores = await db.ReportStoresAsync(request, nowUtc, cancellationToken);
-        var summedUpTo = await db.SummaryProgress.Select(progress => (DateTime?)progress.RefreshedAtUtc).SingleOrDefaultAsync(cancellationToken);
+        var summedUpTo = await SummedUpToAsync(cancellationToken);
         var canCompare = compare && stores.All(store => HasDaysBefore(store, summedUpTo));
         List<DaySales> days = [];
         List<HourSales> hours = [];
@@ -62,8 +62,7 @@ public sealed class SalesReports(DemoDbContext db, TimeProvider timeProvider)
 
         var span = Span(stores, nowUtc);
         var step = stores.Count == 0 ? TrendStep.Day : stores.Max(store => TrendSteps.For(store.Days.Span));
-        var own = await db.Tenants.Where(tenant => tenant.Id == request.TenantId).Select(tenant => tenant.Currency).SingleAsync(cancellationToken);
-        var currencies = days.Select(row => row.Figures.Currency).Append(own).Distinct().Order(StringComparer.Ordinal).Select(currency =>
+        var currencies = (await CurrenciesAsync(request, days.Select(row => row.Figures.Currency), cancellationToken)).Select(currency =>
         {
             var sold = days.Where(row => row.Figures.Currency == currency).ToList();
             var byHour = hours.Where(row => row.Figures.Currency == currency).ToList();
@@ -93,6 +92,7 @@ public sealed class SalesReports(DemoDbContext db, TimeProvider timeProvider)
     {
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
         var stores = await db.ReportStoresAsync(request, nowUtc, cancellationToken);
+        var summedUpTo = await SummedUpToAsync(cancellationToken);
         List<ProductFigures> rows = [];
         foreach (var store in stores)
         {
@@ -127,9 +127,18 @@ public sealed class SalesReports(DemoDbContext db, TimeProvider timeProvider)
             .ThenByDescending(product => order == ProductOrder.NetSales ? product.NetMinor : product.Quantity - product.RefundedQuantity)
             .ThenBy(product => product.Name, StringComparer.Ordinal).ThenBy(product => product.MenuItemId);
         var span = Span(stores, nowUtc);
-        var summedUpTo = await db.SummaryProgress.Select(progress => (DateTime?)progress.RefreshedAtUtc).SingleOrDefaultAsync(cancellationToken);
         return new(span.From, span.To, ChangesUpTo(stores, nowUtc, summedUpTo), [.. products]);
     }
+
+    /// <summary>The currencies something was sold in, and always the restaurant's own.</summary>
+    private async Task<IEnumerable<string>> CurrenciesAsync(ReportRequest request, IEnumerable<string> sold, CancellationToken cancellationToken)
+    {
+        var own = await db.Tenants.Where(tenant => tenant.Id == request.TenantId).Select(tenant => tenant.Currency).SingleAsync(cancellationToken);
+        return sold.Append(own).Distinct().Order(StringComparer.Ordinal);
+    }
+
+    private Task<DateTime?> SummedUpToAsync(CancellationToken cancellationToken) =>
+        db.SummaryProgress.Select(progress => (DateTime?)progress.RefreshedAtUtc).SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>All days of the stores, which differ a little when their time zones do.</summary>
     private static DaySpan Span(IReadOnlyList<ReportStore> stores, DateTime nowUtc) => stores.Count == 0

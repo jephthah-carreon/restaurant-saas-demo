@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Demo.Features.Ordering;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
+using Demo.Platform.Ordering;
+using Demo.Platform.Payments;
 using Demo.Platform.Taxes;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +19,12 @@ public sealed class ReportEndpointTests(SqlServerFixture sql) : IAsyncLifetime
 {
     private const string Dashboard = "/api/backoffice/reports/dashboard";
     private const string TopProducts = "/api/backoffice/reports/top-products";
+    private const string ByDay = "/api/backoffice/reports/sales-by-day";
+    private const string Products = "/api/backoffice/reports/products";
+    private const string Taxes = "/api/backoffice/reports/taxes";
+    private const string Refunds = "/api/backoffice/reports/refunds";
+
+    private static readonly string[] _all = [Dashboard, TopProducts, ByDay, Products, Taxes, Refunds];
 
     private readonly string _host = $"r-{Guid.NewGuid():N}.demo.localhost";
     private readonly string _password = SignInRows.NewPassword();
@@ -51,7 +60,7 @@ public sealed class ReportEndpointTests(SqlServerFixture sql) : IAsyncLifetime
         NetOf(await GetAsync(one, Dashboard)).ShouldBe(1000);
         NetOf(await GetAsync(owner, $"{Dashboard}?stores={_place.Stores[1]}")).ShouldBe(2000);
         (await GetAsync(one, TopProducts)).GetProperty("products")[0].GetProperty("netSales").GetProperty("amount").GetInt64().ShouldBe(1000);
-        foreach (var path in new[] { Dashboard, TopProducts })
+        foreach (var path in _all)
         {
             await NotFoundAsync(one, $"{path}?stores={_place.Stores[1]}");
             await NotFoundAsync(one, $"{path}?stores={_place.Stores[0]},{_place.Stores[1]}");
@@ -65,8 +74,10 @@ public sealed class ReportEndpointTests(SqlServerFixture sql) : IAsyncLifetime
         var other = await SalesRows.AddPlaceAsync(sql, "other", TaxPresets.Austin);
         using var owner = await MemberAsync(null, Permissions.Reports.Read);
 
-        await NotFoundAsync(owner, $"{Dashboard}?stores={other.Stores[0]}");
-        await NotFoundAsync(owner, $"{TopProducts}?stores={other.Stores[0]}");
+        foreach (var path in _all)
+        {
+            await NotFoundAsync(owner, $"{path}?stores={other.Stores[0]}");
+        }
     }
 
     [Fact]
@@ -75,7 +86,7 @@ public sealed class ReportEndpointTests(SqlServerFixture sql) : IAsyncLifetime
         using var visitor = SignInRows.Browser(_api, _host);
         using var cook = await MemberAsync(null, Permissions.Orders.Read);
 
-        foreach (var path in new[] { Dashboard, TopProducts })
+        foreach (var path in _all)
         {
             using var signedOut = await visitor.GetAsync(path, Ct);
             using var refused = await cook.GetAsync(path, Ct);
@@ -98,6 +109,10 @@ public sealed class ReportEndpointTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData(Dashboard, "period=today&from=2026-01-01", "from")]
     [InlineData(Dashboard, "stores=mine", "stores")]
     [InlineData(TopProducts, "by=tax", "by")]
+    [InlineData(ByDay, "period=custom&from=2026-01-01", "to")]
+    [InlineData(Products, "period=0", "period")]
+    [InlineData(Taxes, "stores=mine", "stores")]
+    [InlineData(Refunds, "period=today&from=2026-01-01", "from")]
     [InlineData(TopProducts, "limit=0", "limit")]
     [InlineData(TopProducts, "limit=101", "limit")]
     public async Task A_question_without_an_answer_names_the_field(string path, string query, string field)
@@ -133,6 +148,42 @@ public sealed class ReportEndpointTests(SqlServerFixture sql) : IAsyncLifetime
         sales.GetProperty("bySource")[0].GetProperty("source").GetString().ShouldBe("web");
         other.GetProperty("currencies")[0].TryGetProperty("before", out var before).ShouldBeTrue();
         before.ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task Every_report_has_its_total_and_no_free_text()
+    {
+        const string Words = "Dana waited an hour";
+        await SalesRows.SellAsync(
+            sql,
+            _place,
+            new(_today, 12, [new(0, 1, 4000)]) { Discount = 1000, Discounts = [new() { Kind = OrderDiscountKind.Comp, Reason = Words, AmountMinor = 1000, CreatedAtUtc = DateTime.UtcNow }] },
+            order => SalesRows.GiveBack(order, OrderRefunding.Everything(order), _today, 13, RefundReason.Late).Note = Words);
+        using var owner = await MemberAsync(null, Permissions.Reports.Read);
+        using var one = await MemberAsync(_place.Stores[1], Permissions.Reports.Read);
+
+        var days = Only(await GetAsync(owner, ByDay));
+        var products = Only(await GetAsync(owner, Products));
+        var taxes = Only(await GetAsync(owner, Taxes));
+        var refunds = await GetAsync(owner, Refunds);
+
+        Cents(days.GetProperty("total"), "netSales").ShouldBe(3000);
+        days.GetProperty("days")[0].GetProperty("figures").GetProperty("orders").GetInt32().ShouldBe(3);
+        (Cents(products.GetProperty("total"), "grossSales"), Cents(products.GetProperty("total"), "netSales")).ShouldBe((7000, 3000));
+        products.GetProperty("products")[0].GetProperty("name").GetString().ShouldBe("Item 1");
+        // 8.25% of 60.00, of which the tax of 30.00 went back.
+        (Cents(taxes, "collected"), Cents(taxes, "refunded"), Cents(taxes, "left")).ShouldBe((496, 248, 248));
+        Cents(taxes.GetProperty("taxes")[0], "left").ShouldBe(248);
+        var late = Only(refunds).GetProperty("refunds")[0];
+        (late.GetProperty("reason").GetString(), Cents(late, "total")).ShouldBe(("late", 3248));
+        Cents(Only(refunds), "refunded").ShouldBe(3248);
+        (Only(refunds).GetProperty("discounts")[0].GetProperty("kind").GetString(), Cents(Only(refunds), "discounted")).ShouldBe(("comp", 1000));
+        refunds.GetRawText().ShouldNotContain("Dana");
+        Only(await GetAsync(one, Refunds)).GetProperty("refunds").GetArrayLength().ShouldBe(0);
+        Cents(Only(await GetAsync(one, ByDay)).GetProperty("total"), "netSales").ShouldBe(2000);
+
+        static JsonElement Only(JsonElement report) => report.GetProperty("currencies").EnumerateArray().ShouldHaveSingleItem();
+        static long Cents(JsonElement row, string name) => row.GetProperty(name).GetProperty("amount").GetInt64();
     }
 
     private static long NetOf(JsonElement dashboard) =>

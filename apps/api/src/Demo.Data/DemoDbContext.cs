@@ -130,6 +130,10 @@ public sealed class DemoDbContext(
 
     public DbSet<TaxEntry> TaxEntries => Set<TaxEntry>();
 
+    public DbSet<RefundEntry> RefundEntries => Set<RefundEntry>();
+
+    public DbSet<DiscountEntry> DiscountEntries => Set<DiscountEntry>();
+
     public DbSet<SalesDay> SalesDays => Set<SalesDay>();
 
     public DbSet<SalesHour> SalesHours => Set<SalesHour>();

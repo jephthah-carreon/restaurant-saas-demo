@@ -93,7 +93,7 @@ internal static class SalesRows
         return await db.SaveChangesAsync(Ct);
     });
 
-    public static Refund GiveBack(Order order, RefundPlan plan, DateOnly day, int hour)
+    public static Refund GiveBack(Order order, RefundPlan plan, DateOnly day, int hour, RefundReason reason = RefundReason.Quality)
     {
         var refund = new Refund
         {
@@ -101,7 +101,7 @@ internal static class SalesRows
             AmountMinor = plan.AmountMinor,
             TipMinor = plan.TipMinor,
             TaxMinor = plan.TaxMinor,
-            Reason = RefundReason.Quality,
+            Reason = reason,
             BusinessDate = day,
             LocalHour = hour,
             Lines = [.. plan.Lines],
@@ -171,6 +171,11 @@ internal static class SalesRows
             TipMinor = sale.Tip,
             TotalMinor = tax.Total.Minor + sale.Tip,
         };
+        if (sale.Discount > 0)
+        {
+            order.Discounts.AddRange(sale.Discounts ?? [new() { Kind = OrderDiscountKind.PromoCode, Code = "TEN", AmountMinor = sale.Discount, CreatedAtUtc = order.PlacedAtUtc }]);
+        }
+
         order.Taxes.AddRange(tax.Taxes.Select((charge, index) => new OrderTax
         {
             Code = charge.Code,
@@ -217,6 +222,9 @@ internal sealed record Sale(DateOnly Day, int Hour, IReadOnlyList<Sold> Items)
     public OrderType Type { get; init; } = OrderType.Pickup;
 
     public long Discount { get; init; }
+
+    /// <summary>What <see cref="Discount"/> is made of; one promo code when left out.</summary>
+    public IReadOnlyList<OrderDiscount>? Discounts { get; init; }
 
     public long DeliveryFee { get; init; }
 
