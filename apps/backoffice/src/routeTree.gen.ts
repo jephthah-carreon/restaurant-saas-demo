@@ -24,12 +24,17 @@ import { Route as AppNoticesRouteImport } from './routes/_app/notices'
 import { Route as AppOrderingRouteImport } from './routes/_app/ordering'
 import { Route as AppOrdersRouteImport } from './routes/_app/orders'
 import { Route as AppPromoCodesRouteImport } from './routes/_app/promo-codes'
+import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppTablesRouteImport } from './routes/_app/tables'
 import { Route as AppMenuIndexRouteImport } from './routes/_app/menu.index'
 import { Route as AppMenuModifiersRouteImport } from './routes/_app/menu.modifiers'
 import { Route as AppMenuStoreRouteImport } from './routes/_app/menu.store'
 import { Route as AppOrdersIndexRouteImport } from './routes/_app/orders.index'
 import { Route as AppOrdersAllRouteImport } from './routes/_app/orders.all'
+import { Route as AppReportsIndexRouteImport } from './routes/_app/reports.index'
+import { Route as AppReportsProductsRouteImport } from './routes/_app/reports.products'
+import { Route as AppReportsRefundsRouteImport } from './routes/_app/reports.refunds'
+import { Route as AppReportsTaxesRouteImport } from './routes/_app/reports.taxes'
 import { Route as AppSettingsPaymentsRouteImport } from './routes/_app/settings/payments'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app/settings/security'
 import { Route as AppSettingsTaxesRouteImport } from './routes/_app/settings/taxes'
@@ -108,6 +113,11 @@ const AppPromoCodesRoute = AppPromoCodesRouteImport.update({
   path: '/promo-codes',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReportsRoute = AppReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTablesRoute = AppTablesRouteImport.update({
   id: '/tables',
   path: '/tables',
@@ -137,6 +147,26 @@ const AppOrdersAllRoute = AppOrdersAllRouteImport.update({
   id: '/all',
   path: '/all',
   getParentRoute: () => AppOrdersRoute,
+} as any)
+const AppReportsIndexRoute = AppReportsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppReportsRoute,
+} as any)
+const AppReportsProductsRoute = AppReportsProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AppReportsRoute,
+} as any)
+const AppReportsRefundsRoute = AppReportsRefundsRouteImport.update({
+  id: '/refunds',
+  path: '/refunds',
+  getParentRoute: () => AppReportsRoute,
+} as any)
+const AppReportsTaxesRoute = AppReportsTaxesRouteImport.update({
+  id: '/taxes',
+  path: '/taxes',
+  getParentRoute: () => AppReportsRoute,
 } as any)
 const AppSettingsPaymentsRoute = AppSettingsPaymentsRouteImport.update({
   id: '/settings/payments',
@@ -169,15 +199,20 @@ export interface FileRoutesByFullPath {
   '/ordering': typeof AppOrderingRoute
   '/orders': typeof AppOrdersRouteWithChildren
   '/promo-codes': typeof AppPromoCodesRoute
+  '/reports': typeof AppReportsRouteWithChildren
   '/tables': typeof AppTablesRoute
   '/menu/modifiers': typeof AppMenuModifiersRoute
   '/menu/store': typeof AppMenuStoreRoute
   '/orders/all': typeof AppOrdersAllRoute
+  '/reports/products': typeof AppReportsProductsRoute
+  '/reports/refunds': typeof AppReportsRefundsRoute
+  '/reports/taxes': typeof AppReportsTaxesRoute
   '/settings/payments': typeof AppSettingsPaymentsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/settings/taxes': typeof AppSettingsTaxesRoute
   '/menu/': typeof AppMenuIndexRoute
   '/orders/': typeof AppOrdersIndexRoute
+  '/reports/': typeof AppReportsIndexRoute
 }
 export interface FileRoutesByTo {
   '/mfa-setup': typeof MfaSetupRoute
@@ -196,11 +231,15 @@ export interface FileRoutesByTo {
   '/menu/modifiers': typeof AppMenuModifiersRoute
   '/menu/store': typeof AppMenuStoreRoute
   '/orders/all': typeof AppOrdersAllRoute
+  '/reports/products': typeof AppReportsProductsRoute
+  '/reports/refunds': typeof AppReportsRefundsRoute
+  '/reports/taxes': typeof AppReportsTaxesRoute
   '/settings/payments': typeof AppSettingsPaymentsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/settings/taxes': typeof AppSettingsTaxesRoute
   '/menu': typeof AppMenuIndexRoute
   '/orders': typeof AppOrdersIndexRoute
+  '/reports': typeof AppReportsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -218,16 +257,21 @@ export interface FileRoutesById {
   '/_app/ordering': typeof AppOrderingRoute
   '/_app/orders': typeof AppOrdersRouteWithChildren
   '/_app/promo-codes': typeof AppPromoCodesRoute
+  '/_app/reports': typeof AppReportsRouteWithChildren
   '/_app/tables': typeof AppTablesRoute
   '/_app/': typeof AppIndexRoute
   '/_app/menu/modifiers': typeof AppMenuModifiersRoute
   '/_app/menu/store': typeof AppMenuStoreRoute
   '/_app/orders/all': typeof AppOrdersAllRoute
+  '/_app/reports/products': typeof AppReportsProductsRoute
+  '/_app/reports/refunds': typeof AppReportsRefundsRoute
+  '/_app/reports/taxes': typeof AppReportsTaxesRoute
   '/_app/settings/payments': typeof AppSettingsPaymentsRoute
   '/_app/settings/security': typeof AppSettingsSecurityRoute
   '/_app/settings/taxes': typeof AppSettingsTaxesRoute
   '/_app/menu/': typeof AppMenuIndexRoute
   '/_app/orders/': typeof AppOrdersIndexRoute
+  '/_app/reports/': typeof AppReportsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -246,15 +290,20 @@ export interface FileRouteTypes {
     | '/ordering'
     | '/orders'
     | '/promo-codes'
+    | '/reports'
     | '/tables'
     | '/menu/modifiers'
     | '/menu/store'
     | '/orders/all'
+    | '/reports/products'
+    | '/reports/refunds'
+    | '/reports/taxes'
     | '/settings/payments'
     | '/settings/security'
     | '/settings/taxes'
     | '/menu/'
     | '/orders/'
+    | '/reports/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/mfa-setup'
@@ -273,11 +322,15 @@ export interface FileRouteTypes {
     | '/menu/modifiers'
     | '/menu/store'
     | '/orders/all'
+    | '/reports/products'
+    | '/reports/refunds'
+    | '/reports/taxes'
     | '/settings/payments'
     | '/settings/security'
     | '/settings/taxes'
     | '/menu'
     | '/orders'
+    | '/reports'
   id:
     | '__root__'
     | '/_app'
@@ -294,16 +347,21 @@ export interface FileRouteTypes {
     | '/_app/ordering'
     | '/_app/orders'
     | '/_app/promo-codes'
+    | '/_app/reports'
     | '/_app/tables'
     | '/_app/'
     | '/_app/menu/modifiers'
     | '/_app/menu/store'
     | '/_app/orders/all'
+    | '/_app/reports/products'
+    | '/_app/reports/refunds'
+    | '/_app/reports/taxes'
     | '/_app/settings/payments'
     | '/_app/settings/security'
     | '/_app/settings/taxes'
     | '/_app/menu/'
     | '/_app/orders/'
+    | '/_app/reports/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -420,6 +478,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPromoCodesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/reports': {
+      id: '/_app/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/tables': {
       id: '/_app/tables'
       path: '/tables'
@@ -461,6 +526,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/orders/all'
       preLoaderRoute: typeof AppOrdersAllRouteImport
       parentRoute: typeof AppOrdersRoute
+    }
+    '/_app/reports/': {
+      id: '/_app/reports/'
+      path: '/'
+      fullPath: '/reports/'
+      preLoaderRoute: typeof AppReportsIndexRouteImport
+      parentRoute: typeof AppReportsRoute
+    }
+    '/_app/reports/products': {
+      id: '/_app/reports/products'
+      path: '/products'
+      fullPath: '/reports/products'
+      preLoaderRoute: typeof AppReportsProductsRouteImport
+      parentRoute: typeof AppReportsRoute
+    }
+    '/_app/reports/refunds': {
+      id: '/_app/reports/refunds'
+      path: '/refunds'
+      fullPath: '/reports/refunds'
+      preLoaderRoute: typeof AppReportsRefundsRouteImport
+      parentRoute: typeof AppReportsRoute
+    }
+    '/_app/reports/taxes': {
+      id: '/_app/reports/taxes'
+      path: '/taxes'
+      fullPath: '/reports/taxes'
+      preLoaderRoute: typeof AppReportsTaxesRouteImport
+      parentRoute: typeof AppReportsRoute
     }
     '/_app/settings/payments': {
       id: '/_app/settings/payments'
@@ -515,6 +608,24 @@ const AppOrdersRouteWithChildren = AppOrdersRoute._addFileChildren(
   AppOrdersRouteChildren,
 )
 
+interface AppReportsRouteChildren {
+  AppReportsProductsRoute: typeof AppReportsProductsRoute
+  AppReportsRefundsRoute: typeof AppReportsRefundsRoute
+  AppReportsTaxesRoute: typeof AppReportsTaxesRoute
+  AppReportsIndexRoute: typeof AppReportsIndexRoute
+}
+
+const AppReportsRouteChildren: AppReportsRouteChildren = {
+  AppReportsProductsRoute: AppReportsProductsRoute,
+  AppReportsRefundsRoute: AppReportsRefundsRoute,
+  AppReportsTaxesRoute: AppReportsTaxesRoute,
+  AppReportsIndexRoute: AppReportsIndexRoute,
+}
+
+const AppReportsRouteWithChildren = AppReportsRoute._addFileChildren(
+  AppReportsRouteChildren,
+)
+
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppAccountRoute: typeof AppAccountRoute
@@ -526,6 +637,7 @@ interface AppRouteChildren {
   AppOrderingRoute: typeof AppOrderingRoute
   AppOrdersRoute: typeof AppOrdersRouteWithChildren
   AppPromoCodesRoute: typeof AppPromoCodesRoute
+  AppReportsRoute: typeof AppReportsRouteWithChildren
   AppTablesRoute: typeof AppTablesRoute
   AppIndexRoute: typeof AppIndexRoute
   AppSettingsPaymentsRoute: typeof AppSettingsPaymentsRoute
@@ -544,6 +656,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppOrderingRoute: AppOrderingRoute,
   AppOrdersRoute: AppOrdersRouteWithChildren,
   AppPromoCodesRoute: AppPromoCodesRoute,
+  AppReportsRoute: AppReportsRouteWithChildren,
   AppTablesRoute: AppTablesRoute,
   AppIndexRoute: AppIndexRoute,
   AppSettingsPaymentsRoute: AppSettingsPaymentsRoute,
