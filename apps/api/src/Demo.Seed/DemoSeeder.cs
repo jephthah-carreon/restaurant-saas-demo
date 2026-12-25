@@ -23,20 +23,29 @@ public sealed partial class DemoSeeder(IServiceScopeFactory scopes, IOptions<See
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
+        foreach (var tenant in DemoSeedData.Tenants)
+        {
+            await AddAsync(tenant, cancellationToken);
+        }
+
+        await AddPlatformAdminAsync(cancellationToken);
+    }
+
+    /// <summary>Adds what is missing of the tenant. Returns its id, or nothing when its slug belongs to a tenant that isn't the demo's.</summary>
+    internal async Task<Guid?> AddAsync(SeedTenant seed, CancellationToken cancellationToken)
+    {
         if (string.IsNullOrWhiteSpace(_options.BaseDomain))
         {
             throw new InvalidOperationException("Set Seed:BaseDomain to the base domain the tenant hosts use.");
         }
 
-        foreach (var tenant in DemoSeedData.Tenants)
+        if (await AddTenantAsync(seed, cancellationToken) is not { } tenantId)
         {
-            if (await AddTenantAsync(tenant, cancellationToken) is { } tenantId)
-            {
-                await AddTenantRowsAsync(tenantId, tenant, cancellationToken);
-            }
+            return null;
         }
 
-        await AddPlatformAdminAsync(cancellationToken);
+        await AddTenantRowsAsync(tenantId, seed, cancellationToken);
+        return tenantId;
     }
 
     private async Task<Guid?> AddTenantAsync(SeedTenant seed, CancellationToken cancellationToken)
