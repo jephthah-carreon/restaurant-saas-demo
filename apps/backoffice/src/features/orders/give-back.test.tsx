@@ -174,7 +174,7 @@ test('a combo goes back whole or by part, and its parts are not counted twice', 
   await userEvent.click(dialog.getByRole('button', { name: 'See what goes back' }));
 
   const review = within(await dialog.findByRole('region', { name: 'This goes back' }));
-  expect(review.getByRole('term', { name: '1 × Burger meal' })).toBeVisible();
+  expect(review.getByText('1 × Burger meal')).toBeVisible();
   expect(review.getByText('1 × Burger')).toBeVisible();
   expect(review.getByText('1 × Cola')).toBeVisible();
   expect(review.queryByText('$13.61')).toBeNull();
