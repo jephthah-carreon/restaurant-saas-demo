@@ -10,6 +10,8 @@ public sealed class SupportAccessTests
         SupportAccess.Granted.ShouldContain(Permissions.Menus.Write);
         SupportAccess.Granted.ShouldContain(Permissions.Orders.Read);
         SupportAccess.Granted.ShouldContain(Permissions.Staff.Read);
+        // Sensitive, and theirs all the same (D9.5 (4)).
+        SupportAccess.Granted.ShouldContain(Permissions.Customers.Erase);
         SupportAccess.Granted.ShouldNotContain(Permissions.Orders.Refund);
         SupportAccess.Granted.ShouldNotContain(Permissions.Payments.SettingsWrite);
         SupportAccess.Granted.ShouldNotContain(Permissions.Audit.Read);

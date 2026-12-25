@@ -19,3 +19,7 @@ GET {{baseUrl}}/api/backoffice/customers/{{customerId}}
 
 ### Their orders in the stores you work in, the latest first
 GET {{baseUrl}}/api/backoffice/customers/{{customerId}}/orders?limit=20
+
+### Erase one, on them and on every order. Needs customers.erase in every store and a sign-in of the last 5 minutes
+### (403 auth.step_up_required): 204, or 409 customer.order_under_way. It can't be undone
+POST {{baseUrl}}/api/backoffice/customers/{{customerId}}/erase

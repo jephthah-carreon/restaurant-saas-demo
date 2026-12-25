@@ -108,6 +108,17 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task No_note_is_kept_on_an_order_whose_customer_was_erased()
+    {
+        await InTenantAsync(db => db.Orders.ExecuteUpdateAsync(set => set.SetProperty(order => order.DetailsErasedAtUtc, DateTime.UtcNow), Ct));
+
+        using var made = await RefundAsync(new { kind = "full", reason = "quality", note = "Dana Rivers called" });
+
+        made.StatusCode.ShouldBe(HttpStatusCode.OK, await made.Content.ReadAsStringAsync(Ct));
+        (await SavedAsync()).Refunds.ShouldHaveSingleItem().Note.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Parts_add_up_to_exactly_what_was_paid_for_each_tax()
     {
         using var line = await RefundAsync(new { kind = "lines", lines = new[] { new { lineId = _line, quantity = 1 } }, reason = "wrongItem" });

@@ -14,8 +14,11 @@ public sealed record EmailSent(string Sender, string MessageId);
 /// </summary>
 public interface IEmailOutbox
 {
-    /// <summary>Queues the message. The recipient must be one plain address, and the subject one line.</summary>
-    void Enqueue(EmailMessage message);
+    /// <summary>
+    /// Queues the message. The recipient must be one plain address, and the subject one line. One about a customer's order
+    /// names it in <paramref name="orderId"/>, so that erasing the customer finds it.
+    /// </summary>
+    void Enqueue(EmailMessage message, Guid? orderId = null);
 }
 
 /// <summary>

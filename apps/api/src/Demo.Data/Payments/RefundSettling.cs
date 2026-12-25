@@ -175,7 +175,7 @@ public sealed partial class RefundSettling(
         var way = card.CardLast4 is null ? "the way you paid" : $"your {card.CardBrand} card ending in {card.CardLast4}";
         Line($"It goes back to {way}.");
         Line($"Banks can take 5 to 10 days to show it.");
-        outbox.Enqueue(new(email, $"Money back for order {order.Number}", body.ToString(), Demo: emails.Value.StayInApp || tenant.IsDemo));
+        outbox.Enqueue(new(email, $"Money back for order {order.Number}", body.ToString(), Demo: emails.Value.StayInApp || tenant.IsDemo), order.Id);
 
         void Line(FormattableString text) => body.Append(text.ToString(CultureInfo.InvariantCulture)).Append('\n');
     }

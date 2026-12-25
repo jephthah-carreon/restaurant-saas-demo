@@ -1,5 +1,6 @@
 using Demo.Data.Audit;
 using Demo.Data.Connections;
+using Demo.Data.Customers;
 using Demo.Data.Email;
 using Demo.Data.Interceptors;
 using Demo.Data.Messaging;
@@ -42,6 +43,7 @@ public static class DataServiceCollectionExtensions
         services.TryAddScoped<AuditInterceptor>();
         services.TryAddScoped<IAuditWriter, AuditWriter>();
         services.TryAddScoped<BulkAudit>();
+        services.TryAddScoped<CustomerErasing>();
         services.TryAddScoped<SupportSessions>();
         services.TryAddScoped<SupportVisits>();
         services.TryAddScoped<TenantNoticeReads>();

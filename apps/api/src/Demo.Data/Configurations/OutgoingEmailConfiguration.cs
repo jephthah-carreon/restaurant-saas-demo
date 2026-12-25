@@ -20,5 +20,6 @@ internal sealed class OutgoingEmailConfiguration : IEntityTypeConfiguration<Outg
         builder.HasIndex(email => new { email.TenantId, email.NextAttemptAtUtc })
             .HasFilter("[Status] = 'Pending'")
             .HasDatabaseName("IX_OutgoingEmail_Pending");
+        builder.HasIndex(email => new { email.TenantId, email.OrderId }).HasFilter("[OrderId] IS NOT NULL");
     }
 }

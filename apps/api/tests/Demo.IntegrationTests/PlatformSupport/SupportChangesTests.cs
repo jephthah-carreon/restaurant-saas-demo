@@ -7,6 +7,7 @@ using Demo.Data.Support;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.PlatformAuth;
+using Demo.IntegrationTests.Reporting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
@@ -140,6 +141,29 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
         var refused = await EntriesAsync(SupportVisits.WriteRefusedAction);
         refused.Select(entry => JsonDocument.Parse(entry.Changes!).RootElement.GetProperty("route").GetString())
             .ShouldBe(["/api/backoffice/staff/invites", "/api/auth/sign-in"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task A_customer_can_be_erased_only_once_changes_are_allowed()
+    {
+        var customer = await SalesRows.InTenantAsync(sql, _tenant, async db =>
+        {
+            var row = db.Customers.Add(new() { Name = "Ana Reyes", FirstOrderAtUtc = DateTime.UtcNow, LastOrderAtUtc = DateTime.UtcNow }).Entity;
+            await db.SaveChangesAsync(Token);
+            return row.Id;
+        });
+        var erase = $"/api/backoffice/customers/{customer}/erase";
+        using var browser = await SupportBrowserAsync();
+
+        using var readOnly = await browser.PostAsync(erase, null, Token);
+        (await AllowAsync()).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        using var allowed = await browser.PostAsync(erase, null, Token);
+
+        await ProblemResponse.ShouldBeAsync(readOnly, HttpStatusCode.Forbidden, ErrorCatalogue.SupportReadOnly.Code);
+        allowed.StatusCode.ShouldBe(HttpStatusCode.NoContent, await allowed.Content.ReadAsStringAsync(Token));
+        (await SalesRows.InTenantAsync(sql, _tenant, db => db.Customers.SingleAsync(row => row.Id == customer, Token))).Name.ShouldBeNull();
+        var entry = (await EntriesAsync("customer.erased")).ShouldHaveSingleItem();
+        (entry.ActorId, entry.SupportSessionId).ShouldBe((_adminId, _session));
     }
 
     [Fact]

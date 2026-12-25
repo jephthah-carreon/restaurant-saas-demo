@@ -14,7 +14,7 @@ public enum PermissionSurface
 
 /// <summary>
 /// One permission in the catalogue (D8.1). <see cref="IsSensitive"/> permissions carry a warning in the role editor, are
-/// off limits to support sessions and are audited when granted; <see cref="Requires"/> lists the permissions a role
+/// off limits to support sessions but for one (<see cref="SupportAccess"/>) and are audited when granted; <see cref="Requires"/> lists the permissions a role
 /// must also hold for this one to be useful.
 /// </summary>
 public sealed record PermissionDefinition(string Key, PermissionSurface Surface, bool IsSensitive, IReadOnlyList<string> Requires)
@@ -56,6 +56,7 @@ public static class PermissionCatalogue
         BackOffice(Permissions.Audit.Read) with { IsSensitive = true },
         BackOffice(Permissions.Performance.Run) with { IsSensitive = true },
         BackOffice(Permissions.Customers.Read),
+        BackOffice(Permissions.Customers.Erase, Permissions.Customers.Read) with { IsSensitive = true },
 
         Pos(Permissions.Pos.Access),
         Pos(Permissions.Pos.Approve, Permissions.Pos.Access),

@@ -13,7 +13,7 @@ public sealed class PermissionCatalogueTests
         "devices.manage", "discounts.manage", "reports.read",
         "staff.read", "staff.write", "roles.write",
         "settings.read", "settings.write", "payments.settings.write",
-        "audit.read", "performance.run", "customers.read",
+        "audit.read", "performance.run", "customers.read", "customers.erase",
     ];
 
     private static readonly string[] _reservedPosKeys =
@@ -53,7 +53,7 @@ public sealed class PermissionCatalogueTests
     {
         PermissionCatalogue.All.Where(permission => permission.IsSensitive)
             .Select(permission => permission.Key)
-            .ShouldBe(["orders.refund", "payments.settings.write", "audit.read", "performance.run"], ignoreOrder: true);
+            .ShouldBe(["orders.refund", "payments.settings.write", "audit.read", "performance.run", "customers.erase"], ignoreOrder: true);
     }
 
     [Fact]

@@ -25,6 +25,9 @@ public sealed class OutgoingEmail : ITenantOwned
 
     public Guid TenantId { get; init; }
 
+    /// <summary>The order it is about, so it goes when the customer's details do; <see langword="null"/> for any other email.</summary>
+    public Guid? OrderId { get; init; }
+
     public required string To { get; init; }
 
     public required string Subject { get; init; }

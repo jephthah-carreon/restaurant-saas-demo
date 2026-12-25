@@ -5,10 +5,12 @@ using Demo.Api.Errors;
 using Demo.Api.Support;
 using Demo.Api.Text;
 using Demo.Data;
+using Demo.Data.Customers;
 using Demo.Platform.Access;
 using Demo.Platform.Errors;
 using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
+using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +45,35 @@ internal static class CustomerEndpoints
             .WithDescription("Those in the stores you work in, the latest first, also the ones that weren't paid. So there can be fewer or more than orderCount says.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
+        customers.MapPost("/{customerId:guid}/erase", EraseAsync)
+            .RequirePermission(Permissions.Customers.Erase)
+            .RequireAllStores()
+            .RequireRecentSignIn()
+            .WithSummary("Erase a customer's details")
+            .WithDescription("Empties the name, email address, phone number, addresses, instructions, tracking links, refund notes and kept order emails "
+                + "of the customer and of all their orders, in every store. It can't be undone. Amounts, items, taxes and payments stay. "
+                + "A 409 customer.order_under_way means one of their orders isn't finished. A 403 auth.step_up_required means the last sign-in "
+                + "is over 5 minutes ago: sign in again. Erasing them again changes nothing. Refused in a shared demo restaurant.")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> EraseAsync(
+        Guid customerId, CustomerErasing erasing, DemoDbContext db, ITenantContext tenant, CancellationToken cancellationToken)
+    {
+        if (await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.IsSeeded).SingleAsync(cancellationToken))
+        {
+            return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, "This is a demo restaurant that visitors share, so its customers can't be erased.");
+        }
+
+        return await erasing.EraseAsync(customerId, cancellationToken) switch
+        {
+            CustomerErasure.Erased => TypedResults.NoContent(),
+            CustomerErasure.OrderUnderWay => ApiProblems.For(
+                ErrorCatalogue.CustomerOrderUnderWay,
+                "One of this customer's orders isn't finished, so their details are still needed. Erase them once it is."),
+            _ => NotFound(),
+        };
     }
 
     private static async Task<Results<Ok<CustomerPageResponse>, ValidationProblem>> SearchAsync(

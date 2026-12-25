@@ -712,6 +712,7 @@ erDiagram
         nvarchar HtmlBody "null"
         nvarchar LastError "null"
         datetime2 NextAttemptAtUtc
+        uniqueidentifier OrderId "null"
         varchar ProviderMessageId "null"
         varchar Sender "null"
         datetime2 SentAtUtc "null"
