@@ -24,6 +24,7 @@ Building one store's week of summaries takes 1.2 seconds.
 
 ## To keep in mind
 
-- Prices with tax inside take more work: the tax of each line is looked up. That was not measured here; #349 does it.
+- Prices with tax inside take more work: the tax of each line is looked up. That wasn't measured here, but it is in [the benchmarks](benchmarks.md), which also have the refund and discount reports.
+- With the limits of the planned server, 2 CPUs and 2,500 MB, a live year of sales by day takes about 6 seconds, and the columnstore indexes no longer make that faster ([benchmarks](benchmarks.md)).
 - A query for all stores should name them: the index starts with the restaurant and the store, so a day alone can't be looked up in it.
 - The migration holds a lock on orders until it is done, also where indexes are built online, because it replaces an index in the same transaction.
