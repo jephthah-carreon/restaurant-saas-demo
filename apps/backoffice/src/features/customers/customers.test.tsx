@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test } from 'vitest';
 import { details } from '../../test/orders';
+import { zonedDateTime } from '../../shared/dates';
 import { austin, chicago, open, owner, problem, serve } from '../../test/serve';
 
 const me = { ...owner, permissions: ['customers.read', 'orders.read'] };
@@ -64,7 +65,13 @@ test('the customers stand in the list with how often and when they ordered', asy
   start('', { [searchPath]: customers([dana, never, erased]) });
 
   const first = await row('Dana Rivers');
-  for (const text of ['dana@example.test', '555 0188', '3', 'Nov 2, 2026', 'Dec 20, 2026']) {
+  for (const text of [
+    'dana@example.test',
+    '555 0188',
+    '3',
+    zonedDateTime(dana.firstOrderAt),
+    zonedDateTime(dana.lastOrderAt),
+  ]) {
     expect(first.getByText(text)).toBeInTheDocument();
   }
   expect((await row('Lee')).getAllByText('Never paid')).toHaveLength(2);
@@ -106,9 +113,10 @@ test('a search is in no address, is there when coming back, and can be taken awa
 test('nobody found and nobody yet are told apart', async () => {
   start('', { [searchPath]: customers([]) });
 
-  expect(await screen.findByText('Nobody has ordered yet.')).toBeVisible();
+  const status = await screen.findByText('Nobody has ordered yet.');
+  expect(status).toHaveRole('status');
   await userEvent.type(screen.getByRole('searchbox'), 'x{Enter}');
-  expect(await screen.findByText('No customers match.')).toBeVisible();
+  expect(await screen.findByText('No customers match.')).toBe(status);
 });
 
 test('more customers come when asked for', async () => {

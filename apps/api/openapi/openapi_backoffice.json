@@ -8633,6 +8633,13 @@
           "lastOrderAt": {
             "description": "When they last ordered; null when they never paid.",
             "format": "date-time"
+          },
+          "eraseRefusal": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why nobody can erase their details here, to show in place of the button; null when that is possible, and in a list."
           }
         },
         "additionalProperties": false,

@@ -5,7 +5,8 @@ import { formatMoney } from '@demo/ui/money';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { ProblemError } from '../../shared/api';
-import { capitalized, shortDate, shortDay } from '../../shared/dates';
+import { capitalized, shortDay, zonedDateTime } from '../../shared/dates';
+import { MoreRows } from '../../shared/more-rows';
 import { useSession } from '../../shared/session-provider';
 import { useChanges } from '../../shared/use-changes';
 import { OrderDetails } from '../orders/order-details';
@@ -18,7 +19,6 @@ import {
   type CustomerOrder,
 } from './customers-query';
 import { EraseCustomer } from './erase-customer';
-import { MoreRows } from './more-rows';
 
 const helper = dataTableColumns<CustomerOrder>();
 
@@ -63,10 +63,10 @@ function Details({ customer }: { customer: Customer }) {
         )}
         <Fact name="Paid orders">{customer.orderCount}</Fact>
         {customer.firstOrderAt ? (
-          <Fact name="First order">{shortDate(customer.firstOrderAt)}</Fact>
+          <Fact name="First order">{zonedDateTime(customer.firstOrderAt)}</Fact>
         ) : null}
         {customer.lastOrderAt ? (
-          <Fact name="Last order">{shortDate(customer.lastOrderAt)}</Fact>
+          <Fact name="Last order">{zonedDateTime(customer.lastOrderAt)}</Fact>
         ) : null}
       </dl>
     </>
@@ -109,10 +109,9 @@ function Orders({ customerId }: { customerId: string }) {
     <section aria-label="Orders" className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">Orders</h2>
       {changes.feedback}
-      <MoreRows what="orders" rows={list} count={orders.length}>
+      <MoreRows what="orders" rows={list} count={orders.length} empty="No orders in your stores.">
         <DataTable.Root data={orders} columns={columns}>
           <DataTable.Table caption="Orders" />
-          <DataTable.Empty>No orders in your stores.</DataTable.Empty>
         </DataTable.Root>
       </MoreRows>
       {changes.dialog(

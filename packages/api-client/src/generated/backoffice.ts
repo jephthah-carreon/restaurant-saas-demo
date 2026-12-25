@@ -7949,6 +7949,8 @@ export interface components {
              * @description When they last ordered; null when they never paid.
              */
             lastOrderAt: unknown;
+            /** @description Why nobody can erase their details here, to show in place of the button; null when that is possible, and in a list. */
+            eraseRefusal?: null | string;
         };
         /** @description Which customers to list. */
         CustomerSearchRequest: {

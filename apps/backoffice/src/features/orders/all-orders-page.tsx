@@ -1,12 +1,12 @@
-import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { DataTable, dataTableColumns } from '@demo/ui/data-table';
 import { formatMoney } from '@demo/ui/money';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ProblemError } from '../../shared/api';
 import { capitalized, shortDay, zonedTime } from '../../shared/dates';
+import { MoreRows } from '../../shared/more-rows';
 import { ChosenStore, StoreProblem } from '../../shared/store-page';
 import { useChanges } from '../../shared/use-changes';
 import { OrderDetails } from './order-details';
@@ -41,17 +41,9 @@ function AllOrders({ storeId, focusHeading }: { storeId: string; focusHeading: (
   const [filters, setFilters] = useState<OrderFilterValues>({});
   const list = useInfiniteQuery(allOrdersQuery(storeId, filters));
   const changes = useChanges<Pick<OrderSummary, 'id' | 'number'>>(ordersKey(storeId));
-  const count = useRef<HTMLParagraphElement>(null);
   const orders = list.data?.pages.flatMap((page) => page.orders) ?? [];
   const { open } = changes;
   const columns = useMemo(() => columnsFor(open), [open]);
-
-  async function loadMore() {
-    const { isFetchNextPageError } = await list.fetchNextPage();
-    if (!isFetchNextPageError) {
-      count.current?.focus();
-    }
-  }
 
   return (
     <>
@@ -66,48 +58,28 @@ function AllOrders({ storeId, focusHeading }: { storeId: string; focusHeading: (
         }}
       />
       {changes.feedback}
-      {list.isPending ? (
-        <p role="status">Loading the orders…</p>
-      ) : list.isError && (orders.length === 0 || isGone(list.error)) ? (
-        <StoreProblem
-          error={list.error}
-          isFetching={list.isFetching}
-          focusHeading={focusHeading}
-          onRetry={() => {
-            void list.refetch();
-          }}
-        />
-      ) : (
-        <>
-          <p ref={count} tabIndex={-1} role="status" className="text-sm outline-none empty:hidden">
-            {orders.length > 0 ? counted(orders.length, list.hasNextPage) : null}
-          </p>
-          {list.isError && !list.isFetchNextPageError ? (
-            <Banner.Warning>
-              Couldn&rsquo;t read the orders again, so these may be out of date.
-            </Banner.Warning>
-          ) : null}
-          <DataTable.Root data={orders} columns={columns}>
-            <DataTable.Table caption="Orders" />
-            <DataTable.Empty>
-              {Object.keys(filters).length > 0 ? 'No orders match.' : 'No orders yet.'}
-            </DataTable.Empty>
-          </DataTable.Root>
-          {list.isFetchNextPageError ? (
-            <Banner.Danger>More orders didn&rsquo;t load. Try again.</Banner.Danger>
-          ) : null}
-          {list.hasNextPage ? (
-            <Button
-              variant="secondary"
-              className="self-start"
-              disabled={list.isFetchingNextPage}
-              onClick={() => void loadMore()}
-            >
-              {list.isFetchingNextPage ? 'Loading…' : 'Load more'}
-            </Button>
-          ) : null}
-        </>
-      )}
+      <MoreRows
+        what="orders"
+        rows={list}
+        count={orders.length}
+        empty={Object.keys(filters).length > 0 ? 'No orders match.' : 'No orders yet.'}
+        problem={
+          list.isError && (orders.length === 0 || isGone(list.error)) ? (
+            <StoreProblem
+              error={list.error}
+              isFetching={list.isFetching}
+              focusHeading={focusHeading}
+              onRetry={() => {
+                void list.refetch();
+              }}
+            />
+          ) : null
+        }
+      >
+        <DataTable.Root data={orders} columns={columns}>
+          <DataTable.Table caption="Orders" />
+        </DataTable.Root>
+      </MoreRows>
       {changes.dialog(
         changes.opened ? (
           <OrderDetails
@@ -123,16 +95,6 @@ function AllOrders({ storeId, focusHeading }: { storeId: string; focusHeading: (
 }
 
 const isGone = (error: Error) => error instanceof ProblemError && error.status === 404;
-
-function counted(orders: number, hasMore: boolean) {
-  return orders === 1
-    ? hasMore
-      ? 'The newest order'
-      : '1 order'
-    : hasMore
-      ? `The newest ${orders} orders`
-      : `${orders} orders`;
-}
 
 function columnsFor(open: (order: OrderSummary) => void) {
   return helper.columns([

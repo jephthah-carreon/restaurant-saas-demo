@@ -23,7 +23,7 @@ internal sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
         builder.HasIndex(refund => new { refund.TenantId, refund.BusinessDate })
             .IncludeProperties(refund => new { refund.OrderId, refund.LocalHour, refund.Status, refund.Reason, refund.TaxMinor, refund.TipMinor })
             .IsCreatedOnline();
-        builder.HasIndex(refund => refund.RowVersion).IncludeProperties(refund => new { refund.TenantId, refund.OrderId, refund.BusinessDate });
+        builder.HasIndex(refund => refund.RowVersion).IncludeProperties(refund => new { refund.TenantId, refund.OrderId, refund.BusinessDate }).IsCreatedOnline();
         builder.BelongsToInOrder<Refund, Payment>(nameof(Refund.PaymentId));
         builder.HasInOrder(refund => refund.Lines, nameof(RefundLine.RefundId));
     }

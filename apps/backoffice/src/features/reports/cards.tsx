@@ -12,11 +12,14 @@ export function Cards({ sales: { figures, taxes } }: { sales: CurrencySales }) {
         <p>Less what was given back</p>
       </Card>
       <Card title="Refunds" amount={formatMoney(figures.refunds)}>
-        <p>
-          {count === 0
-            ? 'No money went back'
-            : `Money went back ${count === 1 ? 'once' : `${count} times`}`}
-        </p>
+        {count === 0 ? (
+          <p>No money went back</p>
+        ) : (
+          <>
+            <p>For items, without tax</p>
+            <p>Money went back {count === 1 ? 'once' : `${count} times`}</p>
+          </>
+        )}
       </Card>
       <Card title="Tax" amount={formatMoney(figures.tax)}>
         <ul>

@@ -1907,6 +1907,9 @@ namespace Demo.Data.Migrations
 
                     b.HasIndex("RowVersion");
 
+                    b.HasIndex("RowVersion")
+                        .HasAnnotation("SqlServer:Online", true);
+
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("RowVersion"), new[] { "TenantId", "StoreId", "BusinessDate" });
 
                     b.HasIndex("TenantId", "CheckoutKey")
@@ -2644,6 +2647,9 @@ namespace Demo.Data.Migrations
                     b.HasAlternateKey("TenantId", "Id");
 
                     b.HasIndex("RowVersion");
+
+                    b.HasIndex("RowVersion")
+                        .HasAnnotation("SqlServer:Online", true);
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("RowVersion"), new[] { "TenantId", "OrderId", "BusinessDate" });
 

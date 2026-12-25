@@ -295,7 +295,7 @@ function Effect({ keepDays, preview }: { keepDays: number; preview: Preview }) {
   return (
     <>
       {orders > 0
-        ? `Within the hour, ${count} placed before ${shortDate(placedBefore)} lose their customer’s name, contact details, address, instructions and refund notes. `
+        ? `Within the hour, ${count} placed before ${shortDate(placedBefore)} lose their customer’s name, contact details, address, instructions, refund notes and the reasons staff gave for discounts. `
         : 'No order is that old yet, so nothing goes now. '}
       {nextAt
         ? `From ${shortDate(nextAt)}, each newer order loses them ${keepDays} days after it was placed. `

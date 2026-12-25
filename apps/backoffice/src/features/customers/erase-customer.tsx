@@ -89,7 +89,9 @@ export function EraseCustomer({ customer }: { customer: Customer }) {
       <p ref={status} tabIndex={-1} role="status" className="outline-none empty:hidden">
         {announcement}
       </p>
-      {canErase ? (
+      {canErase && customer.eraseRefusal ? (
+        <p className="text-muted-foreground text-sm">{customer.eraseRefusal}</p>
+      ) : canErase ? (
         <Button
           ref={trigger}
           variant="secondary"
@@ -127,9 +129,10 @@ export function EraseCustomer({ customer }: { customer: Customer }) {
               <Dialog.Title>Erase {customerName(customer)}?</Dialog.Title>
               <Dialog.Description>
                 This can&rsquo;t be undone. Their name, email address, phone number, addresses,
-                instructions and refund notes go from here and from all their orders, in every
-                store. What was ordered, the amounts, items, taxes and payments stay, so your
-                reports don&rsquo;t change. If they order again, they are a new customer.
+                instructions, refund notes and the reasons staff gave for discounts go from here and
+                from all their orders, in every store. What was ordered, the amounts, items, taxes
+                and payments stay, so your reports don&rsquo;t change. If they order again, they are
+                a new customer.
               </Dialog.Description>
               {message ? <Banner.Danger>{message}</Banner.Danger> : null}
               <div className="flex justify-end gap-3">

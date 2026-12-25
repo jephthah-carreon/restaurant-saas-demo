@@ -119,7 +119,7 @@ test('older orders come when asked for', async () => {
     Response.json({ ...page([summary(12, '"12"')]), nextCursor: 'older' }),
     Response.json(page([summary(11, '"11"')])),
   ]);
-  expect(await screen.findByText('The newest order')).toBeInTheDocument();
+  expect(await screen.findByText('The latest order')).toBeInTheDocument();
 
   await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
 

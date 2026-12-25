@@ -52,10 +52,15 @@ public sealed partial class RefundSettling(
         }
 
         // Kept before it is asked: from then on the money may be gone, whatever is heard.
-        var sent = await db.Set<Refund>().AsTracking().SingleAsync(row => row.Id == refundId, stopping);
-        var isFirst = sent.SentAtUtc is null;
-        sent.SentAtUtc ??= time.GetUtcNow().UtcDateTime;
-        await db.SaveChangesAsync(stopping);
+        var isFirst = false;
+        await ChangeAsync(
+            refundId,
+            sent =>
+            {
+                isFirst = sent.SentAtUtc is null;
+                sent.SentAtUtc ??= time.GetUtcNow().UtcDateTime;
+            },
+            stopping);
 
         (string? Id, RefundStatus Status) answer;
         try
@@ -77,8 +82,7 @@ public sealed partial class RefundSettling(
             LogNotSetUp(logger, refundId, due.Id, exception.Message);
             if (isFirst)
             {
-                sent.SentAtUtc = null;
-                await db.SaveChangesAsync(CancellationToken.None);
+                await ChangeAsync(refundId, sent => sent.SentAtUtc = null, CancellationToken.None);
             }
 
             return;
@@ -110,6 +114,24 @@ public sealed partial class RefundSettling(
             catch (Exception exception) when (attempt < Attempts && exception.IsLostRace())
             {
                 // Something changed the order since it was read, perhaps the provider's own message about this refund.
+            }
+        }
+    }
+
+    /// <summary>Changes a refund, again from a fresh read when something else did at the same moment, such as erasing the customer.</summary>
+    private async Task ChangeAsync(Guid refundId, Action<Refund> change, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            change(await db.Set<Refund>().AsTracking().SingleAsync(row => row.Id == refundId, cancellationToken));
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (Exception exception) when (attempt < Attempts && exception.IsLostRace())
+            {
+                db.ChangeTracker.Clear();
             }
         }
     }
