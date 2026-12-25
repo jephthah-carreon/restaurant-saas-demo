@@ -76,6 +76,9 @@ function Shell({ me }: { me: Me }) {
             <Can permission="reports.read">
               <NavItem to="/reports">Reports</NavItem>
             </Can>
+            <Can permission="performance.run">
+              <NavItem to="/performance">Performance</NavItem>
+            </Can>
             <Can permission="orders.read">
               <NavItem to="/orders">Orders</NavItem>
             </Can>

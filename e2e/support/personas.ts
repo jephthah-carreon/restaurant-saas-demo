@@ -5,12 +5,14 @@ import { adminUrl, tenantUrl } from './hosts';
 export const personas = {
   'harbor-grill': ['owner', 'manager', 'reports', 'auditor'],
   sunrise: ['owner'],
+  // From the Compose profile "performance" (db/README.md).
+  'big-data-bistro': ['analyst'],
 } as const;
 
 export type SeededTenant = keyof typeof personas;
 
 const seedHint =
-  'Start the stack with docker compose up: its seed service adds the demo tenants and personas';
+  'Start the stack as docs/agent-checks.md says: its seed services add the demo tenants and personas';
 
 /** Signs the page in as a demo persona through the handoff a landing-page button uses (D7.2 (2)), then waits for `next`. */
 export async function signInAsPersona(

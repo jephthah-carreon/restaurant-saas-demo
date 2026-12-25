@@ -16,10 +16,12 @@ test('an owner sees what was sold today and chooses another period', async ({ pa
   const netSales = figures
     .locator('div')
     .filter({ has: page.getByText('Net sales', { exact: true }) });
-  // The first read after a start is slow, and an answer from before the checkout is kept for 30 seconds.
+  const products = page.getByRole('table', { name: 'Top products' });
+  // The first read after a start is slow, and each answer from before the checkout is kept for 30 seconds.
   await expect(async () => {
     await page.reload();
     await expect(netSales.getByText(/^\$[1-9]/)).toBeVisible({ timeout: 15_000 });
+    await expect(products.getByRole('row').nth(1)).toContainText('$');
   }).toPass({ timeout: 60_000 });
   await expect(page.getByText(/^Includes changes up to/)).toBeVisible();
 
@@ -34,8 +36,6 @@ test('an owner sees what was sold today and chooses another period', async ({ pa
   await expect(
     page.getByRole('table', { name: 'Sales by source' }).getByRole('row', { name: /^Website/ }),
   ).toBeVisible();
-  const products = page.getByRole('table', { name: 'Top products' });
-  await expect(products.getByRole('row').nth(1)).toContainText('$');
   await page.getByLabel('Order by').selectOption('Number sold, less returned');
   await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
   const sold = (await products.locator('tbody tr td:nth-of-type(1)').allTextContents()).map(Number);

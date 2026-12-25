@@ -140,12 +140,15 @@ export function StoreProblem({
   isFetching,
   focusHeading,
   onRetry,
+  children = <>This store didn&rsquo;t load. Check your connection and try again.</>,
 }: {
   error: Error;
   isFetching: boolean;
   /** Takes the focus from a button that goes away. */
   focusHeading: () => void;
   onRetry: () => void;
+  /** What didn’t load, on a page about something else. */
+  children?: ReactNode;
 }) {
   const queryClient = useQueryClient();
   if (error instanceof ProblemError && error.status === 403) {
@@ -176,9 +179,7 @@ export function StoreProblem({
 
   return (
     <>
-      <Banner.Danger>
-        This store didn&rsquo;t load. Check your connection and try again.
-      </Banner.Danger>
+      <Banner.Danger>{children}</Banner.Danger>
       <Button
         className="self-start"
         onClick={() => {
