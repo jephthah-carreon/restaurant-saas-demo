@@ -124,6 +124,27 @@ public sealed class StoreMenuTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_item_says_which_choices_have_too_few_options_left()
+    {
+        (await MenuAsync(_chicago)).GetProperty("lacking").GetArrayLength().ShouldBe(0);
+        await InTenantAsync(async db =>
+        {
+            var mains = db.Categories.Add(new Category { MenuId = await db.Menus.Select(row => row.Id).SingleAsync(Ct), Name = "Mains" }).Entity;
+            db.CategoryItems.Add(new CategoryItem { CategoryId = mains.Id, MenuItemId = _burger });
+            var side = await db.ModifierOptions.Where(option => option.Id == _rings).Select(option => option.ModifierGroupId).SingleAsync(Ct);
+            db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = _burger, ModifierGroupId = side, MinSelections = 1 });
+            return await db.SaveChangesAsync(Ct);
+        });
+        using var soldOut = await PutAsync($"{Option(_chicago)}/sold-out", null, new { });
+
+        soldOut.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var lacking = (await MenuAsync(_chicago)).GetProperty("lacking").EnumerateArray().ShouldHaveSingleItem();
+        lacking.GetProperty("menuItemId").GetGuid().ShouldBe(_burger);
+        lacking.GetProperty("modifierGroupNames").EnumerateArray().Select(name => name.GetString()).ShouldBe(["Choose a side"]);
+        (await MenuAsync(_austin)).GetProperty("lacking").GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
     public async Task A_store_sets_its_own_price_and_hiding_for_an_option()
     {
         using var saved = await PutAsync(Option(_chicago), NeverSaved, new { priceDelta = Usd(0), isHidden = true });

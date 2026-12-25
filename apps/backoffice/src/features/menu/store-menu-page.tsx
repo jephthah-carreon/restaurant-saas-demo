@@ -4,6 +4,7 @@ import { formatMoney } from '@demo/ui/money';
 import type { ReactNode } from 'react';
 import { backoffice } from '../../shared/api';
 import { zonedDateTime } from '../../shared/dates';
+import { listed } from '../../shared/listed';
 import { StorePage } from '../../shared/store-page';
 import { SoldOutForm } from './sold-out-form';
 import { StorePriceForm } from './store-price-form';
@@ -99,11 +100,13 @@ function StoreMenuEditor({ menu }: { menu: StoreMenu }) {
       {menu.items.length === 0 ? <p>The menu has no items yet.</p> : null}
       {menu.items.length > 0 ? (
         <Entries id="items" name="Items">
-          {menu.items.map((item) => (
-            <EntryRow key={item.menuItemId} entry={itemEntry(item)}>
-              {actions(itemEntry(item))}
-            </EntryRow>
-          ))}
+          {menu.items
+            .map((item) => itemEntry(item, menu))
+            .map((entry) => (
+              <EntryRow key={entry.id} entry={entry}>
+                {actions(entry)}
+              </EntryRow>
+            ))}
         </Entries>
       ) : null}
       {groupsOf(menu.options).map(({ id, name, options }) => (
@@ -151,7 +154,7 @@ function Entries({ id, name, children }: { id: string; name: string; children: R
 }
 
 function EntryRow({ entry, children }: { entry: StoreMenuEntry; children: ReactNode }) {
-  const { name, base, own, isHidden, soldOut, standsFor } = entry;
+  const { name, base, own, isHidden, soldOut, standsFor, lacking } = entry;
   return (
     <li className="flex flex-wrap items-center gap-3 p-3">
       <div className="min-w-48 flex-1">
@@ -161,6 +164,11 @@ function EntryRow({ entry, children }: { entry: StoreMenuEntry; children: ReactN
           <span className="text-muted-foreground">Base price {formatMoney(base)}</span>
         </p>
         {standsFor ? <p className="text-sm">{`Stands for ${standsFor}`}</p> : null}
+        {lacking.length > 0 ? (
+          <p className="text-sm">
+            {`Sold out to customers: too little left to choose from in ${listed(lacking)}`}
+          </p>
+        ) : null}
         {isHidden ? <p className="text-sm">Hidden here</p> : null}
         {soldOut ? (
           <p className="text-sm">

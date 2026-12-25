@@ -46,10 +46,12 @@ export interface StoreMenuEntry {
   soldOut: StoreItem['soldOut'];
   /** What an option of a combo stands for, and why the store has none of it. */
   standsFor: string | null;
+  /** The groups of an item with too little left to choose from, so nobody can order it. */
+  lacking: string[];
   etag: string;
 }
 
-export const itemEntry = (item: StoreItem): StoreMenuEntry => ({
+export const itemEntry = (item: StoreItem, { lacking }: StoreMenu): StoreMenuEntry => ({
   kind: 'item',
   id: item.menuItemId,
   name: item.name,
@@ -59,6 +61,8 @@ export const itemEntry = (item: StoreItem): StoreMenuEntry => ({
   sortOrder: item.sortOrder,
   soldOut: item.soldOut,
   standsFor: null,
+  lacking:
+    lacking.find(({ menuItemId }) => menuItemId === item.menuItemId)?.modifierGroupNames ?? [],
   etag: item.etag,
 });
 
@@ -72,6 +76,7 @@ export const optionEntry = (option: StoreOption, items: StoreItem[]): StoreMenuE
   sortOrder: null,
   soldOut: option.soldOut,
   standsFor: standsFor(option, items),
+  lacking: [],
   etag: option.etag,
 });
 
@@ -94,7 +99,7 @@ function standsFor({ linkedMenuItemId }: StoreOption, items: StoreItem[]) {
 export function findEntry(menu: StoreMenu, { kind, id }: StoreMenuEntry) {
   const entries =
     kind === 'item'
-      ? menu.items.map(itemEntry)
+      ? menu.items.map((item) => itemEntry(item, menu))
       : menu.options.map((option) => optionEntry(option, menu.items));
   return entries.find((entry) => entry.id === id);
 }

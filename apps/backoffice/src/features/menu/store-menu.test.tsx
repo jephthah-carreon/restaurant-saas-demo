@@ -68,6 +68,7 @@ const menu = (extra: Record<string, unknown> = {}, store = chicago) =>
     readOnlyReason: null,
     items: [burger],
     options: [rings],
+    lacking: [],
     ...extra,
   });
 const row = async (name: string) => {
@@ -117,6 +118,23 @@ test('an option that stands for an item says when the store has none of it', asy
       'Stands for an item that was archived, so it can’t be ordered',
     ),
   ).toBeVisible();
+});
+
+test('an item that lacks a choice it needs says that nobody can order it', async () => {
+  serve({
+    ...manager,
+    [`GET ${path}`]: menu({
+      lacking: [{ menuItemId: 'i1', modifierGroupNames: ['Choose a drink', 'Choose a side'] }],
+    }),
+  });
+  open('/manage/menu/store');
+
+  expect(
+    within(await row('Burger')).getByText(
+      'Sold out to customers: too little left to choose from in Choose a drink and Choose a side',
+    ),
+  ).toBeVisible();
+  expect(within(await row('Onion rings')).queryByText(/Sold out to customers/)).toBeNull();
 });
 
 test('a one-store manager sees the base price next to the store’s own', async () => {

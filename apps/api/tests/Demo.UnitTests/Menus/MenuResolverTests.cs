@@ -108,6 +108,7 @@ public sealed class MenuResolverTests
         _storeOptions.AddRange(options.Skip(soldOut).Take(hidden).Select(option => new StoreModifierOption { ModifierOptionId = option.Id, IsHidden = true }));
 
         Only(Resolve()).IsSoldOut.ShouldBe(itemSoldOut);
+        Only(Resolve()).Lacking.ShouldBe(itemSoldOut ? [side] : []);
     }
 
     [Fact]

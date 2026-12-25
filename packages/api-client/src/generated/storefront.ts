@@ -2735,6 +2735,8 @@ export interface components {
             categories: components["schemas"]["StorefrontCategoryResponse"][];
             /** @description Every item in a category, once. */
             items: components["schemas"]["StorefrontItemResponse"][];
+            /** @description Every item that an option of a combo stands for, once. */
+            parts: components["schemas"]["StorefrontPartResponse"][];
         };
         /** @description A choice to make on an item. */
         StorefrontModifierGroupResponse: {
@@ -2778,7 +2780,11 @@ export interface components {
             isDefault: boolean;
             /** @description Whether it can't be chosen now. */
             isSoldOut: boolean;
-            part: null | components["schemas"]["StorefrontPartResponse"];
+            /**
+             * Format: uuid
+             * @description The item it stands for in a combo, one of the menu's parts; null for a plain choice.
+             */
+            partId: null | string;
         };
         /** @description An item as a part of a combo. Its own price isn't added; what its choices add is. */
         StorefrontPartResponse: {
@@ -2789,7 +2795,7 @@ export interface components {
             menuItemId: string;
             /** @description What it suits or warns about. */
             dietaryTags: components["schemas"]["DietaryTag"][];
-            /** @description The choices it offers, in order. None of their options has a part. */
+            /** @description The choices it offers, in order. None of their options stands for an item. */
             modifierGroups: components["schemas"]["StorefrontModifierGroupResponse"][];
         };
         /** @description A store, and whether it is open. */

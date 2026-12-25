@@ -12,6 +12,7 @@ namespace Demo.Api.Menus;
 /// <param name="ReadOnlyReason">Why you can't, to show beside it; null when you can.</param>
 /// <param name="Items">Every item, by name.</param>
 /// <param name="Options">Every modifier option, by its group's name and then in order.</param>
+/// <param name="Lacking">The items customers can't order because a choice they need has too few options left.</param>
 public sealed record StoreMenuResponse(
     Guid StoreId,
     string StoreName,
@@ -19,7 +20,13 @@ public sealed record StoreMenuResponse(
     bool CanChange,
     string? ReadOnlyReason,
     IReadOnlyList<StoreMenuItemResponse> Items,
-    IReadOnlyList<StoreModifierOptionResponse> Options);
+    IReadOnlyList<StoreModifierOptionResponse> Options,
+    IReadOnlyList<LackingItemResponse> Lacking);
+
+/// <summary>An item on the store's menu with too little left to choose from.</summary>
+/// <param name="MenuItemId">The item.</param>
+/// <param name="ModifierGroupNames">The groups with too few options left, in the item's order.</param>
+public sealed record LackingItemResponse(Guid MenuItemId, IReadOnlyList<string> ModifierGroupNames);
 
 /// <summary>A menu item at one store.</summary>
 /// <param name="MenuItemId">The item.</param>

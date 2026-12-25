@@ -136,7 +136,7 @@ public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_combo_has_its_parts_with_their_own_choices()
+    public async Task A_combo_names_its_parts_and_the_menu_has_each_with_its_own_choices_once()
     {
         var (burger, cola) = await InTenantAsync(async db =>
         {
@@ -148,6 +148,7 @@ public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
             Offer(burger, "Extras", new() { Name = "No pickles" });
             Offer(meal, "Main", new() { Name = "Burger", LinkedMenuItemId = burger.Id, IsDefault = true });
             Offer(meal, "Drink", new() { Name = "Cola", LinkedMenuItemId = cola.Id, IsDefault = true });
+            Offer(meal, "Second main", new() { Name = "Another burger", LinkedMenuItemId = burger.Id });
             db.StoreSoldOuts.Add(new StoreSoldOut
             {
                 StoreId = await db.Stores.Where(store => store.Slug == "chicago").Select(store => store.Id).SingleAsync(Ct),
@@ -162,7 +163,7 @@ public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
             void Offer(MenuItem item, string name, ModifierOption option)
             {
                 var group = db.ModifierGroups.Add(new ModifierGroup { Name = name }).Entity;
-                db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = item.Id, ModifierGroupId = group.Id, SortOrder = name == "Drink" ? 1 : 0 });
+                db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = item.Id, ModifierGroupId = group.Id, SortOrder = name == "Drink" ? 1 : name == "Second main" ? 2 : 0 });
                 db.ModifierOptions.Add(new ModifierOption
                 {
                     ModifierGroupId = group.Id,
@@ -178,11 +179,13 @@ public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
         var meal = menu.GetProperty("items").EnumerateArray().ShouldHaveSingleItem();
         meal.GetProperty("kind").GetString().ShouldBe("combo");
         var options = meal.GetProperty("modifierGroups").EnumerateArray().Select(group => group.GetProperty("options")[0]).ToList();
-        options.Select(option => (option.GetProperty("part").GetProperty("menuItemId").GetGuid(), option.GetProperty("isSoldOut").GetBoolean(), option.GetProperty("isDefault").GetBoolean()))
-            .ShouldBe([(burger, false, true), (cola, true, false)]);
-        var pickles = options[0].GetProperty("part").GetProperty("modifierGroups")[0].GetProperty("options")[0];
+        options.Select(option => (option.GetProperty("partId").GetGuid(), option.GetProperty("isSoldOut").GetBoolean(), option.GetProperty("isDefault").GetBoolean()))
+            .ShouldBe([(burger, false, true), (cola, true, false), (burger, false, false)]);
+        var parts = menu.GetProperty("parts").EnumerateArray().ToList();
+        parts.Select(part => part.GetProperty("menuItemId").GetGuid()).ShouldBe([burger, cola]);
+        var pickles = parts[0].GetProperty("modifierGroups")[0].GetProperty("options")[0];
         pickles.GetProperty("name").GetString().ShouldBe("No pickles");
-        pickles.GetProperty("part").ValueKind.ShouldBe(JsonValueKind.Null);
+        pickles.GetProperty("partId").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     [Fact]

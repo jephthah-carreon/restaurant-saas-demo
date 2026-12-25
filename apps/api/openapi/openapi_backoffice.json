@@ -9535,6 +9535,29 @@
         "additionalProperties": false,
         "description": "What a store still has work on."
       },
+      "LackingItemResponse": {
+        "required": [
+          "menuItemId",
+          "modifierGroupNames"
+        ],
+        "type": "object",
+        "properties": {
+          "menuItemId": {
+            "type": "string",
+            "description": "The item.",
+            "format": "uuid"
+          },
+          "modifierGroupNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The groups with too few options left, in the item's order."
+          }
+        },
+        "additionalProperties": false,
+        "description": "An item on the store's menu with too little left to choose from."
+      },
       "Market": {
         "enum": [
           "us",
@@ -12927,7 +12950,8 @@
           "canChange",
           "readOnlyReason",
           "items",
-          "options"
+          "options",
+          "lacking"
         ],
         "type": "object",
         "properties": {
@@ -12968,6 +12992,13 @@
               "$ref": "#/components/schemas/StoreModifierOptionResponse"
             },
             "description": "Every modifier option, by its group's name and then in order."
+          },
+          "lacking": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LackingItemResponse"
+            },
+            "description": "The items customers can't order because a choice they need has too few options left."
           }
         },
         "additionalProperties": false,

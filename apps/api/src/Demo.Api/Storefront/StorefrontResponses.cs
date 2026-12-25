@@ -30,6 +30,7 @@ public sealed record StorefrontStoreResponse(string Slug, string Name, string Ti
 /// <param name="Surcharge">What the store adds to every order today; null for nothing.</param>
 /// <param name="Categories">The categories that have something in them, in menu order.</param>
 /// <param name="Items">Every item in a category, once.</param>
+/// <param name="Parts">Every item that an option of a combo stands for, once.</param>
 public sealed record StorefrontMenuResponse(
     string RestaurantName,
     StorefrontStoreResponse Store,
@@ -38,7 +39,8 @@ public sealed record StorefrontMenuResponse(
     bool PricesIncludeTax,
     StorefrontSurchargeResponse? Surcharge,
     IReadOnlyList<StorefrontCategoryResponse> Categories,
-    IReadOnlyList<StorefrontItemResponse> Items)
+    IReadOnlyList<StorefrontItemResponse> Items,
+    IReadOnlyList<StorefrontPartResponse> Parts)
 {
     internal static StorefrontMenuResponse From(
         string restaurantName, string currency, Store store, StoreOrderingSettings ordering, StoreSurcharge? surcharge, ResolvedMenu menu, MediaUrls media) => new(
@@ -52,6 +54,11 @@ public sealed record StorefrontMenuResponse(
         [
             .. menu.Categories.SelectMany(category => category.Items).DistinctBy(item => item.Item.Id)
                 .Select(item => StorefrontItemResponse.From(item, media)),
+        ],
+        [
+            .. menu.Categories.SelectMany(category => category.Items).SelectMany(item => item.Groups).SelectMany(group => group.Options)
+                .Select(option => option.Part).OfType<ResolvedItem>().DistinctBy(part => part.Item.Id)
+                .Select(StorefrontPartResponse.From),
         ]);
 }
 
@@ -130,7 +137,7 @@ public sealed record StorefrontModifierGroupResponse(
                 option.PriceDelta,
                 option.Option.IsDefault && !option.IsSoldOut,
                 option.IsSoldOut,
-                option.Part is { } part ? StorefrontPartResponse.From(part) : null)),
+                option.Part?.Item.Id)),
         ]);
 }
 
@@ -140,13 +147,13 @@ public sealed record StorefrontModifierGroupResponse(
 /// <param name="PriceDelta">What it adds to the item's price at this store.</param>
 /// <param name="IsDefault">Whether it starts chosen; never when it is sold out.</param>
 /// <param name="IsSoldOut">Whether it can't be chosen now.</param>
-/// <param name="Part">The item it stands for in a combo; null for a plain choice.</param>
-public sealed record StorefrontModifierOptionResponse(Guid Id, string Name, Money PriceDelta, bool IsDefault, bool IsSoldOut, StorefrontPartResponse? Part);
+/// <param name="PartId">The item it stands for in a combo, one of the menu's parts; null for a plain choice.</param>
+public sealed record StorefrontModifierOptionResponse(Guid Id, string Name, Money PriceDelta, bool IsDefault, bool IsSoldOut, Guid? PartId);
 
 /// <summary>An item as a part of a combo. Its own price isn't added; what its choices add is.</summary>
 /// <param name="MenuItemId">The item. It need not be on the menu by itself.</param>
 /// <param name="DietaryTags">What it suits or warns about.</param>
-/// <param name="ModifierGroups">The choices it offers, in order. None of their options has a part.</param>
+/// <param name="ModifierGroups">The choices it offers, in order. None of their options stands for an item.</param>
 public sealed record StorefrontPartResponse(
     Guid MenuItemId, IReadOnlyList<DietaryTag> DietaryTags, IReadOnlyList<StorefrontModifierGroupResponse> ModifierGroups)
 {

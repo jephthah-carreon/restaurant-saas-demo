@@ -121,6 +121,7 @@ function open(path: string, lines: unknown[] = []) {
       currency: 'USD',
       pricesIncludeTax: false,
       categories: [{ id: 'c1', name: 'Mains', itemIds: ['b1', 's1'] }],
+      parts: [],
       ...menu,
     });
   });
@@ -458,29 +459,33 @@ const meal = {
         {
           ...option('burger', 'Burger', 0),
           isDefault: true,
-          part: {
-            menuItemId: 'b1',
-            dietaryTags: ['containsNuts'],
-            modifierGroups: [
-              {
-                ...side,
-                id: 'leave',
-                name: 'Leave off',
-                minSelections: 0,
-                maxSelections: null,
-                options: [option('no-pickles', 'No pickles', 0)],
-              },
-            ],
-          },
+          partId: 'b1',
         },
         {
           ...option('smoky', 'Smokehouse', 200, true),
-          part: { menuItemId: 'b2', dietaryTags: [], modifierGroups: [] },
+          partId: 'b2',
         },
       ],
     },
   ],
 };
+const parts = [
+  {
+    menuItemId: 'b1',
+    dietaryTags: ['containsNuts'],
+    modifierGroups: [
+      {
+        ...side,
+        id: 'leave',
+        name: 'Leave off',
+        minSelections: 0,
+        maxSelections: null,
+        options: [option('no-pickles', 'No pickles', 0)],
+      },
+    ],
+  },
+  { menuItemId: 'b2', dietaryTags: [], modifierGroups: [] },
+];
 const partOf = (optionIds: string[], extra = {}) => ({
   optionId: 'burger',
   menuItemId: 'b1',
@@ -497,6 +502,7 @@ test('a combo goes in the cart with the choices of its parts, which can be chang
   menu = {
     ...menu,
     items: [burger, soup, meal],
+    parts,
     categories: [{ id: 'c1', name: 'Meals', itemIds: ['m1'] }],
   };
   answer = (cart) =>
@@ -556,7 +562,7 @@ test.each([
   ],
   [{ problem: 'wrongChoices' }, 'wrongChoices', /^Burger needs other choices/],
 ])('a part that stops its combo is named: %j', async (part, problem, text) => {
-  menu = { ...menu, items: [meal] };
+  menu = { ...menu, items: [meal], parts };
   answer = (cart) =>
     quote(
       cart,

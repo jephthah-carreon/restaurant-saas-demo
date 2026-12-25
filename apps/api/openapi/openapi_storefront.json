@@ -3503,7 +3503,8 @@
           "pricesIncludeTax",
           "surcharge",
           "categories",
-          "items"
+          "items",
+          "parts"
         ],
         "type": "object",
         "properties": {
@@ -3554,6 +3555,13 @@
               "$ref": "#/components/schemas/StorefrontItemResponse"
             },
             "description": "Every item in a category, once."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontPartResponse"
+            },
+            "description": "Every item that an option of a combo stands for, once."
           }
         },
         "additionalProperties": false,
@@ -3615,7 +3623,7 @@
           "priceDelta",
           "isDefault",
           "isSoldOut",
-          "part"
+          "partId"
         ],
         "type": "object",
         "properties": {
@@ -3640,16 +3648,13 @@
             "type": "boolean",
             "description": "Whether it can't be chosen now."
           },
-          "part": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The item it stands for in a combo; null for a plain choice.",
-                "$ref": "#/components/schemas/StorefrontPartResponse"
-              }
-            ]
+          "partId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The item it stands for in a combo, one of the menu's parts; null for a plain choice.",
+            "format": "uuid"
           }
         },
         "additionalProperties": false,
@@ -3680,7 +3685,7 @@
             "items": {
               "$ref": "#/components/schemas/StorefrontModifierGroupResponse"
             },
-            "description": "The choices it offers, in order. None of their options has a part."
+            "description": "The choices it offers, in order. None of their options stands for an item."
           }
         },
         "additionalProperties": false,

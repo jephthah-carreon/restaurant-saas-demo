@@ -30,6 +30,9 @@ public sealed record ResolvedItem(MenuItem Item, Money Price, MenuImage? Image, 
 {
     /// <summary>The combo to offer with it: on the menu, and to be had with this item now (D14.2). <see langword="null"/> for none.</summary>
     public Guid? MealId { get; init; }
+
+    /// <summary>The groups with fewer options left than a customer must choose, so the item can't be ordered.</summary>
+    public IReadOnlyList<ModifierGroup> Lacking { get; init; } = [];
 }
 
 /// <summary>A modifier group on one item.</summary>

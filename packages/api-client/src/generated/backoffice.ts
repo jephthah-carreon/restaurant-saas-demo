@@ -8396,6 +8396,16 @@ export interface components {
             /** @description Whether there are more than these: the ones paid last are left out. */
             hasMore: boolean;
         };
+        /** @description An item on the store's menu with too little left to choose from. */
+        LackingItemResponse: {
+            /**
+             * Format: uuid
+             * @description The item.
+             */
+            menuItemId: string;
+            /** @description The groups with too few options left, in the item's order. */
+            modifierGroupNames: string[];
+        };
         /**
          * @description The tax market a tenant trades in.
          * @enum {unknown}
@@ -9782,6 +9792,8 @@ export interface components {
             items: components["schemas"]["StoreMenuItemResponse"][];
             /** @description Every modifier option, by its group's name and then in order. */
             options: components["schemas"]["StoreModifierOptionResponse"][];
+            /** @description The items customers can't order because a choice they need has too few options left. */
+            lacking: components["schemas"]["LackingItemResponse"][];
         };
         /** @description What a store changes about a modifier option. Send all of it; an empty price goes back to the shared menu's. */
         StoreModifierOptionRequest: {
