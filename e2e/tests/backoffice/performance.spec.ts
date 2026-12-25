@@ -42,7 +42,8 @@ test('an analyst compares a report read in three ways', async ({ page }) => {
 test('an owner of another restaurant has no performance page', async ({ page }) => {
   await signInAsPersona(page, 'harbor-grill', 'owner');
 
-  await expect(page.getByRole('link', { name: 'Reports' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Performance' })).toHaveCount(0);
+  const nav = page.getByRole('navigation', { name: 'Back office' });
+  await expect(nav.getByRole('link', { name: 'Reports' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Performance' })).toHaveCount(0);
   expect(await statusFromPage(page, '/api/backoffice/performance')).toBe(403);
 });
