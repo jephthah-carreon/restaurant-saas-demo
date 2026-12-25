@@ -1835,7 +1835,7 @@
             "items": {
               "$ref": "#/components/schemas/CartPartRequest"
             },
-            "description": "For a combo: the choices made for the items among its options. One without choices can be left out."
+            "description": "For a combo: the choices made for the items among its options. One without choices can be left out. Up to 100 parts, with up to 100 choices together."
           }
         },
         "additionalProperties": false,
@@ -2897,7 +2897,8 @@
           "name",
           "price",
           "options",
-          "isSoldOut"
+          "isSoldOut",
+          "problem"
         ],
         "type": "object",
         "properties": {
@@ -2929,6 +2930,17 @@
           "isSoldOut": {
             "type": "boolean",
             "description": "Whether it is sold out, which stops the line."
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What is wrong with its own choices, which stops the line; null when nothing is.",
+                "$ref": "#/components/schemas/LineProblem"
+              }
+            ]
           }
         },
         "additionalProperties": false,

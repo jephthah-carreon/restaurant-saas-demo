@@ -2116,7 +2116,7 @@ export interface components {
             quantity?: null | number;
             /** @description The options chosen, from all of the item's groups, up to 100. */
             optionIds?: null | string[];
-            /** @description For a combo: the choices made for the items among its options. One without choices can be left out. */
+            /** @description For a combo: the choices made for the items among its options. One without choices can be left out. Up to 100 parts, with up to 100 choices together. */
             parts?: null | components["schemas"]["CartPartRequest"][];
         };
         /** @description The choices made for an item in a combo. */
@@ -2528,6 +2528,7 @@ export interface components {
             options: components["schemas"]["QuoteOptionResponse"][];
             /** @description Whether it is sold out, which stops the line. */
             isSoldOut: boolean;
+            problem: null | components["schemas"]["LineProblem"];
         };
         /** @description A promo code on the order. */
         QuotePromoResponse: {
