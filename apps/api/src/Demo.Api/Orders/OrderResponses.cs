@@ -24,6 +24,7 @@ public sealed record OrderPageResponse(Guid StoreId, string StoreName, IReadOnly
 /// <param name="Status">Where it is.</param>
 /// <param name="PaymentStatus">What has been paid, or given back.</param>
 /// <param name="CustomerName">Who ordered; null when nobody gave a name or it was erased.</param>
+/// <param name="DetailsErased">Whether the customer's details were erased.</param>
 /// <param name="TableNumber">The table to bring it to.</param>
 /// <param name="PickupAt">When the customer wants to pick it up; null for as soon as possible.</param>
 /// <param name="Total">What the customer pays.</param>
@@ -38,6 +39,7 @@ public sealed record OrderSummaryResponse(
     OrderStatus Status,
     PaymentStatus PaymentStatus,
     string? CustomerName,
+    bool DetailsErased,
     string? TableNumber,
     DateTimeOffset? PickupAt,
     Money Total,

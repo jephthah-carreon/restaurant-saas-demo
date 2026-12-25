@@ -36,7 +36,7 @@ test('every order stands in the list with its day, customer, status, payment and
     Response.json(
       page([
         { ...summary(12, '"12"'), status: 'completed', paymentStatus: 'partiallyRefunded' },
-        { ...summary(11, '"11"'), customerName: null },
+        { ...summary(11, '"11"'), customerName: null, detailsErased: true },
       ]),
     ),
   ]);
@@ -48,6 +48,7 @@ test('every order stands in the list with its day, customer, status, payment and
   expect(partly.getByText('Partly refunded')).toBeInTheDocument();
   expect(partly.getByText('$24.65')).toBeInTheDocument();
   expect((await row('Order 11')).getByText('Waiting for payment')).toBeInTheDocument();
+  expect((await row('Order 11')).getByText('Erased customer')).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 1, name: 'All orders at Austin' })).toBeVisible();
   expect(screen.getByText('2 orders')).toBeInTheDocument();
 });

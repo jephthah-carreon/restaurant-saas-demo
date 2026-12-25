@@ -8881,6 +8881,8 @@ export interface components {
             paymentStatus: components["schemas"]["PaymentStatus"];
             /** @description Who ordered; null when nobody gave a name or it was erased. */
             customerName: null | string;
+            /** @description Whether the customer's details were erased. */
+            detailsErased: boolean;
             /** @description The table to bring it to. */
             tableNumber: null | string;
             /**

@@ -11027,6 +11027,7 @@
           "status",
           "paymentStatus",
           "customerName",
+          "detailsErased",
           "tableNumber",
           "pickupAt",
           "total",
@@ -11075,6 +11076,10 @@
               "string"
             ],
             "description": "Who ordered; null when nobody gave a name or it was erased."
+          },
+          "detailsErased": {
+            "type": "boolean",
+            "description": "Whether the customer's details were erased."
           },
           "tableNumber": {
             "type": [
