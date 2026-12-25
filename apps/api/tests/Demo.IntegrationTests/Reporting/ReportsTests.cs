@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Demo.Features.Ordering;
 using Demo.Features.Reporting;
 using Demo.IntegrationTests.Sql;
@@ -53,6 +54,37 @@ public sealed class ReportsTests(SqlServerFixture sql) : IAsyncLifetime
         given.Refunds.Sum(row => row.Count).ShouldBe(figures.Refunds);
         given.Refunds.Sum(row => row.ItemsMinor).ShouldBe(figures.RefundMinor);
         given.Discounts.Sum(row => row.AmountMinor).ShouldBe(figures.DiscountMinor);
+    }
+
+    [Fact]
+    public async Task Read_live_they_say_the_same_without_the_summaries()
+    {
+        var place = await TradeAsync(TaxPresets.Chicago);
+        await SalesRows.SellAsync(sql, place, new(_today.AddDays(-4), 12, [new(0, 1, 800)]));
+        await SalesRows.SellAsync(sql, place, new(_today.AddDays(-9), 12, [new(0, 1, 900)]));
+        // Later than it is now, so the days before don't count it.
+        await SalesRows.SellAsync(sql, place, new(_today.AddDays(-7), 22, [new(0, 1, 700)]));
+        var request = new ReportRequest(place.TenantId, place.Stores, ReportPeriod.Last7Days, null);
+
+        var live = await AllAsync(isLive: true);
+        await SalesRows.RefreshAsync(sql, _time);
+        var summed = await AllAsync(isLive: false);
+
+        live.ShouldBe(summed);
+
+        async Task<string> AllAsync(bool isLive)
+        {
+            var dashboard = await ReadAsync(place, reports => reports.DashboardAsync(request, true, Ct), isLive);
+            dashboard.Currencies.ShouldHaveSingleItem().Before.ShouldNotBeNull();
+            dashboard.ChangesUpToUtc.ShouldBe(_time.GetUtcNow().UtcDateTime);
+            return JsonSerializer.Serialize(new object[]
+            {
+                dashboard with { Stores = [], ChangesUpToUtc = null },
+                await ReadAsync(place, reports => reports.DaysAsync(request, Ct), isLive) with { ChangesUpToUtc = null },
+                await ReadAsync(place, reports => reports.ProductsAsync(request, ProductOrder.NetSales, ComboCounting.Parts, Ct), isLive) with { ChangesUpToUtc = null },
+                await ReadAsync(place, reports => reports.TaxesAsync(request, Ct), isLive) with { ChangesUpToUtc = null },
+            });
+        }
     }
 
     [Fact]
@@ -217,9 +249,9 @@ public sealed class ReportsTests(SqlServerFixture sql) : IAsyncLifetime
         return place;
     }
 
-    private async Task<T> ReadAsync<T>(SalesPlace place, Func<SalesReports, Task<T>> read)
+    private async Task<T> ReadAsync<T>(SalesPlace place, Func<SalesReports, Task<T>> read, bool isLive = false)
     {
-        await using var services = sql.CreateServices(_time, added => added.AddScoped<SalesReports>());
+        await using var services = sql.CreateServices(_time, added => added.AddScoped<SalesReports>().Configure<ReportOptions>(options => options.ReadLive = isLive));
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(place.TenantId);
         return await read(scope.ServiceProvider.GetRequiredService<SalesReports>());

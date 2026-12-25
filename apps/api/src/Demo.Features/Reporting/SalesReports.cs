@@ -2,6 +2,7 @@ using Demo.Data;
 using Demo.Platform.Menus;
 using Demo.Platform.Ordering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Demo.Features.Reporting;
 
@@ -12,7 +13,7 @@ namespace Demo.Features.Reporting;
 /// It asks for one store at a time. The indexes lead with the store, and the server scans the whole restaurant when a
 /// query names several (measured in docs/report-speed.md).
 /// </remarks>
-public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProvider)
+public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProvider, IOptions<ReportOptions> options)
 {
     /// <summary>A Sunday, to count weekdays from in SQL whatever the server takes for the first day of a week.</summary>
     private static readonly DateOnly _sunday = new(2000, 1, 2);
@@ -23,7 +24,7 @@ public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProv
     public async Task<Dashboard> DashboardAsync(ReportRequest request, bool compare, CancellationToken cancellationToken)
     {
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-        var stores = await db.ReportStoresAsync(request, nowUtc, cancellationToken);
+        var stores = await db.ReportStoresAsync(request, nowUtc, options.Value.ReadLive, cancellationToken);
         var summedUpTo = await SummedUpToAsync(cancellationToken);
         var canCompare = compare && stores.All(store => HasDaysBefore(store, summedUpTo));
         List<DaySales> days = [];
@@ -92,7 +93,7 @@ public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProv
     public async Task<ProductSales> ProductsAsync(ReportRequest request, ProductOrder order, ComboCounting combos, CancellationToken cancellationToken)
     {
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-        var stores = await db.ReportStoresAsync(request, nowUtc, cancellationToken);
+        var stores = await db.ReportStoresAsync(request, nowUtc, options.Value.ReadLive, cancellationToken);
         var summedUpTo = await SummedUpToAsync(cancellationToken);
         List<ProductFigures> rows = [];
         foreach (var store in stores)
@@ -211,6 +212,18 @@ public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProv
     private Task<List<SalesFigures>> BeforeAsync(ReportStore store, CancellationToken cancellationToken)
     {
         var before = store.Days.Before ?? throw new InvalidOperationException("Chosen days have nothing to be compared with.");
+        if (store.ReadLive)
+        {
+            var orders = db.SalesEntries.Where(row => row.StoreId == store.Id && row.BusinessDate >= before.From && row.BusinessDate <= before.To);
+            if (store.Days.EndsAtThisHour)
+            {
+                var into = store.HoursInto(store.LastBeforeStartsAt);
+                orders = orders.Where(row => row.BusinessDate < before.To || (row.LocalHour - store.LastBeforeStartsAt + 24) % 24 <= into);
+            }
+
+            return orders.Totals().ToListAsync(cancellationToken);
+        }
+
         var rows = db.SalesHours.Where(row => row.StoreId == store.Id && row.BusinessDate >= before.From && row.BusinessDate <= before.To);
         if (store.Days.EndsAtThisHour)
         {
@@ -245,7 +258,7 @@ public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProv
 
     /// <summary>The summaries were brought up to date after the last day to compare with was over, whatever the time zone.</summary>
     private static bool HasDaysBefore(ReportStore store, DateTime? summedUpTo) =>
-        summedUpTo is { } at && store.Days.Before is { } before && DateOnly.FromDateTime(at) > before.To.AddDays(2);
+        store.Days.Before is { } before && (store.ReadLive || (summedUpTo is { } at && DateOnly.FromDateTime(at) > before.To.AddDays(2)));
 
     private sealed record DaySales(ReportStore Store, DateOnly Day, OrderSource Source, OrderType Type, SalesFigures Figures);
 

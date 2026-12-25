@@ -1,0 +1,6 @@
+# For the load test (README.md): no limit on requests from one address, since all of k6's visitors have the same one.
+services:
+  api:
+    environment:
+      RateLimits__PerIpPerMinute: 100000
+      Reports__ReadLive: ${REPORTS_READ_LIVE:-false}

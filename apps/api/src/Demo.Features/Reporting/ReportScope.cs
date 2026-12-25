@@ -19,16 +19,17 @@ public sealed record ReportRequest(Guid TenantId, IReadOnlyList<Guid> Stores, Re
 /// <param name="StartsAt">The hour the first day starts at.</param>
 /// <param name="LastBeforeStartsAt">The hour the last day to compare with starts at.</param>
 /// <param name="Days">The days.</param>
-public sealed record ReportStore(Guid Id, string Name, TradingDay Now, bool IsNextDate, int StartsAt, int LastBeforeStartsAt, ReportDays Days)
+/// <param name="ReadLive">All days are read from the orders (<see cref="ReportOptions.ReadLive"/>).</param>
+public sealed record ReportStore(Guid Id, string Name, TradingDay Now, bool IsNextDate, int StartsAt, int LastBeforeStartsAt, ReportDays Days, bool ReadLive)
 {
     /// <summary>
     /// The days that are read from the orders: today and yesterday, which the summaries may not have yet (D12.1 (5)).
     /// <see langword="null"/> when the period has neither.
     /// </summary>
-    public DaySpan? Live => Part(FirstLiveDay, DateOnly.MaxValue);
+    public DaySpan? Live => ReadLive ? Days.Span : Part(FirstLiveDay, DateOnly.MaxValue);
 
     /// <summary>The days that are read from the summaries, which are all the others.</summary>
-    public DaySpan? Summed => Part(DateOnly.MinValue, FirstLiveDay.AddDays(-1));
+    public DaySpan? Summed => ReadLive ? null : Part(DateOnly.MinValue, FirstLiveDay.AddDays(-1));
 
     private DateOnly FirstLiveDay => Now.BusinessDate.AddDays(-1);
 
@@ -52,7 +53,7 @@ public static class ReportStores
 {
     /// <summary>The stores of the report by name, archived ones too: what they sold still counts.</summary>
     public static async Task<IReadOnlyList<ReportStore>> ReportStoresAsync(
-        this DemoDbContext db, ReportRequest request, DateTime nowUtc, CancellationToken cancellationToken)
+        this DemoDbContext db, ReportRequest request, DateTime nowUtc, bool readLive, CancellationToken cancellationToken)
     {
         var stores = await db.Stores.IncludeArchived().AsNoTracking()
             .Where(store => request.Stores.Contains(store.Id))
@@ -69,7 +70,8 @@ public static class ReportStores
                 store.DateAt(nowUtc) > now.BusinessDate,
                 store.TradingDayStartsAt(days.Span.From),
                 store.TradingDayStartsAt(days.Before?.To ?? days.Span.To),
-                days);
+                days,
+                readLive);
         })];
     }
 }
