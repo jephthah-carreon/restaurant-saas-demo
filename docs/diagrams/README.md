@@ -20,6 +20,7 @@ The levels follow the [C4 model](https://c4model.com/): level 1 is the system an
 | [C3 Migrations](c3-migrations.md)                                 | The EF bundle, the Compose migrate service, the tenant catalog and the edition-aware index builds |
 | [C4 Menu tables](c4-menu-tables.md)                               | The shared menu, what each store changes, and how they combine                                    |
 | [C5 Order tables](c5-order-tables.md)                             | Orders as they were sold, payments, refunds and deliveries                                        |
+| [C6 Reporting pipeline](c6-reporting-pipeline.md)                 | From orders and refunds through views and summaries to the dashboard                              |
 | [D1 SPA structure](d1-spa-structure.md)                           | Routes, Query, providers, shared packages and the API client                                      |
 | [D2 Request contract](d2-request-contract.md)                     | What an edit sends and how each refusal is answered                                               |
 | [D3 Realtime](d3-realtime.md)                                     | From a saved change through the outbox and SignalR to the open pages                              |
