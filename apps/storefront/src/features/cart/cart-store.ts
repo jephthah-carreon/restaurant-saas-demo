@@ -43,7 +43,19 @@ export type CartLimit = 'lines' | 'quantity';
 
 /** Adds one, or answers the limit that stops it. */
 export function addToCart(storeSlug: string, item: CartItem): CartLimit | null {
-  const lines = read(storeSlug);
+  return add(storeSlug, read(storeSlug), item);
+}
+
+/** Puts an item in the place of one of another, or answers the limit that stops it. */
+export function swapOne(storeSlug: string, from: CartItem, to: CartItem): CartLimit | null {
+  const { key } = lineOf(from, 1);
+  const rest = read(storeSlug)
+    .map((line) => (line.key === key ? { ...line, quantity: line.quantity - 1 } : line))
+    .filter(({ quantity }) => quantity > 0);
+  return add(storeSlug, rest, to);
+}
+
+function add(storeSlug: string, lines: CartLine[], item: CartItem): CartLimit | null {
   const line = lineOf(item, 1);
   const same = lines.find(({ key }) => key === line.key);
   if (same ? same.quantity >= maxQuantity : lines.length >= maxLines) {

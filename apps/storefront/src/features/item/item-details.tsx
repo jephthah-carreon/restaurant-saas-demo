@@ -2,7 +2,7 @@ import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
 import { formatMoney } from '@demo/ui/money';
 import { ChoiceGroup, DishDetails, DishTotal } from '@demo/ui/storefront';
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { tagNames, taxNote, type MenuItem } from '../menu/menu-query';
 import {
   askedOf,
@@ -30,11 +30,13 @@ export function ItemDetails({
   pricesIncludeTax,
   choices,
   action,
+  titleRef,
 }: {
   item: MenuItem;
   pricesIncludeTax: boolean;
   choices?: Choices;
   action?: ItemAction | undefined;
+  titleRef?: Ref<HTMLHeadingElement>;
 }) {
   const { name, description, dietaryTags, image, isSoldOut, modifierGroups } = item;
   const [chosen, setSelection] = useState(() =>
@@ -53,7 +55,7 @@ export function ItemDetails({
   return (
     <>
       <DishDetails
-        title={<Dialog.Title>{name}</Dialog.Title>}
+        title={<Dialog.Title {...(titleRef ? { ref: titleRef } : {})}>{name}</Dialog.Title>}
         description={description}
         tags={dietaryTags.map((tag) => tagNames[tag])}
         imageUrl={image?.large.url}

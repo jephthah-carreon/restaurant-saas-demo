@@ -16,6 +16,10 @@ test('a customer adds, changes and removes dishes', async ({ page }) => {
       .getByRole('dialog', { name: dish })
       .getByRole('button', { name: 'Add to cart' })
       .click();
+    if (dish === 'Garden burger') {
+      await page.getByRole('button', { name: 'No thanks' }).click();
+    }
+
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
 
