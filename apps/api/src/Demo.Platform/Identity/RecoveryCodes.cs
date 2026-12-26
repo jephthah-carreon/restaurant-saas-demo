@@ -37,6 +37,8 @@ public static class RecoveryCodes
     private static string Normalise(string code)
     {
         ArgumentNullException.ThrowIfNull(code);
-        return code.Trim().ToUpperInvariant();
+        // Whatever the person left out or put in between, the hash is of the code as it was given out.
+        var characters = string.Concat(code.Where(character => character != '-' && !char.IsWhiteSpace(character))).ToUpperInvariant();
+        return characters.Length == 10 ? $"{characters[..5]}-{characters[5..]}" : characters;
     }
 }

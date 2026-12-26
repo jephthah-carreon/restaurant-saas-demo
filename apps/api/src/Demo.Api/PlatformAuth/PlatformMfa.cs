@@ -49,6 +49,7 @@ internal sealed class PlatformMfa(
         IReadOnlyList<string> codes = [.. Enumerable.Range(0, MfaAccount.RecoveryCodeCount).Select(_ => RecoveryCodes.New())];
         await ((IUserTwoFactorRecoveryCodeStore<PlatformUser>)store).ReplaceCodesAsync(user, codes, cancellationToken);
         user.TwoFactorEnabled = true;
+        audit.RecordMfaAdded(user);
         if (!(await Users.UpdateSecurityStampAsync(user)).Succeeded)
         {
             db.ChangeTracker.Clear();

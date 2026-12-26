@@ -28,12 +28,17 @@ public sealed class RecoveryCodesTests
     [InlineData("abcde-12345")]
     [InlineData("  ABCDE-12345 ")]
     [InlineData("Abcde-12345\t")]
-    public void A_code_matches_whatever_its_case_and_surrounding_spaces(string typed) =>
+    [InlineData("ABCDE12345")]
+    [InlineData("abcde 12345")]
+    [InlineData("ABCDE - 12345")]
+    public void A_code_matches_whatever_its_case_spaces_and_hyphen(string typed) =>
         RecoveryCodes.Matches(RecoveryCodes.Hash(_account, "ABCDE-12345"), _account, typed).ShouldBeTrue();
 
     [Theory]
     [InlineData("ABCDE-12346")]
-    [InlineData("ABCDE12345")]
+    [InlineData("ABCD-12345")]
+    [InlineData("ABCDE-123456")]
+    [InlineData("-")]
     [InlineData("")]
     public void Another_code_does_not_match(string typed) =>
         RecoveryCodes.Matches(RecoveryCodes.Hash(_account, "ABCDE-12345"), _account, typed).ShouldBeFalse();

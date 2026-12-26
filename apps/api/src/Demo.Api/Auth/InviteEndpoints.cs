@@ -180,14 +180,16 @@ internal static class InviteEndpoints
         if (user is not null)
         {
             await db.Entry(user).ReloadAsync(cancellationToken);
-            if (user.PasswordHash is null || await users.IsLockedOutAsync(user) || !await users.CheckPasswordAsync(user, request.Password))
+            // As at sign-in, a locked account's password isn't checked or counted, so trying doesn't make the lock longer.
+            var refused = user.PasswordHash is null || await users.IsLockedOutAsync(user);
+            if (refused)
             {
-                if (user.PasswordHash is null)
-                {
-                    unknownAccount.Check(request.Password);
-                }
+                unknownAccount.Check(request.Password);
+            }
 
-                await failedAttempts.CountAsync(user.Id, cancellationToken);
+            if (refused || !await users.CheckPasswordAsync(user, request.Password))
+            {
+                await failedAttempts.CountAsync(refused ? Guid.NewGuid() : user.Id, cancellationToken);
                 return ApiProblems.For(ErrorCatalogue.SignInFailed, "That isn't the password for this email's account.");
             }
 
@@ -221,7 +223,7 @@ internal static class InviteEndpoints
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException || exception.IsDuplicateKey())
         {
             return InviteInvalid();
         }

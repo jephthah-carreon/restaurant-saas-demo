@@ -98,11 +98,11 @@ internal static class MfaEndpoints
     }
 
     private static async Task<Results<Ok<AuthenticatorSetupResponse>, ProblemHttpResult>> SetUpAuthenticatorAsync(
-        UserManager<User> users, MfaAccount mfa, HttpContext context)
+        UserManager<User> users, SignInManager<User> signIn, MfaAccount mfa, HttpContext context)
     {
-        if (await ChangeableAccountAsync(users, context) is not { } user)
+        if (await ChangeableAccountAsync(signIn, context) is not { } user)
         {
-            return await RefusedAsync(users, context);
+            return await RefusedAsync(signIn, context);
         }
 
         if (await users.GetAuthenticatorKeyAsync(user) is not null)
@@ -128,15 +128,15 @@ internal static class MfaEndpoints
 
     private static async Task<Results<Ok<RecoveryCodesResponse>, ProblemHttpResult>> ConfirmAuthenticatorAsync(
         ConfirmAuthenticatorRequest request,
-        UserManager<User> users,
+        SignInManager<User> signIn,
         MfaAccount mfa,
         AuthenticatorCodes<User> codes,
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        if (await ChangeableAccountAsync(users, context) is not { } user)
+        if (await ChangeableAccountAsync(signIn, context) is not { } user)
         {
-            return await RefusedAsync(users, context);
+            return await RefusedAsync(signIn, context);
         }
 
         if (IsSetupOnly(context) && user.TwoFactorEnabled)
@@ -160,11 +160,11 @@ internal static class MfaEndpoints
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> TurnOffAuthenticatorAsync(
-        UserManager<User> users, MfaAccount mfa, HttpContext context, CancellationToken cancellationToken)
+        UserManager<User> users, SignInManager<User> signIn, MfaAccount mfa, HttpContext context, CancellationToken cancellationToken)
     {
-        if (await ChangeableAccountAsync(users, context) is not { } user)
+        if (await ChangeableAccountAsync(signIn, context) is not { } user)
         {
-            return await RefusedAsync(users, context);
+            return await RefusedAsync(signIn, context);
         }
 
         if (await users.GetAuthenticatorKeyAsync(user) is null)
@@ -193,11 +193,11 @@ internal static class MfaEndpoints
     }
 
     private static async Task<Results<Ok<RecoveryCodesResponse>, ProblemHttpResult>> NewRecoveryCodesAsync(
-        UserManager<User> users, MfaAccount mfa, HttpContext context)
+        UserManager<User> users, SignInManager<User> signIn, MfaAccount mfa, HttpContext context)
     {
-        if (await ChangeableAccountAsync(users, context) is not { } user)
+        if (await ChangeableAccountAsync(signIn, context) is not { } user)
         {
-            return await RefusedAsync(users, context);
+            return await RefusedAsync(signIn, context);
         }
 
         if (!user.TwoFactorEnabled)
@@ -218,9 +218,9 @@ internal static class MfaEndpoints
     private static async Task<Results<Ok<JsonElement>, ProblemHttpResult>> PasskeyCreationOptionsAsync(
         UserManager<User> users, SignInManager<User> signIn, HttpContext context)
     {
-        if (await ChangeableAccountAsync(users, context) is not { } user)
+        if (await ChangeableAccountAsync(signIn, context) is not { } user)
         {
-            return await RefusedAsync(users, context);
+            return await RefusedAsync(signIn, context);
         }
 
         if (IsSetupOnly(context) && user.TwoFactorEnabled)
@@ -250,9 +250,9 @@ internal static class MfaEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        if (await ChangeableAccountAsync(users, context) is not { } user)
+        if (await ChangeableAccountAsync(signIn, context) is not { } user)
         {
-            return await RefusedAsync(users, context);
+            return await RefusedAsync(signIn, context);
         }
 
         if (IsSetupOnly(context) && user.TwoFactorEnabled)
@@ -284,11 +284,11 @@ internal static class MfaEndpoints
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> RemovePasskeyAsync(
-        string id, UserManager<User> users, MfaAccount mfa, HttpContext context, CancellationToken cancellationToken)
+        string id, UserManager<User> users, SignInManager<User> signIn, MfaAccount mfa, HttpContext context, CancellationToken cancellationToken)
     {
-        if (await ChangeableAccountAsync(users, context) is not { } user)
+        if (await ChangeableAccountAsync(signIn, context) is not { } user)
         {
-            return await RefusedAsync(users, context);
+            return await RefusedAsync(signIn, context);
         }
 
         if (!Base64Url.IsValid(id) || await users.GetPasskeyAsync(user, Base64Url.DecodeFromChars(id)) is not { } passkey)
@@ -327,12 +327,15 @@ internal static class MfaEndpoints
     private static PasskeyResponse ToResponse(UserPasskeyInfo passkey) =>
         new(Base64Url.EncodeToString(passkey.CredentialId), passkey.Name ?? string.Empty, passkey.CreatedAt);
 
-    /// <summary>The signed-in account, unless it is a demo persona, which is shared and so keeps its MFA as seeded.</summary>
-    private static async Task<User?> ChangeableAccountAsync(UserManager<User> users, HttpContext context) =>
-        await users.GetUserAsync(context.User) is { IsDemoPersona: false } user ? user : null;
+    /// <summary>
+    /// The signed-in account, unless it is a demo persona, which is shared and so keeps its MFA as seeded. A change gives
+    /// the session a new cookie, so one whose security stamp is out of date is refused before its next 5-minute check.
+    /// </summary>
+    private static async Task<User?> ChangeableAccountAsync(SignInManager<User> signIn, HttpContext context) =>
+        await signIn.ValidateSecurityStampAsync(context.User) is { IsDemoPersona: false } user ? user : null;
 
-    private static async Task<ProblemHttpResult> RefusedAsync(UserManager<User> users, HttpContext context) =>
-        await users.GetUserAsync(context.User) is null
+    private static async Task<ProblemHttpResult> RefusedAsync(SignInManager<User> signIn, HttpContext context) =>
+        await signIn.ValidateSecurityStampAsync(context.User) is null
             ? AccountGone()
             : ApiProblems.For(ErrorCatalogue.MfaDemoPersona, "Demo accounts are shared, so their MFA can't be changed.");
 

@@ -278,7 +278,7 @@ internal static class AuthEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> SignOutOthersAsync(
+    private static async Task<Results<NoContent, ProblemHttpResult>> SignOutOthersAsync(
         SignInManager<User> signIn, SessionStore sessions, ITenantContext tenant, LiveConnections connections, HttpContext context, CancellationToken cancellationToken)
     {
         var current = SignedInSession(context.User, signIn);
@@ -287,9 +287,10 @@ internal static class AuthEndpoints
             return ApiProblems.For(ErrorCatalogue.DemoPersona, "Demo accounts are shared, so they can't sign out other sessions.");
         }
 
-        if (await signIn.UserManager.FindByIdAsync(current.UserId.ToString()) is not { } user)
+        // This gives the session a new cookie, so one that has ended must not get here before its next 5-minute check.
+        if (await signIn.ValidateSecurityStampAsync(context.User) is not { } user)
         {
-            return TypedResults.NotFound();
+            return ApiProblems.For(ErrorCatalogue.Unauthenticated);
         }
 
         if (!(await signIn.UserManager.UpdateSecurityStampAsync(user)).Succeeded)
@@ -298,7 +299,7 @@ internal static class AuthEndpoints
                 ErrorCatalogue.Conflict, "Your account changed while signing out your other sessions. Try again.");
         }
 
-        await sessions.RevokeOthersAsync(current.SessionId, current.UserId, cancellationToken);
+        await sessions.RevokeOthersAsync(current.SessionId, current.UserId, CancellationToken.None);
         await IssueCookieAsync(signIn, user, tenant.TenantId!.Value, current.SessionId);
         connections.CloseUser(tenant.TenantId!.Value, user.Id, current.SessionId);
         return TypedResults.NoContent();

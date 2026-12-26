@@ -279,6 +279,19 @@ public sealed class AuthenticatorMfaTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Each_change_of_a_method_or_the_recovery_codes_is_in_the_restaurants_audit_log()
+    {
+        using var browser = await SignedInBrowserAsync();
+
+        await TurnOnAuthenticatorAsync(browser);
+        (await browser.PostAsync("/api/auth/mfa/recovery-codes", null, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await browser.DeleteAsync("/api/auth/mfa/authenticator", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await SignInRows.AuditedAsync(sql, _tenant, "account."))
+            .ShouldBe(["account.mfa_method_added", "account.recovery_codes_replaced", "account.mfa_method_removed"]);
+    }
+
+    [Fact]
     public async Task New_recovery_codes_do_not_end_other_sessions()
     {
         using var browser = await SignedInBrowserAsync();

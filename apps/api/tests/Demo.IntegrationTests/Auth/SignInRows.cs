@@ -183,6 +183,20 @@ internal static class SignInRows
     public static Task UpdateSecurityStampAsync(SqlServerFixture sql, Guid userId) =>
         ChangeAccountAsync(sql, userId, (users, user) => users.UpdateSecurityStampAsync(user));
 
+    /// <summary>Runs a change to the account's MFA and puts its security stamp back, so that older sessions still count.</summary>
+    public static async Task WithTheSameStampAsync(SqlServerFixture sql, Guid userId, Func<Task> change)
+    {
+        await using var connection = await sql.OpenAsync(DbLogin.Migrator);
+        await using var read = new SqlCommand("SELECT SecurityStamp FROM [identity].[User] WHERE Id = @id", connection);
+        read.Parameters.AddWithValue("@id", userId);
+        var stamp = (string)(await read.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+        await change();
+        await using var restore = new SqlCommand("UPDATE [identity].[User] SET SecurityStamp = @stamp WHERE Id = @id", connection);
+        restore.Parameters.AddWithValue("@stamp", stamp);
+        restore.Parameters.AddWithValue("@id", userId);
+        await restore.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
     /// <summary>Locks the account as failed sign-ins do, on the wall clock.</summary>
     public static Task LockOutAsync(SqlServerFixture sql, Guid userId) =>
         SetLockoutEndAsync(sql, userId, DateTimeOffset.UtcNow.AddMinutes(15));
@@ -230,6 +244,24 @@ internal static class SignInRows
 
     public static Task<HttpResponseMessage> ListSessionsAsync(HttpClient browser) =>
         browser.GetAsync("/api/auth/sessions", TestContext.Current.CancellationToken);
+
+    /// <summary>What the restaurant's audit log says was done, oldest first, for the actions that start with <paramref name="prefix"/>.</summary>
+    public static async Task<List<string>> AuditedAsync(SqlServerFixture sql, Guid tenantId, string prefix)
+    {
+        await using var connection = await sql.OpenAsync(DbLogin.Migrator);
+        await using var command = new SqlCommand(
+            "SELECT Action FROM [audit].AuditLog WHERE TenantId = @tenant AND Action LIKE @prefix + '%' ORDER BY Seq", connection);
+        command.Parameters.AddWithValue("@tenant", tenantId);
+        command.Parameters.AddWithValue("@prefix", prefix);
+        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+        var actions = new List<string>();
+        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+        {
+            actions.Add(reader.GetString(0));
+        }
+
+        return actions;
+    }
 
     /// <summary>The session rows, read as the jobs login, which sees every tenant.</summary>
     public static async Task<List<SessionRow>> SessionRowsAsync(SqlServerFixture sql)
