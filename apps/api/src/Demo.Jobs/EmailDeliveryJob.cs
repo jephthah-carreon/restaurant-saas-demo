@@ -65,7 +65,22 @@ public sealed partial class EmailDeliveryJob(
             return;
         }
 
-        await SendAsync(email, cancellationToken);
+        if (email.Attempts >= MaxAttempts)
+        {
+            // Only when the result of the last attempt couldn't be saved.
+            email.Status = EmailStatus.Failed;
+            email.LastError ??= "The result of the last attempt couldn't be saved.";
+            LogUnknownResult(logger, email.Id);
+        }
+        else
+        {
+            // Counted before it is sent: an email whose result can't be saved would otherwise go out again on every run.
+            email.Attempts++;
+            email.NextAttemptAtUtc = timeProvider.GetUtcNow().UtcDateTime + WaitAfter(email.Attempts);
+            await tenantDb.SaveChangesAsync(cancellationToken);
+            await SendAsync(email, cancellationToken);
+        }
+
         await tenantDb.SaveChangesAsync(CancellationToken.None);
     }
 
@@ -90,8 +105,6 @@ public sealed partial class EmailDeliveryJob(
 
     private void Failed(OutgoingEmail email, Exception exception)
     {
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        email.Attempts++;
         var error = $"{exception.GetType().Name}: {exception.Message}";
         email.LastError = error.Length <= OutgoingEmail.MaxErrorLength ? error : error[..OutgoingEmail.MaxErrorLength];
         if (email.Attempts >= MaxAttempts || IsPermanent(exception))
@@ -101,7 +114,7 @@ public sealed partial class EmailDeliveryJob(
             return;
         }
 
-        email.NextAttemptAtUtc = now + WaitAfter(email.Attempts);
+        email.NextAttemptAtUtc = timeProvider.GetUtcNow().UtcDateTime + WaitAfter(email.Attempts);
         LogFailed(logger, exception, email.Id, email.Attempts);
     }
 
@@ -122,6 +135,9 @@ public sealed partial class EmailDeliveryJob(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Email {Id} given up after {Attempts} attempts")]
     private static partial void LogGaveUp(ILogger logger, Exception exception, Guid id, int attempts);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Email {Id} given up: the result of its last attempt couldn't be saved")]
+    private static partial void LogUnknownResult(ILogger logger, Guid id);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Email {Id} was handled but its row couldn't be saved; it will be tried again")]
     private static partial void LogSaveFailed(ILogger logger, Exception exception, Guid id);
