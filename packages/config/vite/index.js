@@ -3,9 +3,10 @@ import tailwindcss from '@tailwindcss/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { readBaseDomain } from './base-domain.js';
 
 export function defineAppConfig({ port, base = '/' }) {
-  const baseDomain = process.env.APP_BASE_DOMAIN ?? 'demo.localhost';
+  const baseDomain = readBaseDomain();
 
   return defineConfig({
     base,
