@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Demo.Platform.Json;
 
 /// <summary>
-/// Reads and writes an enum as exactly one of its camel-case names. The framework's own converter also reads a list of
+/// Writes an enum as its camel-case name and reads exactly one name, in any case. The framework's own converter also reads a list of
 /// names, such as <c>"late,other"</c>, and adds them up to a value that may not exist.
 /// </summary>
 public sealed class EnumNameJsonConverter : JsonConverterFactory
@@ -25,7 +25,7 @@ public sealed class EnumNameJsonConverter : JsonConverterFactory
         where T : struct, Enum
     {
         private static readonly Dictionary<string, T> _values =
-            Enum.GetNames<T>().ToDictionary(NameOf, Enum.Parse<T>, StringComparer.Ordinal);
+            Enum.GetNames<T>().ToDictionary(NameOf, Enum.Parse<T>, StringComparer.OrdinalIgnoreCase);
 
         public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
             reader.TokenType == JsonTokenType.String ? Find(reader.GetString()) : throw Unknown();
