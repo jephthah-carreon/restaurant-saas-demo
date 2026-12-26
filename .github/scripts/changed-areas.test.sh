@@ -46,6 +46,7 @@ expect "preset image (PresetImagesTests, served in E2E)" "dotnet=true web=false 
 expect "image credits (PresetImagesTests)" "dotnet=true web=true e2e=false pnpm-filter=...[BASE]" CREDITS.md
 expect "app source" "dotnet=false web=true e2e=true pnpm-filter=...[BASE]" apps/storefront/src/routes/index.tsx
 expect "deploy readme" "dotnet=false web=true e2e=false pnpm-filter=...[BASE]" deploy/README.md
+expect "smoke tenants (DemoSeedTests)" "dotnet=true web=true e2e=true pnpm-filter=...[BASE]" e2e/fixtures/smoke-tenants.sql
 expect "db script (provision.sql runs in the .NET tests)" "dotnet=true web=false e2e=true pnpm-filter=...[BASE]" db/provision.sql
 
 empty="$(printf '' | bash "$script" BASE | tr '\n' ' ')"
