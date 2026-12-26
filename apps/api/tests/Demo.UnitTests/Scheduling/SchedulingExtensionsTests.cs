@@ -61,7 +61,10 @@ public sealed class SchedulingExtensionsTests : IDisposable
     [Theory]
     [InlineData("00:00:00")]
     [InlineData("-00:00:05")]
-    public void A_non_positive_interval_is_rejected(string interval)
+    [InlineData("24:00:00")]
+    [InlineData("15")]
+    [InlineData("1.00:00:01")]
+    public void An_interval_that_is_not_within_a_day_is_rejected(string interval)
     {
         using var provider = BuildProvider(new() { ["Jobs:Signal:Interval"] = interval });
 

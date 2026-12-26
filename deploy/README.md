@@ -31,7 +31,7 @@ Every port is published on `127.0.0.1` only, so nothing is reachable from the ne
 
 **Cookie keys:** the API's Data Protection keys, which encrypt the session, second-step and antiforgery cookies, are kept in the `api-keys` volume (`DataProtection__KeysPath`), so rebuilding or recreating the `api` container keeps everyone signed in. Removing the volume signs everyone out. Production (M6) also needs the keys protected at rest.
 
-The API reports healthy once `/health/live` answers (`dotnet Demo.Api.dll --probe`, since the image has no shell or curl); Caddy starts after that. The worker has no healthcheck: its log shows a heartbeat each interval.
+The API reports healthy once `/health/live` answers (`dotnet Demo.Api.dll --probe`, since the image has no shell or curl); Caddy starts after that. The worker has no healthcheck: its log shows a heartbeat each interval. Run one worker per database: a job that loses its database connection loses its lock too and isn't stopped, so a second worker could run the same job beside it. `Jobs__{Name}__Interval` sets how often a job runs (`Jobs__EmailDelivery__Interval`), as `d.hh:mm:ss` and at most a day (`1.00:00:00`).
 
 The API and the worker send traces, metrics and logs to the Aspire dashboard over OTLP. Caddy and the API share the `edge` network (`EDGE_SUBNET` in `.env`, default `172.29.10.0/24`); the API trusts `X-Forwarded-For` and `X-Forwarded-Proto` from that subnet only.
 

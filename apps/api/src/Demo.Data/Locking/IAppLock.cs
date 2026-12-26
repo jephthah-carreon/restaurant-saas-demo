@@ -1,6 +1,9 @@
 namespace Demo.Data.Locking;
 
-/// <summary>An exclusive, named lock shared by every process that uses the same database.</summary>
+/// <summary>
+/// An exclusive, named lock shared by every process that uses the same database. A holder isn't told when it loses the
+/// lock with its connection, so run one worker per database.
+/// </summary>
 public interface IAppLock
 {
     /// <summary>

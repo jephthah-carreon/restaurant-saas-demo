@@ -24,22 +24,22 @@ internal static class WorkerServices
         services.AddSingleton<IAppLock, SqlAppLock>();
         services.AddSingleton<IJobRunLog, JobRunLog>();
         services.AddScheduledJob<HeartbeatJob>(configuration, TimeSpan.FromMinutes(1));
-        services.AddScheduledJob<ExpiredSessionsJob>(configuration, TimeSpan.FromHours(1));
-        services.AddScheduledJob<MessagingRetentionJob>(configuration, TimeSpan.FromHours(1));
-        services.AddScheduledJob<JobRunRetentionJob>(configuration, TimeSpan.FromHours(1));
+        services.AddScheduledJob<ExpiredSessionsJob>(configuration, TimeSpan.FromHours(1), runAtStart: true);
+        services.AddScheduledJob<MessagingRetentionJob>(configuration, TimeSpan.FromHours(1), runAtStart: true);
+        services.AddScheduledJob<JobRunRetentionJob>(configuration, TimeSpan.FromHours(1), runAtStart: true);
         services.AddScheduledJob<SupportSessionLimitsJob>(configuration, TimeSpan.FromMinutes(1));
         services.AddEmailSenders(configuration);
         services.AddScheduledJob<EmailDeliveryJob>(configuration, TimeSpan.FromSeconds(15));
         services.AddPaymentGateway(configuration, builder.Environment);
         services.AddScheduledJob<UnpaidOrdersJob>(configuration, TimeSpan.FromMinutes(1));
         services.AddScheduledJob<VisitorRestaurantsJob>(configuration, TimeSpan.FromMinutes(1));
-        services.AddScheduledJob<CustomerDetailsJob>(configuration, TimeSpan.FromHours(1));
+        services.AddScheduledJob<CustomerDetailsJob>(configuration, TimeSpan.FromHours(1), runAtStart: true);
         // Customers' mail stays in the app unless this deployment says it isn't a demo.
         services.Configure<OrderEmailOptions>(options => options.StayInApp = configuration.GetValue("Demo:Enabled", defaultValue: true));
         services.AddScoped<RefundSettling>();
         services.AddScheduledJob<RefundsJob>(configuration, TimeSpan.FromMinutes(1));
         services.AddBlobStore(configuration);
-        services.AddScheduledJob<UnusedImagesJob>(configuration, TimeSpan.FromHours(1));
+        services.AddScheduledJob<UnusedImagesJob>(configuration, TimeSpan.FromHours(1), runAtStart: true);
         services.AddScoped<SalesSummaries>();
         services.AddScheduledJob<SalesSummariesJob>(configuration, TimeSpan.FromMinutes(15), runAtStart: true);
         services.AddScheduledJob<SalesSummaryRepairJob>(configuration, TimeSpan.FromDays(1), runAtStart: true);
