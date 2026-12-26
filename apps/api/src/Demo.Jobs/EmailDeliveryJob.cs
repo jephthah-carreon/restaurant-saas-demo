@@ -78,7 +78,18 @@ public sealed partial class EmailDeliveryJob(
             email.Attempts++;
             email.NextAttemptAtUtc = timeProvider.GetUtcNow().UtcDateTime + WaitAfter(email.Attempts);
             await tenantDb.SaveChangesAsync(cancellationToken);
-            await SendAsync(email, cancellationToken);
+            try
+            {
+                await SendAsync(email, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // The worker is stopping. An attempt cut off isn't one that failed.
+                email.Attempts--;
+                email.NextAttemptAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+                await tenantDb.SaveChangesAsync(CancellationToken.None);
+                throw;
+            }
         }
 
         await tenantDb.SaveChangesAsync(CancellationToken.None);
@@ -139,6 +150,6 @@ public sealed partial class EmailDeliveryJob(
     [LoggerMessage(Level = LogLevel.Error, Message = "Email {Id} given up: the result of its last attempt couldn't be saved")]
     private static partial void LogUnknownResult(ILogger logger, Guid id);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Email {Id} was handled but its row couldn't be saved; it will be tried again")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "The row of email {Id} couldn't be saved; it will be tried again")]
     private static partial void LogSaveFailed(ILogger logger, Exception exception, Guid id);
 }
