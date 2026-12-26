@@ -317,7 +317,7 @@ public sealed class PlatformUsersTests(SqlServerFixture sql) : IAsyncLifetime
         member.GetProperty("isOwner").GetBoolean().ShouldBeTrue();
         member.GetProperty("status").GetString().ShouldBe("invited");
         var mail = await InviteRows.QueuedEmailAsync(sql, email);
-        mail.Body.ShouldContain($"https://{tenant.Host}/accept-invite#token=");
+        mail.Body.ShouldContain($"https://{tenant.Host}/manage/accept-invite#token=");
         var entries = await TenantEntriesAsync(tenant.Id);
         entries.ShouldContain(entry => entry.Action == "member.owner_invited" && entry.ActorType == ActorType.PlatformStaff
             && entry.EntityKey == member.GetProperty("membershipId").GetGuid().ToString("D"));

@@ -1,0 +1,122 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, test, vi } from 'vitest';
+import { open, problem, serve, signedOutReply } from '../../test/serve';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const me = 'GET /api/backoffice/me';
+const lookup = 'POST /api/auth/invites/lookup';
+const accept = 'POST /api/auth/invites/accept';
+const confirm = 'POST /api/auth/password-reset/confirm';
+const invite = {
+  email: 'casey@example.test',
+  displayName: 'Casey',
+  expiresAt: '2027-01-02T00:00:00Z',
+  accountExists: false,
+};
+const done = () => new Response(null, { status: 204 });
+
+test('someone new accepts an invite by choosing a password, then signs in', async () => {
+  const user = userEvent.setup();
+  const sent = serve({ [lookup]: Response.json(invite), [accept]: done, [me]: signedOutReply() });
+  const { history } = open('/manage/accept-invite#token=abc-123');
+
+  const password = await screen.findByLabelText('New password');
+  expect(screen.getByLabelText('Email')).toHaveValue('casey@example.test');
+  await user.type(password, 'Harbor-2026');
+  await user.click(screen.getByRole('button', { name: 'Join' }));
+  await user.click(await screen.findByRole('link', { name: 'Go to sign in' }));
+
+  await waitFor(() => expect(history.location.pathname).toBe('/manage/sign-in'));
+  expect(sent.filter(({ method }) => method === 'POST').map(({ body }) => body)).toEqual([
+    { token: 'abc-123' },
+    { token: 'abc-123', password: 'Harbor-2026' },
+  ]);
+});
+
+test('someone with an account is asked for its password, and a wrong one can be corrected', async () => {
+  const user = userEvent.setup();
+  serve({
+    [lookup]: Response.json({ ...invite, accountExists: true }),
+    [accept]: [
+      problem(401, 'auth.sign_in_failed', {
+        detail: "That isn't the password for this email's account.",
+      }),
+      done,
+    ],
+  });
+  open('/manage/accept-invite#token=abc');
+
+  await user.type(await screen.findByLabelText('Password'), 'wrong');
+  await user.click(screen.getByRole('button', { name: 'Join' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent("That isn't the password");
+  await user.click(screen.getByRole('button', { name: 'Join' }));
+
+  expect(await screen.findByRole('heading', { name: "You've joined" })).toBeVisible();
+});
+
+test('an invite that can no longer be used says so', async () => {
+  serve({
+    [lookup]: problem(400, 'invite.invalid', {
+      detail: "This invite link can't be used. Ask for a new invite.",
+    }),
+  });
+  open('/manage/accept-invite#token=old');
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Ask for a new invite.');
+  expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
+});
+
+test('a reset link sets a new password, and the password rules show under the field', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    [confirm]: [
+      problem(400, 'validation.failed', {
+        errors: { NewPassword: ['Passwords must be at least 8 characters.'] },
+      }),
+      done,
+    ],
+  });
+  open('/manage/reset-password#token=r-1');
+
+  const password = await screen.findByLabelText('New password');
+  await user.type(password, 'short');
+  await user.click(screen.getByRole('button', { name: 'Set new password' }));
+  await waitFor(() =>
+    expect(password).toHaveAccessibleDescription(/must be at least 8 characters/),
+  );
+  await user.type(password, 'er-Harbor1');
+  await user.click(screen.getByRole('button', { name: 'Set new password' }));
+
+  expect(await screen.findByRole('heading', { name: 'Your password is changed' })).toBeVisible();
+  expect(sent.at(-1)?.body).toEqual({ token: 'r-1', newPassword: 'shorter-Harbor1' });
+});
+
+test.each(['/manage/reset-password', '/manage/accept-invite'])(
+  '%s without its token asks for the link again',
+  async (path) => {
+    const sent = serve({});
+    open(path);
+
+    expect(await screen.findByText(/This link is incomplete/)).toBeVisible();
+    expect(sent).toEqual([]);
+  },
+);
+
+test('asking for a reset link gives the same answer for every address', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    [me]: signedOutReply(),
+    'POST /api/auth/password-reset': () => new Response(null, { status: 202 }),
+  });
+  open('/manage/sign-in');
+
+  await user.click(await screen.findByRole('link', { name: 'Forgot your password?' }));
+  await screen.findByRole('heading', { name: 'Forgot your password?' });
+  await user.type(screen.getByLabelText('Email'), 'casey@example.test');
+  await user.click(screen.getByRole('button', { name: 'Email me a link' }));
+
+  expect(await screen.findByText(/If that address has an account/)).toHaveFocus();
+  expect(sent.at(-1)?.body).toEqual({ email: 'casey@example.test' });
+});
