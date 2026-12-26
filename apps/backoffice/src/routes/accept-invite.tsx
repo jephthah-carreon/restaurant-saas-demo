@@ -22,7 +22,7 @@ function AcceptInvitePage() {
   const session = useQuery({ ...sessionQuery(), enabled: token !== '' && !joined });
   const signedInAs = session.data?.state === 'signed-in' ? session.data.me.displayName : undefined;
   const hasSession = session.data !== undefined && session.data.state !== 'signed-out';
-  const [signOutState, setSignOut] = useState<'done' | 'failed'>();
+  const [signOutState, setSignOut] = useState<'busy' | 'done' | 'failed'>();
   const invite = useQuery({
     queryKey: ['invite', token],
     queryFn: async () => {
@@ -40,10 +40,11 @@ function AcceptInvitePage() {
   });
 
   async function leave() {
+    setSignOut('busy');
     const ok = await signOut(queryClient);
-    setSignOut(ok ? 'done' : 'failed');
     // A support session's sign-out leaves a staff session under it.
     await queryClient.invalidateQueries({ queryKey: sessionKey });
+    setSignOut(ok ? 'done' : 'failed');
   }
 
   if (joined) {
@@ -62,6 +63,15 @@ function AcceptInvitePage() {
     );
   }
 
+  if (signOutState === 'busy') {
+    return (
+      <AuthPage title="Accept your invite">
+        <p role="status">Signing out…</p>
+      </AuthPage>
+    );
+  }
+
+  const focusText = signOutState === undefined ? undefined : focusOnMount;
   const problem = invite.isError ? unreachableMessage : invite.data?.problem;
   if (problem !== undefined) {
     return (
@@ -89,7 +99,7 @@ function AcceptInvitePage() {
         {signOutState === 'failed' ? (
           <Banner.Danger>Couldn't sign out. Try again.</Banner.Danger>
         ) : null}
-        <p>
+        <p ref={focusText} tabIndex={-1} className="outline-none">
           {signedInAs === undefined ? "You're signed in" : `You're signed in as ${signedInAs}`}.
           Sign out to accept this invite.
         </p>
@@ -100,11 +110,7 @@ function AcceptInvitePage() {
 
   return (
     <AuthPage title="Accept your invite">
-      <p
-        ref={signOutState === 'done' ? focusOnMount : undefined}
-        tabIndex={-1}
-        className="outline-none"
-      >
+      <p ref={focusText} tabIndex={-1} className="outline-none">
         {found.accountExists
           ? `Hi ${found.displayName}. You already have an account, so enter its password to join.`
           : `Hi ${found.displayName}. Choose a password to join.`}

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Demo.Api.Access;
 using Demo.Api.Errors;
 using Demo.Api.RateLimiting;
+using Demo.Api.Support;
 using Demo.Data;
 using Demo.Data.Access;
 using Demo.Data.Connections;
@@ -43,6 +44,7 @@ internal static class InviteEndpoints
         var invites = auth.MapGroup("/invites").WithTags("Auth");
         invites.MapPost("/lookup", LookupAsync)
             .AllowAnonymousAccess()
+            .AllowSupportSession()
             .WithRateLimit(RateLimits.SignIn)
             .WithSummary("Read an invite before accepting it")
             .WithDescription("The token from the invite link. Every invite that can't be accepted (wrong, used, revoked, expired, or for "

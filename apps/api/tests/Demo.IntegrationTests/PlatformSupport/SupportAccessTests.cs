@@ -210,6 +210,21 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Reading_an_invite_is_not_a_change_but_accepting_one_is()
+    {
+        using var browser = await SupportBrowserAsync();
+
+        using var lookup = await browser.PostAsJsonAsync("/api/auth/invites/lookup", new { token = "unknown" }, Token);
+
+        await ProblemResponse.ShouldBeAsync(lookup, HttpStatusCode.BadRequest, ErrorCatalogue.InviteInvalid.Code);
+        (await EntriesAsync(SupportVisits.WriteRefusedAction)).ShouldBeEmpty();
+
+        using var accept = await browser.PostAsJsonAsync("/api/auth/invites/accept", new { token = "unknown", password = "x" }, Token);
+
+        await ProblemResponse.ShouldBeAsync(accept, HttpStatusCode.Forbidden, ErrorCatalogue.SupportReadOnly.Code);
+    }
+
+    [Fact]
     public async Task The_support_cookie_lasts_until_shortly_after_the_session_ends()
     {
         var sessionEnd = _time.GetUtcNow() + SupportSession.Absolute;

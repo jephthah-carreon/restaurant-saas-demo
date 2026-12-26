@@ -165,7 +165,42 @@ test('a session that outlives the sign-out, or a sign-out that fails, asks again
   expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't sign out");
   await user.click(screen.getByRole('button', { name: 'Sign out' }));
 
-  expect(await screen.findByText(/signed in as Olive Owner/)).toBeVisible();
+  expect(await screen.findByText(/signed in as Olive Owner/)).toHaveFocus();
+});
+
+test('the form waits until the sign-out is known to have worked', async () => {
+  const user = userEvent.setup();
+  let answer: (reply: Response) => void = () => undefined;
+  serve({
+    [me]: [
+      problem(403, 'auth.mfa_setup_required'),
+      () => new Promise<Response>((resolve) => (answer = resolve)),
+    ],
+    [lookup]: Response.json(invite),
+    'POST /api/auth/sign-out': done,
+  });
+  open('/manage/accept-invite#token=abc');
+
+  await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+  expect(await screen.findByText('Signing out…')).toBeVisible();
+  expect(screen.queryByLabelText('New password')).toBeNull();
+  answer(signedOutReply());
+
+  expect(await screen.findByText(/Choose a password to join/)).toHaveFocus();
+});
+
+test('a sign-out that fails after the session has ended still moves on to the form', async () => {
+  const user = userEvent.setup();
+  serve({
+    [me]: [Response.json(owner), signedOutReply()],
+    [lookup]: Response.json(invite),
+    'POST /api/auth/sign-out': () => new Response(null, { status: 503 }),
+  });
+  open('/manage/accept-invite#token=abc');
+
+  await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+
+  expect(await screen.findByText(/Choose a password to join/)).toHaveFocus();
 });
 
 test.each(['/manage/reset-password', '/manage/accept-invite'])(
