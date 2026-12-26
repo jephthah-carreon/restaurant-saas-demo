@@ -3,10 +3,13 @@ using System.Data.Common;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using Demo.Api.Health;
 using Demo.Data.Connections;
 using Demo.IntegrationTests.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Demo.IntegrationTests;
 
@@ -60,6 +63,24 @@ public sealed class HealthTests(ApiFactory factory)
         await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => client.GetAsync("/health/ready", TestContext.Current.CancellationToken)));
 
         connections.Logins.Order().ShouldBe([DatabaseLogin.App, DatabaseLogin.Platform]);
+    }
+
+    [Fact]
+    public async Task Ready_asks_sql_server_again_once_its_answer_is_old()
+    {
+        var connections = new CountedConnections();
+        var time = new FakeTimeProvider();
+        var check = new SqlServerHealthCheck(connections, time);
+        var context = new HealthCheckContext();
+
+        await check.CheckHealthAsync(context, TestContext.Current.CancellationToken);
+        time.Advance(TimeSpan.FromSeconds(1));
+        await check.CheckHealthAsync(context, TestContext.Current.CancellationToken);
+        connections.Logins.Count.ShouldBe(2);
+
+        time.Advance(TimeSpan.FromSeconds(1));
+        await check.CheckHealthAsync(context, TestContext.Current.CancellationToken);
+        connections.Logins.Count.ShouldBe(4);
     }
 
     /// <summary>Counts the connections asked for, none of which open.</summary>
