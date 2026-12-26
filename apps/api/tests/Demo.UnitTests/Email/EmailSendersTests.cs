@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Mail;
 using System.Net.Sockets;
@@ -67,6 +68,15 @@ public sealed class EmailSendersTests
     [InlineData("", false)]
     public void Smtp_sends_only_to_a_catcher(string host, bool valid) =>
         SmtpOptions.IsValid(new SmtpOptions { Host = host }).ShouldBe(valid);
+
+    [Theory]
+    [InlineData("00:00:30", true)]
+    [InlineData("00:01:00", true)]
+    [InlineData("00:00:00", false)]
+    [InlineData("30", false)]
+    public void A_send_may_wait_a_minute_at_most(string timeout, bool valid) =>
+        SmtpOptions.IsValid(new SmtpOptions { Host = "mailpit", Timeout = TimeSpan.Parse(timeout, CultureInfo.InvariantCulture) })
+            .ShouldBe(valid);
 
     [Fact]
     public async Task A_server_that_never_confirms_the_message_ends_the_send_in_time()

@@ -24,7 +24,7 @@ public static class EmailSenderExtensions
         {
             services.AddOptions<SmtpOptions>()
                 .Bind(configuration.GetSection("Email:Smtp"))
-                .Validate(SmtpOptions.IsValid, "Email:Smtp needs a catcher Host (loopback or a Compose service name), a Port from 1 to 65535 and a From address.")
+                .Validate(SmtpOptions.IsValid, "Email:Smtp needs a catcher Host (loopback or a Compose service name), a Port from 1 to 65535, a From address and a Timeout from 00:00:01 to 00:01:00.")
                 .ValidateOnStart();
             services.AddSingleton<SmtpEmailSender>();
             services.AddSingleton<IEmailSender>(sp =>
