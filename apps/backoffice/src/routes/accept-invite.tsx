@@ -2,19 +2,27 @@ import { problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { AuthPage } from '@demo/ui/auth-page';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Done } from '../features/account-links/done';
 import { useLinkToken } from '../features/account-links/link-token';
 import { PasswordForm } from '../features/account-links/password-form';
 import { backoffice } from '../shared/api';
+import { sessionQuery } from '../shared/session';
+import { signOut } from '../shared/sign-out';
 
 export const Route = createFileRoute('/accept-invite')({ component: AcceptInvitePage });
 
 function AcceptInvitePage() {
   const token = useLinkToken();
-  const [joined, setJoined] = useState(false);
+  const queryClient = useQueryClient();
+  const [joinedToken, setJoinedToken] = useState('');
+  const joined = token !== '' && joinedToken === token;
+  const session = useQuery({ ...sessionQuery(), enabled: token !== '' && !joined });
+  const signedInAs = session.data?.state === 'signed-in' ? session.data.me.displayName : undefined;
+  const hasSession = session.data !== undefined && session.data.state !== 'signed-out';
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const invite = useQuery({
     queryKey: ['invite', token],
     queryFn: async () => {
@@ -25,7 +33,7 @@ function AcceptInvitePage() {
         ? { data }
         : { problem: problemMessage(response, error, "Couldn't open the invite. Try again.") };
     },
-    enabled: token !== '',
+    enabled: token !== '' && !session.isPending && !hasSession,
     retry: false,
     staleTime: Infinity,
     gcTime: 0,
@@ -43,6 +51,21 @@ function AcceptInvitePage() {
     return (
       <AuthPage title="Accept your invite">
         <p>This link is incomplete. Open it from the email again.</p>
+      </AuthPage>
+    );
+  }
+
+  if (hasSession) {
+    return (
+      <AuthPage title="Accept your invite">
+        {signOutFailed ? <Banner.Danger>Couldn't sign out. Try again.</Banner.Danger> : null}
+        <p>
+          {signedInAs === undefined ? "You're signed in" : `You're signed in as ${signedInAs}`}.
+          Sign out to accept this invite.
+        </p>
+        <Button onClick={() => void signOut(queryClient).then((ok) => setSignOutFailed(!ok))}>
+          Sign out
+        </Button>
       </AuthPage>
     );
   }
@@ -76,6 +99,7 @@ function AcceptInvitePage() {
           : `Hi ${found.displayName}. Choose a password to join.`}
       </p>
       <PasswordForm
+        key={token}
         email={found.email}
         isNew={!found.accountExists}
         action={{
@@ -86,7 +110,7 @@ function AcceptInvitePage() {
         send={(password) =>
           backoffice.POST('/api/auth/invites/accept', { body: { token, password } })
         }
-        onDone={() => setJoined(true)}
+        onDone={() => setJoinedToken(token)}
       />
     </AuthPage>
   );
