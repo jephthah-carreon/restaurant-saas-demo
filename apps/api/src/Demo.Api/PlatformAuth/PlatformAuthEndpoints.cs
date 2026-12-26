@@ -239,6 +239,7 @@ internal static class PlatformAuthEndpoints
         AuthenticatorCodes<PlatformUser> codes,
         FailedAttempts failedAttempts,
         SignInAttemptLock attemptLock,
+        DemoDbContext db,
         HttpContext context,
         CancellationToken cancellationToken)
     {
@@ -250,6 +251,13 @@ internal static class PlatformAuthEndpoints
         }
 
         using var turn = await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(user.Id), cancellationToken);
+        // Read again: the attempt before this one may have locked the account or ended its sessions.
+        await db.Entry(user).ReloadAsync(cancellationToken);
+        if (await signIn.ValidateSecurityStampAsync(context.User) is null)
+        {
+            return TypedResults.Unauthorized();
+        }
+
         if (await users.IsLockedOutAsync(user))
         {
             return StepUpRefused();

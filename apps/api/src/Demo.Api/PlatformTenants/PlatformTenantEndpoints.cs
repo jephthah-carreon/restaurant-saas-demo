@@ -63,7 +63,7 @@ internal static class PlatformTenantEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
         tenants.MapPut("/{id:guid}", UpdateAsync)
             .WithSummary("Change a tenant's name, market, currency or time zone")
-            .WithDescription("Needs If-Match with the tenant's ETag. The demo's shared tenants keep their market and currency.")
+            .WithDescription("Needs If-Match with the tenant's ETag. The demo's shared tenants keep their market and currency. A demo admin can't change one that staff made.")
             .RequiresIfMatch()
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesValidationProblem()
@@ -75,14 +75,14 @@ internal static class PlatformTenantEndpoints
             .WithMetadata(new WorksFromCatalog())
             .RequireRecentMfa()
             .WithSummary("Suspend a tenant")
-            .WithDescription("Its hosts stop being served and every session in it ends. Needs MFA in the last 5 minutes. Suspending a suspended tenant changes nothing.")
+            .WithDescription("Its hosts stop being served and every session in it ends. Needs MFA in the last 5 minutes. Suspending a suspended tenant changes nothing. Not for demo admins.")
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         tenants.MapPost("/{id:guid}/reactivate", ReactivateAsync)
             .WithMetadata(new WorksFromCatalog())
             .WithSummary("Reactivate a suspended tenant")
-            .WithDescription("Its hosts are served again; ended sessions stay ended. Reactivating an active tenant changes nothing.")
+            .WithDescription("Its hosts are served again; ended sessions stay ended. Reactivating an active tenant changes nothing. Not for demo admins.")
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -92,7 +92,7 @@ internal static class PlatformTenantEndpoints
             .WithSummary("Delete a tenant")
             .WithDescription("A soft delete: the tenant leaves every list, its hosts stop being served, its sessions end and its slug stays taken. "
                 + "A visitor's own restaurant is cleared away for good within a minute, which frees its slug. "
-                + "Needs If-Match and MFA in the last 5 minutes.")
+                + "Needs If-Match and MFA in the last 5 minutes. A demo admin can delete only their own.")
             .RequiresIfMatch()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
@@ -222,6 +222,11 @@ internal static class PlatformTenantEndpoints
             return NotFound();
         }
 
+        if (IsStaffs(tenant) && PlatformSession.IsDemo(context.User))
+        {
+            return LookOnly();
+        }
+
         if (kind == IfMatchKind.Unmatched || !version.AsSpan().SequenceEqual(tenant.RowVersion))
         {
             return PreconditionFailed();
@@ -320,6 +325,11 @@ internal static class PlatformTenantEndpoints
             return NotFound();
         }
 
+        if (IsStaffs(tenant) && PlatformSession.IsDemo(context.User))
+        {
+            return LookOnly();
+        }
+
         if (tenant.VisitorId is not null && PlatformSession.IsDemo(context.User))
         {
             return StaffOnly();
@@ -354,6 +364,11 @@ internal static class PlatformTenantEndpoints
         if (await FindAsync(db, id, cancellationToken) is not { } tenant)
         {
             return NotFound();
+        }
+
+        if (IsStaffs(tenant) && PlatformSession.IsDemo(context.User))
+        {
+            return LookOnly();
         }
 
         if (tenant.VisitorId is not null && PlatformSession.IsDemo(context.User))
@@ -404,6 +419,11 @@ internal static class PlatformTenantEndpoints
         if (await FindAsync(db, id, cancellationToken) is not { } tenant)
         {
             return NotFound();
+        }
+
+        if (IsStaffs(tenant) && PlatformSession.IsDemo(context.User))
+        {
+            return LookOnly();
         }
 
         if (kind == IfMatchKind.Unmatched || !version.AsSpan().SequenceEqual(tenant.RowVersion))
@@ -549,6 +569,12 @@ internal static class PlatformTenantEndpoints
         new(action, nameof(Tenant), tenantId.ToString("D"), Details: details);
 
     private static ProblemHttpResult NotFound() => ApiProblems.For(ErrorCatalogue.NotFound, "No tenant has this id.");
+
+    /// <summary>Whether platform staff made it: not one of the demo's shared restaurants, nor a visitor's own.</summary>
+    private static bool IsStaffs(Tenant tenant) => !tenant.IsSeeded && tenant.VisitorId is null;
+
+    private static ProblemHttpResult LookOnly() =>
+        ApiProblems.For(ErrorCatalogue.DemoActionBlocked, "Demo admins can look at this restaurant but not change it.");
 
     /// <summary>A suspended restaurant is one that staff stopped, so its visitor can't start it again.</summary>
     private static ProblemHttpResult StaffOnly() =>

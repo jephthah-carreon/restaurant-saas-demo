@@ -401,6 +401,19 @@ test.each([
   },
 );
 
+test('a demo admin can look at a restaurant that staff made but not change it', async () => {
+  serve({
+    'GET /api/platform/auth/session': Response.json({ ...fullSession, isDemo: true }),
+    'GET /api/platform/tenants/t1': Response.json(tenant),
+  });
+  open('/tenants/t1');
+
+  expect(await screen.findByText(/can look at this restaurant/, {}, wait)).toBeVisible();
+  for (const name of ['Save changes', 'Suspend tenant', 'Delete tenant']) {
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  }
+});
+
 test("deleting a visitor's own restaurant says that it goes for good", async () => {
   serve({
     ...session,

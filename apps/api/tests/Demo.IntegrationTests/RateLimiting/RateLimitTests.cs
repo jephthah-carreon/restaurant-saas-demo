@@ -1,12 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Demo.Api.RateLimiting;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.PlatformAuth;
 using Demo.IntegrationTests.Seed;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Errors;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Options;
 
@@ -257,6 +259,19 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
         var api = Api(($"RateLimits:{setting}", "0"));
 
         Should.Throw<OptionsValidationException>(() => api.CreateClient()).Message.ShouldContain(setting);
+    }
+
+    [Theory]
+    [InlineData("2001:db8:1:2::1", "2001:db8:1:2:ffff::9", true)]
+    [InlineData("2001:db8:1:2::1", "2001:db8:1:3::1", false)]
+    [InlineData("203.0.113.7", "::ffff:203.0.113.7", true)]
+    [InlineData("203.0.113.7", "203.0.113.8", false)]
+    public void Addresses_that_one_connection_can_use_share_a_limit(string first, string second, bool shared)
+    {
+        static string Client(string ip) =>
+            RateLimits.ClientAddress(new DefaultHttpContext { Connection = { RemoteIpAddress = IPAddress.Parse(ip) } });
+
+        (Client(first) == Client(second)).ShouldBe(shared);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

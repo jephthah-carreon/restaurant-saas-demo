@@ -28,6 +28,7 @@ import { tenantQuery, type Tenant } from './tenants-query';
 
 export function TenantDetail({ tenantId }: { tenantId: string }) {
   const tenant = useQuery(tenantQuery(tenantId));
+  const session = useQuery(platformSessionQuery());
   const [reloads, setReloads] = useState(0);
   const [ownVersion, setOwnVersion] = useState<string | null>(null);
 
@@ -53,6 +54,7 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
 
   const data = tenant.data;
   const ownDatabase = data.storeCount === null;
+  const lookOnly = !canDemoChange(data) && session.data?.isDemo !== false;
   const primaryHost = data.hosts.find((host) => host.isPrimary)?.host;
   return (
     <div className="flex max-w-xl flex-col gap-8">
@@ -80,18 +82,23 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
           deleted, or change market or currency.
         </Banner.Info>
       ) : null}
+      {lookOnly && session.data ? (
+        <Banner.Info>Demo admins can look at this restaurant but not change it.</Banner.Info>
+      ) : null}
       {ownDatabase ? (
         <Banner.Info>
           This restaurant&rsquo;s data is in a database of its own, which this app can&rsquo;t open.
         </Banner.Info>
       ) : (
         <>
-          <EditTenant
-            key={`${data.id}:${reloads}`}
-            tenant={data}
-            ownVersion={ownVersion}
-            onReloaded={() => setReloads((count) => count + 1)}
-          />
+          {lookOnly ? null : (
+            <EditTenant
+              key={`${data.id}:${reloads}`}
+              tenant={data}
+              ownVersion={ownVersion}
+              onReloaded={() => setReloads((count) => count + 1)}
+            />
+          )}
           <TenantPlan tenant={data} onChanged={setOwnVersion} />
           <TenantStores tenant={data} />
           <TenantDevices tenant={data} />
@@ -100,9 +107,14 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
           <TenantSupport tenant={data} />
         </>
       )}
-      <TenantActions tenant={data} onChanged={setOwnVersion} />
+      {lookOnly ? null : <TenantActions tenant={data} onChanged={setOwnVersion} />}
     </div>
   );
+}
+
+/** A demo admin may change the shared restaurants and their own, not one that staff made. */
+function canDemoChange(tenant: Tenant): boolean {
+  return tenant.isSeeded || tenant.isVisitors;
 }
 
 const staleText =

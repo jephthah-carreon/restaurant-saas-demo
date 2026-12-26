@@ -1,6 +1,10 @@
 using System.Net;
+using System.Net.Http.Json;
+using Demo.Api.Auth;
 using Demo.IntegrationTests.Auth;
+using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Errors;
 using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -52,6 +56,27 @@ public sealed class PlatformSignInLimitsTests(SqlServerFixture sql) : IAsyncLife
 
         (await PlatformRows.LockoutAsync(sql, _userId)).LockoutEnd.ShouldNotBeNull();
         await SecondFactorAsync(browser, new { code = RightCode() }, HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task A_step_up_that_waited_for_its_turn_isnt_counted_once_the_account_is_locked()
+    {
+        using var browser = PlatformRows.Browser(_api);
+        await PlatformRows.SignedInAsync(browser, _email, _password, RightCode());
+        _time.Advance(TimeSpan.FromMinutes(6));
+
+        Task<HttpResponseMessage> stepUp;
+        using (await _api.Services.GetRequiredService<SignInAttemptLock>().AcquireAsync(SignInAttemptLock.ForUser(_userId), Token))
+        {
+            stepUp = browser.PostAsJsonAsync("/api/platform/auth/step-up", new { code = WrongCode() }, Token);
+            var wait = Task.Delay(TimeSpan.FromSeconds(3), Token);
+            (await Task.WhenAny(stepUp, wait)).ShouldBe(wait);
+            await PlatformRows.LockAsync(sql, _userId, _time.GetUtcNow().AddHours(1));
+        }
+
+        using var refused = await stepUp;
+        await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.BadRequest, ErrorCatalogue.MfaCodeInvalid.Code);
+        (await PlatformRows.LockoutAsync(sql, _userId)).AccessFailedCount.ShouldBe(0);
     }
 
     [Fact]

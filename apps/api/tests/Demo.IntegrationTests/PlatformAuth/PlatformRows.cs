@@ -82,6 +82,9 @@ internal static class PlatformRows
             return users.UpdateAsync(user);
         });
 
+    public static Task LockAsync(SqlServerFixture sql, Guid userId, DateTimeOffset until) =>
+        ChangeAsync(sql, userId, (users, user) => users.SetLockoutEndDateAsync(user, until));
+
     public static Task DeleteAsync(SqlServerFixture sql, Guid userId) =>
         ChangeAsync(sql, userId, (users, user) => users.DeleteAsync(user));
 

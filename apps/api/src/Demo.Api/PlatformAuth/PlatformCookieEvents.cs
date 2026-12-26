@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Security.Claims;
+using Demo.Api.DemoSignIn;
 using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 
 namespace Demo.Api.PlatformAuth;
 
@@ -13,7 +15,7 @@ namespace Demo.Api.PlatformAuth;
 /// host. Answers 401 and 403 instead of redirecting.
 /// </summary>
 internal sealed class PlatformCookieEvents(
-    SignInManager<PlatformUser> signIn, TimeProvider timeProvider) : CookieAuthenticationEvents
+    SignInManager<PlatformUser> signIn, TimeProvider timeProvider, IOptionsSnapshot<DemoOptions> demo) : CookieAuthenticationEvents
 {
     public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
     {
@@ -24,13 +26,16 @@ internal sealed class PlatformCookieEvents(
         }
 
         var now = timeProvider.GetUtcNow();
-        if (PlatformSession.SignedInAt(context.Principal!) is not { } signedInAt || now - signedInAt >= PlatformSession.Absolute(context.Principal!))
+        if (PlatformSession.SignedInAt(context.Principal!) is not { } signedInAt || now - signedInAt >= PlatformSession.Absolute(context.Principal!)
+            || (PlatformSession.IsDemo(context.Principal!) && !demo.Value.Enabled))
         {
             await SignOutAsync(context);
             return;
         }
 
-        if (now - (context.Properties.IssuedUtc ?? DateTimeOffset.MinValue) >= PlatformAuthentication.StampCheck)
+        // Reads may go on for up to 5 minutes after a suspension or a sign-out everywhere; what is written in that time would last.
+        var due = now - (context.Properties.IssuedUtc ?? DateTimeOffset.MinValue) >= PlatformAuthentication.StampCheck;
+        if (due || !IsRead(context.Request.Method))
         {
             if (await signIn.ValidateSecurityStampAsync(context.Principal) is null)
             {
@@ -38,9 +43,11 @@ internal sealed class PlatformCookieEvents(
                 return;
             }
 
-            context.ShouldRenew = true;
+            context.ShouldRenew |= due;
         }
     }
+
+    private static bool IsRead(string method) => HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method);
 
     public override Task RedirectToLogin(RedirectContext<CookieAuthenticationOptions> context)
     {

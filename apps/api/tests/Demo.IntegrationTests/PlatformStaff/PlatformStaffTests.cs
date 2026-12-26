@@ -168,6 +168,17 @@ public sealed class PlatformStaffTests(SqlServerFixture sql) : IAsyncLifetime
         (await SessionStatusAsync(_colleague.Browser)).ShouldBe(HttpStatusCode.Unauthorized);
     }
 
+    [Fact]
+    public async Task A_suspended_admin_cannot_write_from_that_moment()
+    {
+        using var suspended = await ActAsync(_me.Browser, _colleague.Id, "suspend");
+
+        using var created = await _colleague.Browser.PostAsJsonAsync(
+            "/api/platform/tenants", new { slug = "harbor-late", name = "Late", market = "US", currency = "USD", timeZone = "America/New_York" }, Token);
+
+        created.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
