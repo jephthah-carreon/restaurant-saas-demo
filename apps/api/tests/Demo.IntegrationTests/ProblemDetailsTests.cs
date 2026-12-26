@@ -24,6 +24,20 @@ public sealed class ProblemDetailsTests(ApiFactory factory)
         problem.TryGetProperty("detail", out _).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData("/test/json/sample")]
+    [InlineData("/test/throw")]
+    [InlineData("/api/does-not-exist")]
+    public async Task Every_response_names_its_trace(string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add("traceparent", $"00-{TraceId}-00f067aa0ba902b7-01");
+
+        var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.Headers.GetValues("traceparent").ShouldHaveSingleItem().ShouldMatch($"^00-{TraceId}-[0-9a-f]{{16}}-0[01]$");
+    }
+
     [Fact]
     public async Task An_unknown_route_returns_404_problem_details_with_a_trace_id()
     {

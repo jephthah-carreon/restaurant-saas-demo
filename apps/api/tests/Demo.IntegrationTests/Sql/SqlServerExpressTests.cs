@@ -37,12 +37,14 @@ public sealed class SqlServerExpressTests(SqlServerFixture sql)
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe("Healthy");
     }
 
-    [Fact]
-    public async Task Ready_is_503_when_the_named_database_does_not_exist()
+    [Theory]
+    [InlineData("ConnectionStrings:Demo")]
+    [InlineData("ConnectionStrings:DemoPlatform")]
+    public async Task Ready_is_503_when_a_login_cannot_reach_its_database(string login)
     {
         var missingDatabase = new SqlConnectionStringBuilder(sql.ConnectionString) { InitialCatalog = "Missing" };
         await using var api = sql.Api.WithWebHostBuilder(builder =>
-            builder.UseSetting("ConnectionStrings:Demo", missingDatabase.ConnectionString));
+            builder.UseSetting(login, missingDatabase.ConnectionString));
 
         var response = await api.CreateClient().GetAsync("/health/ready", TestContext.Current.CancellationToken);
 

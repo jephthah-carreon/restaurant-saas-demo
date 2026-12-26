@@ -35,8 +35,8 @@ internal sealed class RecordingConnectionFactory(IDbConnectionFactory inner) : I
         return inner.CreateMaster(databaseKey);
     }
 
-    public async Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken) =>
-        Record(databaseKey, await inner.OpenAsync(databaseKey, cancellationToken));
+    public async Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken, DatabaseLogin login = DatabaseLogin.App) =>
+        Record(databaseKey, await inner.OpenAsync(databaseKey, cancellationToken, login));
 
     private DbConnection Record(string databaseKey, DbConnection connection)
     {

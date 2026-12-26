@@ -6,6 +6,7 @@ internal static class HealthExtensions
 
     public static IServiceCollection AddApiHealthChecks(this IServiceCollection services)
     {
+        services.AddSingleton<SqlServerHealthCheck>();
         services.AddHealthChecks()
             .AddCheck<SqlServerHealthCheck>("sql", tags: [ReadyTag], timeout: TimeSpan.FromSeconds(5));
 

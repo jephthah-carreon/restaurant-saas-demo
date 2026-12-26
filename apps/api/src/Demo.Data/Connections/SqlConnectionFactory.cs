@@ -17,9 +17,9 @@ public sealed class SqlConnectionFactory(IConfiguration configuration) : IDbConn
         return new SqlConnection(builder.ConnectionString);
     }
 
-    public async Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken)
+    public async Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken, DatabaseLogin login = DatabaseLogin.App)
     {
-        var connection = Create(databaseKey);
+        var connection = Create(databaseKey, login);
         try
         {
             await connection.OpenAsync(cancellationToken);
