@@ -9,6 +9,7 @@ using Demo.Platform.Media;
 using Demo.Platform.Menus;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Demo.Api.Menus;
@@ -27,6 +28,8 @@ internal static class MenuImageEndpoints
             .RequirePermission(Permissions.Menus.Write)
             .RequireAllStores()
             .WithRateLimit(RateLimits.Uploads)
+            // A little over the photo's own limit, so one that is too large gets the message that says so.
+            .WithMetadata(new RequestSizeLimitAttribute(ImageRules.MaxBytes + (64 * 1024)))
             .WithSummary("Upload a photo")
             .WithDescription("The body is a JPEG, PNG or WebP file of up to 5 MB and 25 megapixels. It is kept as WebP in two sizes, without its metadata. "
                 + "Save an item with its id to show it; a photo no item shows is deleted after 7 days. Refused in a shared demo restaurant.")
