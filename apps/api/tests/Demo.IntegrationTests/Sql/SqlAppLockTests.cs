@@ -7,9 +7,10 @@ namespace Demo.IntegrationTests.Sql;
 [Collection(SqlServerCollectionDefinition.Name)]
 public sealed class SqlAppLockTests(SqlServerFixture sql)
 {
-    private readonly SqlAppLock _appLock = new(new SqlConnectionFactory(new ConfigurationBuilder()
-        .AddInMemoryCollection([new("ConnectionStrings:Demo", sql.ConnectionStringFor(DbLogin.Jobs))])
-        .Build()));
+    private readonly SqlAppLock _appLock = LockOf(sql, "worker");
+
+    /// <summary>Another process: with a connection pool of its own, it can't be handed the connection that held the lock.</summary>
+    private readonly SqlAppLock _elsewhere = LockOf(sql, "another worker");
 
     [Fact]
     public async Task A_held_lock_cannot_be_taken_again()
@@ -27,7 +28,7 @@ public sealed class SqlAppLockTests(SqlServerFixture sql)
         first.ShouldNotBeNull();
         await first.DisposeAsync();
 
-        await using var second = await AcquireAsync("job:released");
+        await using var second = await _elsewhere.TryAcquireAsync("job:released", TestContext.Current.CancellationToken);
 
         second.ShouldNotBeNull();
     }
@@ -53,6 +54,10 @@ public sealed class SqlAppLockTests(SqlServerFixture sql)
         await using var next = await AcquireAsync("job:twice");
         next.ShouldNotBeNull();
     }
+
+    private static SqlAppLock LockOf(SqlServerFixture sql, string process) => new(new SqlConnectionFactory(new ConfigurationBuilder()
+        .AddInMemoryCollection([new("ConnectionStrings:Demo", $"{sql.ConnectionStringFor(DbLogin.Jobs)};Application Name={process}")])
+        .Build()));
 
     private Task<IAsyncDisposable?> AcquireAsync(string resource) =>
         _appLock.TryAcquireAsync(resource, TestContext.Current.CancellationToken);
