@@ -16,8 +16,13 @@ internal static class ProblemDetailsExtensions
         });
 
         services.AddExceptionHandler<MalformedJsonExceptionHandler>();
-        services.Configure<ExceptionHandlerOptions>(options => options.StatusCodeSelector = exception =>
-            exception is BadHttpRequestException badRequest ? badRequest.StatusCode : StatusCodes.Status500InternalServerError);
+        services.Configure<ExceptionHandlerOptions>(options =>
+        {
+            options.StatusCodeSelector = exception =>
+                exception is BadHttpRequestException badRequest ? badRequest.StatusCode : StatusCodes.Status500InternalServerError;
+            // What the caller sent wrong is answered; logged as an error, it would bury the failures of ours.
+            options.SuppressDiagnosticsCallback = context => context.Exception is BadHttpRequestException;
+        });
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
         return services;
