@@ -33,7 +33,9 @@ $hostsFile = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 $begin = '# restaurant-saas-demo begin'
 $end = '# restaurant-saas-demo end'
 
-$current = [IO.File]::ReadAllLines($hostsFile)
+# Latin-1 keeps every byte, whatever encoding the other entries were written in.
+$encoding = [Text.Encoding]::GetEncoding(28591)
+$current = [IO.File]::ReadAllLines($hostsFile, $encoding)
 $beginAt = [Collections.Generic.List[int]]::new()
 $endAt = [Collections.Generic.List[int]]::new()
 for ($i = 0; $i -lt $current.Count; $i++) {
@@ -67,6 +69,8 @@ else {
 }
 
 $staged = "$hostsFile.tmp"
-[IO.File]::WriteAllLines($staged, $lines)
-[IO.File]::Replace($staged, $hostsFile, "$hostsFile.bak")
+[IO.File]::WriteAllLines($staged, $lines, $encoding)
+# The first copy is the file as it was before this script, so later runs keep it.
+$backup = if (Test-Path "$hostsFile.bak") { [NullString]::Value } else { "$hostsFile.bak" }
+[IO.File]::Replace($staged, $hostsFile, $backup)
 Clear-DnsClientCache

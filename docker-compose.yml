@@ -3,6 +3,7 @@ name: restaurant-saas-demo
 services:
   sql:
     image: mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-24.04@sha256:05644dad1266ca3d445d1e8f6d2ebb9a6a03df9a39376e0f7b48917356dca9d9
+    restart: on-failure
     environment:
       ACCEPT_EULA: 'Y'
       MSSQL_PID: ${MSSQL_PID:-Developer}
@@ -24,6 +25,7 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    restart: on-failure
     environment:
       MP_ALLOWED_HOSTS: localhost:8025,127.0.0.1:8025
     ports:
@@ -31,6 +33,7 @@ services:
 
   dashboard:
     image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.5@sha256:e2b7cf9a4ead932de46c6fa2a289c7d6159cfcf06a51aa65f38253a8fae75407
+    restart: on-failure
     environment:
       DASHBOARD__FRONTEND__AUTHMODE: Unsecured
       AllowedHosts: localhost;127.0.0.1;dashboard
@@ -86,6 +89,7 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
       target: api
+    restart: on-failure
     environment:
       App__BaseDomain: ${APP_BASE_DOMAIN:-demo.localhost}
       App__TrustedProxyNetwork: ${EDGE_SUBNET:-172.29.10.0/24}
@@ -98,7 +102,7 @@ services:
       Payments__Stripe__AU__SecretKey: ${STRIPE_AU_SECRET_KEY:-}
       Payments__Stripe__AU__PublishableKey: ${STRIPE_AU_PUBLISHABLE_KEY:-}
       Payments__Stripe__AU__WebhookSecret: ${STRIPE_AU_WEBHOOK_SECRET:-}
-      # Local profile: 10x the D21.2 rate limits (the code defaults), so repeated E2E runs from one address don't trip them.
+      # Local profile: at least 10x the D21.2 rate limits (the code defaults), so repeated E2E runs from one address don't trip them.
       RateLimits__PerIpPerMinute: 3000
       RateLimits__SignInPerIpPerMinute: 100
       RateLimits__DemoSignInPerIpPerMinute: 100
@@ -144,6 +148,7 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
       target: worker
+    restart: on-failure
     environment:
       ConnectionStrings__Demo: Server=sql,1433;Database=Demo;User Id=demo_jobs;Password=${DEMO_JOBS_PASSWORD:?Set DEMO_JOBS_PASSWORD in .env (see .env.example)};Encrypt=True;TrustServerCertificate=True
       SigningKeys__AuditChain__CurrentKeyId: k1
@@ -219,6 +224,7 @@ services:
 
   caddy:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: on-failure
     environment:
       APP_BASE_DOMAIN: ${APP_BASE_DOMAIN:-demo.localhost}
       APP_SERVING: ${APP_SERVING:-dev}

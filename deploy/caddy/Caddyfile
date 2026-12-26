@@ -3,6 +3,13 @@
 	skip_install_trust
 }
 
+(headers) {
+	header {
+		X-Content-Type-Options nosniff
+		Content-Security-Policy "frame-ancestors 'none'"
+	}
+}
+
 (api) {
 	@public path /api/storefront/*
 	encode @public zstd gzip
@@ -22,12 +29,16 @@
 import apps-{$APP_SERVING:dev}.caddy
 
 {$APP_BASE_DOMAIN} {
+	import headers
+	header Referrer-Policy strict-origin-when-cross-origin
 	import api
 	import health
 	import landing
 }
 
 admin.{$APP_BASE_DOMAIN} {
+	import headers
+	header Referrer-Policy strict-origin-when-cross-origin
 	import api
 	import admin
 }
@@ -71,6 +82,12 @@ media.{$APP_BASE_DOMAIN} {
 }
 
 *.{$APP_BASE_DOMAIN} {
+	import headers
+	@backoffice path /manage /manage/*
+	header @backoffice Referrer-Policy strict-origin-when-cross-origin
+	# The storefront's addresses can hold an order's token, so they aren't passed on.
+	@storefront not path /manage /manage/*
+	header @storefront Referrer-Policy no-referrer
 	import api
 	import backoffice
 	import storefront
