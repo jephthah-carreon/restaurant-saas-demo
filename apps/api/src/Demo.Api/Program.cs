@@ -118,6 +118,7 @@ builder.Services.AddApiTelemetry(builder.Configuration);
 
 var app = builder.Build();
 
+app.UseTraceparentHeader();
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Demo.Platform.Telemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
@@ -18,4 +19,20 @@ internal static class TelemetryExtensions
 
         return services;
     }
+
+    /// <summary>Names the trace of every response in its <c>traceparent</c> header, as problem details do (D5.5, D20.1).</summary>
+    public static IApplicationBuilder UseTraceparentHeader(this IApplicationBuilder app) =>
+        app.Use((context, next) =>
+        {
+            if (Activity.Current is { IdFormat: ActivityIdFormat.W3C, Id: { } id })
+            {
+                context.Response.OnStarting(() =>
+                {
+                    context.Response.Headers.TraceParent = id;
+                    return Task.CompletedTask;
+                });
+            }
+
+            return next(context);
+        });
 }
