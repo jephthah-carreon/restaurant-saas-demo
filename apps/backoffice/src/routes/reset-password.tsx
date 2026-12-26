@@ -16,7 +16,8 @@ function ResetPasswordPage() {
     return (
       <AuthPage title="Your password is changed">
         <Done>
-          Sign in with your new password. If wrong passwords locked you out, wait 15 minutes first.
+          Sign in with your new password. If your account has MFA and wrong passwords locked it,
+          wait 15 minutes first.
         </Done>
       </AuthPage>
     );

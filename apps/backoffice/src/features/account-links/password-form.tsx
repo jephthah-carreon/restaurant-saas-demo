@@ -24,7 +24,6 @@ export function PasswordForm({
 
   const control = useRef<HTMLInputElement>(null);
 
-  // A screen reader reads the field's problem when the focus arrives.
   useEffect(() => {
     if (problem.field) {
       control.current?.focus();
@@ -81,7 +80,9 @@ export function PasswordForm({
             At least 8 characters, with a capital letter, a small letter, a number and a symbol.
           </Field.Hint>
         ) : null}
-        <Field.Error />
+        <div aria-live="polite">
+          <Field.Error />
+        </div>
       </Field.Root>
       <Button type="submit" disabled={sending}>
         {sending ? action.busy : action.label}
