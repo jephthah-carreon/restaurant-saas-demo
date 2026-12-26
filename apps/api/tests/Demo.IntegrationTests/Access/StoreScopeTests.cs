@@ -5,6 +5,7 @@ using Demo.Data;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
+using Demo.Platform.Devices;
 using Demo.Platform.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -163,6 +164,32 @@ public sealed class StoreScopeTests(SqlServerFixture sql) : IAsyncLifetime
         storeColumns.ShouldAllBe(entity => typeof(IStoreOwned).IsAssignableFrom(entity.ClrType));
         storeColumns.Append(model.FindEntityType(typeof(Store))!)
             .ShouldAllBe(entity => entity.FindDeclaredQueryFilter(QueryFilters.StoreScope) != null);
+    }
+
+    [Fact]
+    public async Task A_save_refuses_what_belongs_to_a_store_outside_the_scope()
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
+
+        await using (var adding = Scoped(services, StoreScope.Only(_chicago)))
+        {
+            var db = adding.ServiceProvider.GetRequiredService<DemoDbContext>();
+            db.Devices.Add(new Device { StoreId = _boston, Type = DeviceType.Pos, Name = "till" });
+            await Should.ThrowAsync<StoreScopeWriteException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
+        }
+
+        await using (var setup = Scoped(services, StoreScope.All))
+        {
+            var db = setup.ServiceProvider.GetRequiredService<DemoDbContext>();
+            db.Devices.Add(new Device { StoreId = _boston, Type = DeviceType.Pos, Name = "till" });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var changing = Scoped(services, StoreScope.Only(_chicago));
+        var scoped = changing.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var till = await scoped.Devices.IgnoreQueryFilters([QueryFilters.StoreScope]).SingleAsync(TestContext.Current.CancellationToken);
+        till.Name = "taken";
+        await Should.ThrowAsync<StoreScopeWriteException>(() => scoped.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 
     private AsyncServiceScope Scoped(IServiceProvider services, StoreScope stores)

@@ -332,6 +332,23 @@ public sealed class PasskeyTests(SqlServerFixture sql) : IAsyncLifetime
         (await StatusAsync(browser)).GetProperty("passkeys").GetArrayLength().ShouldBe(1);
     }
 
+    [Fact]
+    public async Task A_limited_session_cannot_remove_a_passkey_and_so_become_full()
+    {
+        await SignInRows.RequireStaffMfaAsync(sql, _tenantB, required: true);
+        using var limited = await SignedInBrowserAsync(_hostB);
+        using var browser = await SignedInBrowserAsync(_hostA);
+        using var second = new SoftwareAuthenticator("demo.localhost");
+        (await AddPasskeyAsync(browser, _hostA, _authenticator, name: null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await AddPasskeyAsync(browser, _hostA, second, name: null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        using var response = await limited.DeleteAsync($"/api/auth/mfa/passkeys/{_authenticator.Id}", TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await SignInRows.ListSessionsAsync(limited)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await StatusAsync(browser)).GetProperty("passkeys").GetArrayLength().ShouldBe(2);
+    }
+
     [Theory]
     [InlineData("another account's")]
     [InlineData("unknown")]

@@ -1,0 +1,178 @@
+/hubs/backoffice/negotiate: SignedIn
+/hubs/backoffice: SignedIn
+/hubs/storefront/negotiate: Anonymous
+/hubs/storefront: Anonymous
+DELETE /api/auth/mfa/authenticator: SignedIn, MfaSetupAllowed
+DELETE /api/auth/mfa/passkeys/{id}: SignedIn, MfaSetupAllowed
+DELETE /api/auth/sessions/{sessionId:guid}: SignedIn
+DELETE /api/backoffice/menu/categories/{categoryId:guid}: menus.read, menus.write, every store
+DELETE /api/backoffice/menu/items/{menuItemId:guid}: menus.read, menus.write, every store
+DELETE /api/backoffice/menu/modifier-groups/{modifierGroupId:guid}: menus.read, menus.write, every store
+DELETE /api/backoffice/promo-codes/{promoCodeId:guid}: discounts.manage, every store
+DELETE /api/backoffice/stores/{storeId:guid}/menu/items/{menuItemId:guid}/sold-out: menus.read, menus.write
+DELETE /api/backoffice/stores/{storeId:guid}/menu/options/{modifierOptionId:guid}/sold-out: menus.read, menus.write
+DELETE /api/backoffice/stores/{storeId:guid}/tables/{tableId:guid}: stores.read, stores.tables.write
+DELETE /api/backoffice/stores/{storeId:guid}/taxes/rates/{taxComponentId:guid}: settings.read, settings.write
+DELETE /api/platform/tenants/{id:guid}: SignedIn, PlatformStaff, PlatformRecentMfa
+DELETE /api/platform/tenants/{tenantId:guid}/owners/{membershipId:guid}: SignedIn, PlatformStaff
+GET /api/auth/csrf-token: Anonymous
+GET /api/auth/mfa/: SignedIn, MfaSetupAllowed
+GET /api/auth/probe: Anonymous
+GET /api/auth/sessions/: SignedIn
+GET /api/backoffice/audit: audit.read
+GET /api/backoffice/customers/{customerId:guid}/orders: customers.read
+GET /api/backoffice/customers/{customerId:guid}: customers.read
+GET /api/backoffice/devices/: devices.manage
+GET /api/backoffice/me: SignedIn
+GET /api/backoffice/menu/: menus.read
+GET /api/backoffice/menu/preset-dishes: menus.read
+GET /api/backoffice/notices/: audit.read
+GET /api/backoffice/payments/: settings.read
+GET /api/backoffice/performance/: performance.run, every store
+GET /api/backoffice/performance/comparison: performance.run, every store
+GET /api/backoffice/probe: Anonymous
+GET /api/backoffice/promo-codes/: discounts.manage
+GET /api/backoffice/reports/dashboard: reports.read
+GET /api/backoffice/reports/products: reports.read
+GET /api/backoffice/reports/refunds: reports.read
+GET /api/backoffice/reports/sales-by-day: reports.read
+GET /api/backoffice/reports/taxes: reports.read
+GET /api/backoffice/reports/top-products: reports.read
+GET /api/backoffice/settings/customer-details/: settings.read
+GET /api/backoffice/settings/customer-details/preview: settings.read
+GET /api/backoffice/settings/security/: SignedIn
+GET /api/backoffice/stores/{storeId:guid}/hours/: stores.read
+GET /api/backoffice/stores/{storeId:guid}/menu/: menus.read
+GET /api/backoffice/stores/{storeId:guid}/ordering/: stores.read
+GET /api/backoffice/stores/{storeId:guid}/orders/: orders.read
+GET /api/backoffice/stores/{storeId:guid}/orders/kitchen: orders.read
+GET /api/backoffice/stores/{storeId:guid}/orders/unpaid: orders.read
+GET /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}: orders.read
+GET /api/backoffice/stores/{storeId:guid}/tables/: stores.read
+GET /api/backoffice/stores/{storeId:guid}/taxes/: settings.read
+GET /api/platform/audit/: SignedIn, PlatformStaff
+GET /api/platform/auth/csrf-token: Anonymous
+GET /api/platform/auth/session: SignedIn, PlatformMfaSetupAllowed
+GET /api/platform/health: SignedIn, PlatformStaff
+GET /api/platform/plans: SignedIn, PlatformStaff
+GET /api/platform/probe: Anonymous
+GET /api/platform/staff/: SignedIn, PlatformStaff
+GET /api/platform/support-sessions/: SignedIn, PlatformStaff
+GET /api/platform/tenants/: SignedIn, PlatformStaff
+GET /api/platform/tenants/{id:guid}: SignedIn, PlatformStaff
+GET /api/platform/tenants/{tenantId:guid}/devices/: SignedIn, PlatformStaff
+GET /api/platform/tenants/{tenantId:guid}/members: SignedIn, PlatformStaff
+GET /api/platform/tenants/{tenantId:guid}/payments: SignedIn, PlatformStaff
+GET /api/platform/tenants/{tenantId:guid}/plan/: SignedIn, PlatformStaff
+GET /api/platform/tenants/{tenantId:guid}/stores/: SignedIn, PlatformStaff
+GET /api/platform/users/: SignedIn, PlatformStaff
+GET /api/platform/visitor-restaurant/: SignedIn, PlatformStaff
+GET /api/storefront/stores/: Anonymous
+GET /api/storefront/{storeSlug}/checkout/: Anonymous
+GET /api/storefront/{storeSlug}/menu/: Anonymous
+GET /api/storefront/{storeSlug}/probe: Anonymous
+GET /api/webhooks/probe: Anonymous
+GET /hubs/test/host: Anonymous
+POST /api/auth/demo/{persona}: Anonymous
+POST /api/auth/invites/accept: Anonymous
+POST /api/auth/invites/lookup: Anonymous
+POST /api/auth/mfa/authenticator/confirm: SignedIn, MfaSetupAllowed
+POST /api/auth/mfa/authenticator/setup: SignedIn, MfaSetupAllowed
+POST /api/auth/mfa/passkeys/options: SignedIn, MfaSetupAllowed
+POST /api/auth/mfa/passkeys: SignedIn, MfaSetupAllowed
+POST /api/auth/mfa/recovery-codes: SignedIn, MfaSetupAllowed
+POST /api/auth/passkey/options: Anonymous
+POST /api/auth/passkey/sign-in: Anonymous
+POST /api/auth/password-reset/: Anonymous
+POST /api/auth/password-reset/confirm: Anonymous
+POST /api/auth/sessions/sign-out-others: SignedIn
+POST /api/auth/sign-in/second-factor: Anonymous
+POST /api/auth/sign-in: Anonymous
+POST /api/auth/sign-out: Anonymous
+POST /api/auth/support: Anonymous
+POST /api/auth/visit: Anonymous
+POST /api/backoffice/customers/search: customers.read
+POST /api/backoffice/customers/{customerId:guid}/erase: customers.read, customers.erase, every store
+POST /api/backoffice/devices/: devices.manage
+POST /api/backoffice/devices/{deviceId:guid}/disable: devices.manage
+POST /api/backoffice/devices/{deviceId:guid}/pair: devices.manage
+POST /api/backoffice/menu/categories/: menus.read, menus.write, every store
+POST /api/backoffice/menu/images: menus.read, menus.write, every store
+POST /api/backoffice/menu/items/: menus.read, menus.write, every store
+POST /api/backoffice/menu/items/from-preset: menus.read, menus.write, every store
+POST /api/backoffice/menu/modifier-groups/: menus.read, menus.write, every store
+POST /api/backoffice/notices/{id:guid}/read: audit.read
+POST /api/backoffice/performance/comparison: performance.run, every store
+POST /api/backoffice/promo-codes/: discounts.manage, every store
+POST /api/backoffice/staff/invites: staff.write
+POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/discounts: orders.read, orders.discount
+POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/refunds/preview: orders.read, orders.refund
+POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/refunds: orders.read, orders.refund
+POST /api/backoffice/stores/{storeId:guid}/orders/{orderId:guid}/status: orders.read, orders.manage
+POST /api/backoffice/stores/{storeId:guid}/tables/: stores.read, stores.tables.write
+POST /api/backoffice/stores/{storeId:guid}/tables/{tableId:guid}/replace-code: stores.read, stores.tables.write
+POST /api/platform/audit/verify: SignedIn, PlatformStaff
+POST /api/platform/auth/demo: Anonymous
+POST /api/platform/auth/mfa/authenticator/confirm: SignedIn, PlatformMfaSetupAllowed
+POST /api/platform/auth/mfa/authenticator/setup: SignedIn, PlatformMfaSetupAllowed
+POST /api/platform/auth/sign-in/second-factor: Anonymous
+POST /api/platform/auth/sign-in: Anonymous
+POST /api/platform/auth/sign-out: Anonymous
+POST /api/platform/auth/step-up: SignedIn, PlatformStaff
+POST /api/platform/staff/{id:guid}/sign-out: SignedIn, PlatformStaff, PlatformRecentMfa
+POST /api/platform/staff/{id:guid}/suspend: SignedIn, PlatformStaff, PlatformRecentMfa
+POST /api/platform/staff/{id:guid}/unsuspend: SignedIn, PlatformStaff, PlatformRecentMfa
+POST /api/platform/support-sessions/: SignedIn, PlatformStaff, PlatformRecentMfa
+POST /api/platform/support-sessions/{id:guid}/allow-changes: SignedIn, PlatformStaff, PlatformRecentMfa
+POST /api/platform/support-sessions/{id:guid}/end: SignedIn, PlatformStaff
+POST /api/platform/support-sessions/{id:guid}/handoff: SignedIn, PlatformStaff
+POST /api/platform/tenants/: SignedIn, PlatformStaff
+POST /api/platform/tenants/{id:guid}/reactivate: SignedIn, PlatformStaff
+POST /api/platform/tenants/{id:guid}/suspend: SignedIn, PlatformStaff, PlatformRecentMfa
+POST /api/platform/tenants/{tenantId:guid}/devices/{deviceId:guid}/disable: SignedIn, PlatformStaff
+POST /api/platform/tenants/{tenantId:guid}/owners: SignedIn, PlatformStaff
+POST /api/platform/tenants/{tenantId:guid}/ownership: SignedIn, PlatformStaff, PlatformRecentMfa
+POST /api/platform/tenants/{tenantId:guid}/stores/: SignedIn, PlatformStaff
+POST /api/platform/tenants/{tenantId:guid}/stores/{storeId:guid}/deactivate: SignedIn, PlatformStaff
+POST /api/platform/tenants/{tenantId:guid}/stores/{storeId:guid}/reactivate: SignedIn, PlatformStaff
+POST /api/platform/users/{id:guid}/lock: SignedIn, PlatformStaff
+POST /api/platform/users/{id:guid}/reset-mfa: SignedIn, PlatformStaff, PlatformRecentMfa
+POST /api/platform/users/{id:guid}/sign-out: SignedIn, PlatformStaff, PlatformRecentMfa
+POST /api/platform/users/{id:guid}/unlock: SignedIn, PlatformStaff
+POST /api/platform/visitor-restaurant/: SignedIn, PlatformStaff
+POST /api/platform/visitor-restaurant/link: SignedIn, PlatformStaff
+POST /api/storefront/orders/tracking: Anonymous
+POST /api/storefront/tables/lookup: Anonymous
+POST /api/storefront/{storeSlug}/orders/: Anonymous
+POST /api/storefront/{storeSlug}/orders/payment: Anonymous
+POST /api/storefront/{storeSlug}/quote/: Anonymous
+POST /api/storefront/{storeSlug}/test-payments/: Anonymous
+POST /api/webhooks/{provider}/{market}: Anonymous
+POST,PUT,PATCH,DELETE /api/auth/probe: Anonymous
+POST,PUT,PATCH,DELETE /api/backoffice/probe: Anonymous
+POST,PUT,PATCH,DELETE /api/platform/probe: Anonymous
+POST,PUT,PATCH,DELETE /api/storefront/{storeSlug}/probe: Anonymous
+POST,PUT,PATCH,DELETE /api/webhooks/probe: Anonymous
+PUT /api/backoffice/devices/{deviceId:guid}: devices.manage
+PUT /api/backoffice/menu/categories/{categoryId:guid}/item-order: menus.read, menus.write, every store
+PUT /api/backoffice/menu/categories/{categoryId:guid}: menus.read, menus.write, every store
+PUT /api/backoffice/menu/category-order: menus.read, menus.write, every store
+PUT /api/backoffice/menu/items/{menuItemId:guid}: menus.read, menus.write, every store
+PUT /api/backoffice/menu/modifier-groups/{modifierGroupId:guid}: menus.read, menus.write, every store
+PUT /api/backoffice/payments/stores/{storeId:guid}: payments.settings.write
+PUT /api/backoffice/promo-codes/{promoCodeId:guid}: discounts.manage, every store
+PUT /api/backoffice/settings/customer-details/: settings.read, settings.write, every store
+PUT /api/backoffice/settings/security/: settings.write, every store
+PUT /api/backoffice/stores/{storeId:guid}/hours/: stores.read, stores.hours.write
+PUT /api/backoffice/stores/{storeId:guid}/menu/items/{menuItemId:guid}/sold-out: menus.read, menus.write
+PUT /api/backoffice/stores/{storeId:guid}/menu/items/{menuItemId:guid}: menus.read, menus.write
+PUT /api/backoffice/stores/{storeId:guid}/menu/options/{modifierOptionId:guid}/sold-out: menus.read, menus.write
+PUT /api/backoffice/stores/{storeId:guid}/menu/options/{modifierOptionId:guid}: menus.read, menus.write
+PUT /api/backoffice/stores/{storeId:guid}/ordering/: stores.read, stores.hours.write
+PUT /api/backoffice/stores/{storeId:guid}/tables/{tableId:guid}: stores.read, stores.tables.write
+PUT /api/backoffice/stores/{storeId:guid}/taxes/preset: settings.read, settings.write
+PUT /api/backoffice/stores/{storeId:guid}/taxes/rates: settings.read, settings.write
+PUT /api/backoffice/stores/{storeId:guid}/taxes/receipt: settings.read, settings.write
+PUT /api/platform/tenants/{id:guid}: SignedIn, PlatformStaff
+PUT /api/platform/tenants/{tenantId:guid}/plan/: SignedIn, PlatformStaff
+PUT /api/platform/tenants/{tenantId:guid}/stores/{storeId:guid}: SignedIn, PlatformStaff
