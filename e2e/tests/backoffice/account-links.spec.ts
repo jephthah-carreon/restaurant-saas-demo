@@ -11,6 +11,8 @@ test('someone who forgot their password asks for a link from the sign-in page', 
   await page.goto(`${manage}/sign-in`);
 
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  // The sign-in page has an Email field too.
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
   await page.getByLabel('Email').fill('nobody@example.test');
   await page.getByRole('button', { name: 'Email me a link' }).click();
 
