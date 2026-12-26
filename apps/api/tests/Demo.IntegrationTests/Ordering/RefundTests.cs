@@ -603,6 +603,17 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         _gateway.Calls.ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("full", "late,other")]
+    [InlineData("lines,amount", "late")]
+    public async Task A_list_of_names_is_neither_a_kind_nor_a_reason(string kind, string reason)
+    {
+        using var refused = await RefundAsync(new { kind, reason });
+
+        await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.BadRequest, "request.malformed_json");
+        (await SavedAsync()).Refunds.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task An_unpaid_order_and_one_that_is_given_back_have_nothing_left()
     {
