@@ -33,9 +33,11 @@ $hostsFile = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 $begin = '# restaurant-saas-demo begin'
 $end = '# restaurant-saas-demo end'
 
-# Latin-1 keeps every byte, whatever encoding the other entries were written in.
+# Latin-1 keeps every byte, whatever encoding the other entries were written in. ReadAllLines would look for a byte order
+# mark and follow that instead.
 $encoding = [Text.Encoding]::GetEncoding(28591)
-$current = [IO.File]::ReadAllLines($hostsFile, $encoding)
+$text = $encoding.GetString([IO.File]::ReadAllBytes($hostsFile))
+$current = @(if ($text) { $text -replace '\r?\n\z' -split '\r?\n' })
 $beginAt = [Collections.Generic.List[int]]::new()
 $endAt = [Collections.Generic.List[int]]::new()
 for ($i = 0; $i -lt $current.Count; $i++) {
