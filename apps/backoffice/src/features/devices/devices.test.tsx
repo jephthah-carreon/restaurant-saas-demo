@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { austin, chicago, open, owner, problem, serve, signedOutReply } from '../../test/serve';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const wait = { timeout: 10_000 };
 const manager = { ...owner, permissions: ['devices.manage', 'audit.read'] };
@@ -381,4 +384,14 @@ test('a device in an archived store can only be disabled', async () => {
   expect(within(row).getByRole('button', { name: 'Disable Front counter' })).toBeVisible();
   expect(within(row).queryByRole('button', { name: 'Pair Front counter' })).toBeNull();
   expect(within(row).queryByRole('button', { name: 'Settings for Front counter' })).toBeNull();
+});
+
+test('a page that broke on its data reads it again on Try again', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  serve({ ...me, [`GET ${path}`]: [list([till], { allowance: null }), list([till])] });
+  open('/manage/devices');
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }, wait));
+
+  expect(within(await rows()).getByText('POS at Chicago. Active.')).toBeVisible();
 });

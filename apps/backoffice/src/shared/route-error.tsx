@@ -1,4 +1,5 @@
 import { Button } from '@demo/ui/button';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ProblemError } from './api';
@@ -6,6 +7,12 @@ import { ProblemError } from './api';
 /** What a page shows when its guard or its data was refused. */
 export function RouteError({ error }: ErrorComponentProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const retry = () => {
+    // The page failed on what it had read, so all of it is dropped and read again.
+    void queryClient.resetQueries();
+    void router.invalidate();
+  };
   if (error instanceof ProblemError && error.status === 403) {
     return (
       <Message title="You don't have access to this page">
@@ -28,7 +35,7 @@ export function RouteError({ error }: ErrorComponentProps) {
   return (
     <Message title="This page didn't load">
       <p>Check your connection and try again.</p>
-      <Button onClick={() => void router.invalidate()} className="self-start">
+      <Button onClick={retry} className="self-start">
         Try again
       </Button>
     </Message>
