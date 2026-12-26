@@ -168,7 +168,7 @@ export function SurchargeFields({
               </Button>
             ) : null}
             {daysProblem ? (
-              <p id={daysProblemId} role="alert" className="text-sm text-destructive">
+              <p id={daysProblemId} role="alert" className="text-sm text-red-700">
                 {daysProblem}
               </p>
             ) : null}

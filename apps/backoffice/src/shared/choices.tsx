@@ -36,7 +36,7 @@ export function Choices<T extends string>({
         ))}
       </div>
       {error ? (
-        <p id={errorId} role="alert" className="text-destructive text-sm">
+        <p id={errorId} role="alert" className="text-sm text-red-700">
           {error}
         </p>
       ) : null}

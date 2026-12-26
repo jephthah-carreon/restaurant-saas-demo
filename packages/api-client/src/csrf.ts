@@ -14,31 +14,28 @@ const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
 /**
  * Wraps the client's fetch so every write carries the antiforgery token. The token belongs to the signed-in user, and
  * the API clears it when that changes, so a missing token is fetched first; a write refused for its token is sent once
- * more with a new one. Working at the fetch level means the retry is the request every middleware built, and
+ * more with a new one. When the token itself is refused, that refusal is the write's response. Working at the fetch level means the retry is the request every middleware built, and
  * middlewares only see its final response.
  */
 export function csrfFetch(
   fetch: Fetch = (input) => globalThis.fetch(input),
   tokenPath: string = tenantTokenPath,
 ): Fetch {
-  let fetching: Promise<void> | undefined;
+  let fetching: Promise<Response> | undefined;
 
   async function fetchToken(url: string) {
-    fetching ??= fetch(new Request(new URL(tokenPath, url)))
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Couldn't get a token for writes: ${response.status}`);
-        }
-      })
-      .finally(() => {
-        fetching = undefined;
-      });
-    await fetching;
+    fetching ??= fetch(new Request(new URL(tokenPath, url))).finally(() => {
+      fetching = undefined;
+    });
+    return (await fetching).clone();
   }
 
-  async function withToken(request: Request, renew: boolean) {
+  async function send(request: Request, renew: boolean) {
     if (renew || readToken() === undefined) {
-      await fetchToken(request.url);
+      const response = await fetchToken(request.url);
+      if (!response.ok) {
+        return response;
+      }
     }
 
     const token = readToken();
@@ -46,7 +43,7 @@ export function csrfFetch(
       request.headers.set(csrfHeader, token);
     }
 
-    return request;
+    return fetch(request);
   }
 
   return async (request) => {
@@ -55,12 +52,12 @@ export function csrfFetch(
     }
 
     const retry = request.clone();
-    const response = await fetch(await withToken(request, false));
+    const response = await send(request, false);
     if (!(await isTokenRefusal(response))) {
       return response;
     }
 
-    return fetch(await withToken(retry, true));
+    return send(retry, true);
   };
 }
 

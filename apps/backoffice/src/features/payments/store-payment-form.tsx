@@ -198,7 +198,7 @@ export function StorePaymentForm({
               </label>
             ))}
             {errors.webCard?.message ? (
-              <p id={`${headingId}-methods`} role="alert" className="text-sm text-destructive">
+              <p id={`${headingId}-methods`} role="alert" className="text-sm text-red-700">
                 {errors.webCard.message}
               </p>
             ) : null}

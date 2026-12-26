@@ -12,35 +12,31 @@ const wrappedVendors = [
   {
     folder: 'payments',
     wrappers: [appWrapper('payments'), uiWrapper('payments')],
-    group: ['@stripe/*'],
     source: String.raw`^@stripe\/`,
     message: 'Stripe is only imported inside src/lib/payments (D22.2).',
   },
   {
     folder: 'realtime',
     wrappers: [appWrapper('realtime'), uiWrapper('realtime')],
-    group: ['@microsoft/signalr'],
-    source: String.raw`^@microsoft\/signalr$`,
+    source: String.raw`^@microsoft\/signalr(\/|$)`,
     message: 'SignalR is only imported inside src/lib/realtime (D22.2).',
   },
   {
     folder: 'human-check',
     wrappers: [appWrapper('human-check'), uiWrapper('human-check')],
-    group: ['*turnstile*'],
-    source: 'turnstile',
+    // Not a relative path, so the wrapper itself may be named for it.
+    source: String.raw`^(?!\.).*turnstile`,
     message: 'Turnstile is only imported inside src/lib/human-check (D22.2).',
   },
   {
     folder: 'charts',
     wrappers: [uiWrapper('charts')],
-    group: ['recharts', 'recharts/*'],
     source: String.raw`^recharts(\/|$)`,
     message: 'Recharts is only imported inside packages/ui/src/lib/charts (D22.2).',
   },
   {
     folder: 'dnd',
     wrappers: [uiWrapper('dnd')],
-    group: ['@dnd-kit/*'],
     source: String.raw`^@dnd-kit\/`,
     message: 'dnd-kit is only imported inside packages/ui/src/lib/dnd (D22.2).',
   },
@@ -52,12 +48,17 @@ const otherVendors = (allowedFolder) =>
 const vendorRules = (allowedFolder) => ({
   'no-restricted-imports': [
     'error',
-    { patterns: otherVendors(allowedFolder).map(({ group, message }) => ({ group, message })) },
+    {
+      patterns: otherVendors(allowedFolder).map(({ source, message }) => ({
+        regex: source,
+        message,
+      })),
+    },
   ],
   'no-restricted-syntax': [
     'error',
     ...otherVendors(allowedFolder).map(({ source, message }) => ({
-      selector: `ImportExpression[source.value=/${source}/]`,
+      selector: `ImportExpression:matches([source.value=/${source}/], [source.quasis.0.value.raw=/${source}/])`,
       message,
     })),
   ],

@@ -10,6 +10,7 @@ function fakeBrowser({
   refuse = [],
   clearOnRefusal = true,
   tokenPath = '/api/auth/csrf-token',
+  tokenProblem,
 } = {}) {
   const jar = new Map();
   const sent = [];
@@ -34,6 +35,13 @@ function fakeBrowser({
       key: request.headers.get('Idempotency-Key'),
       body: await request.text(),
     });
+    if (path === tokenPath && tokenProblem) {
+      return Response.json(tokenProblem, {
+        status: tokenProblem.status,
+        headers: { 'Content-Type': 'application/problem+json' },
+      });
+    }
+
     if (path === tokenPath) {
       issued += 1;
       jar.set('__Host-XSRF-TOKEN', `token-${issued}`);
@@ -212,6 +220,26 @@ test('writes sent together share one token fetch', async () => {
   assert.ok(
     sent.filter(({ method }) => method !== 'GET').every(({ token }) => token === 'token-1'),
   );
+});
+
+test('a refused token request is the answer to every write that waited for it', async () => {
+  const { client, sent } = fakeBrowser({
+    tokenProblem: { status: 429, code: 'request.rate_limited' },
+  });
+
+  const answers = await Promise.all([
+    client.POST('/api/auth/sign-out'),
+    client.DELETE('/api/backoffice/probe'),
+  ]);
+
+  assert.deepEqual(
+    answers.map(({ response, error }) => [response.status, error.code]),
+    [
+      [429, 'request.rate_limited'],
+      [429, 'request.rate_limited'],
+    ],
+  );
+  assert.equal(sent.length, 1);
 });
 
 test('the admin host fetches its token from its own path', async () => {
