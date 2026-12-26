@@ -3,14 +3,20 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ProblemError } from './api';
+import { sessionKey } from './session';
 
 /** What a page shows when its guard or its data was refused. */
 export function RouteError({ error }: ErrorComponentProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const retry = () => {
-    // The page failed on what it had read, so all of it is dropped and read again.
-    void queryClient.resetQueries();
+    const shown = queryClient.getQueryCache().find({ queryKey: sessionKey, type: 'active' });
+    // The page failed on what it had read, so all of it is dropped and read again. A session the layout shows stays
+    // until its new answer is in, or the whole layout would go blank.
+    void queryClient.resetQueries({
+      predicate: (query) => query !== shown,
+    });
+    void queryClient.invalidateQueries({ queryKey: sessionKey });
     void router.invalidate();
   };
   if (error instanceof ProblemError && error.status === 403) {

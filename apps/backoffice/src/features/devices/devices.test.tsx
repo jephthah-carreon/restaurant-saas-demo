@@ -388,10 +388,20 @@ test('a device in an archived store can only be disabled', async () => {
 
 test('a page that broke on its data reads it again on Try again', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  serve({ ...me, [`GET ${path}`]: [list([till], { allowance: null }), list([till])] });
+  let answerSession = () => {};
+  const slowSession = new Promise<Response>((resolve) => {
+    answerSession = () => resolve(Response.json(manager));
+  });
+  serve({
+    'GET /api/backoffice/me': [Response.json(manager), () => slowSession],
+    [`GET ${path}`]: [list([till], { allowance: null }), list([till])],
+  });
   open('/manage/devices');
 
   await userEvent.click(await screen.findByRole('button', { name: 'Try again' }, wait));
+
+  expect(screen.getByRole('navigation', { name: 'Back office' })).toBeVisible();
+  answerSession();
 
   expect(within(await rows()).getByText('POS at Chicago. Active.')).toBeVisible();
 });
