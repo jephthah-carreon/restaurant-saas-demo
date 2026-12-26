@@ -29,10 +29,28 @@ public sealed class CustomerErasing(DemoDbContext db, BulkAudit bulk, ITenantCon
     /// <summary>What a comp's reason becomes; the column must have one.</summary>
     public const string ErasedReason = "Erased";
 
+    private const int Attempts = 3;
+
     /// <summary>Held while a customer is erased or gets another order, so no order can join one who is being erased.</summary>
     public static string LockName(Guid customerId) => $"customer:{customerId}";
 
     public async Task<CustomerErasure> EraseAsync(Guid customerId, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            db.ChangeTracker.Clear();
+            try
+            {
+                return await TryEraseAsync(customerId, cancellationToken);
+            }
+            catch (Exception exception) when (attempt < Attempts && exception.IsLostRace())
+            {
+                // A refund or another change to one of the orders was saved first.
+            }
+        }
+    }
+
+    private async Task<CustomerErasure> TryEraseAsync(Guid customerId, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.LockUntilCommitAsync(LockName(customerId), cancellationToken);

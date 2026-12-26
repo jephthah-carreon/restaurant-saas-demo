@@ -131,7 +131,11 @@ public sealed class InviteTests(SqlServerFixture sql) : IAsyncLifetime
         using var elsewhere = await PostAsync(SignInRows.Browser(_api, _otherHost), "/api/auth/invites/lookup", new { token });
         await ShouldBeProblemAsync(elsewhere, HttpStatusCode.BadRequest, "invite.invalid");
 
-        _time.Advance(TimeSpan.FromDays(7));
+        _time.Advance(TimeSpan.FromDays(7) - TimeSpan.FromMinutes(1));
+        using var stillOpen = await PostAsync(SignInRows.Browser(_api, _host), "/api/auth/invites/lookup", new { token });
+        stillOpen.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        _time.Advance(TimeSpan.FromMinutes(1));
         using var expired = await PostAsync(
             SignInRows.Browser(_api, _host), "/api/auth/invites/accept", new { token, password = SignInRows.NewPassword() });
         await ShouldBeProblemAsync(expired, HttpStatusCode.BadRequest, "invite.invalid");
@@ -358,6 +362,19 @@ public sealed class InviteTests(SqlServerFixture sql) : IAsyncLifetime
             HttpStatusCode.BadRequest,
             "request.rejected");
         await ShouldBeProblemAsync(await InviteAsync(manager, NewAddress("everywhere"), _cookRole), HttpStatusCode.Forbidden, "permission.grant_refused");
+    }
+
+    [Fact]
+    public async Task Null_for_the_stores_is_a_validation_problem()
+    {
+        using var owner = await SignedInAsync(_owner);
+
+        using var refused = await PostAsync(
+            owner,
+            "/api/backoffice/staff/invites",
+            new { email = NewAddress("null-stores"), displayName = "X", roleId = _cookRole, allStores = true, storeIds = (Guid[]?)null });
+
+        await ShouldBeProblemAsync(refused, HttpStatusCode.BadRequest, "request.invalid");
     }
 
     [Fact]

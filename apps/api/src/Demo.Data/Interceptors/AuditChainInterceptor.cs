@@ -182,6 +182,8 @@ public sealed class AuditChainInterceptor(ISigningKeyProvider keys) : SaveChange
                 return;
             case -1:
                 throw new TimeoutException($"The audit chain {LockResource(tenantId)} stayed locked for {_lockTimeout.TotalSeconds} seconds.");
+            case DeadlockVictimException.LockStatus:
+                throw new DeadlockVictimException($"Locking the audit chain {LockResource(tenantId)} ended in a deadlock.");
             case var code:
                 throw new InvalidOperationException($"Locking the audit chain {LockResource(tenantId)} failed with sp_getapplock status {code}.");
         }

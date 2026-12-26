@@ -24,12 +24,33 @@ public static class LostRaces
         // EF wraps a deadlock once for the save and once more to suggest retries.
         for (var cause = exception; cause is not null; cause = cause.InnerException)
         {
-            if (cause is DbUpdateConcurrencyException or SqlException { Number: Deadlock })
+            if (cause is DbUpdateConcurrencyException or DeadlockVictimException or SqlException { Number: Deadlock })
             {
                 return true;
             }
         }
 
         return false;
+    }
+}
+
+/// <summary>Waiting for an application lock ended because it was part of a deadlock, so nothing was saved.</summary>
+public sealed class DeadlockVictimException : Exception
+{
+    /// <summary>What <c>sp_getapplock</c> returns to the one that has to give up.</summary>
+    internal const int LockStatus = -3;
+
+    public DeadlockVictimException()
+    {
+    }
+
+    public DeadlockVictimException(string message)
+        : base(message)
+    {
+    }
+
+    public DeadlockVictimException(string message, Exception innerException)
+        : base(message, innerException)
+    {
     }
 }

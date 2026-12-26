@@ -49,6 +49,11 @@ public static class ApplicationLocks
         await command.ExecuteNonQueryAsync(cancellationToken);
         if ((int)status.Value is var code and < 0)
         {
+            if (code == DeadlockVictimException.LockStatus)
+            {
+                throw new DeadlockVictimException($"Locking {resource} ended in a deadlock.");
+            }
+
             throw new InvalidOperationException($"Locking {resource} failed with sp_getapplock status {code}.");
         }
     }

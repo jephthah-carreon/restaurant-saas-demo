@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Demo.Api.RateLimiting;
+using Demo.Data.Access;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.PlatformAuth;
@@ -272,6 +273,16 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
             RateLimits.ClientAddress(new DefaultHttpContext { Connection = { RemoteIpAddress = IPAddress.Parse(ip) } });
 
         (Client(first) == Client(second)).ShouldBe(shared);
+    }
+
+    [Fact]
+    public void Guessing_and_demo_accounts_are_limited_without_any_settings()
+    {
+        var shipped = new RateLimitOptions();
+
+        (shipped.SignInPerIpPerMinute, shipped.DemoSignInPerIpPerMinute, shipped.DemoSignInPerIpPerHour, shipped.DemoAdminPerIpPerHour, shipped.VisitorRestaurantsPerIpPerDay)
+            .ShouldBe((10, 10, 30, 3, 1));
+        MemberAccessCache.Lifetime.ShouldBe(TimeSpan.FromSeconds(30));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

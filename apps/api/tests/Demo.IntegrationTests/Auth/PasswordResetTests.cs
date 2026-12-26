@@ -102,7 +102,11 @@ public sealed class PasswordResetTests(SqlServerFixture sql) : IAsyncLifetime
             HttpStatusCode.BadRequest,
             "password.reset_invalid");
 
-        _time.Advance(TimeSpan.FromMinutes(30));
+        _time.Advance(TimeSpan.FromMinutes(29));
+        // Only a link that still works gets as far as the password rules.
+        await InviteTests.ShouldBeProblemAsync(await ConfirmAsync(browser, token, "weak"), HttpStatusCode.BadRequest, "request.invalid");
+
+        _time.Advance(TimeSpan.FromMinutes(1));
         await InviteTests.ShouldBeProblemAsync(
             await ConfirmAsync(browser, token, SignInRows.NewPassword()), HttpStatusCode.BadRequest, "password.reset_invalid");
         await SignInRows.SignedInAsync(browser, _email, _password);

@@ -77,3 +77,11 @@ test('with demo sign-in off the page shows a message and stays', async () => {
   ).toBeVisible();
   expect(replace).not.toHaveBeenCalled();
 });
+
+test('too many demo sign-ins asks to wait, not to pick something else', async () => {
+  serve(429);
+
+  open('/demo/start');
+
+  expect(await screen.findByText(/^Too many demo sign-ins from your network/)).toBeVisible();
+});

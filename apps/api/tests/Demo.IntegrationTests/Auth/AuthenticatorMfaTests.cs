@@ -147,8 +147,7 @@ public sealed class AuthenticatorMfaTests(SqlServerFixture sql) : IAsyncLifetime
         if (kind != "no setup")
         {
             var key = await PendingKeyAsync(browser);
-            var right = SignInRows.CodeFor(key, _time.GetUtcNow());
-            code = kind == "wrong code" ? (right == "000000" ? "000001" : "000000") : SignInRows.CodeFor(key, _time.GetUtcNow().AddMinutes(-2));
+            code = kind == "wrong code" ? SignInRows.WrongCodeFor(key, _time.GetUtcNow()) : SignInRows.CodeFor(key, _time.GetUtcNow().AddMinutes(-2));
         }
 
         using var response = await ConfirmAsync(browser, code);

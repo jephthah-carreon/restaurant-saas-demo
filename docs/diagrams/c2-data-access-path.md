@@ -64,3 +64,8 @@ flowchart LR
 - [`TenantDatabaseInterceptor`](../../apps/api/src/Demo.Data/Connections/TenantDatabaseInterceptor.cs) points a restaurant's connection at the database its placement names, just before it opens. A connection without a restaurant, and every one on the platform API login, stays in the main database.
 - The performance database is made by the Compose profile `performance` ([`db/README.md`](../../db/README.md)). `db/provision.sql` also lets the tenant API login read query plans there and nowhere else, which the performance page needs to count the rows read.
 - The admin app refuses to show or change a restaurant's data in another database (`tenant.own_database`).
+
+## What the audit log keeps, and what its chain proves
+
+- Erasing a customer empties their details on the customer and the orders, not in the log, which is append-only. Columns marked as personal data are hidden in it. What stays is the reason staff gave for a discount, and the internet address and browser an order was placed from.
+- The chain shows an entry that was edited, inserted or removed before the last one. It can't show that the newest entries were removed, because nothing outside the log keeps a chain's length ([`AuditChainVerifier`](../../apps/api/src/Demo.Data/Audit/AuditChainVerifier.cs)). [ADR-0012](../adr/0012-audit-hash-chain.md) says more than that. No app login may delete entries, so this takes a database owner.

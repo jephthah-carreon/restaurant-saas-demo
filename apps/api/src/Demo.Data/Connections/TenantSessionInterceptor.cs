@@ -18,7 +18,15 @@ internal sealed class TenantSessionInterceptor : DbConnectionInterceptor
         if (TenantOf(eventData) is { } tenantId)
         {
             using var command = SetTenantCommand(connection, tenantId);
-            command.ExecuteNonQuery();
+            try
+            {
+                command.ExecuteNonQuery();
+            }
+            catch
+            {
+                connection.Close();
+                throw;
+            }
         }
     }
 
@@ -28,7 +36,16 @@ internal sealed class TenantSessionInterceptor : DbConnectionInterceptor
         if (TenantOf(eventData) is { } tenantId)
         {
             await using var command = SetTenantCommand(connection, tenantId);
-            await command.ExecuteNonQueryAsync(cancellationToken);
+            try
+            {
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
+            catch
+            {
+                // Left open, the scope's next query would use it without a tenant.
+                await connection.CloseAsync();
+                throw;
+            }
         }
     }
 

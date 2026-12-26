@@ -306,7 +306,7 @@ public sealed record InviteRequest : IValidatableObject
 
     public bool AllStores { get; init; }
 
-    [MaxLength(100)]
+    [Required, MaxLength(100)]
     public IReadOnlyList<Guid> StoreIds { get; init; } = [];
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

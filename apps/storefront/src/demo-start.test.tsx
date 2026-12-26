@@ -81,3 +81,11 @@ test('a persona the restaurant does not have shows a message and stays', async (
   ).toBeVisible();
   expect(replace).not.toHaveBeenCalled();
 });
+
+test('too many demo sign-ins asks to wait, not to pick something else', async () => {
+  serve(429);
+
+  open('/demo/start?persona=owner');
+
+  expect(await screen.findByText(/^Too many demo sign-ins from your network/)).toBeVisible();
+});
