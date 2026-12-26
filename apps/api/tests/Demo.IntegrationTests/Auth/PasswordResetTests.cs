@@ -55,7 +55,7 @@ public sealed class PasswordResetTests(SqlServerFixture sql) : IAsyncLifetime
 
         requested.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         var mail = await InviteRows.QueuedEmailAsync(sql, _email);
-        mail.Body.ShouldContain($"https://{_host}/reset-password#token=");
+        mail.Body.ShouldContain($"https://{_host}/manage/reset-password#token=");
         mail.Demo.ShouldBeFalse();
         var token = InviteRows.TokenIn(mail.Body);
         var newPassword = SignInRows.NewPassword();

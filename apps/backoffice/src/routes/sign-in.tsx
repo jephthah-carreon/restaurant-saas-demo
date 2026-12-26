@@ -1,7 +1,7 @@
 import { safeNextPath } from '@demo/api-client/demo';
 import { AuthPage } from '@demo/ui/auth-page';
 import { useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { SignInSteps } from '../features/sign-in/sign-in-steps';
 import { sessionQuery } from '../shared/session';
 
@@ -34,6 +34,9 @@ function SignInPage() {
   return (
     <AuthPage title="Sign in to the back office">
       <SignInSteps onSignedIn={() => void finish()} />
+      <Link to="/forgot-password" className="underline underline-offset-4">
+        Forgot your password?
+      </Link>
     </AuthPage>
   );
 }

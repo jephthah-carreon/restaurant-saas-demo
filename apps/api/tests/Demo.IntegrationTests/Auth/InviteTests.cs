@@ -53,7 +53,7 @@ public sealed class InviteTests(SqlServerFixture sql) : IAsyncLifetime
         invited.StatusCode.ShouldBe(HttpStatusCode.Created);
         var mail = await InviteRows.QueuedEmailAsync(sql, email);
         mail.Demo.ShouldBeFalse();
-        mail.Body.ShouldContain($"https://{_host}/accept-invite#token=");
+        mail.Body.ShouldContain($"https://{_host}/manage/accept-invite#token=");
         var token = InviteRows.TokenIn(mail.Body);
         (await InviteRows.StoredTokenHashesAsync(sql)).ShouldContain(hash => hash.SequenceEqual(AccountTokens.Hash(token)));
 
