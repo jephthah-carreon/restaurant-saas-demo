@@ -5,11 +5,11 @@ import { Button } from '@demo/ui/button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
-import { Done } from '../features/account-links/done';
+import { Done, focusOnMount } from '../features/account-links/done';
 import { useLinkToken } from '../features/account-links/link-token';
 import { PasswordForm } from '../features/account-links/password-form';
 import { backoffice } from '../shared/api';
-import { sessionQuery } from '../shared/session';
+import { sessionKey, sessionQuery } from '../shared/session';
 import { signOut } from '../shared/sign-out';
 
 export const Route = createFileRoute('/accept-invite')({ component: AcceptInvitePage });
@@ -22,7 +22,7 @@ function AcceptInvitePage() {
   const session = useQuery({ ...sessionQuery(), enabled: token !== '' && !joined });
   const signedInAs = session.data?.state === 'signed-in' ? session.data.me.displayName : undefined;
   const hasSession = session.data !== undefined && session.data.state !== 'signed-out';
-  const [signOutFailed, setSignOutFailed] = useState(false);
+  const [signOutState, setSignOut] = useState<'done' | 'failed'>();
   const invite = useQuery({
     queryKey: ['invite', token],
     queryFn: async () => {
@@ -33,11 +33,18 @@ function AcceptInvitePage() {
         ? { data }
         : { problem: problemMessage(response, error, "Couldn't open the invite. Try again.") };
     },
-    enabled: token !== '' && !session.isPending && !hasSession,
+    enabled: token !== '',
     retry: false,
     staleTime: Infinity,
     gcTime: 0,
   });
+
+  async function leave() {
+    const ok = await signOut(queryClient);
+    setSignOut(ok ? 'done' : 'failed');
+    // A support session's sign-out leaves a staff session under it.
+    await queryClient.invalidateQueries({ queryKey: sessionKey });
+  }
 
   if (joined) {
     return (
@@ -55,21 +62,6 @@ function AcceptInvitePage() {
     );
   }
 
-  if (hasSession) {
-    return (
-      <AuthPage title="Accept your invite">
-        {signOutFailed ? <Banner.Danger>Couldn't sign out. Try again.</Banner.Danger> : null}
-        <p>
-          {signedInAs === undefined ? "You're signed in" : `You're signed in as ${signedInAs}`}.
-          Sign out to accept this invite.
-        </p>
-        <Button onClick={() => void signOut(queryClient).then((ok) => setSignOutFailed(!ok))}>
-          Sign out
-        </Button>
-      </AuthPage>
-    );
-  }
-
   const problem = invite.isError ? unreachableMessage : invite.data?.problem;
   if (problem !== undefined) {
     return (
@@ -83,7 +75,7 @@ function AcceptInvitePage() {
   }
 
   const found = invite.data?.data;
-  if (found === undefined) {
+  if (found === undefined || session.isPending) {
     return (
       <AuthPage title="Accept your invite">
         <p role="status">Opening your invite…</p>
@@ -91,9 +83,28 @@ function AcceptInvitePage() {
     );
   }
 
+  if (hasSession) {
+    return (
+      <AuthPage title="Accept your invite">
+        {signOutState === 'failed' ? (
+          <Banner.Danger>Couldn't sign out. Try again.</Banner.Danger>
+        ) : null}
+        <p>
+          {signedInAs === undefined ? "You're signed in" : `You're signed in as ${signedInAs}`}.
+          Sign out to accept this invite.
+        </p>
+        <Button onClick={() => void leave()}>Sign out</Button>
+      </AuthPage>
+    );
+  }
+
   return (
     <AuthPage title="Accept your invite">
-      <p>
+      <p
+        ref={signOutState === 'done' ? focusOnMount : undefined}
+        tabIndex={-1}
+        className="outline-none"
+      >
         {found.accountExists
           ? `Hi ${found.displayName}. You already have an account, so enter its password to join.`
           : `Hi ${found.displayName}. Choose a password to join.`}

@@ -20,4 +20,4 @@ export function Done({ children }: { children: string }) {
   );
 }
 
-const focusOnMount = (element: HTMLElement | null) => element?.focus();
+export const focusOnMount = (element: HTMLElement | null) => element?.focus();

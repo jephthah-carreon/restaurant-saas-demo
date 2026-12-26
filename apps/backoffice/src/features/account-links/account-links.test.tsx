@@ -89,11 +89,17 @@ test('a reset link sets a new password, and the password rules show under the fi
     expect(password).toHaveAccessibleDescription(/must be at least 8 characters/),
   );
   expect(password).toHaveFocus();
+  expect(screen.getByText(/must be at least 8 characters/).parentElement).toHaveAttribute(
+    'aria-live',
+    'polite',
+  );
   await user.type(password, 'er-Harbor1');
   await user.click(screen.getByRole('button', { name: 'Set new password' }));
 
   expect(await screen.findByRole('heading', { name: 'Your password is changed' })).toBeVisible();
-  expect(screen.getByText(/If wrong passwords locked you out, wait 15 minutes/)).toBeVisible();
+  expect(
+    screen.getByText(/If your account has MFA and wrong passwords locked it, wait 15 minutes/),
+  ).toBeVisible();
   expect(sent.at(-1)?.body).toEqual({ token: 'r-1', newPassword: 'shorter-Harbor1' });
 });
 
@@ -121,7 +127,7 @@ test('a newer link opened in the same tab takes over', async () => {
 test('someone signed in signs out before they accept an invite', async () => {
   const user = userEvent.setup();
   serve({
-    [me]: Response.json(owner),
+    [me]: [Response.json(owner), signedOutReply()],
     [lookup]: Response.json(invite),
     'POST /api/auth/sign-out': done,
   });
@@ -132,6 +138,34 @@ test('someone signed in signs out before they accept an invite', async () => {
   await user.click(screen.getByRole('button', { name: 'Sign out' }));
 
   expect(await screen.findByLabelText('New password')).toBeVisible();
+  expect(screen.getByText(/Choose a password to join/)).toHaveFocus();
+});
+
+test('an invite that can no longer be used says so before anyone signs out for it', async () => {
+  serve({
+    [me]: Response.json(owner),
+    [lookup]: problem(400, 'invite.invalid', { detail: "This invite link can't be used." }),
+  });
+  open('/manage/accept-invite#token=old');
+
+  expect(await screen.findByRole('alert')).toHaveTextContent("can't be used");
+  expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+});
+
+test('a session that outlives the sign-out, or a sign-out that fails, asks again', async () => {
+  const user = userEvent.setup();
+  serve({
+    [me]: [problem(403, 'auth.mfa_setup_required'), Response.json(owner)],
+    [lookup]: Response.json(invite),
+    'POST /api/auth/sign-out': [() => new Response(null, { status: 503 }), done],
+  });
+  open('/manage/accept-invite#token=abc');
+
+  await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't sign out");
+  await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+  expect(await screen.findByText(/signed in as Olive Owner/)).toBeVisible();
 });
 
 test.each(['/manage/reset-password', '/manage/accept-invite'])(
