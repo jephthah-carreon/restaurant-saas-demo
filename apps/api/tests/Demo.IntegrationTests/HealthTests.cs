@@ -6,7 +6,6 @@ using System.Net.Sockets;
 using Demo.Data.Connections;
 using Demo.IntegrationTests.Hosting;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Demo.IntegrationTests;
@@ -68,16 +67,16 @@ public sealed class HealthTests(ApiFactory factory)
     {
         public ConcurrentQueue<DatabaseLogin> Logins { get; } = new();
 
-        public DbConnection Create(string databaseKey, DatabaseLogin login = DatabaseLogin.App)
-        {
-            Logins.Enqueue(login);
-            return new SqlConnection("Server=tcp:127.0.0.1,1;User Id=sa;Password=unused;Connect Timeout=1;Encrypt=False");
-        }
+        public DbConnection Create(string databaseKey, DatabaseLogin login = DatabaseLogin.App) => throw new NotSupportedException();
 
         public string ConnectionString(string databaseKey, DatabaseLogin login = DatabaseLogin.App) => throw new NotSupportedException();
 
         public DbConnection CreateMaster(string databaseKey) => throw new NotSupportedException();
 
-        public Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken, DatabaseLogin login = DatabaseLogin.App)
+        {
+            Logins.Enqueue(login);
+            throw new InvalidOperationException("No database.");
+        }
     }
 }
