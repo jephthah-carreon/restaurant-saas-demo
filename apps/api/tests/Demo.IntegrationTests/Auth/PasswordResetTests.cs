@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Demo.Api.Auth;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -230,6 +231,86 @@ public sealed class PasswordResetTests(SqlServerFixture sql) : IAsyncLifetime
         _time.Advance(TimeSpan.FromMinutes(6));
 
         (await SignInRows.ListSessionsAsync(elsewhere)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData("sign out the others")]
+    [InlineData("set MFA up")]
+    public async Task A_session_that_a_reset_ended_cant_renew_itself(string how)
+    {
+        using var elsewhere = SignInRows.Browser(_api, _otherHost);
+        await SignInRows.SignedInAsync(elsewhere, _email, _password);
+        using var browser = SignInRows.Browser(_api, _host);
+        await RequestAsync(browser, _email);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, _email)).Body);
+        (await ConfirmAsync(browser, token, SignInRows.NewPassword())).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        using var renewed = await elsewhere.PostAsync(
+            how == "set MFA up" ? "/api/auth/mfa/authenticator/setup" : "/api/auth/sessions/sign-out-others", null, TestContext.Current.CancellationToken);
+
+        renewed.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        _time.Advance(TimeSpan.FromMinutes(6));
+        (await SignInRows.ListSessionsAsync(elsewhere)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task A_reset_keeps_the_lockout_of_an_account_with_MFA()
+    {
+        await SignInRows.AddAuthenticatorAsync(sql, _userId);
+        using var browser = SignInRows.Browser(_api, _host);
+        await RequestAsync(browser, _email);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, _email)).Body);
+        await SignInRows.LockOutAsync(sql, _userId);
+
+        (await ConfirmAsync(browser, token, SignInRows.NewPassword())).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await SignInRows.LockoutAsync(sql, _userId)).LockoutEnd.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task A_request_and_a_reset_wait_for_the_accounts_turn()
+    {
+        using var browser = SignInRows.Browser(_api, _host);
+        using var other = SignInRows.Browser(_api, _host);
+        await other.GetAsync("/api/auth/csrf-token", TestContext.Current.CancellationToken);
+        await RequestAsync(browser, _email);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, _email)).Body);
+
+        Task<HttpResponseMessage> request, reset;
+        using (await _api.Services.GetRequiredService<SignInAttemptLock>().AcquireAsync(SignInAttemptLock.ForUser(_userId), TestContext.Current.CancellationToken))
+        {
+            request = RequestAsync(other, _email);
+            reset = ConfirmAsync(browser, token, SignInRows.NewPassword());
+            var wait = Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+            (await Task.WhenAny(request, reset, wait)).ShouldBe(wait);
+        }
+
+        (await reset).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await request).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+    }
+
+    [Fact]
+    public async Task A_reset_is_in_the_restaurants_audit_log()
+    {
+        using var browser = SignInRows.Browser(_api, _host);
+        await RequestAsync(browser, _email);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, _email)).Body);
+
+        (await ConfirmAsync(browser, token, SignInRows.NewPassword())).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await SignInRows.AuditedAsync(sql, _tenant, "account.")).ShouldBe(["account.password_reset"]);
+    }
+
+    [Theory]
+    [InlineData("Aa1!567", HttpStatusCode.BadRequest)]
+    [InlineData("Aa1!5678", HttpStatusCode.NoContent)]
+    public async Task A_password_needs_8_characters(string password, HttpStatusCode answer)
+    {
+        using var browser = SignInRows.Browser(_api, _host);
+        await RequestAsync(browser, _email);
+        var token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, _email)).Body);
+
+        (await ConfirmAsync(browser, token, password)).StatusCode.ShouldBe(answer);
     }
 
     private static Task<HttpResponseMessage> RequestAsync(HttpClient browser, string email) =>

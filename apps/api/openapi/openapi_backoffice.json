@@ -7204,9 +7204,6 @@
           "204": {
             "description": "No Content"
           },
-          "404": {
-            "description": "Not Found"
-          },
           "409": {
             "description": "Conflict",
             "content": {

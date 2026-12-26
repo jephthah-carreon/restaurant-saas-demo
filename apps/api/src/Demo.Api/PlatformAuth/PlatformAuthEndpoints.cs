@@ -13,7 +13,6 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Demo.Api.PlatformAuth;
@@ -173,6 +172,8 @@ internal static class PlatformAuthEndpoints
         return TypedResults.Ok(new PlatformSignInResponse(MfaSetupRequired: false));
     }
 
+    private const int SignOutAttempts = 3;
+
     private static async Task<NoContent> SignOutAsync(
         SignInManager<PlatformUser> signIn,
         PlatformAudit audit,
@@ -185,22 +186,25 @@ internal static class PlatformAuthEndpoints
         if (current is not null && await signIn.UserManager.GetUserAsync(current) is { } user)
         {
             var supportSessions = support.NotEnded.Where(session => session.PlatformUserId == user.Id);
-            await support.EndAllAsync(supportSessions, SupportSessionEnd.Manual, cancellationToken);
-            audit.RecordSignedOut(user);
-            if (!(await signIn.UserManager.UpdateSecurityStampAsync(user)).Succeeded)
+            var ended = false;
+            for (var attempt = 1; !ended && attempt <= SignOutAttempts; attempt++)
+            {
+                await support.EndAllAsync(supportSessions, SupportSessionEnd.Manual, cancellationToken);
+                audit.RecordSignedOut(user);
+                ended = (await signIn.UserManager.UpdateSecurityStampAsync(user)).Succeeded;
+                if (!ended)
+                {
+                    // The account or a support session changed in the same moment: start again from what is there now.
+                    db.ChangeTracker.Clear();
+                    db.Attach(user);
+                    await db.Entry(user).ReloadAsync(cancellationToken);
+                }
+            }
+
+            if (!ended)
             {
                 db.ChangeTracker.Clear();
-                await support.EndAllAsync(supportSessions, SupportSessionEnd.Manual, cancellationToken);
-                try
-                {
-                    await audit.SignedOutAsync(user, cancellationToken);
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    // A support session ended in the same moment, with its own entry; the sign-out still goes ahead.
-                    db.ChangeTracker.Clear();
-                    await audit.SignedOutAsync(user, cancellationToken);
-                }
+                await audit.SignedOutAsync(user, cancellationToken);
             }
         }
 

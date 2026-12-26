@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Demo.Data;
 using Demo.Data.Identity;
+using Demo.Platform.Audit;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -12,7 +13,7 @@ namespace Demo.Api.Auth;
 /// An account's MFA methods. <c>TwoFactorEnabled</c> means "has at least one method"; adding or removing one
 /// rotates the security stamp, so the account's other sessions end at their next stamp check.
 /// </summary>
-internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> signIn, IUserStore<User> store, DemoDbContext db)
+internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> signIn, IUserStore<User> store, DemoDbContext db, IAuditWriter audit)
 {
     public const int RecoveryCodeCount = 10;
     public const string PendingKeyName = AuthenticatorCodes.PendingKeyName;
@@ -57,7 +58,7 @@ internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> si
     {
         await ((IUserAuthenticatorKeyStore<User>)store).SetAuthenticatorKeyAsync(user, key, cancellationToken);
         await Tokens.RemoveTokenAsync(user, AuthenticatorCodes.LoginProvider, PendingKeyName, cancellationToken);
-        return await MethodAddedAsync(user, cancellationToken);
+        return await MethodAddedAsync(user, MfaMethod.Authenticator, cancellationToken);
     }
 
     /// <summary>Removes the authenticator; when it was the <paramref name="lastMethod"/>, MFA goes off and the recovery codes are voided.</summary>
@@ -65,26 +66,29 @@ internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> si
     {
         await Tokens.RemoveTokenAsync(user, DemoUserStore.InternalLoginProvider, DemoUserStore.AuthenticatorKeyTokenName, cancellationToken);
         await Tokens.RemoveTokenAsync(user, AuthenticatorCodes.LoginProvider, AuthenticatorCodes.LastStepName, cancellationToken);
-        return await MethodRemovedAsync(user, lastMethod, cancellationToken);
+        return await MethodRemovedAsync(user, MfaMethod.Authenticator, lastMethod, cancellationToken);
     }
 
     /// <summary>Adds the passkey and turns MFA on, in one write.</summary>
     public async Task<MethodAdded> AddPasskeyAsync(User user, UserPasskeyInfo passkey, CancellationToken cancellationToken)
     {
         await WithoutSavingAsync(() => ((IUserPasskeyStore<User>)store).AddOrUpdatePasskeyAsync(user, passkey, cancellationToken));
-        return await MethodAddedAsync(user, cancellationToken);
+        return await MethodAddedAsync(user, MfaMethod.Passkey, cancellationToken);
     }
 
     /// <summary>Removes the passkey; when it was the <paramref name="lastMethod"/>, MFA goes off and the recovery codes are voided.</summary>
     public async Task<IdentityResult> RemovePasskeyAsync(User user, byte[] credentialId, bool lastMethod, CancellationToken cancellationToken)
     {
         await WithoutSavingAsync(() => ((IUserPasskeyStore<User>)store).RemovePasskeyAsync(user, credentialId, cancellationToken));
-        return await MethodRemovedAsync(user, lastMethod, cancellationToken);
+        return await MethodRemovedAsync(user, MfaMethod.Passkey, lastMethod, cancellationToken);
     }
 
     /// <summary>10 new recovery codes, voiding the old ones; null when the account changed under the request.</summary>
-    public async Task<IReadOnlyList<string>?> NewCodesAsync(User user) =>
-        (await users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount))?.ToList();
+    public async Task<IReadOnlyList<string>?> NewCodesAsync(User user)
+    {
+        audit.Record(new AuditIntent("account.recovery_codes_replaced", nameof(User), user.Id.ToString("D")));
+        return (await users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount))?.ToList();
+    }
 
     /// <summary>Gives this browser a cookie with the account's new security stamp, so this session outlives the change.</summary>
     public Task ReissueCookieAsync(ClaimsPrincipal current, User user) =>
@@ -97,7 +101,7 @@ internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> si
     private IUserAuthenticationTokenStore<User> Tokens => (IUserAuthenticationTokenStore<User>)store;
 
     /// <summary>Turns MFA on, with 10 new recovery codes when the account has none left, in the method's write.</summary>
-    private async Task<MethodAdded> MethodAddedAsync(User user, CancellationToken cancellationToken)
+    private async Task<MethodAdded> MethodAddedAsync(User user, MfaMethod method, CancellationToken cancellationToken)
     {
         user.TwoFactorEnabled = true;
         IReadOnlyList<string> codes = await users.CountRecoveryCodesAsync(user) > 0
@@ -108,11 +112,12 @@ internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> si
             await ((IUserTwoFactorRecoveryCodeStore<User>)store).ReplaceCodesAsync(user, codes, cancellationToken);
         }
 
+        audit.Record(Changed("account.mfa_method_added", user, method));
         var result = await SaveWithNewStampAsync(user);
         return new MethodAdded(result.Succeeded, result.Succeeded ? codes : []);
     }
 
-    private async Task<IdentityResult> MethodRemovedAsync(User user, bool lastMethod, CancellationToken cancellationToken)
+    private async Task<IdentityResult> MethodRemovedAsync(User user, MfaMethod method, bool lastMethod, CancellationToken cancellationToken)
     {
         if (lastMethod)
         {
@@ -120,8 +125,12 @@ internal sealed class MfaAccount(UserManager<User> users, SignInManager<User> si
             await ((IUserTwoFactorRecoveryCodeStore<User>)store).ReplaceCodesAsync(user, [], cancellationToken);
         }
 
+        audit.Record(Changed("account.mfa_method_removed", user, method));
         return await SaveWithNewStampAsync(user);
     }
+
+    private static AuditIntent Changed(string action, User user, MfaMethod method) =>
+        new(action, nameof(User), user.Id.ToString("D"), Details: new { Method = method.ToString() });
 
     /// <summary>Saves the staged method change with the account row and a new security stamp, or none of it.</summary>
     private async Task<IdentityResult> SaveWithNewStampAsync(User user)

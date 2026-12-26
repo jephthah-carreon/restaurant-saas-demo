@@ -339,8 +339,11 @@ public sealed class PasskeyTests(SqlServerFixture sql) : IAsyncLifetime
         using var limited = await SignedInBrowserAsync(_hostB);
         using var browser = await SignedInBrowserAsync(_hostA);
         using var second = new SoftwareAuthenticator("demo.localhost");
-        (await AddPasskeyAsync(browser, _hostA, _authenticator, name: null)).StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await AddPasskeyAsync(browser, _hostA, second, name: null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await SignInRows.WithTheSameStampAsync(sql, _userId, async () =>
+        {
+            (await AddPasskeyAsync(browser, _hostA, _authenticator, name: null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await AddPasskeyAsync(browser, _hostA, second, name: null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        });
 
         using var response = await limited.DeleteAsync($"/api/auth/mfa/passkeys/{_authenticator.Id}", TestContext.Current.CancellationToken);
 

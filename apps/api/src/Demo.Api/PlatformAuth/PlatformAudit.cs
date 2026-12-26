@@ -52,6 +52,10 @@ internal sealed class PlatformAudit(AuditContextHolder audit, IAuditWriter write
     /// <summary>Adds the sign-out to the scope's next save, so it goes in with the change that ends the session.</summary>
     public void RecordSignedOut(PlatformUser user) => writer.Record(Entry("platform.signed_out", user.Id));
 
+    /// <summary>Adds the account's new authenticator app to the scope's next save, which turns it on.</summary>
+    public void RecordMfaAdded(PlatformUser user) =>
+        writer.Record(Entry("platform.mfa_method_added", user.Id, new { Method = MethodName(PlatformSignInMethod.Authenticator) }));
+
     /// <summary>Records and saves the sign-out on its own, for when the change that ends the session couldn't be saved.</summary>
     public Task SignedOutAsync(PlatformUser user, CancellationToken cancellationToken) =>
         writer.WriteAsync(Entry("platform.signed_out", user.Id), cancellationToken);

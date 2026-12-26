@@ -4,6 +4,7 @@ using Demo.Api.Errors;
 using Demo.Api.RateLimiting;
 using Demo.Api.Realtime;
 using Demo.Data;
+using Demo.Platform.Audit;
 using Demo.Platform.Email;
 using Demo.Platform.Errors;
 using Demo.Platform.Identity;
@@ -48,6 +49,7 @@ internal static class PasswordResetEndpoints
         SessionStore sessions,
         PasswordResets resets,
         IEmailOutbox emails,
+        SignInAttemptLock attemptLock,
         ITenantContext tenant,
         TimeProvider timeProvider,
         HttpContext context,
@@ -55,6 +57,8 @@ internal static class PasswordResetEndpoints
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var user = await users.FindByEmailAsync(request.Email);
+        using var turn = user is null ? null : await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(user.Id), cancellationToken);
+
         // Demo personas are shared, so nobody resets them (as with MFA). A link sent in the last few minutes isn't sent
         // again, so repeated requests can't use up the day's mail (D19.2 (5)).
         if (user?.Email is not null && !user.IsDemoPersona && !user.IsLockedByStaff
@@ -90,6 +94,8 @@ internal static class PasswordResetEndpoints
         SessionStore sessions,
         PasswordResets resets,
         LiveConnections connections,
+        SignInAttemptLock attemptLock,
+        IAuditWriter audit,
         ITenantContext tenant,
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
@@ -109,6 +115,10 @@ internal static class PasswordResetEndpoints
             return ApiProblems.Validation(nameof(request.NewPassword), failures);
         }
 
+        // A sign-in holds this turn from its password check to its session, so none can start with the old password after
+        // this ends the others.
+        using var turn = await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(user.Id), cancellationToken);
+
         // The claim, the new password and the ended links and sessions are saved together, so a failure leaves the link
         // usable and the password as it was.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -124,8 +134,14 @@ internal static class PasswordResetEndpoints
         }
 
         user.PasswordHash = users.PasswordHasher.HashPassword(user, request.NewPassword);
-        user.LockoutEnd = null;
-        user.AccessFailedCount = 0;
+        if (!user.TwoFactorEnabled)
+        {
+            // With MFA on, the lockout also limits guesses at the second factor, which a reset link doesn't prove.
+            user.LockoutEnd = null;
+            user.AccessFailedCount = 0;
+        }
+
+        audit.Record(new AuditIntent("account.password_reset", nameof(User), user.Id.ToString("D")));
         if (!(await users.UpdateSecurityStampAsync(user)).Succeeded)
         {
             return ApiProblems.For(ErrorCatalogue.Conflict, "The account changed at the same moment. Try the link again.");
@@ -157,7 +173,7 @@ internal sealed class PasswordResets(DemoDbContext db)
             .Where(reset => reset.Id == resetId && reset.UsedAtUtc == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(reset => reset.UsedAtUtc, nowUtc), cancellationToken) == 1;
 
-    /// <summary>Ends the account's other open links, so an older email can't undo the new password.</summary>
+    /// <summary>Ends the account's other open links in this restaurant, so an older email can't undo the new password.</summary>
     public Task ForgetOthersAsync(Guid userId, DateTime nowUtc, CancellationToken cancellationToken) => db.PasswordResets
         .Where(reset => reset.UserId == userId && reset.UsedAtUtc == null)
         .ExecuteUpdateAsync(setters => setters.SetProperty(reset => reset.UsedAtUtc, nowUtc), cancellationToken);

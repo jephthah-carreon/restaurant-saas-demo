@@ -7,6 +7,13 @@ public static class LostRaces
 {
     private const int Deadlock = 1205;
 
+    /// <summary>Whether a row with the same unique key is already there, which another request may have just added.</summary>
+    public static bool IsDuplicateKey(this DbUpdateException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception.InnerException is SqlException { Number: 2601 or 2627 };
+    }
+
     /// <summary>
     /// Whether something else changed the same rows at the same moment, so that nothing was saved and the work can be done
     /// again from a fresh read.

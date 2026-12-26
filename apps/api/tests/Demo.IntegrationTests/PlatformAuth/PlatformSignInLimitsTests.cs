@@ -1,9 +1,13 @@
 using System.Net;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Demo.IntegrationTests.PlatformAuth;
@@ -88,6 +92,24 @@ public sealed class PlatformSignInLimitsTests(SqlServerFixture sql) : IAsyncLife
     }
 
     [Fact]
+    public async Task A_sign_out_ends_every_session_even_when_the_account_changes_in_the_same_moment()
+    {
+        using var laptop = await PendingAsync();
+        await SecondFactorAsync(laptop, new { recoveryCode = _codes[0] }, HttpStatusCode.OK);
+        await using var racing = _api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton(sql).AddScoped<UserManager<PlatformUser>, ChangedMeanwhile>()));
+        using var phone = PlatformRows.Browser(racing);
+        await PlatformRows.SignInAsync(phone, _email, _password);
+        await SecondFactorAsync(phone, new { recoveryCode = _codes[1] }, HttpStatusCode.OK);
+
+        using var signedOut = await phone.PostAsync("/api/platform/auth/sign-out", null, Token);
+
+        signedOut.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        _time.Advance(TimeSpan.FromMinutes(6));
+        (await laptop.GetAsync("/api/platform/tenants", Token)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task A_demo_admin_who_stays_active_is_signed_out_after_2_hours()
     {
         using var browser = PlatformRows.Browser(_api);
@@ -118,5 +140,26 @@ public sealed class PlatformSignInLimitsTests(SqlServerFixture sql) : IAsyncLife
     {
         using var response = await PlatformRows.SecondFactorAsync(browser, body);
         response.StatusCode.ShouldBe(expected);
+    }
+
+    /// <summary>Changes the account in another scope just before its first new security stamp is saved.</summary>
+    private sealed class ChangedMeanwhile(
+        SqlServerFixture sql, IUserStore<PlatformUser> store, IOptions<IdentityOptions> options, IPasswordHasher<PlatformUser> hasher,
+        IEnumerable<IUserValidator<PlatformUser>> userValidators, IEnumerable<IPasswordValidator<PlatformUser>> passwordValidators,
+        ILookupNormalizer normalizer, IdentityErrorDescriber errors, IServiceProvider services, ILogger<UserManager<PlatformUser>> logger)
+        : UserManager<PlatformUser>(store, options, hasher, userValidators, passwordValidators, normalizer, errors, services, logger)
+    {
+        private bool _changed;
+
+        public override async Task<IdentityResult> UpdateSecurityStampAsync(PlatformUser user)
+        {
+            if (!_changed)
+            {
+                _changed = true;
+                await PlatformRows.RenameAsync(sql, user.Id, "Renamed");
+            }
+
+            return await base.UpdateSecurityStampAsync(user);
+        }
     }
 }

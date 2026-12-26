@@ -37,7 +37,7 @@ internal sealed class AuthenticatorCodes<TUser>(UserManager<TUser> users, DemoDb
                 return true;
             }
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception) when (exception.IsLostRace() || exception.IsDuplicateKey())
         {
         }
 

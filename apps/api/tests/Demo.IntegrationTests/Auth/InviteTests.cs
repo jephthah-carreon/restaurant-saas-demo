@@ -251,6 +251,29 @@ public sealed class InviteTests(SqlServerFixture sql) : IAsyncLifetime
         using var accepted = await PostAsync(SignInRows.Browser(_api, _host), "/api/auth/invites/accept", new { token, password = _password });
 
         await ShouldBeProblemAsync(accepted, HttpStatusCode.Unauthorized, "auth.sign_in_failed");
+        (await SignInRows.LockoutAsync(sql, userId)).AccessFailedCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_database_that_doesnt_answer_isnt_a_dead_invite()
+    {
+        using var owner = await SignedInAsync(_owner);
+        var email = NewAddress("cook");
+        (await InviteAsync(owner, email, _cookRole)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var body = new { token = InviteRows.TokenIn((await InviteRows.QueuedEmailAsync(sql, email)).Body), password = _password };
+        using var browser = SignInRows.Browser(_api, _host);
+        await using (var connection = await sql.OpenAsync(DbLogin.Migrator))
+        await using (var transaction = (SqlTransaction)await connection.BeginTransactionAsync(TestContext.Current.CancellationToken))
+        {
+            await using var hold = new SqlCommand("UPDATE [app].Invite SET Email = Email", connection, transaction);
+            await hold.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+
+            using var during = await PostAsync(browser, "/api/auth/invites/accept", body);
+
+            during.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+        }
+
+        (await PostAsync(browser, "/api/auth/invites/accept", body)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     [Fact]

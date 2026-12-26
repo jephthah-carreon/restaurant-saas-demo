@@ -137,9 +137,10 @@ public sealed class MfaRequiredTests(SqlServerFixture sql) : IAsyncLifetime
         using var elsewhere = SignInRows.Browser(_api, _hostB);
         (await SignInRows.SignInAsync(elsewhere, _email, _password)).StatusCode.ShouldBe(HttpStatusCode.OK);
         var key = await AuthenticatorKeyAsync(elsewhere);
-        (await elsewhere.PostAsJsonAsync(
-            "/api/auth/mfa/authenticator/confirm", new { code = SignInRows.CodeFor(key, _time.GetUtcNow()) }, TestContext.Current.CancellationToken))
-            .StatusCode.ShouldBe(HttpStatusCode.OK);
+        await SignInRows.WithTheSameStampAsync(sql, _userId, async () =>
+            (await elsewhere.PostAsJsonAsync(
+                "/api/auth/mfa/authenticator/confirm", new { code = SignInRows.CodeFor(key, _time.GetUtcNow()) }, TestContext.Current.CancellationToken))
+                .StatusCode.ShouldBe(HttpStatusCode.OK));
 
         using var codes = await limited.PostAsync("/api/auth/mfa/recovery-codes", null, TestContext.Current.CancellationToken);
         using var turnOff = await limited.DeleteAsync("/api/auth/mfa/authenticator", TestContext.Current.CancellationToken);
@@ -158,9 +159,10 @@ public sealed class MfaRequiredTests(SqlServerFixture sql) : IAsyncLifetime
         using var elsewhere = SignInRows.Browser(_api, _hostB);
         (await SignInRows.SignInAsync(elsewhere, _email, _password)).StatusCode.ShouldBe(HttpStatusCode.OK);
         var first = await AuthenticatorKeyAsync(elsewhere);
-        (await elsewhere.PostAsJsonAsync(
-            "/api/auth/mfa/authenticator/confirm", new { code = SignInRows.CodeFor(first, _time.GetUtcNow()) }, TestContext.Current.CancellationToken))
-            .StatusCode.ShouldBe(HttpStatusCode.OK);
+        await SignInRows.WithTheSameStampAsync(sql, _userId, async () =>
+            (await elsewhere.PostAsJsonAsync(
+                "/api/auth/mfa/authenticator/confirm", new { code = SignInRows.CodeFor(first, _time.GetUtcNow()) }, TestContext.Current.CancellationToken))
+                .StatusCode.ShouldBe(HttpStatusCode.OK));
 
         using var setup = await limited.PostAsync("/api/auth/mfa/authenticator/setup", null, TestContext.Current.CancellationToken);
         using var passkey = await limited.PostAsJsonAsync("/api/auth/mfa/passkeys", new { credential = new { } }, TestContext.Current.CancellationToken);
