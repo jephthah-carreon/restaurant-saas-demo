@@ -19,7 +19,7 @@ public sealed partial class ComposeFileTests
         var published = _files.SelectMany(file => Published(File.ReadAllLines(Path.Combine(folder.FullName, file)))).ToList();
 
         published.Count.ShouldBeGreaterThan(3);
-        published.ShouldAllBe(line => LocalPort().IsMatch(line));
+        published.ShouldAllBe(line => LocalPort().IsMatch(line), "Write each port on its own line, as - '127.0.0.1:<port>:<port>'.");
     }
 
     [Theory]
