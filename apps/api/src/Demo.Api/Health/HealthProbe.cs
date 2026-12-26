@@ -27,10 +27,17 @@ internal static class HealthProbe
         try
         {
             using var response = await client.GetAsync(liveUrl);
-            return response.IsSuccessStatusCode ? 0 : 1;
+            if (response.IsSuccessStatusCode)
+            {
+                return 0;
+            }
+
+            await Console.Error.WriteLineAsync($"{liveUrl} answered {(int)response.StatusCode}.");
+            return 1;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
+            await Console.Error.WriteLineAsync($"{liveUrl} didn't answer: {exception.Message}");
             return 1;
         }
     }

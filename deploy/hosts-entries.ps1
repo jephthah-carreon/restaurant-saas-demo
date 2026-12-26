@@ -58,14 +58,14 @@ if ($Remove -and $beginAt.Count -eq 0) {
 }
 
 if ($Remove) {
-    Write-Output "Removed the restaurant-saas-demo entries from $hostsFile"
+    $done = "Removed the restaurant-saas-demo entries from $hostsFile"
 }
 else {
     $names = @($BaseDomain, "admin.$BaseDomain", "media.$BaseDomain") + @($Tenants | ForEach-Object { "$_.$BaseDomain" })
     $lines.Add($begin)
     foreach ($name in $names) { $lines.Add("127.0.0.1`t$name") }
     $lines.Add($end)
-    Write-Output "Mapped to 127.0.0.1: $($names -join ', ')"
+    $done = "Mapped to 127.0.0.1: $($names -join ', ')"
 }
 
 $staged = "$hostsFile.tmp"
@@ -74,3 +74,4 @@ $staged = "$hostsFile.tmp"
 $backup = if (Test-Path "$hostsFile.bak") { [NullString]::Value } else { "$hostsFile.bak" }
 [IO.File]::Replace($staged, $hostsFile, $backup)
 Clear-DnsClientCache
+Write-Output $done
