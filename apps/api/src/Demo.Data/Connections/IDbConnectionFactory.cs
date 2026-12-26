@@ -18,5 +18,5 @@ public interface IDbConnectionFactory
     DbConnection CreateMaster(string databaseKey);
 
     /// <summary>Returns an open connection to the database with this key, for raw SQL. The caller owns it.</summary>
-    Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken);
+    Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken, DatabaseLogin login = DatabaseLogin.App);
 }

@@ -29,14 +29,19 @@ public sealed class EnumNameJsonConverterTests
     [InlineData("\"wrongItem, late\"")]
     [InlineData("\"late,\"")]
     [InlineData("\" late\"")]
-    [InlineData("\"Late\"")]
     [InlineData("\"1\"")]
     [InlineData("\"\"")]
     [InlineData("1")]
     [InlineData("null")]
     [InlineData("\"unknown\"")]
-    public void Anything_but_one_exact_name_is_refused(string json) =>
+    public void Anything_but_one_name_is_refused(string json) =>
         Should.Throw<JsonException>(() => JsonSerializer.Deserialize<Reason>(json, _options));
+
+    [Theory]
+    [InlineData("\"Late\"")]
+    [InlineData("\"LATE\"")]
+    public void A_name_is_read_in_any_case(string json) =>
+        JsonSerializer.Deserialize<Reason>(json, _options).ShouldBe(Reason.Late);
 
     [Fact]
     public void An_optional_value_may_be_null()
