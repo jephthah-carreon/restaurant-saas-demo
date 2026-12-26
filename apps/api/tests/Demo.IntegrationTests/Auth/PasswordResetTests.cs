@@ -90,6 +90,26 @@ public sealed class PasswordResetTests(SqlServerFixture sql) : IAsyncLifetime
         (await InviteRows.QueuedEmailCountAsync(sql)).ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_request_waits_its_turn_whether_or_not_the_email_has_an_account(bool known)
+    {
+        using var browser = SignInRows.Browser(_api, _host);
+        var email = known ? _email : $"nobody-{Guid.NewGuid():N}@bean.test";
+        Task<HttpResponseMessage> request;
+        using (await _api.Services.GetRequiredService<SignInAttemptLock>()
+            .AcquireAsync(SignInAttemptLock.ForEmail(email.ToUpperInvariant()), TestContext.Current.CancellationToken))
+        {
+            request = RequestAsync(browser, email);
+            var wait = Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+            (await Task.WhenAny(request, wait)).ShouldBe(wait);
+        }
+
+        using var answered = await request;
+        answered.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+    }
+
     [Fact]
     public async Task A_link_expires_after_thirty_minutes_and_works_only_on_the_host_it_came_from()
     {

@@ -10,12 +10,14 @@ export const Route = createFileRoute('/reset-password')({ component: ResetPasswo
 
 function ResetPasswordPage() {
   const token = useLinkToken();
-  const [done, setDone] = useState(false);
+  const [doneToken, setDoneToken] = useState('');
 
-  if (done) {
+  if (token !== '' && doneToken === token) {
     return (
       <AuthPage title="Your password is changed">
-        <Done>Sign in with your new password.</Done>
+        <Done>
+          Sign in with your new password. If wrong passwords locked you out, wait 15 minutes first.
+        </Done>
       </AuthPage>
     );
   }
@@ -26,6 +28,7 @@ function ResetPasswordPage() {
         <p>This link is incomplete. Open it from the email again, or ask for a new one.</p>
       ) : (
         <PasswordForm
+          key={token}
           isNew
           action={{
             label: 'Set new password',
@@ -35,7 +38,7 @@ function ResetPasswordPage() {
           send={(newPassword) =>
             backoffice.POST('/api/auth/password-reset/confirm', { body: { token, newPassword } })
           }
-          onDone={() => setDone(true)}
+          onDone={() => setDoneToken(token)}
         />
       )}
       <Link to="/forgot-password" className="underline underline-offset-4">

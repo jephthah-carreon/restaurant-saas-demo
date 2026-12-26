@@ -2,7 +2,7 @@ import { fieldErrors, problemMessage, unreachableMessage } from '@demo/api-clien
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Field } from '@demo/ui/field';
-import { useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 
 /** The email is known to password managers only when an input holds it, so it is one that can't be changed. */
 export function PasswordForm({
@@ -21,6 +21,15 @@ export function PasswordForm({
   const [password, setPassword] = useState('');
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<{ field?: string; form?: string }>({});
+
+  const control = useRef<HTMLInputElement>(null);
+
+  // A screen reader reads the field's problem when the focus arrives.
+  useEffect(() => {
+    if (problem.field) {
+      control.current?.focus();
+    }
+  }, [problem]);
 
   async function submit(event: SyntheticEvent) {
     event.preventDefault();
@@ -60,6 +69,7 @@ export function PasswordForm({
       <Field.Root error={problem.field}>
         <Field.Label>{isNew ? 'New password' : 'Password'}</Field.Label>
         <Field.Control
+          ref={control}
           type="password"
           autoComplete={isNew ? 'new-password' : 'current-password'}
           maxLength={512}

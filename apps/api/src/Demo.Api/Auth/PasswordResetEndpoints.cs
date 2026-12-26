@@ -56,8 +56,10 @@ internal static class PasswordResetEndpoints
         CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
+        // The email's turn comes first, as at sign-in, so waiting doesn't tell which emails have accounts.
+        using var emailTurn = await attemptLock.AcquireAsync(SignInAttemptLock.ForEmail(users.NormalizeEmail(request.Email)), cancellationToken);
         var user = await users.FindByEmailAsync(request.Email);
-        using var turn = user is null ? null : await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(user.Id), cancellationToken);
+        using var accountTurn = user is null ? null : await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(user.Id), cancellationToken);
 
         // Demo personas are shared, so nobody resets them (as with MFA). A link sent in the last few minutes isn't sent
         // again, so repeated requests can't use up the day's mail (D19.2 (5)).

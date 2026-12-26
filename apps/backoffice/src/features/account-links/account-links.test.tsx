@@ -1,7 +1,7 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
-import { open, problem, serve, signedOutReply } from '../../test/serve';
+import { open, owner, problem, serve, signedOutReply } from '../../test/serve';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -38,6 +38,7 @@ test('someone new accepts an invite by choosing a password, then signs in', asyn
 test('someone with an account is asked for its password, and a wrong one can be corrected', async () => {
   const user = userEvent.setup();
   serve({
+    [me]: signedOutReply(),
     [lookup]: Response.json({ ...invite, accountExists: true }),
     [accept]: [
       problem(401, 'auth.sign_in_failed', {
@@ -58,6 +59,7 @@ test('someone with an account is asked for its password, and a wrong one can be 
 
 test('an invite that can no longer be used says so', async () => {
   serve({
+    [me]: signedOutReply(),
     [lookup]: problem(400, 'invite.invalid', {
       detail: "This invite link can't be used. Ask for a new invite.",
     }),
@@ -86,21 +88,60 @@ test('a reset link sets a new password, and the password rules show under the fi
   await waitFor(() =>
     expect(password).toHaveAccessibleDescription(/must be at least 8 characters/),
   );
+  expect(password).toHaveFocus();
   await user.type(password, 'er-Harbor1');
   await user.click(screen.getByRole('button', { name: 'Set new password' }));
 
   expect(await screen.findByRole('heading', { name: 'Your password is changed' })).toBeVisible();
+  expect(screen.getByText(/If wrong passwords locked you out, wait 15 minutes/)).toBeVisible();
   expect(sent.at(-1)?.body).toEqual({ token: 'r-1', newPassword: 'shorter-Harbor1' });
+});
+
+test('a newer link opened in the same tab takes over', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    [me]: signedOutReply(),
+    [lookup]: [
+      problem(400, 'invite.invalid', { detail: "This invite link can't be used." }),
+      Response.json(invite),
+    ],
+    [accept]: done,
+  });
+  const { history } = open('/manage/accept-invite#token=old');
+  await screen.findByRole('alert');
+
+  act(() => history.push('/manage/accept-invite#token=new'));
+  await user.type(await screen.findByLabelText('New password'), 'Harbor-2026');
+  await user.click(screen.getByRole('button', { name: 'Join' }));
+
+  expect(await screen.findByRole('heading', { name: "You've joined" })).toBeVisible();
+  expect(sent.at(-1)?.body).toEqual({ token: 'new', password: 'Harbor-2026' });
+});
+
+test('someone signed in signs out before they accept an invite', async () => {
+  const user = userEvent.setup();
+  serve({
+    [me]: Response.json(owner),
+    [lookup]: Response.json(invite),
+    'POST /api/auth/sign-out': done,
+  });
+  open('/manage/accept-invite#token=abc');
+
+  expect(await screen.findByText(/signed in as Olive Owner/)).toBeVisible();
+  expect(screen.queryByLabelText('New password')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+  expect(await screen.findByLabelText('New password')).toBeVisible();
 });
 
 test.each(['/manage/reset-password', '/manage/accept-invite'])(
   '%s without its token asks for the link again',
   async (path) => {
-    const sent = serve({});
+    const sent = serve({ [me]: signedOutReply() });
     open(path);
 
     expect(await screen.findByText(/This link is incomplete/)).toBeVisible();
-    expect(sent).toEqual([]);
+    expect(sent.filter(({ method }) => method === 'POST')).toEqual([]);
   },
 );
 
