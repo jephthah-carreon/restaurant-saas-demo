@@ -18,7 +18,7 @@ const wrappedVendors = [
   {
     folder: 'realtime',
     wrappers: [appWrapper('realtime'), uiWrapper('realtime')],
-    source: String.raw`^@microsoft\/signalr(\/|$)`,
+    source: String.raw`^@microsoft\/signalr`,
     message: 'SignalR is only imported inside src/lib/realtime (D22.2).',
   },
   {

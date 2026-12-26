@@ -34,6 +34,7 @@ public sealed class ScheduledJobServiceTests : IDisposable
             .AddScoped<FailingOnceJob>()
             .AddScoped<BlockingJob>()
             .AddScoped<FailingAtStopJob>()
+            .AddScoped<FindingJob>()
             .BuildServiceProvider();
 
     [Fact]
@@ -186,6 +187,17 @@ public sealed class ScheduledJobServiceTests : IDisposable
         await service.StopAsync(TestContext.Current.CancellationToken).WaitAsync(_wait, TestContext.Current.CancellationToken);
 
         _log.Entries.ShouldBe(["start FailingAtStopJob every 60s", "Stopped InvalidOperationException: Last save failed."]);
+    }
+
+    [Fact]
+    public async Task A_job_that_did_its_work_and_found_a_problem_is_not_tried_again_early()
+    {
+        using var service = CreateService<FindingJob>();
+
+        (await service.RunOnceAsync(TestContext.Current.CancellationToken)).ShouldBeTrue();
+
+        _log.Entries.ShouldBe(["start FindingJob every 60s", "Failed JobFoundProblemException: Something is broken."]);
+        _lines.ShouldBe(["Error: Job FindingJob failed"]);
     }
 
     [Fact]
@@ -371,6 +383,11 @@ public sealed class ScheduledJobServiceTests : IDisposable
             runs.Record();
             return runs.Count == 1 ? throw new InvalidOperationException("First run failed.") : Task.CompletedTask;
         }
+    }
+
+    private sealed class FindingJob : IJob
+    {
+        public Task RunAsync(CancellationToken cancellationToken) => throw new JobFoundProblemException("Something is broken.");
     }
 
     private sealed class FailingAtStopJob(JobRuns runs) : IJob

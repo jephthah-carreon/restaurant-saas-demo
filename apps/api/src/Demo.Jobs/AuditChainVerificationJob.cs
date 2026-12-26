@@ -34,7 +34,7 @@ public sealed partial class AuditChainVerificationJob(AuditChainVerifier verifie
 
 /// <summary>At least one audit chain is broken.</summary>
 public sealed class AuditChainBrokenException(IReadOnlyList<AuditChainBreak> breaks)
-    : Exception($"{breaks.Count} audit chain(s) broken.")
+    : JobFoundProblemException($"{breaks.Count} audit chain(s) broken.")
 {
     public IReadOnlyList<AuditChainBreak> Breaks { get; } = breaks;
 }

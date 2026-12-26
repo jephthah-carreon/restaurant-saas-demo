@@ -275,6 +275,13 @@ jobs:
       - name: Playwright
         run: pnpm e2e
 
+      # The workers have no health check, and Compose starts one that crashes again.
+      - name: Check that the workers never restarted
+        run: |
+          for worker in $(docker compose --profile performance ps -aq worker performance-worker); do
+            test "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$worker")" = 'true 0'
+          done
+
       - name: Stack logs
         if: ${{ (failure() || cancelled()) && env.MSSQL_SA_PASSWORD != '' }}
         run: docker compose --profile performance logs

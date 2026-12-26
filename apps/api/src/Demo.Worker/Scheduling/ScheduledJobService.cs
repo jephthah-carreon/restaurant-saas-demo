@@ -65,7 +65,7 @@ internal sealed partial class ScheduledJobService<TJob>(
         }
     }
 
-    /// <summary>Returns whether the run went well, or wasn't needed because another holds the lock.</summary>
+    /// <summary>Returns whether the job can wait for its next interval: it did its work, or another holds the lock.</summary>
     internal async Task<bool> RunOnceAsync(CancellationToken cancellationToken)
     {
         using var activity = JobTelemetry.Source.StartActivity($"job {_jobName}");
@@ -105,7 +105,7 @@ internal sealed partial class ScheduledJobService<TJob>(
         {
             activity?.SetStatus(ActivityStatusCode.Error, exception.Message);
             LogFailed(logger, exception, _jobName);
-            return false;
+            return exception is JobFoundProblemException;
         }
     }
 

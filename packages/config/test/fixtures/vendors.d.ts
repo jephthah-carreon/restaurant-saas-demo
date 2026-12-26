@@ -21,3 +21,6 @@ declare module '@marsidev/react-turnstile' {
 declare module 'recharts' {
   export const LineChart: unknown;
 }
+declare module '@microsoft/signalr-protocol-msgpack' {
+  export const MessagePackHubProtocol: unknown;
+}

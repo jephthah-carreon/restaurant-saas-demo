@@ -21,6 +21,7 @@ const expectedRules = {
   'apps/storefront/src/LazyCheckout.ts': ['no-restricted-syntax'],
   'apps/storefront/src/LazyRealtime.ts': ['no-restricted-syntax'],
   'apps/storefront/src/MissingAlt.tsx': ['jsx-a11y-x/alt-text'],
+  'apps/storefront/src/RealtimeProtocol.ts': ['no-restricted-imports'],
   'apps/storefront/src/RealtimeSubpath.ts': ['no-restricted-imports'],
   'apps/storefront/src/lib/charts/SalesChart.ts': ['no-restricted-imports'],
   'apps/storefront/src/lib/human-check/turnstile-check.ts': [],

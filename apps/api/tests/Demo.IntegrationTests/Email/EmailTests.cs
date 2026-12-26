@@ -216,6 +216,31 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
         last.LastError.ShouldNotBeNull();
     }
 
+    [Fact]
+    public async Task A_send_cut_off_when_the_worker_stops_is_not_counted()
+    {
+        await QueueAsync(new EmailMessage("owner@bean.test", "Your invite", "Welcome."));
+        using var stop = new CancellationTokenSource();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => RunJobAsync([], sender: new StoppedSender(stop), stopping: stop.Token));
+
+        var email = (await EmailsAsync()).Single();
+        (email.Status, email.Attempts, email.NextAttemptAtUtc)
+            .ShouldBe((EmailStatus.Pending, 0, _time.GetUtcNow().UtcDateTime));
+    }
+
+    /// <summary>Stops the worker in the middle of a send.</summary>
+    private sealed class StoppedSender(CancellationTokenSource stop) : IEmailSender
+    {
+        public string Name => "test";
+
+        public async Task<EmailSent> SendAsync(EmailMessage message, CancellationToken cancellationToken)
+        {
+            await stop.CancelAsync();
+            throw new OperationCanceledException(cancellationToken);
+        }
+    }
+
     private sealed class CountingSender : IEmailSender
     {
         public string Name => "test";
@@ -281,7 +306,7 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
         });
     }
 
-    private async Task RunJobAsync(Dictionary<string, string?> settings, TimeProvider? at = null, IEmailSender? sender = null)
+    private async Task RunJobAsync(Dictionary<string, string?> settings, TimeProvider? at = null, IEmailSender? sender = null, CancellationToken? stopping = null)
     {
         await using var services = sql.CreateServices(at ?? _time, services =>
         {
@@ -295,7 +320,7 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
             services.AddScoped<EmailDeliveryJob>();
         }, login: DbLogin.Jobs);
         await using var scope = services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<EmailDeliveryJob>().RunAsync(TestContext.Current.CancellationToken);
+        await scope.ServiceProvider.GetRequiredService<EmailDeliveryJob>().RunAsync(stopping ?? TestContext.Current.CancellationToken);
     }
 
     private static async Task InTenantAsync(IServiceProvider services, Guid tenant, Func<IServiceProvider, Task> work)
