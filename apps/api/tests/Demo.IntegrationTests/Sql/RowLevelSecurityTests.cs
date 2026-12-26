@@ -1,7 +1,10 @@
+using System.Data;
 using Demo.Data;
+using Demo.Data.Connections;
 using Demo.Platform.Tenancy;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -31,6 +34,22 @@ public sealed class RowLevelSecurityTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     public async ValueTask DisposeAsync() => await _services.DisposeAsync();
+
+    [Fact]
+    public async Task A_connection_whose_tenant_could_not_be_set_is_closed()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenantA);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        // The tenant is there and read-only, so setting it again fails.
+        await using var connection = await OpenInTenantAsync(_tenantB);
+        var opened = new ConnectionEndEventData(null!, null!, connection, db, Guid.NewGuid(), true, DateTimeOffset.UtcNow, TimeSpan.Zero);
+
+        (await NumberOfAsync(() => new TenantSessionInterceptor().ConnectionOpenedAsync(connection, opened, TestContext.Current.CancellationToken)))
+            .ShouldBe(ReadOnlySessionKey);
+
+        connection.State.ShouldBe(ConnectionState.Closed);
+    }
 
     [Fact]
     public async Task With_no_tenant_set_the_tenant_api_login_reads_no_rows()

@@ -1,6 +1,8 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Demo.Data;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Reporting;
@@ -12,6 +14,7 @@ using Demo.Platform.Taxes;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -26,6 +29,7 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
     private readonly string _host = $"e-{Guid.NewGuid():N}.demo.localhost";
     private readonly string _password = SignInRows.NewPassword();
+    private readonly DeadlockOnce _deadlock = new();
     private WebApplicationFactory<Program> _api = null!;
     private SalesPlace _place = null!;
 
@@ -36,7 +40,9 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
         await sql.ResetAsync();
         _place = await SalesRows.AddPlaceAsync(sql, "erasing", TaxPresets.Austin, stores: 2);
         await TenantRows.AddHostAsync(sql, _place.TenantId, _host);
-        _api = sql.Api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(_time)));
+        _api = sql.Api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services
+            .AddSingleton<TimeProvider>(_time)
+            .ConfigureDbContext<DemoDbContext>(options => options.AddInterceptors(_deadlock))));
     }
 
     public async ValueTask DisposeAsync() => await _api.DisposeAsync();
@@ -76,6 +82,21 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
             (await db.OutgoingEmails.CountAsync(Ct)).ShouldBe(2);
             return true;
         });
+    }
+
+    [Fact]
+    public async Task Losing_a_deadlock_starts_the_erasing_over()
+    {
+        var id = await CustomerRows.AddCustomerAsync(sql, _place, _day);
+        await CustomerRows.SellAsync(sql, _place, _day, id, 0, OrderStatus.Delivered);
+        using var owner = await OwnerAsync();
+        _deadlock.Next = true;
+
+        using var response = await owner.PostAsync(Erase(id), null, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(Ct));
+        _deadlock.Next.ShouldBeFalse();
+        (await CustomerRows.PersonalAsync(sql, _place, id)).ShouldAllBe(row => row.Value == null);
     }
 
     [Fact]
@@ -232,5 +253,23 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
         var browser = SignInRows.Browser(api ?? _api, _host);
         await SignInRows.SignedInAsync(browser, email, _password);
         return browser;
+    }
+
+    /// <summary>Makes the next emptying of orders the one a deadlock ends.</summary>
+    private sealed class DeadlockOnce : DbCommandInterceptor
+    {
+        public bool Next { get; set; }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Next && command.CommandText.Contains("DECLARE @orders", StringComparison.Ordinal))
+            {
+                Next = false;
+                throw new DeadlockVictimException("Chosen as the deadlock's victim.");
+            }
+
+            return new(result);
+        }
     }
 }

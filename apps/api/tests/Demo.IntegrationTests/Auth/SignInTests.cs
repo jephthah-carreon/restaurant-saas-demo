@@ -184,6 +184,10 @@ public sealed class SignInTests(SqlServerFixture sql) : IAsyncLifetime
         using var onB = await browser.GetAsync($"https://{_hostB}/api/auth/sessions", TestContext.Current.CancellationToken);
 
         onB.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        using var browserB = SignInRows.Browser(sql.Api, _hostB);
+        await SignInRows.SignedInAsync(browserB, email, _password);
+        (await SignInRows.ListSessionsAsync(browserB)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await SignInRows.ListSessionsAsync(browser)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     private async Task<(string Email, string Password)> FailingSignInAsync(string failure)

@@ -9521,7 +9521,8 @@
         "required": [
           "email",
           "displayName",
-          "roleId"
+          "roleId",
+          "storeIds"
         ],
         "type": "object",
         "properties": {

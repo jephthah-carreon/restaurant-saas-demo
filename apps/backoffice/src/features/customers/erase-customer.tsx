@@ -131,8 +131,9 @@ export function EraseCustomer({ customer }: { customer: Customer }) {
                 This can&rsquo;t be undone. Their name, email address, phone number, addresses,
                 instructions, refund notes and the reasons staff gave for discounts go from here and
                 from all their orders, in every store. The audit log keeps the reasons for
-                discounts. What was ordered, the amounts, items, taxes and payments stay, so your
-                reports don&rsquo;t change. If they order again, they are a new customer.
+                discounts, and the internet address and browser each order was placed from. What was
+                ordered, the amounts, items, taxes and payments stay, so your reports don&rsquo;t
+                change. If they order again, they are a new customer.
               </Dialog.Description>
               {message ? <Banner.Danger>{message}</Banner.Danger> : null}
               <div className="flex justify-end gap-3">

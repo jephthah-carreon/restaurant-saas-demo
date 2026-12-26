@@ -8516,7 +8516,7 @@ export interface components {
             /** Format: uuid */
             roleId: string;
             allStores?: boolean;
-            storeIds?: string[];
+            storeIds: string[];
         };
         InviteResponse: {
             /** Format: uuid */
