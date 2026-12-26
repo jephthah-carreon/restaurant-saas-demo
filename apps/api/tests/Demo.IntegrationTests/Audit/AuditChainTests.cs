@@ -144,6 +144,7 @@ public sealed class AuditChainTests(SqlServerFixture sql) : IAsyncLifetime
 
         var failure = await Should.ThrowAsync<AuditChainBrokenException>(RunJobAsync);
         failure.Breaks.ShouldHaveSingleItem().TenantId.ShouldBe(_tenant);
+        failure.ShouldBeAssignableTo<JobFoundProblemException>("trying again early finds the same break");
     }
 
     [Fact]
