@@ -44,6 +44,17 @@ public sealed partial class EndpointAccessCoverageTests(ApiFactory factory)
     }
 
     [Fact]
+    public void Every_endpoint_keeps_the_access_written_down_for_it()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Access", "endpoint-access.txt");
+        var written = File.ReadAllLines(path);
+        var now = ApiEndpoints().Select(DescribeAccess).Order(StringComparer.Ordinal).ToList();
+
+        now.Except(written).ShouldBeEmpty("New or changed. If that is meant, write these lines in Access/endpoint-access.txt.");
+        written.Except(now).ShouldBeEmpty("Gone or changed. If that is meant, take these lines out of Access/endpoint-access.txt.");
+    }
+
+    [Fact]
     public void Only_anonymous_endpoints_skip_authorization()
     {
         ApiEndpoints()
@@ -99,6 +110,15 @@ public sealed partial class EndpointAccessCoverageTests(ApiFactory factory)
 
     [GeneratedRegex(@"^/api/[a-z]+(/\{storeSlug\})?/test/")]
     private static partial Regex TestRoute();
+
+    private static string DescribeAccess(RouteEndpoint endpoint)
+    {
+        var rules = endpoint.Metadata.GetOrderedMetadata<EndpointAccess>().Select(access => access.Permission ?? access.Kind.ToString())
+            .Concat(endpoint.Metadata.GetMetadata<AllStoresRequired>() is null ? [] : ["every store"])
+            .Concat(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(data => data.Policy!).Where(policy => policy is not null).Distinct())
+            .Distinct();
+        return $"{Describe(endpoint)}: {string.Join(", ", rules)}".TrimStart();
+    }
 
     private static string Describe(RouteEndpoint endpoint) =>
         $"{string.Join(",", endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])} {endpoint.RoutePattern.RawText}";

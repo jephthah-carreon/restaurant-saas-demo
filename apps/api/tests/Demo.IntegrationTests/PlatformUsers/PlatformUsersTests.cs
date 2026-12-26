@@ -321,7 +321,9 @@ public sealed class PlatformUsersTests(SqlServerFixture sql) : IAsyncLifetime
         var entries = await TenantEntriesAsync(tenant.Id);
         entries.ShouldContain(entry => entry.Action == "member.owner_invited" && entry.ActorType == ActorType.PlatformStaff
             && entry.EntityKey == member.GetProperty("membershipId").GetGuid().ToString("D"));
-        entries.ShouldContain(entry => entry.EntityType == nameof(Invite));
+        var recorded = entries.Single(entry => entry.EntityType == nameof(Invite)).Changes.ShouldNotBeNull();
+        recorded.ShouldContain(nameof(Invite.Email));
+        recorded.ShouldNotContain(email, Case.Insensitive);
         (await VerifyAllAsync()).ShouldBeEmpty();
     }
 
@@ -377,6 +379,27 @@ public sealed class PlatformUsersTests(SqlServerFixture sql) : IAsyncLifetime
         (await TenantEntriesAsync(tenant.Id)).ShouldContain(entry => entry.Action == "member.ownership_transferred"
             && entry.EntityKey == manager.ToString("D"));
         (await VerifyAllAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_transfer_changes_what_both_may_do_at_once()
+    {
+        var tenant = await TenantAsync("harbor-access");
+        var (oldOwner, newOwner) = (SignInRows.NewEmail("o"), SignInRows.NewEmail("m"));
+        var from = await AddMemberAsync(tenant.Id, await SignInRows.AddAccountAsync(sql, oldOwner, _password), SystemRoleKeys.Owner, "Olive");
+        var to = await AddMemberAsync(
+            tenant.Id, await SignInRows.AddAccountAsync(sql, newOwner, _password), SystemRoleKeys.Manager, "Mo", allStores: false);
+        using var olive = SignInRows.Browser(_api, tenant.Host);
+        using var mo = SignInRows.Browser(_api, tenant.Host);
+        await SignInRows.SignedInAsync(olive, oldOwner, _password);
+        await SignInRows.SignedInAsync(mo, newOwner, _password);
+        (await AccessAsync(olive)).ShouldBe(("Owner", true));
+        (await AccessAsync(mo)).ShouldBe(("Manager", false));
+
+        (await TransferAsync(tenant.Id, from, to)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await AccessAsync(olive)).ShouldBe(("Manager", true));
+        (await AccessAsync(mo)).ShouldBe(("Owner", true));
     }
 
     [Fact]
@@ -573,17 +596,25 @@ public sealed class PlatformUsersTests(SqlServerFixture sql) : IAsyncLifetime
         }
     }
 
-    private async Task<Guid> AddMemberAsync(Guid tenantId, Guid userId, string systemKey, string displayName)
+    private async Task<Guid> AddMemberAsync(Guid tenantId, Guid userId, string systemKey, string displayName, bool allStores = true)
     {
         await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.Jobs);
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
         var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
         var roleId = await db.Roles.Where(role => role.SystemKey == systemKey).Select(role => role.Id).SingleAsync(Token);
-        var membership = new Membership { RoleId = roleId, DisplayName = displayName, UserId = userId, AllStores = true };
+        var membership = new Membership { RoleId = roleId, DisplayName = displayName, UserId = userId, AllStores = allStores };
         db.Memberships.Add(membership);
         await db.SaveChangesAsync(Token);
         return membership.Id;
+    }
+
+    private static async Task<(string? Role, bool AllStores)> AccessAsync(HttpClient browser)
+    {
+        using var response = await browser.GetAsync("/api/backoffice/me", Token);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var me = await BodyAsync(response);
+        return (me.GetProperty("role").GetProperty("name").GetString(), me.GetProperty("stores").GetProperty("allStores").GetBoolean());
     }
 
     private Task<HttpResponseMessage> InviteOwnerAsync(Guid tenantId, string email, string displayName) =>
