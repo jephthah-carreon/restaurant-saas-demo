@@ -44,6 +44,8 @@ internal static class TestEndpoints
                 .AllowAnonymousAccess();
         }
 
+        groups.Restaurant.MapGet("/test/host", NoContent () => TypedResults.NoContent()).AllowAnonymousAccess();
+        groups.Hubs.MapGet("/test/host", NoContent () => TypedResults.NoContent()).AllowAnonymousAccess();
         groups.Restaurant.MapPost("/test/once/{name}", OnceProbes.RunAsync).AllowAnonymousAccess().RequiresIdempotencyKey();
         groups.Backoffice.MapPost("/test/once/{name}", OnceProbes.RunAsync).RequireSignedIn().RequiresIdempotencyKey();
 

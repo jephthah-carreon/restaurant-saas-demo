@@ -21,7 +21,9 @@ flowchart LR
         end
         api[Demo.Api<br/>.NET 10 minimal APIs<br/>route groups, SignalR hubs,<br/>outbox dispatcher]:::ours
         worker[Demo.Worker<br/>runs Demo.Jobs: summaries, resets,<br/>email, backups, hash-chain check]:::ours
+        sqlinit[SQL init<br/>one-shot: creates the database<br/>and its logins]:::ours
         migrate[Migrate<br/>one-shot: applies the<br/>EF Core migrations]:::ours
+        seed[Seed<br/>one-shot: adds the<br/>demo restaurants]:::ours
         maindb[(SQL Server<br/>main database)]:::ours
         perfdb[(Same SQL Server<br/>performance database)]:::ours
         perfworker[Second Demo.Worker<br/>for the performance database]:::ours
@@ -33,7 +35,9 @@ flowchart LR
     browser -->|HTTPS| caddy
     caddy -->|static files or dev servers| spas
     caddy -->|api, hubs, and health on the bare domain| api
-    migrate -->|before the API and worker start| maindb
+    sqlinit -->|first| maindb
+    migrate -->|after SQL init| maindb
+    seed -->|after migrate, before the API starts| maindb
     api --> maindb
     api --> perfdb
     worker --> maindb
@@ -56,7 +60,7 @@ flowchart LR
 - **The four apps** are hello pages with TanStack Router and Query.
 - **Demo.Api** has the five route groups (storefront, backoffice, auth, platform, webhooks), the health checks and the OpenAPI documents. The outbox dispatcher runs in the API.
 - **Demo.Worker** runs its scheduled jobs under a SQL app lock: since M1 these include email delivery, messaging retention and the daily audit chain check.
-- **One SQL Server** container holds the main database, `Demo`. The one-shot **migrate** container applies the EF Core migrations, creating the database the first time, and the API and worker start only after it succeeds. The API's ready check fails while the database is missing. The performance database came with M8, see below.
+- **One SQL Server** container holds the main database, `Demo`. Three one-shot containers prepare it in order: **sql-init** creates the database and the logins, **migrate** applies the EF Core migrations, and **seed** adds the demo restaurants. The API starts after seed, the worker after migrate. The API's ready check fails while the database is missing. The performance database came with M8, see below.
 - **Mailpit** and the **Aspire dashboard** run in Compose; the API and the worker send telemetry to the dashboard.
 - **Since M4** both hubs run in the API ([D3](d3-realtime.md)), and the API and the worker can call Stripe ([E4](e4-checkout-and-payment.md)). The local stack uses the test provider, which calls nobody.
 - Since M3 the API keeps menu photos in the `media` volume, which Caddy serves read-only on `media.{base domain}` beside the preset dish images from [`deploy/media/presets`](../../deploy/media/presets), and the worker deletes photos no item has shown for 7 days; Cloudflare R2 and the backups come at M6: the preset images have to be copied to R2 with the photos, because the API puts both on the same host. Since M1 the worker sends email through Mailpit, and demo mail stays in the app ([B4](b4-outside-services.md)).

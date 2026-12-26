@@ -1,0 +1,5 @@
+# Who you are in the back office. Sign in first with auth.http on the tenant host.
+@baseUrl = https://demo-tenant.demo.localhost
+
+### Your permissions and stores in this restaurant: 200; 401 signed out
+GET {{baseUrl}}/api/backoffice/me

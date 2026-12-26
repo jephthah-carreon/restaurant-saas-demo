@@ -1,0 +1,12 @@
+# Enters a restaurant's back office through a support session. Start one with support-sessions.http, open the back office
+# from the admin app and take the code from its link: it works once, within 60 seconds. Writes need Origin and
+# X-XSRF-TOKEN, as auth.http explains.
+@baseUrl = https://demo-tenant.demo.localhost
+
+### Exchange the code: 204 and the support cookie; 400 support.handoff_invalid when used, expired or for another host
+POST {{baseUrl}}/api/auth/support
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
+Content-Type: application/json
+
+{ "code": "{{supportCode}}" }

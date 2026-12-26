@@ -35,14 +35,27 @@ public sealed class DependencyRuleTests
 
     private const string BypassesFixture = "Demo.ArchitectureTests.Fixtures.ConnectionBypasses";
 
-    private static readonly string[] _featureModules = ["Storefront", "Backoffice", "Platform"];
+    /// <summary>Each module of Demo.Features, with the modules it may use.</summary>
+    private static readonly Dictionary<string, string[]> _featureModules = new()
+    {
+        ["DemoRestaurants"] = [],
+        ["Menus"] = [],
+        ["Ordering"] = ["Menus", "Taxes"],
+        ["Payments"] = ["Ordering"],
+        ["Performance"] = ["Reporting"],
+        ["Reporting"] = [],
+        ["Storefront"] = [],
+        ["Taxes"] = [],
+    };
 
     public static TheoryData<string> VendorNamespaces => ["Stripe", "Resend", "Amazon", "MailKit", "MimeKit", "Sentry", "SkiaSharp", "ComputerysProfanityFilter"];
 
     public static TheoryData<string, string> ModulePairs =>
-        [.. _featureModules.SelectMany(module => _featureModules
-            .Where(other => other != module)
-            .Select(other => (module, other)))];
+        [.. _featureModules.SelectMany(module => _featureModules.Keys
+            .Where(other => other != module.Key && !module.Value.Contains(other))
+            .Select(other => (module.Key, other)))];
+
+    public static TheoryData<string> VendorsInUse => ["Stripe", "SkiaSharp", "ComputerysProfanityFilter"];
 
     [Fact]
     public void Every_source_assembly_is_loaded()
@@ -85,8 +98,42 @@ public sealed class DependencyRuleTests
     }
 
     [Theory]
+    [MemberData(nameof(VendorsInUse))]
+    public void The_vendor_rule_sees_integrations_use_each_vendor(string vendorNamespace)
+    {
+        var rule = Types().That().ResideInAssembly(_integrationsAssembly)
+            .Should().NotDependOnAny(Types(includeReferenced: true).That().ResideInNamespaceOrBelow(vendorNamespace));
+
+        rule.HasNoViolations(_architecture).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Every_feature_module_is_in_the_module_rule()
+    {
+        var modules = _featuresAssembly.GetTypes()
+            .Select(type => type.Namespace)
+            .Where(name => name?.StartsWith("Demo.Features.", StringComparison.Ordinal) == true)
+            .Select(name => name!.Split('.')[2])
+            .Distinct();
+
+        modules.ShouldBe(_featureModules.Keys, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Every_reference_the_module_rule_allows_is_used()
+    {
+        var unused = _featureModules
+            .SelectMany(module => module.Value.Select(other => (Module: module.Key, Other: other)))
+            .Where(pair => Types().That().ResideInNamespaceOrBelow($"Demo.Features.{pair.Module}")
+                .Should().NotDependOnAny(Types().That().ResideInNamespaceOrBelow($"Demo.Features.{pair.Other}"))
+                .HasNoViolations(_architecture));
+
+        unused.ShouldBeEmpty();
+    }
+
+    [Theory]
     [MemberData(nameof(ModulePairs))]
-    public void Feature_module_does_not_depend_on_another_module(string module, string other)
+    public void Feature_module_depends_only_on_the_modules_it_may_use(string module, string other)
     {
         var rule = Types().That().ResideInNamespaceOrBelow($"Demo.Features.{module}")
             .Should().NotDependOnAny(Types().That().ResideInNamespaceOrBelow($"Demo.Features.{other}"))

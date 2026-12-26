@@ -52,7 +52,7 @@ public sealed class ErrorCodeTests(ApiFactory factory)
     {
         using var response = await _client.GetAsync(path, TestContext.Current.CancellationToken);
         response.StatusCode.ShouldBe(status);
-        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("application/problem+json");
         return await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
     }
 }

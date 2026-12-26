@@ -3,7 +3,7 @@
 Every table in the EF Core model, with its columns, keys and links. The diagram between the markers is generated from the model: [`ErdTests`](../../apps/api/tests/Demo.UnitTests/Data/ErdTests.cs) fails the build when it differs, so it always matches the code. After a model change, run the unit tests with `UPDATE_ERD=1` and commit this file.
 
 **Decisions:** D9.1, D6.2, D6.4, D7.1, D7.5, D8.1, D8.2, D25.4, D10.1, D9.3, D10.5
-**Key:** blue = `platform` schema · green = `identity` · yellow = `app` (tenant-owned) · red = `audit` · grey = `ops` · `"null"` = nullable column · links are named by their foreign-key columns
+**Key:** blue = `platform` schema · green = `identity` · yellow = `app` (tenant-owned) · red = `audit` · grey = `ops` · purple = `rpt` (reports) · `"null"` = nullable column · links are named by their foreign-key columns
 
 Rules the diagram doesn't draw (D9.1): every table with a `TenantId` sits under row-level security, links between tenant-owned tables include `TenantId`, and their indexes lead with it. Keys are sequential GUIDs assigned in the app. Types are the SQL Server types without their lengths, and `UK` marks single-column unique keys only, so lengths and composite unique keys aren't checked here; the migrations hold them.
 
