@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -18,8 +18,9 @@ afterEach(() => vi.restoreAllMocks());
 
 /** A one-page app whose page needs `permission` and loads its data with `load`. */
 function openPage(permission: string, load: () => unknown = () => null) {
+  const queryClient = new QueryClient();
   const root = createRootRoute({
-    beforeLoad: () => ({ me: owner, queryClient: new QueryClient() }),
+    beforeLoad: () => ({ me: owner, queryClient }),
   });
   const page = createRoute({
     getParentRoute: () => root,
@@ -33,7 +34,11 @@ function openPage(permission: string, load: () => unknown = () => null) {
     history: createMemoryHistory(),
     defaultErrorComponent: RouteError,
   });
-  render(<RouterProvider router={router as never} />);
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router as never} />
+    </QueryClientProvider>,
+  );
 }
 
 const refuse = (response: Response) => async () =>

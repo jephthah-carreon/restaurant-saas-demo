@@ -1,7 +1,11 @@
+using System.Net;
 using System.Net.Mail;
+using System.Net.Sockets;
+using System.Text;
 using Demo.Integrations.Email;
 using Demo.Jobs;
 using Demo.Platform.Email;
+using Microsoft.Extensions.Options;
 
 namespace Demo.UnitTests.Email;
 
@@ -63,6 +67,49 @@ public sealed class EmailSendersTests
     [InlineData("", false)]
     public void Smtp_sends_only_to_a_catcher(string host, bool valid) =>
         SmtpOptions.IsValid(new SmtpOptions { Host = host }).ShouldBe(valid);
+
+    [Fact]
+    public async Task A_server_that_never_confirms_the_message_ends_the_send_in_time()
+    {
+        using var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        var answering = AnswerUntilTheMessageEndsAsync(server, TestContext.Current.CancellationToken);
+        var sender = new SmtpEmailSender(Options.Create(new SmtpOptions
+        {
+            Host = "127.0.0.1",
+            Port = ((IPEndPoint)server.LocalEndpoint).Port,
+            Timeout = TimeSpan.FromSeconds(1),
+        }));
+
+        await Should.ThrowAsync<SmtpException>(() => sender
+            .SendAsync(new EmailMessage("owner@bean.test", "S", "B"), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+
+        (await answering).ShouldBeTrue("the message was handed over");
+    }
+
+    private static async Task<bool> AnswerUntilTheMessageEndsAsync(TcpListener server, CancellationToken cancellationToken)
+    {
+        using var client = await server.AcceptTcpClientAsync(cancellationToken);
+        using var reader = new StreamReader(client.GetStream(), Encoding.ASCII);
+        await using var writer = new StreamWriter(client.GetStream(), Encoding.ASCII) { AutoFlush = true, NewLine = "\r\n" };
+        await writer.WriteLineAsync("220 ready");
+        var inMessage = false;
+        var ended = false;
+        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        {
+            ended |= inMessage && line == ".";
+            if (inMessage)
+            {
+                continue;
+            }
+
+            inMessage = line == "DATA";
+            await writer.WriteLineAsync(inMessage ? "354 go on" : "250 ok");
+        }
+
+        return ended;
+    }
 
     [Fact]
     public async Task The_guard_sends_demo_mail_in_the_app_and_the_rest_through_the_configured_sender()
