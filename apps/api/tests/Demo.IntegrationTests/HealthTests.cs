@@ -1,7 +1,13 @@
+using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using Demo.Data.Connections;
 using Demo.IntegrationTests.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Demo.IntegrationTests;
 
@@ -42,5 +48,36 @@ public sealed class HealthTests(ApiFactory factory)
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         elapsed.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(8));
+    }
+
+    [Fact]
+    public async Task Ready_asks_sql_server_once_for_all_who_ask_at_the_same_time()
+    {
+        var connections = new CountedConnections();
+        await using var counted = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IDbConnectionFactory>(connections)));
+        using var client = counted.CreateClient();
+
+        await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => client.GetAsync("/health/ready", TestContext.Current.CancellationToken)));
+
+        connections.Logins.Order().ShouldBe([DatabaseLogin.App, DatabaseLogin.Platform]);
+    }
+
+    /// <summary>Counts the connections asked for, none of which open.</summary>
+    private sealed class CountedConnections : IDbConnectionFactory
+    {
+        public ConcurrentQueue<DatabaseLogin> Logins { get; } = new();
+
+        public DbConnection Create(string databaseKey, DatabaseLogin login = DatabaseLogin.App)
+        {
+            Logins.Enqueue(login);
+            return new SqlConnection("Server=tcp:127.0.0.1,1;User Id=sa;Password=unused;Connect Timeout=1;Encrypt=False");
+        }
+
+        public string ConnectionString(string databaseKey, DatabaseLogin login = DatabaseLogin.App) => throw new NotSupportedException();
+
+        public DbConnection CreateMaster(string databaseKey) => throw new NotSupportedException();
+
+        public Task<DbConnection> OpenAsync(string databaseKey, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }
