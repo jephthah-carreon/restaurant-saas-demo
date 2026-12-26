@@ -89,9 +89,12 @@ internal sealed partial class ScheduledJobService<TJob>(
             }
             catch (Exception exception)
             {
-                await (cancellationToken.IsCancellationRequested
-                    ? EndedAsync(run, JobRunStatus.Stopped)
-                    : EndedAsync(run, JobRunStatus.Failed, $"{exception.GetType().Name}: {exception.Message}"));
+                await EndedAsync(
+                    run,
+                    cancellationToken.IsCancellationRequested ? JobRunStatus.Stopped : JobRunStatus.Failed,
+                    exception is OperationCanceledException && cancellationToken.IsCancellationRequested
+                        ? null
+                        : $"{exception.GetType().Name}: {exception.Message}");
                 throw;
             }
 

@@ -5,9 +5,9 @@ using Demo.Data.Locking;
 using Demo.Jobs;
 using Demo.Platform.Audit;
 using Demo.Platform.Jobs;
+using Demo.UnitTests.Worker;
 using Demo.Worker.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Demo.UnitTests.Scheduling;
@@ -21,6 +21,7 @@ public sealed class ScheduledJobServiceTests : IDisposable
     private readonly FakeAppLock _appLock = new();
     private readonly JobRuns _runs = new();
     private readonly FakeRunLog _log = new();
+    private readonly List<string> _lines = [];
     private readonly ServiceProvider _services;
 
     public ScheduledJobServiceTests() =>
@@ -32,6 +33,7 @@ public sealed class ScheduledJobServiceTests : IDisposable
             .AddScoped<FailingJob>()
             .AddScoped<FailingOnceJob>()
             .AddScoped<BlockingJob>()
+            .AddScoped<FailingAtStopJob>()
             .BuildServiceProvider();
 
     [Fact]
@@ -174,6 +176,40 @@ public sealed class ScheduledJobServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_job_that_fails_while_it_is_stopped_is_recorded_with_its_error()
+    {
+        using var service = CreateService<FailingAtStopJob>();
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        _time.Advance(_interval);
+        (await _runs.WaitAsync(_wait)).ShouldBeTrue();
+
+        await service.StopAsync(TestContext.Current.CancellationToken).WaitAsync(_wait, TestContext.Current.CancellationToken);
+
+        _log.Entries.ShouldBe(["start FailingAtStopJob every 60s", "Stopped InvalidOperationException: Last save failed."]);
+    }
+
+    [Fact]
+    public async Task What_goes_wrong_is_logged()
+    {
+        using var failing = CreateService<FailingJob>();
+        await failing.RunOnceAsync(TestContext.Current.CancellationToken);
+        _appLock.Failures = 1;
+        using var counting = CreateService<CountingJob>();
+        await counting.RunOnceAsync(TestContext.Current.CancellationToken);
+        _log.StartFails = true;
+        _appLock.ReleaseFails = true;
+        await counting.RunOnceAsync(TestContext.Current.CancellationToken);
+
+        _lines.ShouldBe(
+        [
+            "Error: Job FailingJob failed",
+            "Error: Job CountingJob failed",
+            "Warning: A run of CountingJob couldn't be recorded",
+            "Warning: The lock of CountingJob couldn't be released",
+        ]);
+    }
+
+    [Fact]
     public async Task Each_run_is_recorded_with_its_interval_and_how_it_ended()
     {
         using var counting = CreateService<CountingJob>();
@@ -271,7 +307,7 @@ public sealed class ScheduledJobServiceTests : IDisposable
             _log,
             _time,
             new JobSchedule(interval ?? _interval, runAtStart),
-            NullLogger<ScheduledJobService<TJob>>.Instance);
+            new LineLogger<ScheduledJobService<TJob>>(_lines));
 
     private sealed class JobRuns : IDisposable
     {
@@ -334,6 +370,16 @@ public sealed class ScheduledJobServiceTests : IDisposable
         {
             runs.Record();
             return runs.Count == 1 ? throw new InvalidOperationException("First run failed.") : Task.CompletedTask;
+        }
+    }
+
+    private sealed class FailingAtStopJob(JobRuns runs) : IJob
+    {
+        public async Task RunAsync(CancellationToken cancellationToken)
+        {
+            runs.Record();
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            throw new InvalidOperationException("Last save failed.");
         }
     }
 
