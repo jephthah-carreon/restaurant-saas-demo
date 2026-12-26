@@ -184,6 +184,51 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
         (await EmailsAsync()).ShouldAllBe(email => email.Status == EmailStatus.Sent);
     }
 
+    [Fact]
+    public async Task An_email_whose_result_cant_be_saved_is_sent_again_only_as_often_as_a_failed_one()
+    {
+        await QueueAsync(new EmailMessage("owner@bean.test", "Your invite", "Welcome."));
+        var sender = new CountingSender();
+        await ExecuteAsync("ALTER TABLE ops.OutgoingEmail WITH NOCHECK ADD CONSTRAINT CK_Test_NeverSent CHECK (SentAtUtc IS NULL)");
+        try
+        {
+            await RunJobAsync([], sender: sender);
+            await RunJobAsync([], sender: sender);
+
+            sender.Sent.ShouldBe(1);
+            var email = (await EmailsAsync()).Single();
+            (email.Attempts, email.NextAttemptAtUtc).ShouldBe((1, _time.GetUtcNow().UtcDateTime.AddSeconds(30)));
+
+            for (var run = 0; run < EmailDeliveryJob.MaxAttempts + 2; run++)
+            {
+                _time.Advance(TimeSpan.FromHours(1));
+                await RunJobAsync([], sender: sender);
+            }
+        }
+        finally
+        {
+            await ExecuteAsync("ALTER TABLE ops.OutgoingEmail DROP CONSTRAINT CK_Test_NeverSent");
+        }
+
+        sender.Sent.ShouldBe(EmailDeliveryJob.MaxAttempts);
+        var last = (await EmailsAsync()).Single();
+        (last.Status, last.Attempts).ShouldBe((EmailStatus.Failed, EmailDeliveryJob.MaxAttempts));
+        last.LastError.ShouldNotBeNull();
+    }
+
+    private sealed class CountingSender : IEmailSender
+    {
+        public string Name => "test";
+
+        public int Sent { get; private set; }
+
+        public Task<EmailSent> SendAsync(EmailMessage message, CancellationToken cancellationToken)
+        {
+            Sent++;
+            return Task.FromResult(new EmailSent(Name, "id"));
+        }
+    }
+
     /// <summary>A mail server so slow that a restaurant is cleared while it takes the first email.</summary>
     private sealed class ClearingSender(SqlServerFixture sql, Guid tenant) : IEmailSender
     {
@@ -216,6 +261,14 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
         return port;
+    }
+
+    private async Task ExecuteAsync(string statement)
+    {
+        await using var connection = await sql.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = statement;
+        await command.ExecuteNonQueryAsync(CancellationToken.None);
     }
 
     private async Task QueueAsync(EmailMessage message, Guid? tenant = null)

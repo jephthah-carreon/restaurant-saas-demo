@@ -9,7 +9,8 @@ namespace Demo.Worker.Scheduling;
 
 /// <summary>
 /// Runs <typeparamref name="TJob"/> every interval, and first at start when the schedule says so, skipping a run while
-/// another holds the job's lock. Each run is recorded, but a run goes ahead when its record can't be written.
+/// another holds the job's lock and trying a failed one again sooner. Each run is recorded, but a run goes ahead when
+/// its record can't be written.
 /// </summary>
 internal sealed partial class ScheduledJobService<TJob>(
     IServiceScopeFactory scopeFactory,
@@ -17,7 +18,7 @@ internal sealed partial class ScheduledJobService<TJob>(
     IJobRunLog runs,
     TimeProvider timeProvider,
     JobSchedule schedule,
-    ILogger<ScheduledJobService<TJob>> logger) : BackgroundService
+    ILogger<ScheduledJobService<TJob>> logger) : BackgroundService, IScheduledJobService
     where TJob : class, IJob
 {
     private const int EndAttempts = 3;
@@ -27,6 +28,8 @@ internal sealed partial class ScheduledJobService<TJob>(
     private static readonly string _jobName = typeof(TJob).Name;
 
     private PeriodicTimer? _timer;
+
+    public JobSchedule Schedule => schedule;
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
@@ -44,27 +47,38 @@ internal sealed partial class ScheduledJobService<TJob>(
     {
         if (schedule.RunAtStart)
         {
-            await RunOnceAsync(stoppingToken);
+            await RunWithRetriesAsync(stoppingToken);
         }
 
         while (await _timer!.WaitForNextTickAsync(stoppingToken))
         {
-            await RunOnceAsync(stoppingToken);
+            await RunWithRetriesAsync(stoppingToken);
         }
     }
 
-    internal async Task RunOnceAsync(CancellationToken cancellationToken)
+    /// <summary>Tries a failed run again before the next interval, which can be a day away.</summary>
+    private async Task RunWithRetriesAsync(CancellationToken stoppingToken)
+    {
+        for (var failures = 1; !await RunOnceAsync(stoppingToken) && schedule.WaitAfter(failures) < schedule.Interval; failures++)
+        {
+            await Task.Delay(schedule.WaitAfter(failures), timeProvider, stoppingToken);
+        }
+    }
+
+    /// <summary>Returns whether the run went well, or wasn't needed because another holds the lock.</summary>
+    internal async Task<bool> RunOnceAsync(CancellationToken cancellationToken)
     {
         using var activity = JobTelemetry.Source.StartActivity($"job {_jobName}");
         try
         {
-            await using var handle = await appLock.TryAcquireAsync($"job:{_jobName}", cancellationToken);
+            var handle = await appLock.TryAcquireAsync($"job:{_jobName}", cancellationToken);
             if (handle is null)
             {
                 LogSkipped(logger, _jobName);
-                return;
+                return true;
             }
 
+            await using var release = new Release(handle, logger);
             var run = await StartedAsync(cancellationToken);
             try
             {
@@ -82,11 +96,13 @@ internal sealed partial class ScheduledJobService<TJob>(
             }
 
             await EndedAsync(run, JobRunStatus.Succeeded);
+            return true;
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             activity?.SetStatus(ActivityStatusCode.Error, exception.Message);
             LogFailed(logger, exception, _jobName);
+            return false;
         }
     }
 
@@ -129,6 +145,25 @@ internal sealed partial class ScheduledJobService<TJob>(
             }
         }
     }
+
+    /// <summary>Lets go of the lock. When that fails the lock goes with its connection, and the run ended as it did.</summary>
+    private sealed class Release(IAsyncDisposable handle, ILogger logger) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                await handle.DisposeAsync();
+            }
+            catch (Exception exception)
+            {
+                LogNotReleased(logger, exception, _jobName);
+            }
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The lock of {Job} couldn't be released")]
+    private static partial void LogNotReleased(ILogger logger, Exception exception, string job);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A run of {Job} couldn't be recorded")]
     private static partial void LogNotRecorded(ILogger logger, Exception exception, string job);

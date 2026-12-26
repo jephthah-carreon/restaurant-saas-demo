@@ -115,6 +115,50 @@ public sealed class ScheduledJobServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_failed_run_is_tried_again_long_before_a_daily_interval()
+    {
+        using var service = CreateService<FailingOnceJob>(runAtStart: true, interval: TimeSpan.FromDays(1));
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        (await _runs.WaitAsync(_wait)).ShouldBeTrue();
+
+        (await TimeUntilNextRunAsync(TimeSpan.FromMinutes(10))).ShouldNotBeNull().ShouldBeInRange(TimeSpan.FromSeconds(50), TimeSpan.FromMinutes(2));
+
+        (await TimeUntilNextRunAsync(TimeSpan.FromMinutes(10))).ShouldBeNull();
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_run_that_cant_take_its_lock_is_tried_again_too()
+    {
+        _appLock.Failures = 1;
+        using var service = CreateService<CountingJob>(runAtStart: true, interval: TimeSpan.FromDays(1));
+        await service.StartAsync(TestContext.Current.CancellationToken);
+
+        (await TimeUntilNextRunAsync(TimeSpan.FromMinutes(10))).ShouldNotBeNull();
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public void The_wait_after_failures_grows_up_to_the_interval()
+    {
+        var day = new JobSchedule(TimeSpan.FromDays(1));
+
+        day.WaitAfter(failures: 1).ShouldBe(TimeSpan.FromMinutes(1));
+        day.WaitAfter(failures: 3).ShouldBe(TimeSpan.FromMinutes(4));
+        day.WaitAfter(failures: 100).ShouldBe(TimeSpan.FromDays(1));
+        new JobSchedule(TimeSpan.FromSeconds(15)).WaitAfter(failures: 1).ShouldBe(TimeSpan.FromSeconds(15));
+    }
+
+    [Fact]
+    public async Task A_lock_that_cant_be_released_does_not_make_a_good_run_a_failed_one()
+    {
+        _appLock.ReleaseFails = true;
+        using var service = CreateService<CountingJob>();
+
+        (await service.RunOnceAsync(TestContext.Current.CancellationToken)).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Stopping_cancels_a_running_job_and_releases_its_lock()
     {
         using var service = CreateService<BlockingJob>();
@@ -203,14 +247,30 @@ public sealed class ScheduledJobServiceTests : IDisposable
         _runs.Dispose();
     }
 
-    private ScheduledJobService<TJob> CreateService<TJob>(bool runAtStart = false)
+    /// <summary>How long after now the next run starts, or <see langword="null"/> when none does within the limit.</summary>
+    private async Task<TimeSpan?> TimeUntilNextRunAsync(TimeSpan limit)
+    {
+        var step = TimeSpan.FromSeconds(10);
+        for (var passed = step; passed <= limit; passed += step)
+        {
+            _time.Advance(step);
+            if (await _runs.WaitAsync(TimeSpan.FromMilliseconds(20)))
+            {
+                return passed;
+            }
+        }
+
+        return null;
+    }
+
+    private ScheduledJobService<TJob> CreateService<TJob>(bool runAtStart = false, TimeSpan? interval = null)
         where TJob : class, IJob =>
         new(
             _services.GetRequiredService<IServiceScopeFactory>(),
             _appLock,
             _log,
             _time,
-            new JobSchedule(_interval, runAtStart),
+            new JobSchedule(interval ?? _interval, runAtStart),
             NullLogger<ScheduledJobService<TJob>>.Instance);
 
     private sealed class JobRuns : IDisposable
@@ -330,6 +390,10 @@ public sealed class ScheduledJobServiceTests : IDisposable
 
         public bool HeldElsewhere { get; set; }
 
+        public int Failures { get; set; }
+
+        public bool ReleaseFails { get; set; }
+
         public List<string> Requests { get; } = [];
 
         public int Released => _released;
@@ -337,6 +401,11 @@ public sealed class ScheduledJobServiceTests : IDisposable
         public Task<IAsyncDisposable?> TryAcquireAsync(string resource, CancellationToken cancellationToken)
         {
             Requests.Add(resource);
+            if (Failures-- > 0)
+            {
+                throw new InvalidOperationException("No database.");
+            }
+
             return Task.FromResult<IAsyncDisposable?>(HeldElsewhere ? null : new Handle(this));
         }
 
@@ -345,7 +414,7 @@ public sealed class ScheduledJobServiceTests : IDisposable
             public ValueTask DisposeAsync()
             {
                 Interlocked.Increment(ref owner._released);
-                return ValueTask.CompletedTask;
+                return owner.ReleaseFails ? throw new InvalidOperationException("Connection lost.") : ValueTask.CompletedTask;
             }
         }
     }
