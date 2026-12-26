@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { fullSession, open, problem, serve } from '../test/serve';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const wait = { timeout: 10_000 };
 
@@ -21,4 +24,28 @@ test.each([
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
   expect(await screen.findByRole('heading', { name: heading }, wait)).toBeVisible();
+});
+
+test('a page that broke on its data reads it again', async () => {
+  const health = {
+    checkedAt: '2026-12-20T09:00:00Z',
+    jobs: [],
+    problemRuns: [],
+    outbox: { pending: 0, lagSeconds: 0, dead: 0 },
+    email: { pending: 0, sent: 0, failed: 0 },
+    migrations: { applied: 1, latest: 'Initial', pending: [] },
+    rateLimits: { countedSince: '2026-12-20T07:00:00Z', limits: [] },
+    backups: 'notSetUp',
+  };
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  serve({
+    'GET /api/platform/auth/session': Response.json(fullSession),
+    'GET /api/platform/health': [Response.json({ ...health, outbox: null }), Response.json(health)],
+  });
+  open('/health');
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }, wait));
+
+  expect(await screen.findByRole('heading', { name: 'Health' }, wait)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
