@@ -243,3 +243,12 @@ test('a link to a category scrolls to it once the menu is there', async () => {
 
   await waitFor(() => expect(scrolled).toHaveBeenCalledWith('c2'), wait);
 });
+
+test('a page that fails while rendering says so and can be tried again', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  open('/chicago', { 'chicago/menu': () => menu({ items: [{ ...burger, dietaryTags: null }] }) });
+
+  expect(await screen.findByRole('heading', { name: "This page didn't load" }, wait)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
