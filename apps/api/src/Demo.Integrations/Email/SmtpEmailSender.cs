@@ -16,12 +16,15 @@ public sealed class SmtpOptions
 
     public string From { get; set; } = "Demo <no-reply@demo.localhost>";
 
+    /// <summary>How long the server may take to answer. Once it has the whole message, a cancelled send still waits.</summary>
+    public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
+
     /// <summary>
     /// A catcher host only: loopback, or a single-label Compose service name such as <c>mailpit</c>. A real relay would
     /// send real mail without D19.2 (5)\'s allowlist, caps and kill switch, so it is refused.
     /// </summary>
     public static bool IsValid(SmtpOptions options) =>
-        options is { Port: >= 1 and <= 65535 }
+        options is { Port: >= 1 and <= 65535, Timeout.TotalMilliseconds: >= 1 and <= int.MaxValue }
         && IsCatcherHost(options.Host)
         && MailAddress.TryCreate(options.From, out _);
 
@@ -60,7 +63,7 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSende
             mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(message.HtmlBody, Encoding.UTF8, MediaTypeNames.Text.Html));
         }
 
-        using var client = new SmtpClient(settings.Host, settings.Port);
+        using var client = new SmtpClient(settings.Host, settings.Port) { Timeout = (int)settings.Timeout.TotalMilliseconds };
         await client.SendMailAsync(mail, cancellationToken);
         return new EmailSent(Name, messageId);
     }
