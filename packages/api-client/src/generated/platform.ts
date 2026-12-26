@@ -2130,7 +2130,7 @@ export interface paths {
         };
         /**
          * Change a tenant's name, market, currency or time zone
-         * @description Needs If-Match with the tenant's ETag. The demo's shared tenants keep their market and currency.
+         * @description Needs If-Match with the tenant's ETag. The demo's shared tenants keep their market and currency. A demo admin can't change one that staff made.
          */
         put: {
             parameters: {
@@ -2229,7 +2229,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a tenant
-         * @description A soft delete: the tenant leaves every list, its hosts stop being served, its sessions end and its slug stays taken. A visitor's own restaurant is cleared away for good within a minute, which frees its slug. Needs If-Match and MFA in the last 5 minutes.
+         * @description A soft delete: the tenant leaves every list, its hosts stop being served, its sessions end and its slug stays taken. A visitor's own restaurant is cleared away for good within a minute, which frees its slug. Needs If-Match and MFA in the last 5 minutes. A demo admin can delete only their own.
          */
         delete: {
             parameters: {
@@ -2324,7 +2324,7 @@ export interface paths {
         put?: never;
         /**
          * Suspend a tenant
-         * @description Its hosts stop being served and every session in it ends. Needs MFA in the last 5 minutes. Suspending a suspended tenant changes nothing.
+         * @description Its hosts stop being served and every session in it ends. Needs MFA in the last 5 minutes. Suspending a suspended tenant changes nothing. Not for demo admins.
          */
         post: {
             parameters: {
@@ -2403,7 +2403,7 @@ export interface paths {
         put?: never;
         /**
          * Reactivate a suspended tenant
-         * @description Its hosts are served again; ended sessions stay ended. Reactivating an active tenant changes nothing.
+         * @description Its hosts are served again; ended sessions stay ended. Reactivating an active tenant changes nothing. Not for demo admins.
          */
         post: {
             parameters: {

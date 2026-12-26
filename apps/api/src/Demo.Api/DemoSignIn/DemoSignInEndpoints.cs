@@ -49,7 +49,7 @@ internal static class DemoSignInEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    private static async ValueTask<object?> OnlyWhenEnabled(EndpointFilterInvocationContext context, EndpointFilterDelegate next) =>
+    internal static async ValueTask<object?> OnlyWhenEnabled(EndpointFilterInvocationContext context, EndpointFilterDelegate next) =>
         context.HttpContext.RequestServices.GetRequiredService<IOptionsSnapshot<DemoOptions>>().Value.Enabled
             ? await next(context)
             : TypedResults.NotFound();

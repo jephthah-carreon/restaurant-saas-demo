@@ -154,6 +154,32 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_demo_admin_cannot_change_a_restaurant_that_staff_made()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-staff"));
+        var path = $"{Tenants}/{tenant.GetProperty("id").GetGuid()}";
+        var etag = tenant.GetProperty("etag").GetString()!;
+        using var demo = PlatformRows.Browser(_api);
+        using var signIn = await demo.PostAsync("/api/platform/auth/demo", null, TestContext.Current.CancellationToken);
+
+        foreach (var (method, action) in new[] { (HttpMethod.Put, ""), (HttpMethod.Post, "/suspend"), (HttpMethod.Post, "/reactivate"), (HttpMethod.Delete, "") })
+        {
+            using var request = new HttpRequestMessage(method, path + action);
+            request.Headers.TryAddWithoutValidation("If-Match", etag);
+            if (method == HttpMethod.Put)
+            {
+                request.Content = JsonContent.Create(new { name = "Taken", market = "US", currency = "USD", timeZone = "America/New_York" });
+            }
+
+            using var refused = await demo.SendAsync(request, TestContext.Current.CancellationToken);
+
+            await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
+        }
+
+        (await BodyAsync(await _admin.GetAsync(path, TestContext.Current.CancellationToken))).GetProperty("etag").GetString().ShouldBe(etag);
+    }
+
+    [Fact]
     public async Task Editing_needs_the_version_read_and_records_what_changed()
     {
         var tenant = await BodyAsync(await CreateAsync("harbor-edit"));

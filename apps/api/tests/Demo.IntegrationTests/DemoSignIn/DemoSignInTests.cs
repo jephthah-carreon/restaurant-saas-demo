@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -186,6 +187,24 @@ public sealed class DemoSignInTests(SqlServerFixture sql) : IAsyncLifetime
 
         persona.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         platform.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Turning_the_demo_off_ends_the_demo_sessions_that_are_open()
+    {
+        using var persona = SignInRows.Browser(_api, SeedRows.HarborGrillHost);
+        using var personaSignIn = await DemoAsync(persona, "owner");
+        using var admin = PlatformRows.Browser(_api);
+        using var adminSignIn = await admin.PostAsync("/api/platform/auth/demo", null, TestContext.Current.CancellationToken);
+        (await SignInRows.ListSessionsAsync(persona)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await admin.GetAsync("/api/platform/visitor-restaurant", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        _api.Services.GetRequiredService<IConfiguration>()["Demo:Enabled"] = "false";
+
+        (await SignInRows.ListSessionsAsync(persona)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await admin.GetAsync("/api/platform/visitor-restaurant", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        using var visitor = SignInRows.Browser(_api, SeedRows.HarborGrillHost);
+        (await visitor.PostAsync("/api/auth/visit", null, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]

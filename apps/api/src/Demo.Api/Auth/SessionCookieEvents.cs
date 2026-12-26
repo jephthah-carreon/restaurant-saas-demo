@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Demo.Api.DemoSignIn;
 using Demo.Api.Tenancy;
 using Demo.Platform.Identity;
 using Demo.Platform.Tenancy;
@@ -19,7 +20,8 @@ internal sealed class SessionCookieEvents(
     SessionStore sessions,
     SignInManager<User> signIn,
     TimeProvider timeProvider,
-    IOptions<IdentityOptions> identityOptions) : CookieAuthenticationEvents
+    IOptions<IdentityOptions> identityOptions,
+    IOptionsSnapshot<DemoOptions> demo) : CookieAuthenticationEvents
 {
     public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
     {
@@ -44,7 +46,8 @@ internal sealed class SessionCookieEvents(
         }
 
         var cancellationToken = context.HttpContext.RequestAborted;
-        if (!TryReadGuid(principal, TenantClaimTypes.SessionId, out var sessionId)
+        if ((!demo.Value.Enabled && principal.HasClaim(claim => claim.Type == TenantClaimTypes.DemoSession))
+            || !TryReadGuid(principal, TenantClaimTypes.SessionId, out var sessionId)
             || !TryReadGuid(principal, identityOptions.Value.ClaimsIdentity.UserIdClaimType, out var userId)
             || await sessions.FindLastSeenAsync(sessionId, userId, cancellationToken) is not { } lastSeen)
         {

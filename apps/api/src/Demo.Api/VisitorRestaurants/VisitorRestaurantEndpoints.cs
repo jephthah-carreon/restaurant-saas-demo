@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Demo.Api.Access;
 using Demo.Api.Configuration;
+using Demo.Api.DemoSignIn;
 using Demo.Api.Errors;
 using Demo.Api.PlatformAuth;
 using Demo.Api.PlatformUsers;
@@ -62,6 +63,7 @@ internal static class VisitorRestaurantEndpoints
     {
         auth.MapPost("/visit", Visit)
             .WithRateLimit(RateLimits.SignIn)
+            .AddEndpointFilter(DemoSignInEndpoints.OnlyWhenEnabled)
             .AllowAnonymousAccess()
             .DisableCsrfDefences()
             .WithMetadata(new SwapsVisitCode())
