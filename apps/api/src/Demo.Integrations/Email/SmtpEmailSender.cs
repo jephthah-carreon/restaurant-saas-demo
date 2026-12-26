@@ -24,7 +24,7 @@ public sealed class SmtpOptions
     /// send real mail without D19.2 (5)\'s allowlist, caps and kill switch, so it is refused.
     /// </summary>
     public static bool IsValid(SmtpOptions options) =>
-        options is { Port: >= 1 and <= 65535, Timeout.TotalMilliseconds: >= 1 and <= int.MaxValue }
+        options is { Port: >= 1 and <= 65535, Timeout.TotalSeconds: >= 1 and <= 60 }
         && IsCatcherHost(options.Host)
         && MailAddress.TryCreate(options.From, out _);
 

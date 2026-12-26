@@ -1,14 +1,22 @@
 import { Button } from '@demo/ui/button';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
+import { platformSessionKey } from './session';
 
 /** What a page shows when its session check or its rendering failed. */
 export function RouteError() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const retry = () => {
-    // The page failed on what it had read, so all of it is dropped and read again.
-    void queryClient.resetQueries();
+    const shown = queryClient
+      .getQueryCache()
+      .find({ queryKey: platformSessionKey, type: 'active' });
+    // The page failed on what it had read, so all of it is dropped and read again. A session the layout shows stays
+    // until its new answer is in, or the whole layout would go blank.
+    void queryClient.resetQueries({
+      predicate: (query) => query !== shown,
+    });
+    void queryClient.invalidateQueries({ queryKey: platformSessionKey });
     void router.invalidate();
   };
   return (

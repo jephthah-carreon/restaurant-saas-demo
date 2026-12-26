@@ -38,14 +38,20 @@ test('a page that broke on its data reads it again', async () => {
     backups: 'notSetUp',
   };
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  let answerSession = () => {};
+  const slowSession = new Promise<Response>((resolve) => {
+    answerSession = () => resolve(Response.json(fullSession));
+  });
   serve({
-    'GET /api/platform/auth/session': Response.json(fullSession),
+    'GET /api/platform/auth/session': [Response.json(fullSession), () => slowSession],
     'GET /api/platform/health': [Response.json({ ...health, outbox: null }), Response.json(health)],
   });
   open('/health');
 
   await userEvent.click(await screen.findByRole('button', { name: 'Try again' }, wait));
 
+  expect(screen.getByRole('navigation', { name: 'Admin' })).toBeVisible();
+  answerSession();
   expect(await screen.findByRole('heading', { name: 'Health' }, wait)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
