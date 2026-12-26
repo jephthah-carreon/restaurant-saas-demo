@@ -46,4 +46,11 @@ flowchart TB
 - The order is the one in [`Program.cs`](../../apps/api/src/Demo.Api/Program.cs). OpenTelemetry traces every request through its ASP.NET Core instrumentation rather than a middleware step. Routing runs before the rate limiter so that sign-in limits can be set per endpoint ([`RateLimits.cs`](../../apps/api/src/Demo.Api/RateLimiting/RateLimits.cs)).
 - The access check (step 10) is a middleware that reads each endpoint's declared access ([`EndpointAccess.cs`](../../apps/api/src/Demo.Api/Access/EndpointAccess.cs)). It lets a session from another tenant through, so that the tenant match filter answers 404 rather than 403. The tenant match is an endpoint filter on the tenant route groups ([`TenantMatchFilter.cs`](../../apps/api/src/Demo.Api/Tenancy/TenantMatchFilter.cs)), and validation is ASP.NET Core's own.
 - The save step is the interceptors in [`Demo.Data/Interceptors`](../../apps/api/src/Demo.Data/Interceptors).
-- Later: support-session rules (M2), finer rate limits for visitor sessions (M6), and a new ETag on each typed result once edit endpoints send them (ADR-0013).
+
+## As built at M8
+
+- Every response names its trace in `traceparent`, set before the first step.
+- After the access check, `UseIdempotencyKeys` answers a repeated order or refund with the first answer ([`Program.cs`](../../apps/api/src/Demo.Api/Program.cs)).
+- The access check also refuses a support session the endpoints it may not use. More endpoint filters follow the tenant match ([`ApiRouteGroups.cs`](../../apps/api/src/Demo.Api/Endpoints/ApiRouteGroups.cs)): on the back office, one for a read-only restaurant and one for the text a visitor may type; on the admin API, one for the restaurants a visitor may change and one for the restaurant with a database of its own.
+- Edit endpoints send an ETag and expect it back in `If-Match` ([ADR-0013](../adr/0013-etags-on-rowversion.md)).
+- Later: finer rate limits for visitor sessions (M6).

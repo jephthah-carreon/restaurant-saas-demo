@@ -35,4 +35,8 @@ flowchart LR
 
 ## As built at M0
 
-The system runs locally only, with four hello-page apps and an API that has no features yet. No one can sign in yet (sign-in starts at M1), and none of the outside services is connected: each arrives with the feature that uses it. Production, with Cloudflare, Grafana Cloud and the uptime monitor, starts at M6.
+The system ran locally only, with four hello-page apps and an API that had no features.
+
+## As built at M8
+
+Everyone in the picture can use the system, still only locally: customers order and pay, restaurant and platform staff sign in, and visitors sign in as a persona with one click. Payments can use Stripe's test mode; without Stripe keys a built-in test provider takes its place. Emails go to a local mailbox, and photos stay on the machine. Production, with Cloudflare, Resend, Grafana Cloud and the uptime monitor, starts at M6, which isn't built yet.

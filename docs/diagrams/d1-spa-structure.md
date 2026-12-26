@@ -18,7 +18,7 @@ flowchart TB
         session[SessionProvider<br/>Can component reads<br/>the injected permissions]:::pkg
         realtime[RealtimeProvider<br/>connection status and subscriptions]:::pkg
         payment[PaymentProvider<br/>storefront only, fake in tests]:::pkg
-        errors[Error boundary<br/>reportError to /api/client-errors]:::pkg
+        errors[Error page per route<br/>later: report errors<br/>to /api/client-errors]:::pkg
     end
     ui[packages/ui<br/>DataTable, forms, layout,<br/>compound components]:::pkg
     client[packages/api-client<br/>generated types + openapi-fetch,<br/>adds X-XSRF-TOKEN from M1]:::pkg
@@ -39,7 +39,8 @@ flowchart TB
 - Each app under [`apps/`](../../apps) has file-based TanStack Router routes (`src/routes`) and a TanStack Query client passed in through the router context.
 - [`packages/ui`](../../packages/ui) has the theme tokens and its first component, a button.
 - [`packages/api-client`](../../packages/api-client) has the generated types and an `openapi-fetch` client for each OpenAPI document, and CI fails if they are stale ([ADR-0010](../adr/0010-generated-api-client.md)).
-- Not built yet: the feature folders, permission guards, provider contracts and app providers (from M1, with sign-in and `/me`), the CSRF header (M1) and the realtime connection.
+- `/api/client-errors`, which [ADR-0002](../adr/0002-deployables.md) also names, isn't built: an error in the browser shows the route's error page and stays in the browser.
+- Not built at M0: the feature folders, permission guards, provider contracts and app providers (from M1, with sign-in and `/me`), the CSRF header (M1) and the realtime connection.
 
 ## As built at M2 (admin and back-office shells)
 

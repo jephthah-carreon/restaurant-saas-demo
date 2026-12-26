@@ -1,0 +1,11 @@
+# A restaurant's notices in the back office: each support session that ended. Sign in first with auth.http on the tenant
+# host as a member with audit.read (the Owner or the Auditor). Writes need Origin and X-XSRF-TOKEN, as auth.http explains.
+@baseUrl = https://demo-tenant.demo.localhost
+
+### List: 200 { notices[] }, the latest 50; 403 without audit.read
+GET {{baseUrl}}/api/backoffice/notices
+
+### Dismiss: 204, also when it was already read; 404 unknown or another restaurant's
+POST {{baseUrl}}/api/backoffice/notices/{{noticeId}}/read
+Origin: {{baseUrl}}
+X-XSRF-TOKEN: {{xsrfToken}}
