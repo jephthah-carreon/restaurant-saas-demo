@@ -11,7 +11,7 @@ export type PaymentSetup = StorefrontSchemas['CheckoutPaymentResponse'];
 /** The store's payment provider, for the form and the button that pays with it. */
 export function PaymentProvider({
   storeSlug,
-  payment: { provider, publicKey },
+  payment: { provider, publicKey, wallets },
   total,
   children,
 }: {
@@ -21,7 +21,7 @@ export function PaymentProvider({
   children: ReactNode;
 }) {
   return provider === 'stripe' && publicKey ? (
-    <StripePaymentProvider publicKey={publicKey} total={total}>
+    <StripePaymentProvider publicKey={publicKey} wallets={wallets} total={total}>
       {children}
     </StripePaymentProvider>
   ) : (

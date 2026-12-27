@@ -128,6 +128,17 @@ public sealed class QuoteTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_plan_without_delivery_takes_no_delivery_order_whatever_the_store_says()
+    {
+        await TenantRows.DisableFeatureAsync(sql, _tenant, TenantFeatures.Delivery);
+
+        var quote = await QuoteAsync(new { orderType = "delivery", lines = new[] { new { menuItemId = _burger, quantity = 1, optionIds = new[] { _onionRings } } } });
+
+        quote.GetProperty("problems").EnumerateArray().Select(problem => problem.GetString()).ShouldContain("orderTypeOff");
+        quote.GetProperty("canBePlaced").GetBoolean().ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task A_code_is_never_longer_than_one_can_be() =>
         (await ErrorFieldsAsync(Cart(new string('A', 41)))).ShouldBe(["PromoCode"]);
 

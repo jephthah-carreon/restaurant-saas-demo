@@ -2171,6 +2171,8 @@ export interface components {
             provider: string;
             /** @description The provider's key for browsers; null when it needs none. */
             publicKey: null | string;
+            /** @description Whether to offer wallets such as Apple Pay and Google Pay beside cards. */
+            wallets: boolean;
         };
         /** @description A made-up customer. */
         CheckoutSampleResponse: {

@@ -571,6 +571,19 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_payment_form_is_told_whether_the_store_takes_wallets()
+    {
+        (await OptionsAsync()).GetProperty("payment").GetProperty("wallets").GetBoolean().ShouldBeTrue();
+        await InTenantAsync(async db =>
+        {
+            (await db.StorePaymentSettings.AsTracking().SingleAsync(Ct)).WebWallets = false;
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        (await OptionsAsync()).GetProperty("payment").GetProperty("wallets").GetBoolean().ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task A_shared_restaurant_takes_only_the_made_up_details_it_offers()
     {
         var own = await OptionsAsync();

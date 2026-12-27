@@ -181,7 +181,7 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
         using var owner = await SignedInAsync(_owner);
         var body = scenario switch
         {
-            "no-web" => Valid() with { WebCard = false, WebWallets = false },
+            "no-web" => Valid() with { WebCard = false },
             "tips-empty" => Valid() with { TipPercentages = [] },
             "tips-four" => Valid() with { TipPercentages = [5, 10, 15, 20] },
             "tips-duplicate" => Valid() with { TipPercentages = [10, 10] },
@@ -206,7 +206,7 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
 
         using var response = await UpdateAsync(owner, _chicago, NeverSaved, Valid() with
         {
-            WebCard = false,
+            WebWallets = false,
             TipPercentages = [1, 50],
             DeliveryFeeMinor = 10_000,
         });

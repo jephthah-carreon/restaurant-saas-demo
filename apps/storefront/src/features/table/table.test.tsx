@@ -160,7 +160,7 @@ function open(path = '/table#t=table-token') {
         },
         instructions: null,
         takesOwnDetails: true,
-        payment: { provider: 'test', publicKey: null },
+        payment: { provider: 'test', publicKey: null, wallets: true },
       });
     }
 

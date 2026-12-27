@@ -46,7 +46,7 @@ test('the page shows the honest label, the account and each store at its default
   const chicagoSection = await section('Chicago');
   expect(screen.getByText(notice)).toBeVisible();
   expect(screen.getByText(/Payments go through Stripe in test mode, in USD/)).toBeVisible();
-  expect(within(chicagoSection).getByLabelText('Storefront: cards')).toBeChecked();
+  expect(within(chicagoSection).getByLabelText(/^Storefront: wallets/)).toBeChecked();
   expect(within(chicagoSection).getByLabelText('Tip choices (%)')).toHaveValue('10, 15, 20');
   expect(within(chicagoSection).getByLabelText('Delivery fee (USD)')).toHaveValue('0.00');
   expect(within(chicagoSection).getByLabelText('Add a surcharge on some days')).not.toBeChecked();
@@ -234,11 +234,6 @@ test('the form checks the rules before sending', async () => {
   open('/manage/settings/payments');
 
   const form = await section('Chicago');
-  await user.click(within(form).getByLabelText('Storefront: cards'));
-  await user.click(within(form).getByLabelText('Storefront: wallets (Apple Pay, Google Pay)'));
-  await user.click(within(form).getByRole('button', { name: 'Save Chicago' }));
-  expect(await within(form).findByText(/needs at least one way to pay/)).toBeVisible();
-  await user.click(within(form).getByLabelText('Storefront: cards'));
   await user.clear(within(form).getByLabelText('Tip choices (%)'));
   await user.type(within(form).getByLabelText('Tip choices (%)'), '10, 10, 60, 5');
   await user.click(within(form).getByRole('button', { name: 'Save Chicago' }));
@@ -287,7 +282,7 @@ test('someone else saving first offers a reload that brings their change in', as
     ),
   );
   expect(screen.queryByText(/Someone changed this store/)).toBeNull();
-  expect(within(await section('Chicago')).getByLabelText('Storefront: cards')).toHaveFocus();
+  expect(within(await section('Chicago')).getByLabelText(/^Storefront: wallets/)).toHaveFocus();
 });
 
 test('a member who cannot change payment settings sees them read-only with the reason', async () => {
@@ -302,7 +297,7 @@ test('a member who cannot change payment settings sees them read-only with the r
 
   const form = await section('Chicago');
   expect(screen.getByText("Your role can't change payment settings.")).toBeVisible();
-  expect(within(form).getByLabelText('Storefront: cards')).toBeDisabled();
+  expect(within(form).getByLabelText(/^Storefront: wallets/)).toBeDisabled();
   expect(within(form).queryByRole('button', { name: 'Save Chicago' })).toBeNull();
 });
 
@@ -383,20 +378,27 @@ test('a refused save keeps the typed values and the message when the page reload
   expect(within(await section('Chicago')).getByLabelText('Delivery fee (USD)')).toHaveValue('7.50');
 });
 
-test('the storefront rule is announced and tied to the ways to pay', async () => {
+test('the storefront always takes cards, and wallets can be off', async () => {
   const user = userEvent.setup();
-  serve({ ...me, [`GET ${path}`]: page([settings(chicago)]) });
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: page([{ ...settings(chicago), webCard: false }]),
+    [`PUT ${path}/stores/${chicago.id}`]: Response.json(settings(chicago)),
+  });
   open('/manage/settings/payments');
 
   const form = await section('Chicago');
-  await user.click(within(form).getByLabelText('Storefront: cards'));
+  expect(within(form).getByRole('group', { name: 'Ways to pay' })).toHaveAccessibleDescription(
+    'The storefront always takes cards.',
+  );
   await user.click(within(form).getByLabelText('Storefront: wallets (Apple Pay, Google Pay)'));
   await user.click(within(form).getByRole('button', { name: 'Save Chicago' }));
 
-  const alert = await within(form).findByRole('alert');
-  expect(alert).toHaveTextContent(/needs at least one way to pay/);
-  expect(within(form).getByRole('group', { name: 'Ways to pay' })).toHaveAccessibleDescription(
-    /needs at least one way to pay/,
+  await waitFor(() =>
+    expect(sent.find(({ method }) => method === 'PUT')?.body).toMatchObject({
+      webCard: true,
+      webWallets: false,
+    }),
   );
 });
 

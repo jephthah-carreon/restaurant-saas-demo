@@ -82,6 +82,9 @@ public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
         (await OrderTypesAsync("chicago")).ShouldBe(["pickup"]);
         (await OrderTypesAsync("austin")).ShouldBe(["delivery", "dineIn"], ignoreOrder: true);
 
+        await TenantRows.DisableFeatureAsync(sql, _tenant, TenantFeatures.Delivery);
+        (await OrderTypesAsync("austin")).ShouldBe(["dineIn"], "the plan has no delivery");
+
         async Task<List<string?>> OrderTypesAsync(string slug) =>
             [.. (await _visitor.GetFromJsonAsync<JsonElement>(Menu(slug), Ct)).GetProperty("orderTypes").EnumerateArray().Select(type => type.GetString())];
     }

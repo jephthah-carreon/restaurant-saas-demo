@@ -118,7 +118,7 @@ beforeEach(() => {
     sample,
     instructions: null,
     takesOwnDetails: true,
-    payment: { provider: 'test', publicKey: null },
+    payment: { provider: 'test', publicKey: null, wallets: true },
   };
   priced = quote;
   ordered = () => placed(orders.length);

@@ -13,7 +13,7 @@ const element = {
   unmount: vi.fn(),
 };
 const elements = {
-  create: vi.fn(() => element),
+  create: vi.fn<(type: string, options: object) => typeof element>(() => element),
   submit: vi.fn(() => Promise.resolve<{ error?: { message: string } }>({})),
   update: vi.fn(),
 };
@@ -31,10 +31,10 @@ function Spy() {
   return null;
 }
 
-const page = (amount: number, publicKey = 'pk_test_1') => (
+const page = (amount: number, publicKey = 'pk_test_1', wallets = true) => (
   <PaymentProvider
     storeSlug="chicago"
-    payment={{ provider: 'stripe', publicKey }}
+    payment={{ provider: 'stripe', publicKey, wallets }}
     total={{ amount, currency: 'USD' }}
   >
     <PaymentForm />
@@ -58,6 +58,19 @@ test('the fields show before there is an order, for the amount on the page', asy
   await waitFor(() => expect(elements.update).toHaveBeenLastCalledWith({ amount: 1444 }));
   rerender(page(0));
   expect(elements.update).toHaveBeenLastCalledWith({ amount: 1444 });
+});
+
+test('a store that takes no wallets offers none', async () => {
+  const { unmount } = render(page(1222));
+  await waitFor(() => expect(elements.create).toHaveBeenLastCalledWith('payment', {}));
+  unmount();
+
+  render(page(1222, 'pk_test_1', false));
+  await waitFor(() =>
+    expect(elements.create).toHaveBeenLastCalledWith('payment', {
+      wallets: { applePay: 'never', googlePay: 'never', link: 'never' },
+    }),
+  );
 });
 
 test('a live key gives no test card', async () => {

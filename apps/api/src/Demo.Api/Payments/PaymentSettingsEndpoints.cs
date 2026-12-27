@@ -165,9 +165,9 @@ internal static partial class PaymentSettingsEndpoints
         Required(errors, request.PosCard, nameof(request.PosCard), "Choose whether POS terminals take cards.");
         Required(errors, request.KioskCard, nameof(request.KioskCard), "Choose whether kiosks take cards.");
         Required(errors, request.TipsEnabled, nameof(request.TipsEnabled), "Choose whether customers are offered a tip.");
-        if (request is { WebCard: false, WebWallets: false })
+        if (request.WebCard == false)
         {
-            errors[nameof(request.WebCard)] = ["The storefront needs at least one way to pay: cards or wallets."];
+            errors[nameof(request.WebCard)] = ["The storefront always takes cards: wallets pay with one too."];
         }
 
         if (request.TipPercentages is not { Count: >= 1 and <= StorePaymentSettings.MaxTipPresets } tips
