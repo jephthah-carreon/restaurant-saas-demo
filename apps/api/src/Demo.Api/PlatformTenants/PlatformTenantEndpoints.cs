@@ -299,7 +299,7 @@ internal static class PlatformTenantEndpoints
             await db.LockPlatformAuditChainUntilCommitAsync(cancellationToken);
             var current = await db.Tenants
                 .FromSql($"SELECT * FROM platform.Tenant WITH (UPDLOCK) WHERE Id = {id}")
-                .AsNoTracking().Select(row => row.RowVersion).SingleAsync(cancellationToken);
+                .AsNoTracking().Select(row => row.RowVersion).SingleOrDefaultAsync(cancellationToken);
             if (!current.AsSpan().SequenceEqual(version))
             {
                 return PreconditionFailed();

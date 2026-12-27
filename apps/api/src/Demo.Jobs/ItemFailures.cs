@@ -15,9 +15,18 @@ internal sealed class ItemFailures(string what)
     }
 
     // SQL Server's own messages can quote the values of a row, so its number has to do.
-    private static string Describe(Exception exception) => exception.GetBaseException() is SqlException sql
-        ? $"{exception.GetType().Name}: SQL Server error {sql.Number}."
-        : $"{exception.GetType().Name}: {exception.Message}";
+    private static string Describe(Exception exception)
+    {
+        for (var cause = exception; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is SqlException sql)
+            {
+                return $"{exception.GetType().Name}: SQL Server error {sql.Number}.";
+            }
+        }
+
+        return $"{exception.GetType().Name}: {exception.Message}";
+    }
 
     public void ThrowIfAny()
     {
