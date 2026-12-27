@@ -15,42 +15,35 @@ const tipsMessage = 'Enter one to 3 different tips, each a whole percent from 1 
 
 const deliveryFeeMessage = 'Enter a delivery fee from 0 to 100.00.';
 
-const schema = z
-  .object({
-    webCard: z.boolean(),
-    webWallets: z.boolean(),
-    posCash: z.boolean(),
-    posCard: z.boolean(),
-    kioskCard: z.boolean(),
-    tipsEnabled: z.boolean(),
-    tipPercentages: z
-      .string()
-      .transform((text) => text.split(',').map((part) => part.trim()))
-      .pipe(
-        z
-          .array(z.string().regex(/^\d+$/, tipsMessage).transform(Number))
-          .min(1, tipsMessage)
-          .max(3, tipsMessage)
-          .refine((tips) => tips.every((tip) => tip >= 1 && tip <= 50), tipsMessage)
-          .refine((tips) => new Set(tips).size === tips.length, tipsMessage),
-      ),
-    deliveryFee: z
-      .string()
-      .transform(parseMinorUnits)
-      .pipe(z.number(deliveryFeeMessage).max(10000, deliveryFeeMessage)),
-    surcharge: surchargeSchema,
-  })
-  .refine((values) => values.webCard || values.webWallets, {
-    path: ['webCard'],
-    message: 'The storefront needs at least one way to pay: cards or wallets.',
-  });
+const schema = z.object({
+  webWallets: z.boolean(),
+  posCash: z.boolean(),
+  posCard: z.boolean(),
+  kioskCard: z.boolean(),
+  tipsEnabled: z.boolean(),
+  tipPercentages: z
+    .string()
+    .transform((text) => text.split(',').map((part) => part.trim()))
+    .pipe(
+      z
+        .array(z.string().regex(/^\d+$/, tipsMessage).transform(Number))
+        .min(1, tipsMessage)
+        .max(3, tipsMessage)
+        .refine((tips) => tips.every((tip) => tip >= 1 && tip <= 50), tipsMessage)
+        .refine((tips) => new Set(tips).size === tips.length, tipsMessage),
+    ),
+  deliveryFee: z
+    .string()
+    .transform(parseMinorUnits)
+    .pipe(z.number(deliveryFeeMessage).max(10000, deliveryFeeMessage)),
+  surcharge: surchargeSchema,
+});
 
 type Values = z.input<typeof schema>;
 type Output = z.output<typeof schema>;
 export type PaymentForm = UseFormReturn<Values, unknown, Output>;
 
 const serverFields = {
-  webCard: 'webCard',
   webWallets: 'webWallets',
   posCash: 'posCash',
   posCard: 'posCard',
@@ -70,7 +63,6 @@ const formField = (field: string) =>
 
 function valuesOf(store: StorePaymentSettings): Values {
   return {
-    webCard: store.webCard,
     webWallets: store.webWallets,
     posCash: store.posCash,
     posCard: store.posCard,
@@ -83,7 +75,6 @@ function valuesOf(store: StorePaymentSettings): Values {
 }
 
 const methods = [
-  ['webCard', 'Storefront: cards'],
   ['webWallets', 'Storefront: wallets (Apple Pay, Google Pay)'],
   ['posCash', 'POS: cash'],
   ['posCard', 'POS: cards on a reader'],
@@ -123,7 +114,7 @@ export function StorePaymentForm({
     }
 
     show(found);
-    form.setFocus('webCard');
+    form.setFocus('webWallets');
     return true;
   }
 
@@ -141,7 +132,7 @@ export function StorePaymentForm({
         backoffice.PUT('/api/backoffice/payments/stores/{storeId}', {
           params: { path: { storeId: store.storeId }, header: { 'If-Match': etag } },
           body: {
-            webCard: values.webCard,
+            webCard: true,
             webWallets: values.webWallets,
             posCash: values.posCash,
             posCard: values.posCard,
@@ -186,22 +177,17 @@ export function StorePaymentForm({
             />
           ) : null}
           <FormProblem message={errors.root?.message} />
-          <fieldset
-            className="flex flex-col gap-2"
-            aria-describedby={errors.webCard?.message ? `${headingId}-methods` : undefined}
-          >
+          <fieldset className="flex flex-col gap-2" aria-describedby={`${headingId}-methods`}>
             <legend className="font-medium">Ways to pay</legend>
+            <p id={`${headingId}-methods`} className="text-muted-foreground text-sm">
+              The storefront always takes cards.
+            </p>
             {methods.map(([name, label]) => (
               <label key={name} className="flex items-center gap-3">
                 <input type="checkbox" className="size-5" {...form.register(name)} />
                 {label}
               </label>
             ))}
-            {errors.webCard?.message ? (
-              <p id={`${headingId}-methods`} role="alert" className="text-sm text-red-700">
-                {errors.webCard.message}
-              </p>
-            ) : null}
           </fieldset>
           <label className="flex items-center gap-3">
             <input type="checkbox" className="size-5" {...form.register('tipsEnabled')} />

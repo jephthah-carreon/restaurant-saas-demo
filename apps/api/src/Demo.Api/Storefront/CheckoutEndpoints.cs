@@ -70,8 +70,8 @@ internal static partial class CheckoutEndpoints
             return StorefrontStores.NotFound();
         }
 
-        var settings = await db.StoreOrderingSettings.AsNoTracking().SingleOrDefaultAsync(row => row.StoreId == store.Id, cancellationToken)
-            ?? StoreOrderingSettings.Default(store.Id);
+        var settings = await db.OrderingOfAsync(store, cancellationToken);
+        var takesWallets = !await db.StorePaymentSettings.AnyAsync(row => row.StoreId == store.Id && !row.WebWallets, cancellationToken);
         var times = await db.PickupTimesWithRoomAsync(store, settings, time.GetUtcNow().UtcDateTime, [], cancellationToken);
         var shared = await TakesSamplesOnlyAsync(db, store, cancellationToken);
         context.Response.Headers.CacheControl = "no-store";
@@ -80,14 +80,14 @@ internal static partial class CheckoutEndpoints
             shared || demo.Value.Enabled ? CheckoutSampleResponse.From(CheckoutSamples.Any(store.TaxMarket)) : null,
             shared ? CheckoutSamples.Instructions : null,
             !shared,
-            PaymentOf(gateway, await db.PaymentAccountOfAsync(store.TenantId, cancellationToken), logger)));
+            PaymentOf(gateway, await db.PaymentAccountOfAsync(store.TenantId, cancellationToken), takesWallets, logger)));
     }
 
-    private static CheckoutPaymentResponse? PaymentOf(IPaymentGateway gateway, PaymentAccount account, ILogger logger)
+    private static CheckoutPaymentResponse? PaymentOf(IPaymentGateway gateway, PaymentAccount account, bool takesWallets, ILogger logger)
     {
         try
         {
-            return new(gateway.Provider, gateway.PublicKeyOf(account));
+            return new(gateway.Provider, gateway.PublicKeyOf(account), takesWallets);
         }
         catch (PaymentProviderException exception)
         {
@@ -382,7 +382,8 @@ public sealed record CheckoutOptionsResponse(
 /// <summary>What the payment form needs before there is an order.</summary>
 /// <param name="Provider">Who takes the payment: <c>stripe</c>, or <c>test</c>, which takes no money.</param>
 /// <param name="PublicKey">The provider's key for browsers; null when it needs none.</param>
-public sealed record CheckoutPaymentResponse(string Provider, string? PublicKey);
+/// <param name="Wallets">Whether to offer wallets such as Apple Pay and Google Pay beside cards.</param>
+public sealed record CheckoutPaymentResponse(string Provider, string? PublicKey, bool Wallets);
 
 /// <summary>A made-up customer.</summary>
 public sealed record CheckoutSampleResponse(CheckoutContactResponse Contact, CheckoutAddressResponse Address)

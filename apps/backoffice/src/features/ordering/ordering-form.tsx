@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { backoffice } from '../../shared/api';
+import { useSession } from '../../shared/session-provider';
 import { FormProblem, StaleBanner, useSave } from '../../shared/use-save';
 import { orderingQuery, type StoreOrdering } from './ordering-query';
 
@@ -85,6 +86,7 @@ export function OrderingForm({
   onSaved: () => void;
 }) {
   const { storeId, canChange } = ordering;
+  const planDelivers = useSession().me.features.includes('delivery');
   const queryClient = useQueryClient();
   const [etag, setEtag] = useState(ordering.etag);
   const form = useForm<Values, unknown, Output>({
@@ -152,7 +154,7 @@ export function OrderingForm({
         <FormProblem message={errors.root?.message} />
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-3 font-medium">Online</legend>
-          {!pickup && !delivery && !table ? (
+          {!pickup && !(delivery && planDelivers) && !table ? (
             <Banner.Warning>
               Online ordering is off: customers can only read the menu.
             </Banner.Warning>
@@ -180,7 +182,13 @@ export function OrderingForm({
             />
             Let customers choose a pickup time
           </label>
-          {checkbox('webDelivery', 'Delivery')}
+          {planDelivers ? (
+            checkbox('webDelivery', 'Delivery')
+          ) : (
+            <p className="text-muted-foreground">
+              Delivery is not in this restaurant&rsquo;s plan.
+            </p>
+          )}
           {checkbox('webTable', 'Table orders with a QR code')}
         </fieldset>
         {inStore.map(({ source, switches }) => (

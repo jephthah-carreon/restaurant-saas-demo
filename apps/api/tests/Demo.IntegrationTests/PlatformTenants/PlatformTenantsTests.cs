@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Demo.Data;
 using Demo.IntegrationTests.Auth;
+using Demo.IntegrationTests.Checkout;
 using Demo.IntegrationTests.Hosting;
+using Demo.IntegrationTests.Ordering;
 using Demo.IntegrationTests.PlatformAuth;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
@@ -303,6 +305,65 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
             HttpMethod.Put, $"{Tenants}/{id}", tenant.GetProperty("etag").GetString()!, new { name = "Harbor", market = "AU", currency = "AUD", timeZone = "Australia/Sydney" });
 
         response.StatusCode.ShouldBe(stays ? HttpStatusCode.Conflict : HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("fee")]
+    [InlineData("order")]
+    public async Task A_tenants_currency_stays_while_a_store_has_a_delivery_fee_or_once_it_has_an_order(string scenario)
+    {
+        var tenant = await BodyAsync(await CreateAsync($"harbor-{scenario}"));
+        var id = tenant.GetProperty("id").GetGuid();
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(id);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        await OrderableStore.AddAsync(db);
+        var item = await db.MenuItems.AsTracking().SingleAsync(TestContext.Current.CancellationToken);
+        if (scenario == "order")
+        {
+            await AddOrderAsync(db);
+            (await db.StorePaymentSettings.AsTracking().SingleAsync(TestContext.Current.CancellationToken)).DeliveryFeeMinor = 0;
+        }
+
+        // Nothing else holds the currency.
+        item.ArchivedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await db.TaxComponents.ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+        await db.TaxProfiles.ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+
+        using var refused = await SendAsync(
+            HttpMethod.Put, $"{Tenants}/{id}", tenant.GetProperty("etag").GetString()!, new { name = "Harbor", market = "AU", currency = "AUD", timeZone = "Australia/Sydney" });
+
+        await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.Conflict, ErrorCatalogue.TenantCurrencyInUse.Code);
+        (await GetAsync(id)).GetProperty("currency").GetString().ShouldBe("USD");
+
+        static async Task AddOrderAsync(DemoDbContext db)
+        {
+            var group = db.ModifierGroups.Add(new ModifierGroup { Name = "Side" }).Entity;
+            db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = group.Id, Name = "Onion rings" });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            var store = await db.Stores.Select(row => row.Id).SingleAsync(TestContext.Current.CancellationToken);
+            db.Orders.Add(StaffOrderTests.PaidOrder(store, await StaffOrderTests.MenuAsync(db), 1));
+        }
+    }
+
+    [Fact]
+    public async Task Stores_follow_a_new_currency_to_its_tax_market()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-moves"));
+        var id = tenant.GetProperty("id").GetGuid();
+        await TenantRows.AddStoreAsync(sql, id, "pier");
+
+        using var moved = await SendAsync(
+            HttpMethod.Put, $"{Tenants}/{id}", tenant.GetProperty("etag").GetString()!, new { name = "Harbor", market = "AU", currency = "AUD", timeZone = "Australia/Sydney" });
+
+        moved.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(id);
+        (await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Stores.Select(store => store.TaxMarket).SingleAsync(TestContext.Current.CancellationToken))
+            .ShouldBe(Market.AU);
     }
 
     [Fact]

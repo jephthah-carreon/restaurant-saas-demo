@@ -35,7 +35,7 @@ export const owner: Me = {
   role: { id: '0b0f7c1e-0000-4000-8000-00000000000b', name: 'Owner' },
   permissions: ['audit.read', 'settings.read'],
   stores: { allStores: true, storeIds: [], open: [austin, chicago] },
-  features: ['devices'],
+  features: ['devices', 'delivery'],
   version: '1',
   demo: null,
   support: null,

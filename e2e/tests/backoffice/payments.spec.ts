@@ -14,7 +14,7 @@ test('the demo Manager sees the payment account and store settings, read-only', 
   await expect(page.getByText(/payments go to the platform.s test account/)).toBeVisible();
   await expect(page.getByText(/Payments go through Stripe in test mode, in USD/)).toBeVisible();
   await expect(page.getByText(/Your role can.t change payment settings/)).toBeVisible();
-  await expect(page.getByLabel('Storefront: cards').first()).toBeDisabled();
+  await expect(page.getByLabel(/^Storefront: wallets/).first()).toBeDisabled();
   await expect(page.getByRole('button', { name: /^Save / })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

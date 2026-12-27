@@ -51,8 +51,7 @@ public sealed class StoreTermsReader(DemoDbContext db, MenuResolver menus)
             ?? StorePaymentSettings.Default(store.Id);
         return new(
             await menus.ResolveAsync(store, restaurant.Currency, channel, utc, cancellationToken),
-            await db.StoreOrderingSettings.AsNoTracking().SingleOrDefaultAsync(row => row.StoreId == store.Id, cancellationToken)
-                ?? StoreOrderingSettings.Default(store.Id),
+            await db.OrderingOfAsync(store, cancellationToken),
             payments,
             payments.SurchargeOn(today),
             await db.TaxCategories.AsNoTracking().ToDictionaryAsync(category => category.Id, category => category.Kind, cancellationToken),

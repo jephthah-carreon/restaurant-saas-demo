@@ -51,6 +51,17 @@ internal static class TenantRows
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>Switches a feature off in the tenant's plan.</summary>
+    public static async Task DisableFeatureAsync(SqlServerFixture sql, Guid tenantId, string feature)
+    {
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        var tenant = await db.Tenants.FindAsync([tenantId], TestContext.Current.CancellationToken);
+        tenant!.DisabledFeatures = [.. tenant.DisabledFeatures, feature];
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
     /// <summary>Sets the tenant's status as the platform API login.</summary>
     public static async Task SetStatusAsync(SqlServerFixture sql, Guid tenantId, TenantStatus status)
     {

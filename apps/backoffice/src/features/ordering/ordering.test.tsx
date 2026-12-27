@@ -54,6 +54,31 @@ test('the page shows which orders the store takes, from where', async () => {
   expect(screen.getByRole('link', { name: 'Ordering' })).toHaveAttribute('aria-current', 'page');
 });
 
+test('a plan without delivery says so and keeps the setting', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    'GET /api/backoffice/me': Response.json({
+      ...owner,
+      permissions: ['stores.read', 'stores.hours.write'],
+      stores: { allStores: false, storeIds: [chicago.id], open: [chicago] },
+      features: ['devices'],
+    }),
+    [`GET ${path}`]: ordering({ webPickup: false, webScheduledPickup: false }),
+    [`PUT ${path}`]: ordering(),
+  });
+  open('/manage/ordering');
+
+  const online = within(await group('Online'));
+  expect(online.getByText(/^Delivery is not in this restaurant.s plan\.$/)).toBeVisible();
+  expect(online.queryByLabelText('Delivery')).toBeNull();
+  expect(online.getByText(/^Online ordering is off/)).toBeVisible();
+  await user.click(save());
+
+  await vi.waitFor(() =>
+    expect(sent.find(({ method }) => method === 'PUT')?.body).toMatchObject({ webDelivery: true }),
+  );
+});
+
 test('an order type is switched off and saved under the version that was read', async () => {
   const user = userEvent.setup();
   const ifMatch: (string | null)[] = [];

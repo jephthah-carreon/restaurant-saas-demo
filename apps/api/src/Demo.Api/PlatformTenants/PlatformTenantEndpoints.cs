@@ -208,6 +208,7 @@ internal static class PlatformTenantEndpoints
         DemoDbContext db,
         IAuditWriter audit,
         ITextFilter filter,
+        TenantLoginScopes tenantScopes,
         HttpContext context,
         CancellationToken cancellationToken)
     {
@@ -273,6 +274,19 @@ internal static class PlatformTenantEndpoints
                 return ApiProblems.For(
                     ErrorCatalogue.TenantCurrencyInUse, $"A promo code has an amount in {tenant.Currency}. The restaurant has to archive it first.");
             }
+
+            if (await db.StorePaymentSettings.IgnoreTenantFilter().AnyAsync(row => row.TenantId == id && row.DeliveryFeeMinor > 0, cancellationToken))
+            {
+                return ApiProblems.For(
+                    ErrorCatalogue.TenantCurrencyInUse, $"A store has a delivery fee in {tenant.Currency}. The restaurant has to set it to 0 first.");
+            }
+
+            // Its refunds go through the market's payment account, and its reports add up one currency.
+            if (await db.Orders.IgnoreTenantFilter().AnyAsync(order => order.TenantId == id, cancellationToken))
+            {
+                return ApiProblems.For(
+                    ErrorCatalogue.TenantCurrencyInUse, $"The restaurant has orders in {tenant.Currency}, so the currency can't change.");
+            }
         }
 
         var changes = new Dictionary<string, object>();
@@ -295,7 +309,31 @@ internal static class PlatformTenantEndpoints
             }
         }
 
+        await MoveStoresAsync(db, tenantScopes, tenant, cancellationToken);
         return Respond(context, await DetailAsync(db, tenant, cancellationToken));
+    }
+
+    /// <summary>
+    /// Puts stores under another market's tax rules in the restaurant's own. Only the restaurant's login may change them, so
+    /// this comes after the restaurant is saved, and saving it again picks up what an earlier try left.
+    /// </summary>
+    private static async Task MoveStoresAsync(DemoDbContext db, TenantLoginScopes tenantScopes, Tenant tenant, CancellationToken cancellationToken)
+    {
+        if (!await db.Stores.IgnoreTenantFilter().AnyAsync(store => store.TenantId == tenant.Id && store.TaxMarket != tenant.Market, cancellationToken))
+        {
+            return;
+        }
+
+        await tenantScopes.RunAsync(tenant.Id, async services =>
+        {
+            var own = services.GetRequiredService<DemoDbContext>();
+            foreach (var store in await own.Stores.AsTracking().Where(store => store.TaxMarket != tenant.Market).ToListAsync(cancellationToken))
+            {
+                store.TaxMarket = tenant.Market;
+            }
+
+            return await own.SaveChangesAsync(cancellationToken);
+        });
     }
 
     /// <summary>Whether anything on the menu has a price, shared or a store's own. Something free is free in any currency.</summary>

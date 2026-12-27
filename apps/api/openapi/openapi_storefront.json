@@ -2046,7 +2046,8 @@
       "CheckoutPaymentResponse": {
         "required": [
           "provider",
-          "publicKey"
+          "publicKey",
+          "wallets"
         ],
         "type": "object",
         "properties": {
@@ -2060,6 +2061,10 @@
               "string"
             ],
             "description": "The provider's key for browsers; null when it needs none."
+          },
+          "wallets": {
+            "type": "boolean",
+            "description": "Whether to offer wallets such as Apple Pay and Google Pay beside cards."
           }
         },
         "additionalProperties": false,

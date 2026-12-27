@@ -37,13 +37,17 @@ async function ask(stripe: Stripe, clientSecret: string, message?: string) {
   return resultOf(paymentIntent, message);
 }
 
+const noWallets = { wallets: { applePay: 'never', googlePay: 'never', link: 'never' } } as const;
+
 /** Takes payments with Stripe's own fields, which show before there is an order to pay (D10.3 (1)). */
 export function StripePaymentProvider({
   publicKey,
+  wallets,
   total,
   children,
 }: {
   publicKey: string;
+  wallets: boolean;
   total: Money;
   children: ReactNode;
 }) {
@@ -61,7 +65,7 @@ export function StripePaymentProvider({
         }
 
         const elements = stripe.elements({ mode: 'payment', ...latest.current });
-        const element = elements.create('payment');
+        const element = elements.create('payment', wallets ? {} : noWallets);
         element.on('loaderror', () => setClient('failed'));
         setClient({ stripe, elements, element });
       })
@@ -73,7 +77,7 @@ export function StripePaymentProvider({
     return () => {
       left = true;
     };
-  }, [publicKey, attempt]);
+  }, [publicKey, wallets, attempt]);
 
   const ready = client === 'failed' ? null : client;
   useEffect(() => {
