@@ -22,6 +22,9 @@ internal sealed class SignInAttemptLock
     /// </summary>
     public static string ForUser(Guid userId) => "user:" + userId.ToString("N");
 
+    /// <summary>The turn for a change to a platform staff account, so two people can't suspend each other at once.</summary>
+    public const string StaffChange = "staff-change";
+
     /// <summary>Waits for the key's turn; disposing the result lets the next attempt in.</summary>
     public async Task<IDisposable> AcquireAsync(string key, CancellationToken cancellationToken)
     {

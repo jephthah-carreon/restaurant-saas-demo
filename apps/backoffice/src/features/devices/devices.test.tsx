@@ -195,6 +195,9 @@ test('pairing shows the code once, and disabling asks first', async () => {
   open('/manage/devices');
 
   await user.click(await screen.findByRole('button', { name: 'Pair Front counter' }, wait));
+  const asks = await screen.findByRole('dialog', { name: 'Pair Front counter again?' });
+  expect(sent.some(({ method }) => method === 'POST')).toBe(false);
+  await user.click(within(asks).getByRole('button', { name: 'Get a new code' }));
   const code = await screen.findByRole('dialog', { name: 'Pairing code for Front counter' });
   expect(within(code).getByText('ABCD2345')).toBeVisible();
   await user.click(within(code).getByRole('button', { name: 'Done' }));

@@ -17,6 +17,7 @@ import {
 type Open =
   | { kind: 'settings'; device: Device }
   | { kind: 'disable'; device: Device }
+  | { kind: 'pair'; device: Device }
   | { kind: 'code'; device: Device; code: string; expiresAt: string };
 
 /** Each device with what it is, where and its state, and what you can do with it. */
@@ -95,7 +96,11 @@ export function DeviceRows({ list, onDone }: { list: DeviceList; onDone: (text: 
                       variant="secondary"
                       aria-label={`Pair ${device.name}`}
                       disabled={busy}
-                      onClick={() => void pair(device)}
+                      onClick={() =>
+                        device.status === 'active'
+                          ? setOpen({ kind: 'pair', device })
+                          : void pair(device)
+                      }
                     >
                       {device.status === 'unpaired' ? 'New code' : 'Pair'}
                     </Button>
@@ -136,6 +141,23 @@ export function DeviceRows({ list, onDone }: { list: DeviceList; onDone: (text: 
               <div className="flex justify-end gap-3">
                 <Dialog.Close render={<Button variant="ghost" />}>Cancel</Dialog.Close>
                 <Button onClick={() => void disable(open.device)}>Disable device</Button>
+              </div>
+            </>
+          ) : open?.kind === 'pair' ? (
+            <>
+              <Dialog.Title>Pair {open.device.name} again?</Dialog.Title>
+              <Dialog.Description>
+                It stops working until you type the new code on it.
+              </Dialog.Description>
+              <div className="flex justify-end gap-3">
+                <Dialog.Close render={<Button variant="ghost" />}>Cancel</Dialog.Close>
+                <Button
+                  disabled={busy}
+                  focusableWhenDisabled
+                  onClick={() => void pair(open.device)}
+                >
+                  Get a new code
+                </Button>
               </div>
             </>
           ) : open?.kind === 'code' ? (

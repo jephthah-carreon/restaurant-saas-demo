@@ -227,6 +227,27 @@ public sealed class PlatformStaffTests(SqlServerFixture sql) : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task Two_people_suspending_each_other_at_the_same_time_leave_one_working()
+    {
+        for (var round = 0; round < 5; round++)
+        {
+            var a = await SignedInAsync($"a{round}");
+            var b = await SignedInAsync($"b{round}");
+
+            var responses = await Task.WhenAll(ActAsync(a.Browser, b.Id, "suspend"), ActAsync(b.Browser, a.Id, "suspend"));
+
+            responses.Select(response => response.StatusCode).ShouldBe([HttpStatusCode.OK, HttpStatusCode.Unauthorized], ignoreOrder: true);
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
+
+            a.Browser.Dispose();
+            b.Browser.Dispose();
+        }
+    }
+
     [Theory]
     [InlineData("suspend")]
     [InlineData("unsuspend")]

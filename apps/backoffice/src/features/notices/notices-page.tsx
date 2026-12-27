@@ -13,7 +13,7 @@ const endings: Record<string, string> = {
   manual: 'Ended by the platform',
   time_limit: 'Ended at its 60-minute limit',
   idle: 'Ended after 15 minutes without use',
-  revoked: 'Ended by another platform admin',
+  revoked: 'Ended by the platform',
 };
 
 /** The Owner's notices (D1.2j): each support session that ended here, and what it did. */
