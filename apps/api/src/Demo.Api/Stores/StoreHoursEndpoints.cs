@@ -30,6 +30,7 @@ internal static class StoreHoursEndpoints
             .RequirePermission(Permissions.Stores.Read)
             .ProducesProblem(StatusCodes.Status404NotFound);
         hours.MapGet("/", GetAsync)
+            .ReadsByItself()
             .WithSummary("A store's opening hours and closeout hour")
             .WithDescription("Weekly hours in the store's own time, whether they have it open now, and a closeout hour that is waiting for its first day.");
         hours.MapPut("/", SaveAsync)

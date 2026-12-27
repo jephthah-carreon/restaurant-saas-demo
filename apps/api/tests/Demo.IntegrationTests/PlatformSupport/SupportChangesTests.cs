@@ -103,6 +103,19 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_colleague_cannot_allow_changes_in_someone_elses_open_session()
+    {
+        using var colleague = await ColleagueAsync();
+
+        using var refused = await colleague.PostAsJsonAsync($"{Sessions}/{_session}/allow-changes", new { reason = Why }, Token);
+
+        await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.NotFound, ErrorCatalogue.NotFound.Code);
+        using var browser = await SupportBrowserAsync();
+        using var change = await browser.PutAsJsonAsync(Security, new { requireStaffMfa = true }, Token);
+        await ProblemResponse.ShouldBeAsync(change, HttpStatusCode.Forbidden, ErrorCatalogue.SupportReadOnly.Code);
+    }
+
+    [Fact]
     public async Task Once_allowed_a_change_goes_through_as_the_admin_in_the_session_and_the_reason_is_recorded_once()
     {
         using var browser = await SupportBrowserAsync();
@@ -205,6 +218,7 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
         using var owner = await OwnerAsync();
         using var browser = await SupportBrowserAsync();
         (await AllowAsync()).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await browser.PutAsJsonAsync(Security, new { requireStaffMfa = true }, Token)).StatusCode.ShouldBe(HttpStatusCode.OK);
         for (var i = 0; i < 51; i++)
         {
             using var refused = await browser.PostAsJsonAsync("/api/backoffice/staff/invites", new { email = $"n{i}@example.test" }, Token);
@@ -224,6 +238,10 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
         var notice = (await owner.GetFromJsonAsync<JsonElement>(Notices, Token)).GetProperty("notices").EnumerateArray().ShouldHaveSingleItem();
 
         notice.GetProperty("changesAllowed").GetBoolean().ShouldBeTrue();
+        notice.GetProperty("moreChanges").GetBoolean().ShouldBeTrue();
+        var changes = notice.GetProperty("changes").EnumerateArray().Select(change => change.GetProperty("action").GetString()).ToList();
+        changes.Count.ShouldBe(50);
+        changes.Count(action => action != SupportVisits.WriteRefusedAction).ShouldBeGreaterThanOrEqualTo(2, "what it changed comes before what it was refused");
     }
 
     [Fact]
@@ -271,6 +289,15 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
         both.ShouldAllBe(response => response.StatusCode == HttpStatusCode.NoContent);
         (await EntriesAsync(SupportSessions.ChangesAllowedAction)).ShouldHaveSingleItem();
         (await VerifyChainsAsync()).ShouldBeEmpty();
+    }
+
+    private async Task<HttpClient> ColleagueAsync()
+    {
+        var email = SignInRows.NewEmail("blake");
+        var (key, _) = await PlatformRows.AddMfaAsync(sql, await PlatformRows.AddStaffAsync(sql, email, _password));
+        var colleague = PlatformRows.Browser(_api);
+        await PlatformRows.SignedInAsync(colleague, email, _password, SignInRows.CodeFor(key, _time.GetUtcNow()));
+        return colleague;
     }
 
     private Task<HttpResponseMessage> AllowAsync() =>

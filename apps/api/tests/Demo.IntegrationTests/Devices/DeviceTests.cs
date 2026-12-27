@@ -163,7 +163,7 @@ public sealed class DeviceTests(SqlServerFixture sql) : IAsyncLifetime
 
         var first = await BodyAsync(await PostAsync(owner, device, "pair"));
         using var secondResponse = await PostAsync(owner, device, "pair");
-        secondResponse.Headers.CacheControl?.NoStore.ShouldBeTrue();
+        secondResponse.Headers.CacheControl.ShouldNotBeNull().NoStore.ShouldBeTrue();
         var second = await BodyAsync(secondResponse);
 
         var code = second.GetProperty("code").GetString()!;

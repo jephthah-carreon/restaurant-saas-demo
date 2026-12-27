@@ -570,7 +570,7 @@
           "Notices"
         ],
         "summary": "This restaurant's notices",
-        "description": "The latest 50, newest first: each support session that ended, with who, why, when and how, and up to 50 of the changes it made, newest first. Needs audit.read.",
+        "description": "The latest 50, newest first: each support session that ended, with who, why, when and how, and up to 50 of the entries it made, newest first, changes before refused attempts. Needs audit.read in every store.",
         "responses": {
           "401": {
             "description": "Unauthorized",
@@ -611,7 +611,7 @@
           "Notices"
         ],
         "summary": "Dismiss a notice",
-        "description": "Marks it read; marking it again changes nothing. Needs audit.read.",
+        "description": "Marks it read; marking it again changes nothing. Needs audit.read in every store.",
         "parameters": [
           {
             "name": "id",
@@ -10832,7 +10832,8 @@
           "endedBy",
           "changesAllowed",
           "read",
-          "changes"
+          "changes",
+          "moreChanges"
         ],
         "type": "object",
         "properties": {
@@ -10878,7 +10879,11 @@
             "items": {
               "$ref": "#/components/schemas/NoticeChange"
             },
-            "description": "What the session did, from the audit log, newest first: up to 50."
+            "description": "What the session did, from the audit log, newest first: up to 50, changes before refused attempts."
+          },
+          "moreChanges": {
+            "type": "boolean",
+            "description": "Whether it did more than Changes holds."
           }
         },
         "additionalProperties": false,

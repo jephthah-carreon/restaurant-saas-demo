@@ -54,10 +54,14 @@ export async function requireSession({
 }
 
 /** `beforeLoad` for a route inside the signed-in layout that needs a permission; without it the 403 page shows instead. */
-export function requirePermission(permission: string) {
+export function requirePermission(permission: string, { allStores = false } = {}) {
   return ({ context }: { context: { me: Me } }) => {
     if (!context.me.permissions.includes(permission)) {
       throw new ProblemError(403, { code: 'permission.denied', permission });
+    }
+
+    if (allStores && !context.me.stores.allStores) {
+      throw new ProblemError(403, { code: 'permission.all_stores_required' });
     }
   };
 }

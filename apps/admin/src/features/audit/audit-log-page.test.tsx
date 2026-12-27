@@ -63,7 +63,9 @@ test('verifying reports every chain whole, or each broken one', async () => {
   open('/audit');
 
   await user.click(await screen.findByRole('button', { name: 'Verify every chain now' }, wait));
-  expect(await screen.findByText('Every audit chain checks out.', {}, wait)).toBeVisible();
+  expect(
+    await screen.findByText(/^Every audit chain in the main database checks out\./, {}, wait),
+  ).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Verify every chain now' }));
   expect(await screen.findByRole('alert', {}, wait)).toHaveTextContent(
     '1 chain is broken: t1 at entry 2 (hash mismatch)',

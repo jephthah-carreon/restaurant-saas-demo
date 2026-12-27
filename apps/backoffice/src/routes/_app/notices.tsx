@@ -5,7 +5,7 @@ import { requirePermission } from '../../shared/session';
 
 export const Route = createFileRoute('/_app/notices')({
   staticData: { crumb: 'Notices' },
-  beforeLoad: requirePermission('audit.read'),
+  beforeLoad: requirePermission('audit.read', { allStores: true }),
   loader: ({ context }) => context.queryClient.ensureQueryData(noticesQuery()),
   component: NoticesPage,
 });
