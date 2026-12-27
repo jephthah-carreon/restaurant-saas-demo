@@ -35,6 +35,7 @@ public sealed partial class UnpaidOrdersJob(
             .OrderBy(order => order.PlacedAtUtc)
             .Select(order => new { order.Id, order.TenantId })
             .ToListAsync(cancellationToken);
+        var failures = new ItemFailures("Expiring unpaid orders");
         foreach (var order in due)
         {
             try
@@ -48,14 +49,17 @@ public sealed partial class UnpaidOrdersJob(
             catch (PaymentProviderException exception)
             {
                 LogNotStopped(logger, order.Id, exception.Reason, exception.Message);
+                failures.Add(exception);
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 LogFailed(logger, exception, order.Id);
+                failures.Add(exception);
             }
         }
 
         LogExpired(logger, expired);
+        failures.ThrowIfAny();
     }
 
     /// <summary>Unpaid for too long, and no money came in for it.</summary>

@@ -455,7 +455,7 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         (await RefundAsync(new { kind = "full", reason = "late" })).Dispose();
         _gateway.RefundFails = null;
 
-        await RunJobAsync(after: TimeSpan.FromHours(23.5));
+        await Should.ThrowAsync<JobFoundProblemException>(() => RunJobAsync(after: TimeSpan.FromHours(23.5)));
 
         _gateway.Calls.ShouldBeEmpty();
         var order = await SavedAsync();
@@ -737,7 +737,7 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         var ids = await InTenantAsync(db => db.Set<Refund>().OrderBy(refund => refund.CreatedAtUtc).Select(refund => refund.Id).ToListAsync(Ct));
         _gateway.BreaksOn = ids[0];
 
-        await RunJobAsync(after: TimeSpan.FromMinutes(2));
+        await Should.ThrowAsync<InvalidOperationException>(() => RunJobAsync(after: TimeSpan.FromMinutes(2)));
 
         var refunds = await InTenantAsync(db => db.Set<Refund>().ToDictionaryAsync(refund => refund.Id, refund => refund.Status, Ct));
         (refunds[ids[0]], refunds[ids[1]]).ShouldBe((RefundStatus.Pending, RefundStatus.Succeeded));

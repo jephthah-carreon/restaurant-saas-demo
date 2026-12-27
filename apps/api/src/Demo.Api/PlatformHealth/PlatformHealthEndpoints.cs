@@ -13,6 +13,7 @@ namespace Demo.Api.PlatformHealth;
 internal static class PlatformHealthEndpoints
 {
     public const int MaxProblemRuns = 20;
+    public const int MaxProblemRunsPerJob = 5;
 
     public static readonly TimeSpan ProblemRunsShown = TimeSpan.FromDays(7);
 
@@ -75,8 +76,12 @@ internal static class PlatformHealthEndpoints
         DemoDbContext db, DateTime now, bool showErrors, CancellationToken cancellationToken)
     {
         var since = now - ProblemRunsShown;
-        var runs = await db.JobRuns
-            .Where(run => (run.Status == JobRunStatus.Failed || run.Status == JobRunStatus.Stopped) && run.StartedAtUtc >= since)
+        var problems = db.JobRuns.Where(run => (run.Status == JobRunStatus.Failed || run.Status == JobRunStatus.Stopped) && run.StartedAtUtc >= since);
+        // A job that keeps failing doesn't push the others off the list.
+        var runs = await problems
+            .Select(run => run.Job)
+            .Distinct()
+            .SelectMany(job => problems.Where(run => run.Job == job).OrderByDescending(run => run.StartedAtUtc).ThenByDescending(run => run.Id).Take(MaxProblemRunsPerJob))
             .OrderByDescending(run => run.StartedAtUtc).ThenByDescending(run => run.Id)
             .Take(MaxProblemRuns)
             .ToListAsync(cancellationToken);
@@ -144,7 +149,7 @@ public enum BackupStatus
 /// <summary>How the platform is doing.</summary>
 /// <param name="CheckedAt">When these numbers were read.</param>
 /// <param name="Jobs">Each job's newest run, by name.</param>
-/// <param name="ProblemRuns">Runs of the last 7 days that failed or were cut short, newest first, at most 20.</param>
+/// <param name="ProblemRuns">Runs of the last 7 days that failed or were cut short, newest first, at most 5 of each job and 20 in all.</param>
 /// <param name="Outbox">Messages waiting to be handled.</param>
 /// <param name="Email">Queued email, across tenants.</param>
 /// <param name="Migrations">Which database migrations are in.</param>

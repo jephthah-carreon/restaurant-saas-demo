@@ -115,7 +115,7 @@ function Sections({ health }: { health: Health }) {
           <DataTable.Empty>No job has run yet.</DataTable.Empty>
         </DataTable.Root>
         <DataTable.Root data={problemRuns} columns={runColumns}>
-          <DataTable.Table caption="Failed and cut short runs, last 7 days" />
+          <DataTable.Table caption="Failed and cut short runs, last 7 days, newest 5 of each job" />
           <DataTable.Empty>No run failed or was cut short in the last 7 days.</DataTable.Empty>
         </DataTable.Root>
       </Section>

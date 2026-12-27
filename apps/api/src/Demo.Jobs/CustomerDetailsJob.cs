@@ -29,6 +29,7 @@ public sealed partial class CustomerDetailsJob(
             .Where(settings => settings.KeepOrderDetailsDays != null)
             .Select(settings => settings.TenantId)
             .ToListAsync(cancellationToken);
+        var failures = new ItemFailures("Emptying old customer details");
         foreach (var tenantId in tenants)
         {
             try
@@ -43,8 +44,11 @@ public sealed partial class CustomerDetailsJob(
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 LogFailed(logger, exception, tenantId);
+                failures.Add(exception);
             }
         }
+
+        failures.ThrowIfAny();
     }
 
     /// <summary>Goes batch by batch, each by the setting as it is then: what is emptied can't come back, so turning it off counts at once.</summary>

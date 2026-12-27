@@ -26,6 +26,7 @@ public sealed partial class VisitorRestaurantsJob(
         }
 
         var due = await Due(db).Select(place => place.TenantId).ToListAsync(cancellationToken);
+        var failures = new ItemFailures("Clearing visitors' restaurants");
         foreach (var tenantId in due)
         {
             try
@@ -35,8 +36,11 @@ public sealed partial class VisitorRestaurantsJob(
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 LogFailed(logger, exception, tenantId);
+                failures.Add(exception);
             }
         }
+
+        failures.ThrowIfAny();
     }
 
     private async Task ClearAsync(Guid tenantId, AuditContext actor, CancellationToken cancellationToken)

@@ -36,6 +36,7 @@ public sealed partial class RefundsJob(
             .OrderBy(refund => refund.CreatedAtUtc)
             .Select(refund => new { refund.Id, refund.TenantId, IsSafe = refund.SentAtUtc == null || refund.SentAtUtc > oldest })
             .ToListAsync(cancellationToken);
+        var failures = new ItemFailures("Sending refunds");
         foreach (var refund in waiting.Where(refund => refund.IsSafe))
         {
             try
@@ -48,12 +49,20 @@ public sealed partial class RefundsJob(
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 LogFailed(logger, exception, refund.Id);
+                failures.Add(exception);
             }
         }
 
-        if (waiting.FindAll(refund => !refund.IsSafe) is { Count: > 0 } old)
+        var old = waiting.FindAll(refund => !refund.IsSafe);
+        if (old.Count > 0)
         {
             LogTooOld(logger, old.Count, old[0].Id);
+        }
+
+        failures.ThrowIfAny();
+        if (old.Count > 0)
+        {
+            throw new JobFoundProblemException($"{old.Count} refunds got no answer for a day and have to be looked up at the provider, {old[0].Id} first.");
         }
     }
 

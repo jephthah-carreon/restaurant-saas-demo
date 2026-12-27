@@ -96,7 +96,7 @@ public sealed partial class VisitorRestaurantTests
             await ExecuteAsync($"INSERT INTO app.Stuck (RestaurantId) VALUES ('{stuck}')");
             var before = await RowsAsync(stuck);
 
-            await RunJobAsync();
+            await Should.ThrowAsync<InvalidOperationException>(() => RunJobAsync());
 
             (await CountAsync("SELECT COUNT(*) FROM platform.DemoSlot WHERE TenantId IS NOT NULL")).ShouldBe(1);
             (await RowsAsync(stuck)).ShouldBe(before, "all of it or nothing");
