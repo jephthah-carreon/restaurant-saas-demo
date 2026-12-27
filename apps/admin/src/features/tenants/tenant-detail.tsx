@@ -36,13 +36,14 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
     return <p role="status">Loading the tenant…</p>;
   }
 
-  if (tenant.isError) {
+  if (tenant.isError && tenant.data === undefined) {
     return <Banner.Danger>The tenant didn't load. Refresh the page to try again.</Banner.Danger>;
   }
 
   if (tenant.data === null) {
     return (
       <div className="flex max-w-xl flex-col gap-4">
+        <title>Tenant not found · Admin</title>
         <h1 className="text-3xl font-semibold">Tenant not found</h1>
         <p>No tenant has this address. It may have been deleted.</p>
         <Link to="/" className="underline underline-offset-4">
@@ -62,6 +63,7 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
         <Link to="/" className="text-muted-foreground text-sm underline-offset-4 hover:underline">
           Tenants
         </Link>
+        <title>{`${data.name} · Admin`}</title>
         <h1 className="mt-1 text-3xl font-semibold">{data.name}</h1>
         <dl className="text-muted-foreground mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt>Status</dt>
@@ -245,7 +247,7 @@ function EditTenant({ tenant, ownVersion, onReloaded }: EditTenantProps) {
           <TenantFields marketLocked={tenant.isSeeded} />
         </FormProvider>
         <div>
-          <Button type="submit" disabled={isSubmitting || stale}>
+          <Button type="submit" disabled={isSubmitting || stale} focusableWhenDisabled>
             {isSubmitting ? 'Saving…' : 'Save changes'}
           </Button>
         </div>
@@ -377,17 +379,32 @@ function TenantActions({
       {message ? <Banner.Danger>{message}</Banner.Danger> : null}
       <div className="flex flex-wrap gap-3">
         {canSuspend ? (
-          <Button variant="secondary" disabled={busy} onClick={() => setConfirming('suspend')}>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            focusableWhenDisabled
+            onClick={() => setConfirming('suspend')}
+          >
             {running === 'suspend' ? runningLabels.suspend : 'Suspend tenant'}
           </Button>
         ) : null}
         {canReactivate ? (
-          <Button variant="secondary" disabled={busy} onClick={() => void reactivate()}>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            focusableWhenDisabled
+            onClick={() => void reactivate()}
+          >
             {running === 'reactivate' ? runningLabels.reactivate : 'Reactivate tenant'}
           </Button>
         ) : null}
         {canDelete ? (
-          <Button variant="secondary" disabled={busy} onClick={() => setConfirming('delete')}>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            focusableWhenDisabled
+            onClick={() => setConfirming('delete')}
+          >
             {running === 'delete' ? runningLabels.delete : 'Delete tenant'}
           </Button>
         ) : null}

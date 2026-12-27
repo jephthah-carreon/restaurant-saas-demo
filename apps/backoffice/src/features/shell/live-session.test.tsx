@@ -2,7 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { sessionKey } from '../../shared/session';
-import { chicago, open, owner, serve, signedOutReply } from '../../test/serve';
+import { austin, chicago, open, owner, serve, signedOutReply } from '../../test/serve';
 
 const live = vi.hoisted((): { doubt: (() => void) | undefined } => ({ doubt: undefined }));
 
@@ -129,4 +129,75 @@ test('a member who is signed out elsewhere goes to the sign-in page', async () =
 
   await waitFor(() => expect(history.location.pathname).toBe('/manage/sign-in'));
   expect(live.doubt).toBeUndefined();
+});
+
+test('a half-filled form keeps what was typed when the member gets a second store', async () => {
+  localStorage.clear();
+  const user = userEvent.setup();
+  const manager = {
+    ...owner,
+    permissions: ['stores.read', 'stores.hours.write'],
+    stores: { allStores: false, storeIds: [chicago.id], open: [chicago] },
+  };
+  serve({
+    [me]: [
+      Response.json(manager),
+      Response.json({
+        ...manager,
+        stores: { allStores: false, storeIds: [chicago.id, austin.id], open: [austin, chicago] },
+        version: '2',
+      }),
+    ],
+    [`GET /api/backoffice/stores/${chicago.id}/ordering`]: () =>
+      Response.json({
+        storeId: chicago.id,
+        storeName: 'Chicago',
+        webPickup: true,
+        webScheduledPickup: true,
+        webDelivery: true,
+        webTable: false,
+        posDineIn: true,
+        posPickup: true,
+        kioskDineIn: true,
+        kioskPickup: false,
+        prepMinutes: 20,
+        slotMinutes: 15,
+        ordersPerSlot: 10,
+        canChange: true,
+        readOnlyReason: null,
+        etag: '"o-1"',
+      }),
+  });
+  open('/manage/ordering');
+  const minutes = await screen.findByLabelText('Preparation time (minutes)');
+  await user.clear(minutes);
+  await user.type(minutes, '45');
+  await waitFor(() => expect(live.doubt).toBeDefined());
+
+  act(() => live.doubt?.());
+
+  expect(await screen.findByRole('combobox', { name: 'Store' })).toHaveValue(chicago.id);
+  expect(screen.getByLabelText('Preparation time (minutes)')).toHaveValue('45');
+});
+
+test('someone else signing in from another tab leaves nothing of the last person here', async () => {
+  serve({
+    [me]: [
+      Response.json(owner),
+      Response.json({ ...owner, membershipId: 'someone-else', displayName: 'Max Manager' }),
+    ],
+    'GET /api/backoffice/notices/': Response.json({ items: [], unread: 0 }),
+    [security]: settings,
+  });
+  const { queryClient } = open('/manage/settings/security');
+  const checkbox = await screen.findByRole('checkbox');
+  await userEvent.click(checkbox);
+  queryClient.setQueryData(['orders'], 'the orders Olive saw');
+  await waitFor(() => expect(live.doubt).toBeDefined());
+
+  act(() => live.doubt?.());
+
+  expect(await screen.findByText('Max Manager')).toBeVisible();
+  expect(queryClient.getQueryData(['orders'])).toBeUndefined();
+  expect(await screen.findByRole('checkbox')).not.toBeChecked();
 });

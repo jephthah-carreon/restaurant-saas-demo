@@ -1,4 +1,3 @@
-import { AuthPage } from '@demo/ui/auth-page';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { MfaSetup } from '../features/mfa-setup/mfa-setup';
 import { platformSessionQuery } from '../shared/session';
@@ -20,11 +19,7 @@ export const Route = createFileRoute('/mfa-setup')({
       throw redirect({ to: '/' });
     }
   },
-  component: () => (
-    <AuthPage title="Set up an authenticator app">
-      <MfaSetupPage />
-    </AuthPage>
-  ),
+  component: MfaSetupPage,
 });
 
 function MfaSetupPage() {

@@ -45,8 +45,12 @@ export function SecuritySettings() {
         <input
           type="checkbox"
           checked={requireStaffMfa}
-          disabled={!settings.canChange || busy}
+          disabled={!settings.canChange}
           onChange={(event) => {
+            if (busy) {
+              return;
+            }
+
             setChoice(event.target.checked);
             setSaved(false);
           }}

@@ -21,6 +21,7 @@ export function RouteError() {
   };
   return (
     <div className="flex flex-col gap-4 p-6 font-sans md:p-10">
+      <title>This page didn&apos;t load · Admin</title>
       <h1 className="text-2xl font-semibold">This page didn&apos;t load</h1>
       <p>Check your connection and try again.</p>
       <Button onClick={retry} className="self-start">

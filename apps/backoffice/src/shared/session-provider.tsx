@@ -24,6 +24,11 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
 
   const stores = me.stores.open;
   const only = stores.length === 1 ? stores[0] : undefined;
+  // Kept, so that a second store opening doesn't take away the page the member is on.
+  if (only && choice !== only.id) {
+    setChoice(only.id);
+  }
+
   const storeId = (only ?? stores.find((store) => store.id === choice))?.id ?? null;
 
   return (

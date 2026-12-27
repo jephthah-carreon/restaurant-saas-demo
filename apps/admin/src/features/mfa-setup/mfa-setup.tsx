@@ -1,5 +1,6 @@
 import { safeNextPath } from '@demo/api-client/demo';
 import { problemMessage, unreachableMessage } from '@demo/api-client/problems';
+import { AuthPage } from '@demo/ui/auth-page';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Field } from '@demo/ui/field';
@@ -11,13 +12,23 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from '../../shared/api';
 import { platformSessionKey } from '../../shared/session';
+import { RecoveryCodes } from './recovery-codes';
 
 interface Secret {
   sharedKey: string;
   authenticatorUri: string;
 }
 
-const schema = z.object({ code: z.string().trim().min(1, 'Enter the code.') });
+const title = 'Set up an authenticator app';
+
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
+const schema = z.object({
+  code: z
+    .string()
+    .transform((code) => code.replace(/\s/g, ''))
+    .pipe(z.string().regex(/^[0-9]{6}$/, 'Enter the 6 digits the app shows.')),
+});
 
 /** `next`: where the admin was going before sign-in sent them here. */
 export function MfaSetup({ next }: { next?: string | undefined }) {
@@ -60,7 +71,7 @@ export function MfaSetup({ next }: { next?: string | undefined }) {
     const { data, error, response } = await platform.POST(
       '/api/platform/auth/mfa/authenticator/confirm',
       {
-        body: { code: code.replace(/\s/g, '') },
+        body: { code },
       },
     );
     if (data) {
@@ -81,70 +92,65 @@ export function MfaSetup({ next }: { next?: string | undefined }) {
 
   if (recoveryCodes) {
     return (
-      <div className="flex flex-col gap-4">
-        <p>
-          MFA is on. Save these recovery codes somewhere safe: each one signs you in once if you
-          lose your phone. They won't be shown again.
-        </p>
-        <ul
-          aria-label="Recovery codes"
-          className="bg-muted grid grid-cols-2 gap-2 rounded-md p-4 font-mono text-sm"
-        >
-          {recoveryCodes.map((code) => (
-            <li key={code}>{code}</li>
-          ))}
-        </ul>
-        <Button onClick={() => void finish()}>Continue</Button>
-      </div>
+      <AuthPage title="Save your recovery codes">
+        <RecoveryCodes codes={recoveryCodes} onSaved={() => void finish()} />
+      </AuthPage>
     );
   }
 
   if (!secret) {
     return (
-      <div className="flex flex-col gap-4">
-        <p>
-          Platform staff need a second sign-in step. You'll need an authenticator app on your phone.
-        </p>
-        {startError ? <Banner.Danger>{startError}</Banner.Danger> : null}
-        <Button onClick={() => void start()} disabled={starting}>
-          {starting ? 'Starting…' : 'Start setup'}
-        </Button>
-      </div>
+      <AuthPage title={title}>
+        <div className="flex flex-col gap-4">
+          <p>
+            Platform staff need a second sign-in step. You'll need an authenticator app on your
+            phone.
+          </p>
+          {startError ? <Banner.Danger>{startError}</Banner.Danger> : null}
+          <Button onClick={() => void start()} disabled={starting} focusableWhenDisabled>
+            {starting ? 'Starting…' : 'Start setup'}
+          </Button>
+        </div>
+      </AuthPage>
     );
   }
 
   return (
-    <form
-      noValidate
-      onSubmit={(event) =>
-        void confirm(event).catch(() => form.setError('root', { message: unreachableMessage }))
-      }
-      className="flex flex-col gap-4"
-    >
-      <p>
-        Add this key to your authenticator app, or{' '}
-        <a href={secret.authenticatorUri} className="underline">
-          open it in the app
-        </a>
-        .
-      </p>
-      <dl className="flex flex-col gap-1">
-        <dt className="text-sm font-medium">Setup key</dt>
-        <dd className="bg-muted rounded-md p-3 font-mono text-sm break-all">{secret.sharedKey}</dd>
-      </dl>
-      {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
-      <Field.Root error={errors.code?.message}>
-        <Field.Label>Code from the app</Field.Label>
-        <Field.Control
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          {...form.register('code')}
-        />
-        <Field.Error />
-      </Field.Root>
-      <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? 'Checking…' : 'Turn on MFA'}
-      </Button>
-    </form>
+    <AuthPage title={title}>
+      <form
+        noValidate
+        onSubmit={(event) =>
+          void confirm(event).catch(() => form.setError('root', { message: unreachableMessage }))
+        }
+        className="flex flex-col gap-4"
+      >
+        <p ref={focusOnMount} tabIndex={-1} className="outline-none">
+          Add this key to your authenticator app, or{' '}
+          <a href={secret.authenticatorUri} className="underline">
+            open it in the app
+          </a>
+          .
+        </p>
+        <dl className="flex flex-col gap-1">
+          <dt className="text-sm font-medium">Setup key</dt>
+          <dd className="bg-muted rounded-md p-3 font-mono text-sm break-all">
+            {secret.sharedKey}
+          </dd>
+        </dl>
+        {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
+        <Field.Root error={errors.code?.message}>
+          <Field.Label>Code from the app</Field.Label>
+          <Field.Control
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            {...form.register('code')}
+          />
+          <Field.Error />
+        </Field.Root>
+        <Button type="submit" disabled={isSubmitting} focusableWhenDisabled>
+          {isSubmitting ? 'Checking…' : 'Turn on MFA'}
+        </Button>
+      </form>
+    </AuthPage>
   );
 }

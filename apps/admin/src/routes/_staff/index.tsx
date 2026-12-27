@@ -42,6 +42,7 @@ function TenantsPage() {
     <div className="flex max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
+          <title>Tenants · Admin</title>
           <h1 className="text-3xl font-semibold">Tenants</h1>
           <p className="text-muted-foreground mt-1">Every restaurant on the platform.</p>
         </div>
@@ -57,7 +58,7 @@ function TenantsPage() {
       {session.data?.isDemo ? <VisitorRestaurantSection /> : null}
       {tenants.isPending ? (
         <p role="status">Loading tenants…</p>
-      ) : tenants.isError ? (
+      ) : tenants.isError && tenants.data === undefined ? (
         <Banner.Danger>The tenant list didn't load. Refresh the page to try again.</Banner.Danger>
       ) : (
         <DataTable.Root data={tenants.data ?? noTenants} columns={columns}>

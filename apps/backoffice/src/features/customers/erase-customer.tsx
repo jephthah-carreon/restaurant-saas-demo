@@ -71,8 +71,6 @@ export function EraseCustomer({ customer }: { customer: Customer }) {
       const now = await queryClient.fetchQuery({ ...sessionQuery(), staleTime: 0 });
       if (now.state === 'signed-in' && now.me.membershipId === me.membershipId) {
         await erase();
-      } else if (now.state === 'signed-in') {
-        close(`You are now signed in as ${now.me.displayName}, so nothing was erased.`);
       }
     } catch {
       setMessage(unreachableMessage);

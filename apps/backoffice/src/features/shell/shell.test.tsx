@@ -113,12 +113,15 @@ test('signing out goes to sign-in; a failed one says so and stays', async () => 
     [me]: Response.json(owner),
     'POST /api/auth/sign-out': [problem(500, 'server.error'), new Response(null, { status: 204 })],
   });
-  const { history } = open('/manage/');
+  const { history, queryClient } = open('/manage/');
   await home();
+  expect(document.title).toBe('Home · Back office');
+  queryClient.setQueryData(['orders'], 'the orders Olive saw');
 
   await user.click(screen.getByRole('button', { name: 'Sign out' }));
   expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't sign out. Try again.");
   await user.click(screen.getByRole('button', { name: 'Sign out' }));
+  await waitFor(() => expect(queryClient.getQueryData(['orders'])).toBeUndefined());
 
   await waitFor(() => expect(history.location.href).toBe('/manage/sign-in?next=%2F'));
 });

@@ -69,6 +69,7 @@ export function CreateTenant() {
   return (
     <div className="flex max-w-xl flex-col gap-6">
       <div>
+        <title>New tenant · Admin</title>
         <h1 className="text-3xl font-semibold">New tenant</h1>
         <p className="text-muted-foreground mt-1">A restaurant business with its own host name.</p>
       </div>

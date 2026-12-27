@@ -8,12 +8,24 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { platform } from '../../shared/api';
 
-const schema = z.object({ value: z.string().trim().min(1, 'Enter the code.') });
+const appCode = z
+  .string()
+  .transform((code) => code.replace(/\s/g, ''))
+  .pipe(z.string().regex(/^[0-9]{6}$/, 'Enter the 6 digits the app shows.'));
+
+const recoveryCode = z
+  .string()
+  .trim()
+  .min(1, 'Enter the code.')
+  .max(32, 'Enter one of your recovery codes.');
 
 /** The second sign-in step: a code from the authenticator app, or one of the recovery codes. */
 export function SecondFactorStep({ onDone }: { onDone: () => void }) {
   const [recovery, setRecovery] = useState(false);
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { value: '' } });
+  const form = useForm({
+    resolver: zodResolver(z.object({ value: recovery ? recoveryCode : appCode })),
+    defaultValues: { value: '' },
+  });
   const { errors, isSubmitting } = form.formState;
 
   useEffect(() => form.setFocus('value'), [form]);
@@ -22,7 +34,7 @@ export function SecondFactorStep({ onDone }: { onDone: () => void }) {
     const { data, error, response } = await platform.POST(
       '/api/platform/auth/sign-in/second-factor',
       {
-        body: recovery ? { recoveryCode: value } : { code: value.replace(/\s/g, '') },
+        body: recovery ? { recoveryCode: value } : { code: value },
       },
     );
     if (data) {
@@ -52,7 +64,7 @@ export function SecondFactorStep({ onDone }: { onDone: () => void }) {
         />
         <Field.Error />
       </Field.Root>
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" disabled={isSubmitting} focusableWhenDisabled>
         {isSubmitting ? 'Checking…' : 'Continue'}
       </Button>
       <Button

@@ -36,7 +36,7 @@ function AppLayout() {
     if (session.state === 'signed-out') {
       void navigate({ to: '/sign-in', search: { next: router.state.location.href } });
     } else if (session.state === 'mfa-setup') {
-      void navigate({ to: '/mfa-setup' });
+      void navigate({ to: '/mfa-setup', search: { next: router.state.location.href } });
     }
   }, [session, navigate, router]);
 
@@ -54,7 +54,9 @@ function AppLayout() {
     [queryClient],
   );
 
-  return session.state === 'signed-in' ? <Shell me={session.me} /> : null;
+  return session.state === 'signed-in' ? (
+    <Shell key={session.me.membershipId} me={session.me} />
+  ) : null;
 }
 
 function Shell({ me }: { me: Me }) {

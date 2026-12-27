@@ -37,6 +37,7 @@ export function StaffPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <div>
+        <title>Platform staff · Admin</title>
         <h1 className="text-3xl font-semibold">Platform staff</h1>
         <p className="text-muted-foreground mt-1">Everyone who can sign in to the admin app.</p>
       </div>
@@ -127,6 +128,7 @@ function StaffList({ staff }: { staff: StaffMember[] }) {
                     key={action}
                     variant="secondary"
                     disabled={busy}
+                    focusableWhenDisabled
                     aria-label={`${actionText[action].button}: ${person.displayName}`}
                     onClick={() => setConfirming({ action, person })}
                   >

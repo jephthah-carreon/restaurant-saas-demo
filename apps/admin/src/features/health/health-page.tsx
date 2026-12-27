@@ -75,6 +75,7 @@ export function HealthPage() {
     <div className="flex max-w-5xl flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
+          <title>Health · Admin</title>
           <h1 className="text-3xl font-semibold">Health</h1>
           <p role="status" className="text-muted-foreground mt-1">
             {health.data

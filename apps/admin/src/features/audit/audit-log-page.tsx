@@ -99,6 +99,7 @@ export function PlatformAuditPage() {
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <div>
+        <title>Audit log · Admin</title>
         <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold outline-none">
           Audit log
         </h1>

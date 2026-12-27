@@ -51,11 +51,24 @@ export function useStepUp() {
   );
 }
 
-const schema = z.object({ code: z.string().trim().min(1, 'Enter the code.') });
+const appCode = z
+  .string()
+  .transform((code) => code.replace(/\s/g, ''))
+  .pipe(z.string().regex(/^[0-9]{6}$/, 'Enter the 6 digits the app shows.'));
+
+const recoveryCode = z
+  .string()
+  .trim()
+  .min(1, 'Enter the code.')
+  .max(32, 'Enter one of your recovery codes.');
 
 export function StepUpProvider({ children }: { children: ReactNode }) {
   const [settle, setSettle] = useState<((confirmed: boolean) => void) | null>(null);
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { code: '' } });
+  const [recovery, setRecovery] = useState(false);
+  const form = useForm({
+    resolver: zodResolver(z.object({ code: recovery ? recoveryCode : appCode })),
+    defaultValues: { code: '' },
+  });
   const { errors, isSubmitting } = form.formState;
 
   const queryClient = useQueryClient();
@@ -67,6 +80,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   const askForCode = useCallback<AskForCode>(() => {
     prompt.current ??= new Promise<boolean>((resolve) => {
       form.reset();
+      setRecovery(false);
       const active = document.activeElement;
       trigger.current = active instanceof HTMLElement && active !== document.body ? active : null;
       setSettle(() => resolve);
@@ -95,7 +109,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
 
   const submit = form.handleSubmit(async ({ code }) => {
     const { error, response } = await platform.POST('/api/platform/auth/step-up', {
-      body: { code: code.replace(/\s/g, '') },
+      body: recovery ? { recoveryCode: code } : { code },
     });
     if (response.ok) {
       close(true);
@@ -123,7 +137,8 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
         <Dialog.Popup finalFocus={focusAfterClose}>
           <Dialog.Title>Confirm it's you</Dialog.Title>
           <Dialog.Description>
-            This change needs a fresh check. Enter a code from your authenticator app.
+            This change needs a fresh check. Enter a code from your authenticator app, or one of
+            your recovery codes.
           </Dialog.Description>
           <form
             noValidate
@@ -134,17 +149,28 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
           >
             {errors.root?.message ? <Banner.Danger>{errors.root.message}</Banner.Danger> : null}
             <Field.Root error={errors.code?.message}>
-              <Field.Label>Code</Field.Label>
+              <Field.Label>{recovery ? 'Recovery code' : 'Code'}</Field.Label>
               <Field.Control
                 autoComplete="one-time-code"
-                inputMode="numeric"
+                inputMode={recovery ? 'text' : 'numeric'}
                 {...form.register('code')}
               />
               <Field.Error />
             </Field.Root>
+            <Button
+              variant="ghost"
+              className="self-start"
+              onClick={() => {
+                setRecovery(!recovery);
+                form.setValue('code', '');
+                form.clearErrors();
+              }}
+            >
+              {recovery ? 'Use the authenticator app' : 'Use a recovery code'}
+            </Button>
             <div className="flex justify-end gap-2">
               <Dialog.Close render={<Button variant="secondary" />}>Cancel</Dialog.Close>
-              <Button type="submit" disabled={isSubmitting}>
+              <Button type="submit" disabled={isSubmitting} focusableWhenDisabled>
                 {isSubmitting ? 'Checking…' : 'Confirm'}
               </Button>
             </div>

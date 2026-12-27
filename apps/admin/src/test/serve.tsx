@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { createMemoryHistory } from '@tanstack/react-router';
+import { createMemoryHistory, type RouterHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import { afterEach, expect, vi } from 'vitest';
 import { App } from '../App';
@@ -120,9 +120,12 @@ export function problem(status: number, code: string, extra: Record<string, unkn
 }
 
 /** Renders the app at `path`; returns the router so tests can read where it went. */
-export function open(path: string) {
+export function open(
+  path: string,
+  history: RouterHistory = createMemoryHistory({ initialEntries: [path] }),
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [path] }));
+  const router = createAppRouter(queryClient, history);
   render(<App queryClient={queryClient} router={router} />);
   current = router;
   return { router, queryClient };
