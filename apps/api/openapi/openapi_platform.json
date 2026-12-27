@@ -5831,7 +5831,7 @@
             "items": {
               "$ref": "#/components/schemas/ProblemRunResponse"
             },
-            "description": "Runs of the last 7 days that failed or were cut short, newest first, at most 20."
+            "description": "Runs of the last 7 days that failed or were cut short, newest first, at most 5 of each job and 20 in all."
           },
           "outbox": {
             "description": "Messages waiting to be handled.",

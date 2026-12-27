@@ -192,7 +192,7 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
         await ExecuteAsync("ALTER TABLE ops.OutgoingEmail WITH NOCHECK ADD CONSTRAINT CK_Test_NeverSent CHECK (SentAtUtc IS NULL)");
         try
         {
-            await RunJobAsync([], sender: sender);
+            await Should.ThrowAsync<InvalidOperationException>(() => RunJobAsync([], sender: sender));
             await RunJobAsync([], sender: sender);
 
             sender.Sent.ShouldBe(1);
@@ -202,7 +202,14 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
             for (var run = 0; run < EmailDeliveryJob.MaxAttempts + 2; run++)
             {
                 _time.Advance(TimeSpan.FromHours(1));
-                await RunJobAsync([], sender: sender);
+                if (run < EmailDeliveryJob.MaxAttempts - 1)
+                {
+                    await Should.ThrowAsync<InvalidOperationException>(() => RunJobAsync([], sender: sender));
+                }
+                else
+                {
+                    await RunJobAsync([], sender: sender);
+                }
             }
         }
         finally

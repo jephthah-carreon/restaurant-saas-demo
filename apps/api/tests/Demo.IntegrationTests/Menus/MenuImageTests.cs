@@ -309,7 +309,7 @@ public sealed class MenuImageTests(SqlServerFixture sql) : IAsyncLifetime
         var other = (await UploadedAsync()).GetProperty("id").GetGuid();
         var later = TimeProvider.System.GetUtcNow().AddDays(8);
 
-        await RunJobAsync(later, new FailingBlobStore(stuck));
+        await Should.ThrowAsync<InvalidOperationException>(() => RunJobAsync(later, new FailingBlobStore(stuck)));
         (await ImagesAsync()).ShouldBe([stuck]);
 
         await RunJobAsync(later);

@@ -41,6 +41,7 @@ public sealed partial class EmailDeliveryJob(
             .Take(BatchSize)
             .ToListAsync(cancellationToken);
 
+        var failures = new ItemFailures("Saving sent emails");
         foreach (var item in due)
         {
             try
@@ -50,8 +51,15 @@ public sealed partial class EmailDeliveryJob(
             catch (Exception exception) when (exception is DbUpdateException || exception.IsLostRace())
             {
                 LogSaveFailed(logger, exception, item.Id);
+                // Lost to another change, such as its restaurant being cleared: nothing is wrong.
+                if (!exception.IsLostRace())
+                {
+                    failures.Add(exception);
+                }
             }
         }
+
+        failures.ThrowIfAny();
     }
 
     private async Task DeliverAsync(Guid id, Guid tenantId, CancellationToken cancellationToken)

@@ -30,6 +30,7 @@ public sealed partial class UnusedImagesJob(
         var cutoff = timeProvider.GetUtcNow().UtcDateTime - Kept;
         var deleted = 0;
         List<Guid> failed = [];
+        var failures = new ItemFailures("Deleting unused images");
         while (await DueAsync(cutoff, failed, cancellationToken) is { Count: > 0 } due)
         {
             foreach (var (id, tenantId) in due)
@@ -42,12 +43,14 @@ public sealed partial class UnusedImagesJob(
                 catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
                 {
                     failed.Add(id);
+                    failures.Add(exception);
                     LogFailed(logger, exception, id);
                 }
             }
         }
 
         LogDeleted(logger, deleted);
+        failures.ThrowIfAny();
     }
 
     private async Task<List<(Guid Id, Guid TenantId)>> DueAsync(DateTime cutoff, List<Guid> failed, CancellationToken cancellationToken)

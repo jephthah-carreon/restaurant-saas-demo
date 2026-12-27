@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Demo.Api.PlatformHealth;
 using Demo.Data;
 using Demo.Data.JobRuns;
 using Demo.IntegrationTests.Auth;
@@ -56,6 +57,20 @@ public sealed class PlatformHealthTests(SqlServerFixture sql) : IAsyncLifetime
         _admin.Dispose();
         await _worker.DisposeAsync();
         await _api.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_job_that_keeps_failing_does_not_hide_another_jobs_failure()
+    {
+        await AddRunsAsync(
+        [
+            Run("Daily", days: 1, JobRunStatus.Failed),
+            .. Enumerable.Range(1, PlatformHealthEndpoints.MaxProblemRuns + 5).Select(run => Run("Frequent", days: run / 1000.0, JobRunStatus.Failed)),
+        ]);
+
+        var jobs = (await HealthAsync()).GetProperty("problemRuns").EnumerateArray().Select(run => run.GetProperty("job").GetString()).ToList();
+
+        jobs.ShouldBe([.. Enumerable.Repeat("Frequent", PlatformHealthEndpoints.MaxProblemRunsPerJob), "Daily"]);
     }
 
     [Fact]

@@ -159,7 +159,14 @@ public sealed class ExpiredOrderTests(SqlServerFixture sql) : IAsyncLifetime
             order.Payments.Add(new() { Provider = took, ProviderPaymentId = "pi_1", AmountMinor = 3000 });
         });
 
-        await RunJobAsync();
+        if (expected == OrderStatus.Expired)
+        {
+            await RunJobAsync();
+        }
+        else
+        {
+            await Should.ThrowAsync<InvalidOperationException>(() => RunJobAsync());
+        }
 
         (await OrderAsync(id)).Status.ShouldBe(expected);
         _gateway.Calls.ShouldBeEmpty();
@@ -172,7 +179,7 @@ public sealed class ExpiredOrderTests(SqlServerFixture sql) : IAsyncLifetime
         var second = await AddAsync("pi_2", number: 2);
         _gateway.WhileCancelling = () => throw new InvalidOperationException("Something nobody thought of.");
 
-        await RunJobAsync();
+        await Should.ThrowAsync<InvalidOperationException>(() => RunJobAsync());
 
         ((await OrderAsync(first)).Status, (await OrderAsync(second)).Status).ShouldBe((OrderStatus.AwaitingPayment, OrderStatus.Expired));
     }
@@ -226,7 +233,7 @@ public sealed class ExpiredOrderTests(SqlServerFixture sql) : IAsyncLifetime
         var second = await AddAsync("pi_2", tenant: other);
         _gateway.CancelFailsOnce = PaymentFailure.Unknown;
 
-        await RunJobAsync();
+        await Should.ThrowAsync<InvalidOperationException>(() => RunJobAsync());
         ((await OrderAsync(first)).Status, (await OrderAsync(second, other)).Status).ShouldBe((OrderStatus.AwaitingPayment, OrderStatus.Expired));
 
         await RunJobAsync();

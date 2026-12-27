@@ -203,7 +203,7 @@ public sealed class CustomerDetailsJobTests(SqlServerFixture sql) : IAsyncLifeti
         await ExecuteAsync($"CREATE TRIGGER app.TR_Test_Refuse ON app.[Order] AFTER UPDATE AS IF EXISTS (SELECT 1 FROM inserted WHERE TenantId = '{_place.TenantId}') THROW 50000, 'Refused for a test.', 1;");
         try
         {
-            await RunAsync();
+            await Should.ThrowAsync<InvalidOperationException>(() => RunAsync());
         }
         finally
         {
