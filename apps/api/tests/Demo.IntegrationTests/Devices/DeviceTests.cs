@@ -92,6 +92,7 @@ public sealed class DeviceTests(SqlServerFixture sql) : IAsyncLifetime
     [Theory]
     [InlineData("   ", "Name")]
     [InlineData(null, "Name")]
+    [InlineData("Till\nFront", "Name")]
     [InlineData("other-store", "StoreId")]
     public async Task A_device_outside_the_rules_is_refused_by_field(string? name, string field)
     {

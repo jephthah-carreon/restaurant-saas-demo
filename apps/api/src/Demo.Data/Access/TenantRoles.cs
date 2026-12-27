@@ -1,4 +1,5 @@
 using Demo.Platform.Access;
+using Demo.Platform.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Demo.Data.Access;
@@ -49,8 +50,8 @@ public static class TenantRoles
     }
 
     /// <summary>
-    /// Whether the member is the tenant's only active Owner who has joined, so removing or demoting them would leave
-    /// none. Run it inside the transaction that makes the change: it locks the Owner rows it reads until that
+    /// Whether removing or demoting the member would leave the tenant without an Owner who has joined, or with none but
+    /// Owners whom staff have locked. Run it inside the transaction that makes the change: it locks the Owner rows it reads until that
     /// transaction ends, so two Owners demoting each other at once can't both pass. Call it before the transaction's first
     /// audited save: that save takes the tenant's audit chain lock, and taking the row locks after it, in the opposite order
     /// to another request, could deadlock.
@@ -63,13 +64,18 @@ public static class TenantRoles
             throw new InvalidOperationException("Check the last Owner inside the transaction that changes the member.");
         }
 
-        var owners = await db.Database.SqlQuery<Guid>($"""
-            SELECT m.Id AS Value
+        var owners = await db.Database.SqlQuery<OwnerRow>($"""
+            SELECT m.Id, CAST(CASE WHEN u.LockoutEnd = {User.StaffLockEnd} THEN 1 ELSE 0 END AS bit) AS IsLocked
             FROM app.Membership AS m WITH (UPDLOCK, HOLDLOCK)
             JOIN app.Role AS r ON r.TenantId = m.TenantId AND r.Id = m.RoleId
+            JOIN [identity].[User] AS u ON u.Id = m.UserId
             WHERE m.TenantId = {db.CurrentTenantId} AND r.SystemKey = {SystemRoleKeys.Owner}
               AND m.ArchivedAtUtc IS NULL AND m.UserId IS NOT NULL
             """).ToListAsync(cancellationToken);
-        return owners is [var only] && only == membershipId;
+        var others = owners.Where(owner => owner.Id != membershipId).ToList();
+        return owners.Find(owner => owner.Id == membershipId) is { } member
+            && (others.Count == 0 || (!member.IsLocked && others.TrueForAll(owner => owner.IsLocked)));
     }
+
+    private sealed record OwnerRow(Guid Id, bool IsLocked);
 }

@@ -363,6 +363,10 @@ internal static partial class DeviceEndpoints
         {
             errors["Name"] = [$"Enter a name of up to {Device.MaxNameLength} characters."];
         }
+        else if (name.Any(char.IsControl))
+        {
+            errors["Name"] = [TextRules.OneLineError];
+        }
 
         return errors;
     }

@@ -257,7 +257,7 @@ test('removing the last Owner shows why it was refused', async () => {
     'GET /api/platform/tenants/t1': Response.json(tenant),
     'GET /api/platform/tenants/t1/members': Response.json({ members: [olive, mo] }),
     'DELETE /api/platform/tenants/t1/owners/m1': problem(409, 'member.last_owner', {
-      detail: "This is the restaurant's only Owner who has joined.",
+      detail: "This is the restaurant's only Owner who has joined and can sign in.",
     }),
   });
   open('/tenants/t1');
@@ -268,20 +268,27 @@ test('removing the last Owner shows why it was refused', async () => {
   );
 
   expect(
-    await screen.findByText("This is the restaurant's only Owner who has joined.", {}, wait),
+    await screen.findByText(
+      "This is the restaurant's only Owner who has joined and can sign in.",
+      {},
+      wait,
+    ),
   ).toBeVisible();
 });
 
-test('a shared demo restaurant shows its members without changes', async () => {
-  serve({
-    ...session,
-    'GET /api/platform/tenants/t1': Response.json({ ...tenant, isSeeded: true }),
-    'GET /api/platform/tenants/t1/members': Response.json({ members: [olive, mo] }),
-  });
-  open('/tenants/t1');
+test.each([{ isSeeded: true }, { isVisitors: true }])(
+  'a demo restaurant (%o) shows its members without changes',
+  async (kind) => {
+    serve({
+      ...session,
+      'GET /api/platform/tenants/t1': Response.json({ ...tenant, ...kind }),
+      'GET /api/platform/tenants/t1/members': Response.json({ members: [olive, mo] }),
+    });
+    open('/tenants/t1');
 
-  expect(await screen.findByText('Olive', {}, wait)).toBeVisible();
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove Owner' })).toBeNull());
-  expect(screen.queryByRole('button', { name: 'Make Owner' })).toBeNull();
-  expect(screen.queryByLabelText("Owner's email")).toBeNull();
-});
+    expect(await screen.findByText('Olive', {}, wait)).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove Owner' })).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Make Owner' })).toBeNull();
+    expect(screen.queryByLabelText("Owner's email")).toBeNull();
+  },
+);

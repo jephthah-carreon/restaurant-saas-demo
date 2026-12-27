@@ -499,8 +499,15 @@ public sealed class HubTests(SqlServerFixture sql) : IAsyncLifetime
         (await HandshakeAsync(first)).ShouldBe("{}");
         using var second = await OpenSocketAsync(_ours.Host, Storefront, new(), origin, limited);
 
-        (await HandshakeAsync(second)).ShouldBe("{}");
-        (await ReadAsync(second)).ShouldContain("\"type\":7");
+        // Both messages may arrive together.
+        var answer = await HandshakeAsync(second);
+        if (answer == "{}")
+        {
+            answer += await ReadAsync(second);
+        }
+
+        answer.ShouldStartWith("{}");
+        answer.ShouldContain("\"type\":7");
         await first.CloseAsync(WebSocketCloseStatus.NormalClosure, null, Ct);
         await EventuallyAsync(() => Task.FromResult(limited.Services.GetRequiredService<LiveConnections>().All.Count == 0));
         using var third = await OpenSocketAsync(_ours.Host, Storefront, new(), origin, limited);

@@ -30,7 +30,7 @@ const statusNames: Record<Member['status'], string> = {
 export function TenantMembers({ tenant }: { tenant: Tenant }) {
   const members = useQuery(membersQuery(tenant.id));
   const session = useQuery(platformSessionQuery());
-  const canChange = session.data?.isDemo === false && !tenant.isSeeded;
+  const canChange = session.data?.isDemo === false && !tenant.isSeeded && !tenant.isVisitors;
 
   return (
     <section aria-labelledby="tenant-members" className="flex flex-col gap-4">

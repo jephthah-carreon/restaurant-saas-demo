@@ -1,3 +1,4 @@
+using Demo.Api.Auth;
 using Demo.Api.Errors;
 using Demo.Api.PlatformAuth;
 using Demo.Data;
@@ -60,11 +61,11 @@ internal static class PlatformStaffEndpoints
     }
 
     private static Task<Results<Ok<StaffMemberResponse>, UnauthorizedHttpResult, ProblemHttpResult>> SignOutAsync(
-        Guid id, SignInManager<PlatformUser> signIn, SupportSessions support, IAuditWriter audit, HttpContext context) =>
-        ChangeAsync(id, "platform.signed_out_by_staff", ownAccount: true, _ => true, signIn, support, audit, context);
+        Guid id, SignInManager<PlatformUser> signIn, SupportSessions support, IAuditWriter audit, SignInAttemptLock attemptLock, DemoDbContext db, HttpContext context) =>
+        ChangeAsync(id, "platform.signed_out_by_staff", ownAccount: true, _ => true, signIn, support, audit, attemptLock, db, context);
 
     private static Task<Results<Ok<StaffMemberResponse>, UnauthorizedHttpResult, ProblemHttpResult>> SuspendAsync(
-        Guid id, SignInManager<PlatformUser> signIn, SupportSessions support, IAuditWriter audit, HttpContext context) =>
+        Guid id, SignInManager<PlatformUser> signIn, SupportSessions support, IAuditWriter audit, SignInAttemptLock attemptLock, DemoDbContext db, HttpContext context) =>
         ChangeAsync(id, "platform.staff_suspended", ownAccount: false, user =>
         {
             if (user.IsSuspended)
@@ -75,10 +76,10 @@ internal static class PlatformStaffEndpoints
             user.LockoutEnabled = true;
             user.LockoutEnd = User.StaffLockEnd;
             return true;
-        }, signIn, support, audit, context);
+        }, signIn, support, audit, attemptLock, db, context);
 
     private static Task<Results<Ok<StaffMemberResponse>, UnauthorizedHttpResult, ProblemHttpResult>> UnsuspendAsync(
-        Guid id, SignInManager<PlatformUser> signIn, SupportSessions support, IAuditWriter audit, HttpContext context) =>
+        Guid id, SignInManager<PlatformUser> signIn, SupportSessions support, IAuditWriter audit, SignInAttemptLock attemptLock, DemoDbContext db, HttpContext context) =>
         ChangeAsync(id, "platform.staff_unsuspended", ownAccount: false, user =>
         {
             if (!user.IsSuspended)
@@ -89,7 +90,7 @@ internal static class PlatformStaffEndpoints
             user.LockoutEnd = null;
             user.AccessFailedCount = 0;
             return true;
-        }, signIn, support, audit, context);
+        }, signIn, support, audit, attemptLock, db, context);
 
     /// <summary>
     /// Changes an account and its security stamp, which ends its sessions, and ends any support session it has, with the audit
@@ -104,6 +105,8 @@ internal static class PlatformStaffEndpoints
         SignInManager<PlatformUser> signIn,
         SupportSessions support,
         IAuditWriter audit,
+        SignInAttemptLock attemptLock,
+        DemoDbContext db,
         HttpContext context)
     {
         if (PlatformSession.IsDemo(context.User))
@@ -112,6 +115,14 @@ internal static class PlatformStaffEndpoints
         }
 
         // Sessions are checked every 5 minutes; someone just suspended must not use that time to suspend a colleague.
+        if (await signIn.ValidateSecurityStampAsync(context.User) is not { } caller)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        using var turn = await attemptLock.AcquireAsync(SignInAttemptLock.StaffChange, context.RequestAborted);
+        // Read again: the change before this one may have suspended the caller.
+        await db.Entry(caller).ReloadAsync(context.RequestAborted);
         if (await signIn.ValidateSecurityStampAsync(context.User) is null)
         {
             return TypedResults.Unauthorized();

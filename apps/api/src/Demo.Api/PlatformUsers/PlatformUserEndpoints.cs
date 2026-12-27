@@ -121,8 +121,8 @@ internal static class PlatformUserEndpoints
     }
 
     private static Task<Results<Ok<UserAccountResponse>, ProblemHttpResult>> LockAsync(
-        Guid id, DemoDbContext db, BulkAudit bulk, TenantLoginScopes scopes, TimeProvider time, HttpContext context, CancellationToken cancellationToken) =>
-        AccountActionAsync(id, db, context, time, async () =>
+        Guid id, DemoDbContext db, BulkAudit bulk, TenantLoginScopes scopes, SignInAttemptLock attemptLock, TimeProvider time, HttpContext context, CancellationToken cancellationToken) =>
+        AccountActionAsync(id, db, attemptLock, context, time, async () =>
         {
             await ChangeAccountAsync(scopes, id, (users, user) =>
             {
@@ -134,8 +134,8 @@ internal static class PlatformUserEndpoints
         }, cancellationToken);
 
     private static Task<Results<Ok<UserAccountResponse>, ProblemHttpResult>> UnlockAsync(
-        Guid id, DemoDbContext db, IAuditWriter audit, TenantLoginScopes scopes, TimeProvider time, HttpContext context, CancellationToken cancellationToken) =>
-        AccountActionAsync(id, db, context, time, async () =>
+        Guid id, DemoDbContext db, IAuditWriter audit, TenantLoginScopes scopes, SignInAttemptLock attemptLock, TimeProvider time, HttpContext context, CancellationToken cancellationToken) =>
+        AccountActionAsync(id, db, attemptLock, context, time, async () =>
         {
             await ChangeAccountAsync(scopes, id, (users, user) =>
             {
@@ -147,8 +147,8 @@ internal static class PlatformUserEndpoints
         }, cancellationToken);
 
     private static Task<Results<Ok<UserAccountResponse>, ProblemHttpResult>> ResetMfaAsync(
-        Guid id, DemoDbContext db, BulkAudit bulk, TenantLoginScopes scopes, TimeProvider time, HttpContext context, CancellationToken cancellationToken) =>
-        AccountActionAsync(id, db, context, time, async () =>
+        Guid id, DemoDbContext db, BulkAudit bulk, TenantLoginScopes scopes, SignInAttemptLock attemptLock, TimeProvider time, HttpContext context, CancellationToken cancellationToken) =>
+        AccountActionAsync(id, db, attemptLock, context, time, async () =>
         {
             await scopes.RunAsync(null, async services =>
             {
@@ -164,8 +164,8 @@ internal static class PlatformUserEndpoints
         }, cancellationToken);
 
     private static Task<Results<Ok<UserAccountResponse>, ProblemHttpResult>> SignOutAsync(
-        Guid id, DemoDbContext db, BulkAudit bulk, TenantLoginScopes scopes, TimeProvider time, HttpContext context, CancellationToken cancellationToken) =>
-        AccountActionAsync(id, db, context, time, async () =>
+        Guid id, DemoDbContext db, BulkAudit bulk, TenantLoginScopes scopes, SignInAttemptLock attemptLock, TimeProvider time, HttpContext context, CancellationToken cancellationToken) =>
+        AccountActionAsync(id, db, attemptLock, context, time, async () =>
         {
             await ChangeAccountAsync(scopes, id, (users, user) => users.UpdateSecurityStampAsync(user));
             await EndSessionsAsync(bulk, id, "user.signed_out_by_staff", time);
@@ -274,6 +274,11 @@ internal static class PlatformUserEndpoints
                     "Ownership moves from an Owner who has joined to a member who has joined and isn't an Owner yet."), []);
             }
 
+            if (await tenantDb.Users.AnyAsync(user => user.Id == toUser && user.LockoutEnd == User.StaffLockEnd, cancellationToken))
+            {
+                return (ApiProblems.For(ErrorCatalogue.MemberOwnershipRefused, "This member's account is locked. Unlock it first."), []);
+            }
+
             to.RoleId = roles[SystemRoleKeys.Owner];
             to.AllStores = true;
             from.RoleId = roles[SystemRoleKeys.Manager];
@@ -328,7 +333,7 @@ internal static class PlatformUserEndpoints
             {
                 return (ApiProblems.For(
                     ErrorCatalogue.MemberLastOwner,
-                    "This is the restaurant's only Owner who has joined. Make another member an Owner first."), []);
+                    "This is the restaurant's only Owner who has joined and can sign in. Make another member an Owner first."), []);
             }
 
             services.GetRequiredService<IAuditWriter>().Record(new AuditIntent("member.owner_removed", nameof(Membership), member.Id.ToString("D")));
@@ -364,7 +369,7 @@ internal static class PlatformUserEndpoints
     }
 
     private static async Task<Results<Ok<UserAccountResponse>, ProblemHttpResult>> AccountActionAsync(
-        Guid id, DemoDbContext db, HttpContext context, TimeProvider time, Func<Task> action, CancellationToken cancellationToken)
+        Guid id, DemoDbContext db, SignInAttemptLock attemptLock, HttpContext context, TimeProvider time, Func<Task> action, CancellationToken cancellationToken)
     {
         if (PlatformSession.IsDemo(context.User))
         {
@@ -382,7 +387,12 @@ internal static class PlatformUserEndpoints
             return ApiProblems.For(ErrorCatalogue.DemoActionBlocked, "Demo accounts are shared, so staff can't lock them, reset their MFA or sign them out.");
         }
 
-        await action();
+        // A sign-in under way finishes first, so the change ends the session it starts.
+        using (await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(id), cancellationToken))
+        {
+            await action();
+        }
+
         return await AccountAsync(db, id, time, cancellationToken) is { } account ? TypedResults.Ok(account) : NoAccount();
     }
 

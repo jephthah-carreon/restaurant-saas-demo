@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Demo.Api.Auth;
 using Demo.Data;
 using Demo.Data.Audit;
 using Demo.IntegrationTests.Auth;
@@ -449,6 +450,68 @@ public sealed class PlatformUsersTests(SqlServerFixture sql) : IAsyncLifetime
 
         await ProblemResponse.ShouldBeAsync(removed, HttpStatusCode.Conflict, ErrorCatalogue.MemberLastOwner.Code);
         (await MembersAsync(tenant.Id)).ShouldContain(row => row.GetProperty("membershipId").GetGuid() == owner);
+    }
+
+    [Fact]
+    public async Task The_last_Owner_who_can_sign_in_stays_while_the_other_is_locked()
+    {
+        var tenant = await TenantAsync("harbor-locked");
+        var lockedUser = await SignInRows.AddAccountAsync(sql, SignInRows.NewEmail("a"), _password);
+        var locked = await AddMemberAsync(tenant.Id, lockedUser, SystemRoleKeys.Owner, "A");
+        var open = await AddMemberAsync(tenant.Id, await SignInRows.AddAccountAsync(sql, SignInRows.NewEmail("b"), _password), SystemRoleKeys.Owner, "B");
+        using var locking = await _admin.PostAsync($"{Users}/{lockedUser}/lock", null, Token);
+
+        using var removed = await _admin.DeleteAsync($"{OwnersPath(tenant.Id)}/{open}", Token);
+        using var removedLocked = await _admin.DeleteAsync($"{OwnersPath(tenant.Id)}/{locked}", Token);
+
+        await ProblemResponse.ShouldBeAsync(removed, HttpStatusCode.Conflict, ErrorCatalogue.MemberLastOwner.Code);
+        removedLocked.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Of_Owners_who_are_all_locked_the_last_one_stays()
+    {
+        var tenant = await TenantAsync("harbor-all-locked");
+        var user = await SignInRows.AddAccountAsync(sql, SignInRows.NewEmail("a"), _password);
+        var owner = await AddMemberAsync(tenant.Id, user, SystemRoleKeys.Owner, "A");
+        using var locking = await _admin.PostAsync($"{Users}/{user}/lock", null, Token);
+
+        using var removed = await _admin.DeleteAsync($"{OwnersPath(tenant.Id)}/{owner}", Token);
+
+        await ProblemResponse.ShouldBeAsync(removed, HttpStatusCode.Conflict, ErrorCatalogue.MemberLastOwner.Code);
+    }
+
+    [Fact]
+    public async Task Ownership_doesnt_move_to_a_locked_account()
+    {
+        var tenant = await TenantAsync("harbor-to-locked");
+        var owner = await AddMemberAsync(tenant.Id, await SignInRows.AddAccountAsync(sql, SignInRows.NewEmail("o"), _password), SystemRoleKeys.Owner, "O");
+        var user = await SignInRows.AddAccountAsync(sql, SignInRows.NewEmail("m"), _password);
+        var manager = await AddMemberAsync(tenant.Id, user, SystemRoleKeys.Manager, "M");
+        using var locking = await _admin.PostAsync($"{Users}/{user}/lock", null, Token);
+
+        using var transfer = await TransferAsync(tenant.Id, owner, manager);
+
+        await ProblemResponse.ShouldBeAsync(transfer, HttpStatusCode.Conflict, ErrorCatalogue.MemberOwnershipRefused.Code);
+    }
+
+    [Theory]
+    [InlineData("lock")]
+    [InlineData("unlock")]
+    [InlineData("reset-mfa")]
+    [InlineData("sign-out")]
+    public async Task A_change_to_an_account_waits_for_its_sign_in_under_way(string action)
+    {
+        var user = await SignInRows.AddAccountAsync(sql, SignInRows.NewEmail("cook"), _password);
+        Task<HttpResponseMessage> change;
+        using (await _api.Services.GetRequiredService<SignInAttemptLock>().AcquireAsync(SignInAttemptLock.ForUser(user), Token))
+        {
+            change = _admin.PostAsync($"{Users}/{user}/{action}", null, Token);
+            (await Task.WhenAny(change, Task.Delay(TimeSpan.FromSeconds(3), Token))).ShouldNotBe(change);
+        }
+
+        using var response = await change;
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
