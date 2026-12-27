@@ -8,7 +8,7 @@ type StoreSettings = TenantPayments['stores'][number];
 
 function methodsOf(store: StoreSettings) {
   const methods = [
-    store.webCard && 'storefront cards',
+    'storefront cards',
     store.webWallets && 'storefront wallets',
     store.posCash && 'POS cash',
     store.posCard && 'POS cards',

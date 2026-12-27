@@ -108,6 +108,9 @@ public sealed record UpdateStorePaymentSettingsRequest
     /// <summary>The delivery fee in minor units of the restaurant's currency, 0 to 10000.</summary>
     public long? DeliveryFeeMinor { get; init; }
 
+    /// <summary>The currency the delivery fee is in. A save in one the restaurant no longer uses is refused.</summary>
+    public string? Currency { get; init; }
+
     /// <summary>The day or holiday surcharge; null for none, which takes away the one there is.</summary>
     public StoreSurchargeRequest? Surcharge { get; init; }
 }

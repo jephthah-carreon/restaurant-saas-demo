@@ -16,7 +16,7 @@ internal sealed class ItemFailures(string what)
     {
         if (_first is not null)
         {
-            throw new InvalidOperationException($"{what}: {_count} failed.", _first);
+            throw new InvalidOperationException($"{what}: {_count} failed, the first with {_first.GetType().Name}: {_first.Message}", _first);
         }
     }
 }

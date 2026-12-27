@@ -5,6 +5,7 @@ using Demo.Api.Errors;
 using Demo.Api.OpenApi;
 using Demo.Api.Text;
 using Demo.Data;
+using Demo.Data.Menus;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
@@ -44,8 +45,8 @@ internal static partial class PaymentSettingsEndpoints
         payments.MapPut("/stores/{storeId:guid}", UpdateAsync)
             .RequirePermission(Permissions.Payments.SettingsWrite)
             .WithSummary("Change a store's payment settings")
-            .WithDescription("Needs payments.settings.write and If-Match with the store's ETag; a store nobody has saved settings for has its own ETag from the list. At least one storefront "
-                + "method stays on. A surcharge applies on Sundays, on the listed dates or both, by the store's own calendar. Read-only in a shared demo restaurant.")
+            .WithDescription("Needs payments.settings.write and If-Match with the store's ETag; a store nobody has saved settings for has its own ETag from the list. The storefront "
+                + "always takes cards. A surcharge applies on Sundays, on the listed dates or both, by the store's own calendar. Read-only in a shared demo restaurant.")
             .RequiresIfMatch()
             .ReturnsETag(StatusCodes.Status200OK)
             .ProducesValidationProblem()
@@ -116,6 +117,14 @@ internal static partial class PaymentSettingsEndpoints
             return ApiProblems.Validation(errors);
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.LockUntilCommitAsync(TenantMenus.LockName(tenant.TenantId!.Value), cancellationToken);
+        var currency = await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.Currency).SingleAsync(cancellationToken);
+        if (request.Currency != currency)
+        {
+            return ApiProblems.For(ErrorCatalogue.PreconditionFailed, $"The restaurant's prices are in {currency} now. Reload the settings and check the delivery fee.");
+        }
+
         var settings = await db.StorePaymentSettings.AsTracking().SingleOrDefaultAsync(row => row.StoreId == storeId, cancellationToken);
         var expected = settings?.RowVersion ?? new byte[8];
         if (kind != IfMatchKind.Version || !version.AsSpan().SequenceEqual(expected))
@@ -145,6 +154,7 @@ internal static partial class PaymentSettingsEndpoints
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException || exception.InnerException is SqlException { Number: 2601 or 2627 })
         {
@@ -176,6 +186,11 @@ internal static partial class PaymentSettingsEndpoints
         {
             errors[nameof(request.TipPercentages)] =
                 [$"Enter one to {StorePaymentSettings.MaxTipPresets} different tips, each a whole percent from {StorePaymentSettings.MinTipPercent} to {StorePaymentSettings.MaxTipPercent}."];
+        }
+
+        if (string.IsNullOrEmpty(request.Currency))
+        {
+            errors[nameof(request.Currency)] = ["Send the currency the delivery fee is in."];
         }
 
         if (request.DeliveryFeeMinor is null or < 0 or > StorePaymentSettings.MaxDeliveryFeeMinor)

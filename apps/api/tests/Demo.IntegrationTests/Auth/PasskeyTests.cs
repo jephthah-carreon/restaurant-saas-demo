@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Demo.Api.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Errors;
@@ -164,6 +165,27 @@ public sealed class PasskeyTests(SqlServerFixture sql) : IAsyncLifetime
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
         await ShouldBeProblemAsync(replay, HttpStatusCode.Unauthorized, "auth.sign_in_failed");
         await ShouldBeProblemAsync(replayWithNewChallenge, HttpStatusCode.Unauthorized, "auth.sign_in_failed");
+    }
+
+    [Fact]
+    public async Task A_passkey_sign_in_waits_for_a_change_to_the_account_and_sees_it()
+    {
+        using var browser = await SignedInBrowserAsync(_hostA);
+        (await AddPasskeyAsync(browser, _hostA, _authenticator, name: null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var other = SignInRows.Browser(_api, _hostA);
+        Task<HttpResponseMessage> signIn;
+        using (await _api.Services.GetRequiredService<SignInAttemptLock>().AcquireAsync(SignInAttemptLock.ForUser(_userId), TestContext.Current.CancellationToken))
+        {
+            signIn = PasskeySignInAsync(other, _hostA, _authenticator);
+            (await Task.WhenAny(signIn, Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken))).ShouldNotBe(signIn);
+            await using var connection = await sql.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = $"UPDATE [identity].[User] SET LockoutEnabled = 1, LockoutEnd = '9999-12-31' WHERE Id = '{_userId}'";
+            (await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken)).ShouldBe(1);
+        }
+
+        using var refused = await signIn;
+        await ShouldBeProblemAsync(refused, HttpStatusCode.Unauthorized, "auth.sign_in_failed");
     }
 
     [Fact]

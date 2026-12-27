@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Demo.Data;
+using Demo.Data.Menus;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Checkout;
 using Demo.IntegrationTests.Hosting;
@@ -362,8 +363,58 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
         await using var services = sql.CreateServices(TimeProvider.System);
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(id);
-        (await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Stores.Select(store => store.TaxMarket).SingleAsync(TestContext.Current.CancellationToken))
-            .ShouldBe(Market.AU);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        (await db.Stores.Select(store => store.TaxMarket).SingleAsync(TestContext.Current.CancellationToken)).ShouldBe(Market.AU);
+        (await db.AuditLog.CountAsync(entry => entry.TenantId == id && entry.Action == "store.tax_market_changed", TestContext.Current.CancellationToken)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_currency_whose_stores_cannot_follow_is_not_saved()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-stuck"));
+        var id = tenant.GetProperty("id").GetGuid();
+        await TenantRows.AddStoreAsync(sql, id, "pier");
+        await using var connection = await sql.OpenAsync();
+        await ExecuteAsync($"ALTER TABLE app.Store WITH NOCHECK ADD CONSTRAINT CK_Test_Stuck CHECK (TenantId <> '{id}' OR TaxMarket = 'US')");
+        try
+        {
+            using var failed = await SendAsync(
+                HttpMethod.Put, $"{Tenants}/{id}", tenant.GetProperty("etag").GetString()!, new { name = "Harbor", market = "AU", currency = "AUD", timeZone = "Australia/Sydney" });
+
+            failed.StatusCode.ShouldBe(HttpStatusCode.InternalServerError);
+            (await GetAsync(id)).GetProperty("currency").GetString().ShouldBe("USD");
+        }
+        finally
+        {
+            await ExecuteAsync("ALTER TABLE app.Store DROP CONSTRAINT CK_Test_Stuck");
+        }
+
+        async Task ExecuteAsync(string statement)
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = statement;
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task A_store_added_while_the_currency_changes_is_refused()
+    {
+        var id = (await BodyAsync(await CreateAsync("harbor-adds"))).GetProperty("id").GetGuid();
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await db.LockUntilCommitAsync(TenantMenus.LockName(id), TestContext.Current.CancellationToken);
+
+        var add = _admin.PostAsJsonAsync(
+            $"{Tenants}/{id}/stores", new { name = "Pier", slug = "pier", timeZone = "America/New_York", taxMarket = "US" }, TestContext.Current.CancellationToken);
+        (await Task.WhenAny(add, Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken))).ShouldNotBe(add);
+        await db.Tenants.Where(row => row.Id == id).ExecuteUpdateAsync(set => set.SetProperty(row => row.Currency, "AUD"), TestContext.Current.CancellationToken);
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+
+        using var refused = await add;
+        await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.Conflict, ErrorCatalogue.Conflict.Code);
     }
 
     [Fact]

@@ -84,7 +84,7 @@ const methods = [
 /** One store's payment methods by order source, tips, delivery fee and surcharge. */
 export function StorePaymentForm({
   store,
-  currency,
+  currency: latestCurrency,
   canChange,
   onSaved,
 }: {
@@ -95,6 +95,8 @@ export function StorePaymentForm({
 }) {
   const queryClient = useQueryClient();
   const [etag, setEtag] = useState(store.etag);
+  // The one the fee was typed in, until a reload shows the fee again.
+  const [currency, setCurrency] = useState(latestCurrency);
   const [saved, setSaved] = useState(store.saved);
   const form = useForm<Values, unknown, Output>({
     resolver: zodResolver(schema),
@@ -107,13 +109,14 @@ export function StorePaymentForm({
     form.reset(valuesOf(fresh), { keepFieldsRef: true });
   }
 
-  function showReloaded({ stores }: PaymentSettings) {
+  function showReloaded({ stores, currency: fresh }: PaymentSettings) {
     const found = stores.find((row) => row.storeId === store.storeId);
     if (!found) {
       return false;
     }
 
     show(found);
+    setCurrency(fresh);
     form.setFocus('webWallets');
     return true;
   }
@@ -140,6 +143,7 @@ export function StorePaymentForm({
             tipsEnabled: values.tipsEnabled,
             tipPercentages: values.tipPercentages,
             deliveryFeeMinor: values.deliveryFee,
+            currency,
             surcharge: values.surcharge,
           },
         }),

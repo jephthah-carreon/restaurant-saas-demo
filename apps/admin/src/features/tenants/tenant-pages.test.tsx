@@ -158,6 +158,46 @@ test('a saved change shows and refreshes the version', async () => {
   ).toEqual([etag, '"AAAAAAAAB9I="']);
 });
 
+test('a new currency shows the tax market its stores moved to', async () => {
+  const user = userEvent.setup();
+  const pier = {
+    id: 's1',
+    slug: 'pier',
+    name: 'Pier',
+    timeZone: 'America/New_York',
+    taxMarket: 'us',
+    status: 'active',
+    etag: '"s-1"',
+  };
+  const sent = serve({
+    ...session,
+    'GET /api/platform/tenants/t1': Response.json(tenant),
+    'GET /api/platform/tenants/t1/stores': [
+      Response.json({ stores: [pier] }),
+      Response.json({ stores: [{ ...pier, taxMarket: 'au', etag: '"s-2"' }] }),
+    ],
+    'PUT /api/platform/tenants/t1': Response.json({ ...tenant, market: 'au', currency: 'AUD' }),
+  });
+  open('/tenants/t1');
+
+  await user.selectOptions(await screen.findByLabelText('Market', {}, wait), 'au');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+  await waitFor(() => expect(sent.filter(({ path }) => path.endsWith('/stores'))).toHaveLength(2));
+});
+
+test('a tenant that is loading or fails to load has its own title', async () => {
+  serve({
+    ...session,
+    'GET /api/platform/tenants/t1': problem(500, 'server.error'),
+  });
+  document.title = 'Tenants · Admin';
+  open('/tenants/t1');
+
+  expect(await screen.findByText(/The tenant didn't load/, {}, wait)).toBeVisible();
+  expect(document.title).toBe('Tenant · Admin');
+});
+
 test('suspending asks first, then shows the new status', async () => {
   const user = userEvent.setup();
   const sent = serve({

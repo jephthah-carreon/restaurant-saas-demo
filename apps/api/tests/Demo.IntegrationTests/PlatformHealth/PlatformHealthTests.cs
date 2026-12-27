@@ -74,6 +74,18 @@ public sealed class PlatformHealthTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Several_jobs_that_keep_failing_do_not_hide_another_jobs_failure()
+    {
+        await AddRunsAsync(
+        [
+            Run("Daily", days: 1, JobRunStatus.Failed),
+            .. Enumerable.Range(0, 60).Select(run => Run($"Frequent{run % 6}", days: (run + 1) / 1000.0, JobRunStatus.Failed)),
+        ]);
+
+        (await HealthAsync()).GetProperty("problemRuns").EnumerateArray().Select(run => run.GetProperty("job").GetString()).ShouldContain("Daily");
+    }
+
+    [Fact]
     public async Task Each_job_shows_its_newest_run_and_whether_the_next_is_late()
     {
         await RunAsync("EmailDeliveryJob", TimeSpan.FromSeconds(15), JobRunStatus.Failed, "SmtpException: no server");

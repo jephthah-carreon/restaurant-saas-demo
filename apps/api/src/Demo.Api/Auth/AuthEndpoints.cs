@@ -190,13 +190,21 @@ internal static class AuthEndpoints
         SignInManager<User> signIn,
         SessionStore sessions,
         UsedPasskeyChallenges usedChallenges,
+        SignInAttemptLock attemptLock,
+        DemoDbContext db,
         ITenantContext tenant,
         HttpContext context,
         CancellationToken cancellationToken)
     {
         var users = signIn.UserManager;
-        if (await PasskeyJson.AssertAsync(signIn, usedChallenges, request.Credential) is not { } assertion
-            || !await signIn.CanSignInAsync(assertion.User)
+        if (await PasskeyJson.AssertAsync(signIn, usedChallenges, request.Credential) is not { } assertion)
+        {
+            return SignInFailed();
+        }
+
+        using var turn = await attemptLock.AcquireAsync(SignInAttemptLock.ForUser(assertion.User.Id), cancellationToken);
+        await db.Entry(assertion.User).ReloadAsync(cancellationToken);
+        if (!await signIn.CanSignInAsync(assertion.User)
             || await users.IsLockedOutAsync(assertion.User)
             || await sessions.FindMembershipAsync(assertion.User.Id, cancellationToken) is not { } membershipId
             || !(await users.AddOrUpdatePasskeyAsync(assertion.User, assertion.Passkey)).Succeeded)

@@ -5,6 +5,7 @@ using Demo.Api.OpenApi;
 using Demo.Api.PlatformAuth;
 using Demo.Api.PlatformUsers;
 using Demo.Data;
+using Demo.Data.Menus;
 using Demo.Data.Tenancy;
 using Demo.Platform.Audit;
 using Demo.Platform.Errors;
@@ -117,6 +118,12 @@ internal static class PlatformStoreEndpoints
         {
             var tenantDb = services.GetRequiredService<DemoDbContext>();
             await using var transaction = await tenantDb.Database.BeginTransactionAsync(cancellationToken);
+            await tenantDb.LockUntilCommitAsync(TenantMenus.LockName(tenantId), cancellationToken);
+            if (Problems(request.TimeZone, request.TaxMarket, await CurrencyAsync(tenantDb, tenantId, cancellationToken)).Count > 0)
+            {
+                return ApiProblems.For(ErrorCatalogue.Conflict, "The restaurant's currency just changed. Reload the page and choose the store's tax market again.");
+            }
+
             if (await FullAsync(services, cancellationToken) is { } full)
             {
                 return full;

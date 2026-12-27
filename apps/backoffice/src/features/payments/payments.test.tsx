@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { austin, chicago, open, owner, problem, serve, signedOutReply } from '../../test/serve';
@@ -94,6 +94,7 @@ test('saving sends the store ETag and the amounts in minor units', async () => {
     tipsEnabled: true,
     tipPercentages: [18, 20],
     deliveryFeeMinor: 499,
+    currency: 'USD',
     surcharge: null,
   });
   await waitFor(async () =>
@@ -283,6 +284,41 @@ test('someone else saving first offers a reload that brings their change in', as
   );
   expect(screen.queryByText(/Someone changed this store/)).toBeNull();
   expect(within(await section('Chicago')).getByLabelText(/^Storefront: wallets/)).toHaveFocus();
+});
+
+test('a fee is saved in the currency it was typed in until the settings are reloaded', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    ...me,
+    [`GET ${path}`]: [
+      page([settings(chicago)]),
+      page([settings(chicago)], { currency: 'AUD' }),
+      page([settings(chicago)], { currency: 'AUD' }),
+    ],
+    [`PUT ${path}/stores/${chicago.id}`]: [
+      problem(412, 'request.precondition_failed'),
+      Response.json(settings(chicago, { saved: true })),
+    ],
+  });
+  const { queryClient } = open('/manage/settings/payments');
+  const fee = within(await section('Chicago')).getByLabelText('Delivery fee (USD)');
+  await user.clear(fee);
+  await user.type(fee, '5');
+
+  await act(() => queryClient.refetchQueries({ queryKey: ['payments'] }));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(within(await section('Chicago')).getByLabelText('Delivery fee (USD)')).toBeVisible();
+  await user.click(within(await section('Chicago')).getByRole('button', { name: 'Save Chicago' }));
+  await user.click(await screen.findByRole('button', { name: 'Reload' }));
+  expect(await screen.findByLabelText('Delivery fee (AUD)')).toBeVisible();
+  await user.click(within(await section('Chicago')).getByRole('button', { name: 'Save Chicago' }));
+
+  await waitFor(() =>
+    expect(sent.filter(({ method }) => method === 'PUT').map(({ body }) => body)).toMatchObject([
+      { currency: 'USD' },
+      { currency: 'AUD' },
+    ]),
+  );
 });
 
 test('a member who cannot change payment settings sees them read-only with the reason', async () => {

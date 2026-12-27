@@ -1127,7 +1127,7 @@ export interface paths {
         get?: never;
         /**
          * Change a store's payment settings
-         * @description Needs payments.settings.write and If-Match with the store's ETag; a store nobody has saved settings for has its own ETag from the list. At least one storefront method stays on. A surcharge applies on Sundays, on the listed dates or both, by the store's own calendar. Read-only in a shared demo restaurant.
+         * @description Needs payments.settings.write and If-Match with the store's ETag; a store nobody has saved settings for has its own ETag from the list. The storefront always takes cards. A surcharge applies on Sundays, on the listed dates or both, by the store's own calendar. Read-only in a shared demo restaurant.
          */
         put: {
             parameters: {
@@ -10566,6 +10566,8 @@ export interface components {
              * @description The delivery fee in minor units of the restaurant's currency, 0 to 10000.
              */
             deliveryFeeMinor?: null | number;
+            /** @description The currency the delivery fee is in. A save in one the restaurant no longer uses is refused. */
+            currency?: null | string;
             surcharge?: null | components["schemas"]["StoreSurchargeRequest"];
         };
         /** @description What one way took. */

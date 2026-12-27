@@ -301,7 +301,6 @@ internal static class PlatformTenantEndpoints
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -310,12 +309,13 @@ internal static class PlatformTenantEndpoints
         }
 
         await MoveStoresAsync(db, tenantScopes, tenant, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Respond(context, await DetailAsync(db, tenant, cancellationToken));
     }
 
     /// <summary>
     /// Puts stores under another market's tax rules in the restaurant's own. Only the restaurant's login may change them, so
-    /// this comes after the restaurant is saved, and saving it again picks up what an earlier try left.
+    /// it is a transaction of its own, before the restaurant's commits: if it fails, nothing is saved.
     /// </summary>
     private static async Task MoveStoresAsync(DemoDbContext db, TenantLoginScopes tenantScopes, Tenant tenant, CancellationToken cancellationToken)
     {
@@ -324,16 +324,11 @@ internal static class PlatformTenantEndpoints
             return;
         }
 
-        await tenantScopes.RunAsync(tenant.Id, async services =>
-        {
-            var own = services.GetRequiredService<DemoDbContext>();
-            foreach (var store in await own.Stores.AsTracking().Where(store => store.TaxMarket != tenant.Market).ToListAsync(cancellationToken))
-            {
-                store.TaxMarket = tenant.Market;
-            }
-
-            return await own.SaveChangesAsync(cancellationToken);
-        });
+        await tenantScopes.RunAsync(tenant.Id, services => services.GetRequiredService<BulkAudit>().ExecuteUpdateAsync(
+            services.GetRequiredService<DemoDbContext>().Stores.Where(store => store.TaxMarket != tenant.Market),
+            setters => setters.SetProperty(store => store.TaxMarket, tenant.Market),
+            new AuditIntent("store.tax_market_changed", nameof(Store), Details: new { TaxMarket = tenant.Market.ToString() }),
+            cancellationToken));
     }
 
     /// <summary>Whether anything on the menu has a price, shared or a store's own. Something free is free in any currency.</summary>
