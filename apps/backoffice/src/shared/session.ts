@@ -17,7 +17,7 @@ export const signedOut: Session = { state: 'signed-out' };
 export function sessionQuery() {
   return queryOptions({
     queryKey: sessionKey,
-    queryFn: async (): Promise<Session> => {
+    queryFn: async ({ client }): Promise<Session> => {
       const result = await backoffice.GET('/api/backoffice/me');
       if (result.response.status === 401) {
         return signedOut;
@@ -27,7 +27,14 @@ export function sessionQuery() {
         return { state: 'mfa-setup' };
       }
 
-      return { state: 'signed-in', me: read(result) };
+      const me = read(result);
+      const last = client.getQueryData<Session>(sessionKey);
+      // Someone else signed in from another tab: nothing the last person loaded may show.
+      if (last?.state === 'signed-in' && last.me.membershipId !== me.membershipId) {
+        client.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== sessionKey[0] });
+      }
+
+      return { state: 'signed-in', me };
     },
     staleTime: 30_000,
   });
@@ -47,7 +54,7 @@ export async function requireSession({
   }
 
   if (session.state === 'mfa-setup') {
-    throw redirect({ to: '/mfa-setup' });
+    throw redirect({ to: '/mfa-setup', search: { next: location.href } });
   }
 
   throw redirect({ to: '/sign-in', search: { next: location.href } });

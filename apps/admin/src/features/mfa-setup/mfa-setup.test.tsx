@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react';
+import { createBrowserHistory } from '@tanstack/react-router';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { fullSession, open, problem, serve } from '../../test/serve';
@@ -26,10 +27,14 @@ test('setup shows the key, refuses a wrong code, then shows the recovery codes o
     ],
     'GET /api/platform/tenants': Response.json({ tenants: [] }),
   });
-  const { router } = open('/mfa-setup');
+  // Only the browser's own history asks before the tab closes.
+  window.history.replaceState(null, '', '/mfa-setup');
+  const history = createBrowserHistory();
+  const { router } = open('/mfa-setup', history);
 
   await user.click(await screen.findByRole('button', { name: 'Start setup' }, wait));
   expect(await screen.findByRole('definition')).toHaveTextContent('abcd efgh ijkl');
+  expect(screen.getByText(/^Add this key/)).toHaveFocus();
   expect(screen.getByRole('link', { name: 'open it in the app' })).toHaveAttribute(
     'href',
     'otpauth://totp/Demo:staff?secret=ABCDEFGHIJKL',
@@ -46,8 +51,21 @@ test('setup shows the key, refuses a wrong code, then shows the recovery codes o
     'aaaa-bbbbcccc-dddd',
   );
 
-  await user.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(screen.getByText(/^MFA is on/)).toHaveFocus();
+  const closing = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(closing);
+  expect(closing.defaultPrevented).toBe(true);
+  void router.navigate({ to: '/sign-in' });
+  const asks = await screen.findByRole('dialog', {
+    name: 'Leave without saving your recovery codes?',
+  });
+  await user.click(within(asks).getByRole('button', { name: 'Stay' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByRole('list', { name: 'Recovery codes' })).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: "I've saved them" }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/'), wait);
+  history.destroy();
 });
 
 test.each(['start', 'confirm'])(
@@ -107,7 +125,10 @@ test('start setup is disabled while it runs, so a double click asks for one key'
 
   const start = await screen.findByRole('button', { name: 'Start setup' }, wait);
   await user.dblClick(start);
-  expect(screen.getByRole('button', { name: 'Starting…' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Starting…' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   release();
 
   expect(await screen.findByRole('definition')).toHaveTextContent('abcd');
@@ -149,7 +170,7 @@ test('after setup the admin goes on to the page they were going to', async () =>
   await user.click(await screen.findByRole('button', { name: 'Start setup' }, wait));
   await user.type(await screen.findByLabelText('Code from the app'), '123456');
   await user.click(screen.getByRole('button', { name: 'Turn on MFA' }));
-  await user.click(await screen.findByRole('button', { name: 'Continue' }, wait));
+  await user.click(await screen.findByRole('button', { name: "I've saved them" }, wait));
 
   await waitFor(() => expect(router.state.location.pathname).toBe('/support'), wait);
   expect(router.state.location.search).toMatchObject({ session: 's1' });

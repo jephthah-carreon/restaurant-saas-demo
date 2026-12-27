@@ -1,3 +1,4 @@
+import { safeNextPath } from '@demo/api-client/demo';
 import { AuthPage } from '@demo/ui/auth-page';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
@@ -10,7 +11,13 @@ import { RecoveryCodes } from '../features/mfa/recovery-codes';
 import { sessionKey, sessionQuery } from '../shared/session';
 import { signOut } from '../shared/sign-out';
 
+interface MfaSetupSearch {
+  next?: string;
+}
+
 export const Route = createFileRoute('/mfa-setup')({
+  validateSearch: (search: Record<string, unknown>): MfaSetupSearch =>
+    typeof search.next === 'string' ? { next: search.next } : {},
   beforeLoad: async ({ context }) => {
     const session = await context.queryClient.ensureQueryData(sessionQuery());
     if (session.state !== 'mfa-setup') {
@@ -23,6 +30,7 @@ export const Route = createFileRoute('/mfa-setup')({
 function MfaSetupPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { next } = Route.useSearch();
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>();
   const [failed, setFailed] = useState(false);
   // Not refetched: the session is a full one while the recovery codes are still on screen.
@@ -37,7 +45,7 @@ function MfaSetupPage() {
 
   async function finish() {
     queryClient.removeQueries({ queryKey: sessionKey });
-    await navigate({ to: '/' });
+    await navigate({ href: safeNextPath(next, '/') });
   }
 
   function added(codes: string[]) {

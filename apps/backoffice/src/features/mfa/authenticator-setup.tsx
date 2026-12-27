@@ -16,6 +16,8 @@ const schema = z.object({
     .pipe(z.string().regex(/^[0-9]{6}$/, 'Enter the 6 digits the app shows.')),
 });
 
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
 /** Adds an authenticator app: shows its key, then takes a code from it. `onRefused` runs after a refusal, which it also shows. */
 export function AuthenticatorSetup({
   onAdded,
@@ -68,7 +70,7 @@ export function AuthenticatorSetup({
 
   return (
     <form noValidate onSubmit={(event) => void confirm(event)} className="flex flex-col gap-4">
-      <p>
+      <p ref={focusOnMount} tabIndex={-1} className="outline-none">
         Add this key to your authenticator app, or{' '}
         <a href={secret.authenticatorUri} className="underline">
           open it in the app

@@ -1,3 +1,4 @@
+import { PageTitle } from '@demo/ui/page-title';
 import { isProblem, problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
@@ -36,6 +37,7 @@ export function FindUser({ email, onSearch }: FindUserProps) {
   return (
     <div className="flex max-w-xl flex-col gap-6">
       <div>
+        <PageTitle>Users · Admin</PageTitle>
         <h1 className="text-3xl font-semibold">Users</h1>
         <p className="text-muted-foreground mt-1">
           Find a person by their whole email address to see where they belong.
@@ -68,7 +70,7 @@ function Account({ email }: { email: string }) {
     return <p role="status">Looking up {email}…</p>;
   }
 
-  if (account.isError) {
+  if (account.isError && account.data === undefined) {
     return <Banner.Danger>The lookup didn't finish. Try again.</Banner.Danger>;
   }
 
@@ -224,6 +226,7 @@ function AccountActions({ account }: { account: UserAccount }) {
             key={action}
             variant="secondary"
             disabled={running !== null}
+            focusableWhenDisabled
             onClick={() => setConfirming(action)}
           >
             {running === action ? actionText[action].running : actionText[action].button}

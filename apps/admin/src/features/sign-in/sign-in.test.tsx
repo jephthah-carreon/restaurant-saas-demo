@@ -161,7 +161,12 @@ test('the button is disabled while signing in, so a double click sends once', as
   await user.type(screen.getByLabelText('Password'), 'pw');
   await user.dblClick(screen.getByRole('button', { name: 'Sign in' }));
 
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Signing in…' })).toBeDisabled());
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Signing in…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    ),
+  );
   release(problem(401, 'auth.sign_in_failed'));
   expect(await screen.findByRole('alert')).toBeVisible();
   expect(sent.filter((request) => request.method === 'POST')).toHaveLength(1);

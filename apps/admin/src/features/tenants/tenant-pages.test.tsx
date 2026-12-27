@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { fullSession, open, plans, problem, serve, standardPlan } from '../../test/serve';
+import { tenantQuery } from './tenants-query';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -120,12 +121,18 @@ test('saving sends the version read, and a stale version offers a reload', async
     ifMatch: etag,
     body: { name: 'Harbor East' },
   });
-  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 
   await user.click(screen.getByRole('button', { name: 'Reload' }));
 
   await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Harbor Renamed'));
-  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 });
 
 test('a saved change shows and refreshes the version', async () => {
@@ -306,7 +313,10 @@ test('a suspension that also carries someone else’s edit stops the save', asyn
       .getAllByRole('status')
       .filter((region) => region.textContent?.includes('Someone changed this tenant')),
   ).toHaveLength(1);
-  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   expect(sent.filter((request) => request.method === 'PUT')).toEqual([]);
 });
 
@@ -329,7 +339,10 @@ test('cancelling the MFA check on suspend leaves the tenant as it was, with no e
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Suspend tenant' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Suspend tenant' })).not.toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   expect(
     sent.filter((request) => request.method === 'POST').map((request) => request.path),
   ).toEqual(['/api/platform/tenants/t1/suspend']);
@@ -465,7 +478,10 @@ test('a change saved elsewhere while editing stops the save instead of overwriti
 
   expect(await screen.findByRole('button', { name: 'Reload' })).toBeVisible();
   expect(screen.getByLabelText('Name')).toHaveValue('Harbor Mine');
-  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   expect(sent.filter((request) => request.method === 'PUT')).toEqual([]);
   focusManager.setFocused(undefined);
 });
@@ -486,6 +502,31 @@ test('a change saved elsewhere is shown at once when nothing was being edited', 
 
   await waitFor(() => expect(screen.getByLabelText('Time zone')).toHaveValue('America/Chicago'));
   expect(screen.queryByText(/Someone changed this tenant/)).toBeNull();
-  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   focusManager.setFocused(undefined);
+});
+
+test('a tenant that fails to load again keeps the page and what was typed', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...session,
+    'GET /api/platform/tenants/t1': [Response.json(tenant), problem(500, 'server.error')],
+  });
+  const { queryClient } = open('/tenants/t1');
+  const name = await screen.findByLabelText('Name', {}, wait);
+  await user.clear(name);
+  await user.type(name, 'Red Door');
+
+  await act(async () => {
+    await queryClient.refetchQueries({ queryKey: tenantQuery('t1').queryKey });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+
+  expect(queryClient.getQueryState(tenantQuery('t1').queryKey)?.status).toBe('error');
+  expect(screen.getByLabelText('Name')).toHaveValue('Red Door');
+  expect(screen.queryByText(/The tenant didn't load/)).toBeNull();
+  expect(document.title).toBe('Harbor North · Admin');
 });

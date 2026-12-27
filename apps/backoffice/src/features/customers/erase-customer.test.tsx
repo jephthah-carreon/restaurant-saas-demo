@@ -122,7 +122,8 @@ test('signing in as someone else erases nothing', async () => {
   await confirm();
   await signIn();
 
-  expect(await screen.findByText(/signed in as Max Manager/)).toBeVisible();
+  expect(await screen.findByText('Max Manager')).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(erases(sent)).toBe(1);
 });
 

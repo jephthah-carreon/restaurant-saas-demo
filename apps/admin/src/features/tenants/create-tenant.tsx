@@ -1,3 +1,4 @@
+import { PageTitle } from '@demo/ui/page-title';
 import { fieldErrors, problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
@@ -69,6 +70,7 @@ export function CreateTenant() {
   return (
     <div className="flex max-w-xl flex-col gap-6">
       <div>
+        <PageTitle>New tenant · Admin</PageTitle>
         <h1 className="text-3xl font-semibold">New tenant</h1>
         <p className="text-muted-foreground mt-1">A restaurant business with its own host name.</p>
       </div>

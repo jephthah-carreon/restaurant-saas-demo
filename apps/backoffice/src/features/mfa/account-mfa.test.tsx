@@ -59,6 +59,7 @@ test('an authenticator app is set up with a code, and its recovery codes stay un
   await user.click(mfa.getByRole('button', { name: 'Set up an authenticator app' }));
   expect(await mfa.findByRole('definition')).toHaveTextContent('abcd efgh');
   const code = mfa.getByLabelText('Code from the app');
+  expect(await screen.findByText(/^Add this key/)).toHaveFocus();
   await user.type(code, '12');
   await user.click(mfa.getByRole('button', { name: 'Turn on the authenticator app' }));
   expect(await mfa.findByText('Enter the 6 digits the app shows.')).toBeVisible();

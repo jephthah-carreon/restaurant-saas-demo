@@ -84,7 +84,7 @@ export function PasswordForm({
           <Field.Error />
         </div>
       </Field.Root>
-      <Button type="submit" disabled={sending}>
+      <Button type="submit" disabled={sending} focusableWhenDisabled>
         {sending ? action.busy : action.label}
       </Button>
     </form>

@@ -10,7 +10,16 @@ import { z } from 'zod';
 import { backoffice } from '../../shared/api';
 import { passkeysSupported } from '../../shared/passkey';
 
-const schema = z.object({ value: z.string().trim().min(1, 'Enter the code.') });
+const appCode = z
+  .string()
+  .transform((code) => code.replace(/\s/g, ''))
+  .pipe(z.string().regex(/^[0-9]{6}$/, 'Enter the 6 digits the app shows.'));
+
+const recoveryCode = z
+  .string()
+  .trim()
+  .min(1, 'Enter the code.')
+  .max(32, 'Enter one of your recovery codes.');
 
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
@@ -25,14 +34,17 @@ export function SecondFactorStep({
   const hasApp = methods.includes('authenticator');
   const hasRecovery = methods.includes('recoveryCode');
   const [recovery, setRecovery] = useState(!hasApp);
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { value: '' } });
+  const form = useForm({
+    resolver: zodResolver(z.object({ value: recovery ? recoveryCode : appCode })),
+    defaultValues: { value: '' },
+  });
   const { errors, isSubmitting } = form.formState;
 
   useEffect(() => form.setFocus('value'), [form]);
 
   const submit = form.handleSubmit(async ({ value }) => {
     const { data, error, response } = await backoffice.POST('/api/auth/sign-in/second-factor', {
-      body: recovery ? { recoveryCode: value } : { code: value.replace(/\s/g, '') },
+      body: recovery ? { recoveryCode: value } : { code: value },
     });
     if (data) {
       onDone();
@@ -72,7 +84,7 @@ export function SecondFactorStep({
         />
         <Field.Error />
       </Field.Root>
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" disabled={isSubmitting} focusableWhenDisabled>
         {isSubmitting ? 'Checking…' : 'Continue'}
       </Button>
       {hasApp && hasRecovery ? (

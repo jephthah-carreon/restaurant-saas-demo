@@ -65,7 +65,7 @@ export function PasswordStep({ onDone }: { onDone: (outcome: PasswordOutcome) =>
         />
         <Field.Error />
       </Field.Root>
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" disabled={isSubmitting} focusableWhenDisabled>
         {isSubmitting ? 'Signing in…' : 'Sign in'}
       </Button>
     </form>

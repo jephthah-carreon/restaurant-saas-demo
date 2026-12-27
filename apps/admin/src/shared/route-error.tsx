@@ -1,3 +1,4 @@
+import { PageTitle } from '@demo/ui/page-title';
 import { Button } from '@demo/ui/button';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -21,6 +22,7 @@ export function RouteError() {
   };
   return (
     <div className="flex flex-col gap-4 p-6 font-sans md:p-10">
+      <PageTitle>This page didn&apos;t load · Admin</PageTitle>
       <h1 className="text-2xl font-semibold">This page didn&apos;t load</h1>
       <p>Check your connection and try again.</p>
       <Button onClick={retry} className="self-start">

@@ -238,7 +238,7 @@ test('a member who must set MFA up is told so and can sign out', async () => {
   const { history } = open('/manage/');
 
   expect(await screen.findByRole('heading', { name: 'Set up a second step' })).toBeVisible();
-  expect(history.location.pathname).toBe('/manage/mfa-setup');
+  expect(history.location.href).toBe('/manage/mfa-setup?next=%2F');
   await user.click(screen.getByRole('button', { name: 'Sign out' }));
 
   await waitFor(() => expect(history.location.pathname).toBe('/manage/sign-in'));

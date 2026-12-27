@@ -39,7 +39,7 @@ export function TenantMembers({ tenant }: { tenant: Tenant }) {
       </h2>
       {members.isPending ? (
         <p role="status">Loading members…</p>
-      ) : members.isError ? (
+      ) : members.isError && members.data === undefined ? (
         <Banner.Danger>
           The member list didn&rsquo;t load. Refresh the page to try again.
         </Banner.Danger>
@@ -158,6 +158,7 @@ function MemberList({
               <Button
                 variant="secondary"
                 disabled={busy}
+                focusableWhenDisabled
                 onClick={() => setPending({ kind: 'remove', member })}
               >
                 {member.status === 'active' ? 'Remove Owner' : 'Withdraw invite'}
@@ -167,6 +168,7 @@ function MemberList({
               <Button
                 variant="secondary"
                 disabled={busy}
+                focusableWhenDisabled
                 onClick={() => {
                   setFromOwner(owners[0]!.membershipId);
                   setPending({ kind: 'transfer', member });
@@ -313,7 +315,7 @@ function InviteOwner({ tenant }: { tenant: Tenant }) {
         <Field.Error />
       </Field.Root>
       <div>
-        <Button type="submit" disabled={isSubmitting}>
+        <Button type="submit" disabled={isSubmitting} focusableWhenDisabled>
           {isSubmitting ? 'Sending…' : 'Send invite'}
         </Button>
       </div>

@@ -226,3 +226,26 @@ test('cancelling a prompt whose button is still there puts focus back on that bu
 
   await waitFor(() => expect(screen.getByRole('button', { name: 'Write' })).toHaveFocus());
 });
+
+test('a recovery code works when the authenticator app is out of reach', async () => {
+  const user = userEvent.setup();
+  const sent = serve({
+    'POST /api/platform/auth/sign-out': [stepUpRequired(), new Response(null, { status: 204 })],
+    'POST /api/platform/auth/step-up': new Response(null, { status: 204 }),
+  });
+  renderHarness();
+
+  await user.click(screen.getByRole('button', { name: 'Write' }));
+  await user.type(await screen.findByLabelText('Code'), '1234567');
+  await user.click(screen.getByRole('button', { name: 'Confirm' }));
+  expect(await screen.findByText('Enter the 6 digits the app shows.')).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: 'Use a recovery code' }));
+  await user.type(screen.getByLabelText('Recovery code'), 'aaaa-bbbb');
+  await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+  expect(await screen.findByText('204')).toBeInTheDocument();
+  expect(sent.filter(({ path }) => path.endsWith('/step-up')).map(({ body }) => body)).toEqual([
+    { recoveryCode: 'aaaa-bbbb' },
+  ]);
+});
