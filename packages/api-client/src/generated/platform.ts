@@ -5638,7 +5638,7 @@ export interface components {
             checkedAt: unknown;
             /** @description Each job's newest run, by name. */
             jobs: components["schemas"]["JobResponse"][];
-            /** @description Runs of the last 7 days that failed or were cut short, newest first, at most 5 of each job and 20 in all. */
+            /** @description Runs of the last 7 days that failed or were cut short, newest first, at most 5 of each job and 100 in all. */
             problemRuns: components["schemas"]["ProblemRunResponse"][];
             /** @description Messages waiting to be handled. */
             outbox: components["schemas"]["OutboxHealthResponse"];

@@ -43,6 +43,32 @@ test('a changed role reaches the open page: its menu, and the page it may no lon
   expect(await screen.findByRole('heading', { level: 1, name: /access/i })).toBeVisible();
 });
 
+test('another member signing in elsewhere has the open page checked for them', async () => {
+  serve({
+    [me]: [
+      Response.json({ ...owner, permissions: ['menus.read'] }),
+      Response.json({
+        ...owner,
+        membershipId: 'm-2',
+        permissions: ['settings.read'],
+        version: '2',
+      }),
+    ],
+    'GET /api/backoffice/settings/taxes': Response.json({}),
+    'GET /api/backoffice/notices/': Response.json({ items: [], unread: 0 }),
+  });
+  open('/manage/settings/taxes');
+  expect(await screen.findByRole('heading', { level: 1, name: /access/i })).toBeVisible();
+  await waitFor(() => expect(live.doubt).toBeDefined());
+
+  act(() => live.doubt?.());
+
+  expect(await screen.findByRole('link', { name: 'Taxes' })).toBeVisible();
+  await waitFor(() =>
+    expect(screen.queryByRole('heading', { level: 1, name: /access/i })).not.toBeInTheDocument(),
+  );
+});
+
 test('what the page shows is read again only when the member can do something else', async () => {
   const sent = serve({
     [me]: [Response.json(owner), Response.json(owner), Response.json({ ...owner, version: '2' })],

@@ -59,6 +59,8 @@ export function DeviceRows({ list, onDone }: { list: DeviceList; onDone: (text: 
         expiresAt: String(result.data.expiresAt),
       });
       await refresh();
+    } else {
+      setOpen(null);
     }
   }
 

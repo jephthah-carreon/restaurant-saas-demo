@@ -176,6 +176,22 @@ test('a kiosk’s idle reset is checked before sending', async () => {
   expect(sent.some(({ method }) => method === 'PUT')).toBe(false);
 });
 
+test('a new code that is refused says so on the page, not behind the question', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: [list([till]), list([till])],
+    [`POST ${path}/d1/pair`]: problem(409, 'request.conflict', { detail: 'Try that again.' }),
+  });
+  open('/manage/devices');
+
+  await user.click(await screen.findByRole('button', { name: 'Pair Front counter' }, wait));
+  await user.click(await screen.findByRole('button', { name: 'Get a new code' }));
+
+  expect(await screen.findByText('Try that again.')).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
 test('pairing shows the code once, and disabling asks first', async () => {
   const user = userEvent.setup();
   const sent = serve({

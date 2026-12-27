@@ -13,7 +13,7 @@ Content-Type: application/json
 If-Match: {{etag}}
 
 { "webCard": true, "webWallets": true, "posCash": true, "posCard": true, "kioskCard": true,
-  "tipsEnabled": true, "tipPercentages": [10, 15, 20], "deliveryFeeMinor": 499,
+  "tipsEnabled": true, "tipPercentages": [10, 15, 20], "deliveryFeeMinor": 499, "currency": "USD",
   "surcharge": { "name": "Sunday surcharge", "percent": 10, "onSundays": true, "dates": ["2026-12-25"] } }
 
 ### Invalid: no storefront method, bad tips, negative delivery fee, a surcharge on no day (400)
@@ -22,7 +22,7 @@ Content-Type: application/json
 If-Match: {{etag}}
 
 { "webCard": false, "webWallets": false, "posCash": true, "posCard": true, "kioskCard": true,
-  "tipsEnabled": true, "tipPercentages": [10, 10, 60, 5], "deliveryFeeMinor": -1,
+  "tipsEnabled": true, "tipPercentages": [10, 10, 60, 5], "deliveryFeeMinor": -1, "currency": "USD",
   "surcharge": { "name": "", "percent": 30, "onSundays": false } }
 
 ### No If-Match (428)

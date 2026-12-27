@@ -21,6 +21,7 @@ import { TenantMembers } from '../users/tenant-members';
 import { TenantFields, tenantFieldsSchema, type TenantFieldValues } from './tenant-fields';
 import { statusNames } from './tenant-labels';
 import { tenantPlanQuery } from './plan-query';
+import { storesQuery } from './stores-query';
 import { TenantDevices } from './tenant-devices';
 import { TenantPayments } from './tenant-payments';
 import { TenantPlan } from './tenant-plan';
@@ -34,11 +35,21 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
   const [ownVersion, setOwnVersion] = useState<string | null>(null);
 
   if (tenant.isPending) {
-    return <p role="status">Loading the tenant…</p>;
+    return (
+      <>
+        <PageTitle>Tenant · Admin</PageTitle>
+        <p role="status">Loading the tenant…</p>
+      </>
+    );
   }
 
   if (tenant.isError && tenant.data === undefined) {
-    return <Banner.Danger>The tenant didn't load. Refresh the page to try again.</Banner.Danger>;
+    return (
+      <>
+        <PageTitle>Tenant · Admin</PageTitle>
+        <Banner.Danger>The tenant didn't load. Refresh the page to try again.</Banner.Danger>
+      </>
+    );
   }
 
   if (tenant.data === null) {
@@ -190,6 +201,7 @@ function EditTenant({ tenant, ownVersion, onReloaded }: EditTenantProps) {
       queryClient.setQueryData(tenantQuery(tenant.id).queryKey, data);
       await queryClient.invalidateQueries({ queryKey: ['platform', 'tenants'], exact: true });
       void queryClient.invalidateQueries({ queryKey: tenantPlanQuery(tenant.id).queryKey });
+      void queryClient.invalidateQueries({ queryKey: storesQuery(tenant.id).queryKey });
       setAnnouncement('Saved.');
       return;
     }

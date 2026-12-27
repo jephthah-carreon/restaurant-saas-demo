@@ -53,6 +53,7 @@ test('staff see the account, where its keys are kept and each store settings', a
       stores: [
         store('s1', 'Midtown'),
         store('s2', 'Uptown', {
+          webCard: false,
           webWallets: false,
           posCash: false,
           tipsEnabled: true,

@@ -9,7 +9,7 @@ import {
   useRouter,
   type LinkProps,
 } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Breadcrumbs } from '../features/shell/breadcrumbs';
 import { PersonaBanner } from '../features/shell/persona-banner';
 import { SupportBanner } from '../features/support/support-banner';
@@ -39,6 +39,16 @@ function AppLayout() {
       void navigate({ to: '/mfa-setup', search: { next: router.state.location.href } });
     }
   }, [session, navigate, router]);
+
+  // Another member signed in from another tab: the shell starts over for them, and the page's own check has to as well.
+  const member = session.state === 'signed-in' ? session.me.membershipId : undefined;
+  const checkedFor = useRef(member);
+  useEffect(() => {
+    if (member && member !== checkedFor.current) {
+      checkedFor.current = member;
+      void router.invalidate();
+    }
+  }, [member, router]);
 
   useEffect(
     () =>

@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Demo.Data;
+using Demo.Data.Menus;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.PlatformAuth;
 using Demo.IntegrationTests.Sql;
@@ -351,6 +352,39 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_fee_typed_before_the_currency_changed_is_refused()
+    {
+        using var owner = await SignedInAsync(_owner);
+        await SetMarketAsync(_tenant, Market.AU, "AUD");
+
+        using var late = await UpdateAsync(owner, _chicago, NeverSaved, Valid() with { DeliveryFeeMinor = 500 });
+        using var fresh = await UpdateAsync(owner, _chicago, NeverSaved, Valid() with { DeliveryFeeMinor = 500, Currency = "AUD" });
+
+        await ShouldBeProblemAsync(late, HttpStatusCode.PreconditionFailed, ErrorCatalogue.PreconditionFailed.Code);
+        fresh.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task A_fee_saved_while_the_currency_changes_waits_for_it()
+    {
+        using var owner = await SignedInAsync(_owner);
+        await using var services = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(Token);
+        await db.LockUntilCommitAsync(TenantMenus.LockName(_tenant), Token);
+
+        var save = UpdateAsync(owner, _chicago, NeverSaved, Valid() with { DeliveryFeeMinor = 500 });
+        (await Task.WhenAny(save, Task.Delay(TimeSpan.FromSeconds(3), Token))).ShouldNotBe(save);
+        await db.Tenants.Where(row => row.Id == _tenant).ExecuteUpdateAsync(set => set.SetProperty(row => row.Currency, "AUD"), Token);
+        await transaction.CommitAsync(Token);
+
+        using var refused = await save;
+        await ShouldBeProblemAsync(refused, HttpStatusCode.PreconditionFailed, ErrorCatalogue.PreconditionFailed.Code);
+        (await StoredOrNullAsync(_chicago)).ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Platform_staff_see_a_tenants_account_with_its_key_names_and_store_settings()
     {
         using var owner = await SignedInAsync(_owner);
@@ -383,7 +417,7 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
 
     private static object Surcharge(string name, decimal? percent, bool onSundays, params string[] dates) => new { name, percent, onSundays, dates };
 
-    private static Settings Valid() => new(true, true, true, true, true, false, [10, 15, 20], 0);
+    private static Settings Valid() => new(true, true, true, true, true, false, [10, 15, 20], 0, "USD");
 
     private async Task<HttpClient> SignedInAsync(string email)
     {
@@ -529,5 +563,6 @@ public sealed class PaymentSettingsTests(SqlServerFixture sql) : IAsyncLifetime
         bool? TipsEnabled,
         int[]? TipPercentages,
         long? DeliveryFeeMinor,
+        string? Currency,
         object? Surcharge = null);
 }
