@@ -355,6 +355,7 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
         var tenant = await BodyAsync(await CreateAsync("harbor-moves"));
         var id = tenant.GetProperty("id").GetGuid();
         await TenantRows.AddStoreAsync(sql, id, "pier");
+        _time.Advance(TimeSpan.FromMinutes(5));
 
         using var moved = await SendAsync(
             HttpMethod.Put, $"{Tenants}/{id}", tenant.GetProperty("etag").GetString()!, new { name = "Harbor", market = "AU", currency = "AUD", timeZone = "Australia/Sydney" });
@@ -365,7 +366,10 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(id);
         var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
         (await db.Stores.Select(store => store.TaxMarket).SingleAsync(TestContext.Current.CancellationToken)).ShouldBe(Market.AU);
-        (await db.AuditLog.CountAsync(entry => entry.TenantId == id && entry.Action == "store.tax_market_changed", TestContext.Current.CancellationToken)).ShouldBe(1);
+        var store = await db.Stores.SingleAsync(TestContext.Current.CancellationToken);
+        store.UpdatedAtUtc.ShouldBeGreaterThan(store.CreatedAtUtc);
+        (await db.AuditLog.CountAsync(
+            entry => entry.TenantId == id && entry.Action == "store.updated" && entry.EntityKey == store.Id.ToString(), TestContext.Current.CancellationToken)).ShouldBe(1);
     }
 
     [Fact]
@@ -395,6 +399,64 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
             command.CommandText = statement;
             await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         }
+    }
+
+    [Fact]
+    public async Task A_currency_change_and_the_owners_save_do_not_block_each_other()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-busy"));
+        var id = tenant.GetProperty("id").GetGuid();
+        await TenantRows.AddStoreAsync(sql, id, "pier");
+        await using var services = sql.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(id);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        var store = await db.Stores.Select(row => row.Id).SingleAsync(TestContext.Current.CancellationToken);
+        db.StoreOpeningPeriods.Add(Period(DayOfWeek.Monday));
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var change = SendAsync(
+            HttpMethod.Put, $"{Tenants}/{id}", tenant.GetProperty("etag").GetString()!, new { name = "Harbor", market = "AU", currency = "AUD", timeZone = "Australia/Sydney" });
+        (await Task.WhenAny(change, Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken))).ShouldNotBe(change);
+        db.StoreOpeningPeriods.Add(Period(DayOfWeek.Tuesday));
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+
+        using var changed = await change;
+        changed.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        StoreOpeningPeriod Period(DayOfWeek day) => new() { StoreId = store, Day = day, OpensAt = new(9, 0), ClosesAt = new(17, 0) };
+    }
+
+    [Fact]
+    public async Task Saving_a_restaurant_unchanged_during_its_currency_change_leaves_the_stores_moved()
+    {
+        var tenant = await BodyAsync(await CreateAsync("harbor-late"));
+        var id = tenant.GetProperty("id").GetGuid();
+        await TenantRows.AddStoreAsync(sql, id, "pier");
+        await using var own = sql.CreateServices(TimeProvider.System);
+        await using var ownScope = own.CreateAsyncScope();
+        ownScope.ServiceProvider.GetRequiredService<TenantContext>().Use(id);
+        var ownDb = ownScope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        await using var platform = sql.CreateServices(TimeProvider.System, login: DbLogin.PlatformApi);
+        await using var scope = platform.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await db.LockPlatformAuditChainUntilCommitAsync(TestContext.Current.CancellationToken);
+        await ownDb.Stores.ExecuteUpdateAsync(set => set.SetProperty(row => row.TaxMarket, Market.AU), TestContext.Current.CancellationToken);
+        await db.Tenants.Where(row => row.Id == id).ExecuteUpdateAsync(
+            set => set.SetProperty(row => row.Market, Market.AU).SetProperty(row => row.Currency, "AUD"), TestContext.Current.CancellationToken);
+
+        var late = SendAsync(
+            HttpMethod.Put, $"{Tenants}/{id}", tenant.GetProperty("etag").GetString()!,
+            new { name = tenant.GetProperty("name").GetString(), market = "US", currency = "USD", timeZone = tenant.GetProperty("timeZone").GetString() });
+        await Task.WhenAny(late, Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken));
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+
+        using var refused = await late;
+        await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.PreconditionFailed, ErrorCatalogue.PreconditionFailed.Code);
+        (await ownDb.Stores.Select(row => row.TaxMarket).SingleAsync(TestContext.Current.CancellationToken)).ShouldBe(Market.AU);
     }
 
     [Fact]

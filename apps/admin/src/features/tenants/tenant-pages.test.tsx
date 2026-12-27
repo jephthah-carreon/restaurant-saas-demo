@@ -2,7 +2,15 @@ import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
-import { fullSession, open, plans, problem, serve, standardPlan } from '../../test/serve';
+import {
+  fullSession,
+  open,
+  plans,
+  problem,
+  serve,
+  standardPlan,
+  tenantPayments,
+} from '../../test/serve';
 import { tenantQuery } from './tenants-query';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -158,7 +166,7 @@ test('a saved change shows and refreshes the version', async () => {
   ).toEqual([etag, '"AAAAAAAAB9I="']);
 });
 
-test('a new currency shows the tax market its stores moved to', async () => {
+test('a new currency shows in the stores and payments on the page', async () => {
   const user = userEvent.setup();
   const pier = {
     id: 's1',
@@ -169,21 +177,31 @@ test('a new currency shows the tax market its stores moved to', async () => {
     status: 'active',
     etag: '"s-1"',
   };
-  const sent = serve({
+  serve({
     ...session,
     'GET /api/platform/tenants/t1': Response.json(tenant),
     'GET /api/platform/tenants/t1/stores': [
       Response.json({ stores: [pier] }),
       Response.json({ stores: [{ ...pier, taxMarket: 'au', etag: '"s-2"' }] }),
     ],
+    'GET /api/platform/tenants/t1/payments': [
+      Response.json(tenantPayments),
+      Response.json({ ...tenantPayments, currency: 'AUD' }),
+    ],
     'PUT /api/platform/tenants/t1': Response.json({ ...tenant, market: 'au', currency: 'AUD' }),
   });
   open('/tenants/t1');
 
-  await user.selectOptions(await screen.findByLabelText('Market', {}, wait), 'au');
+  expect(await screen.findByText(/pier, America\/New_York, US tax/, {}, wait)).toBeVisible();
+  await user.selectOptions(screen.getByLabelText('Market'), 'au');
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  await waitFor(() => expect(sent.filter(({ path }) => path.endsWith('/stores'))).toHaveLength(2));
+  expect(
+    await screen.findByText(/pier, America\/New_York, Australia and New Zealand tax/),
+  ).toBeVisible();
+  await waitFor(() =>
+    expect(within(screen.getByRole('region', { name: 'Payments' })).getByText(/AUD/)).toBeVisible(),
+  );
 });
 
 test('a tenant that is loading or fails to load has its own title', async () => {

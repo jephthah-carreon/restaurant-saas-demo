@@ -37,6 +37,8 @@ namespace Demo.Api.PlatformTenants;
 /// </summary>
 internal static class PlatformTenantEndpoints
 {
+    private const int MaxMoveAttempts = 3;
+
     private const string SeededReason = "This is one of the demo's shared restaurants, so it can't be suspended or deleted, or change market or currency.";
 
     public static void Map(RouteGroupBuilder platform)
@@ -289,6 +291,25 @@ internal static class PlatformTenantEndpoints
             }
         }
 
+        var storesMove = await db.Stores.IgnoreTenantFilter()
+            .AnyAsync(store => store.TenantId == id && store.TaxMarket != request.Market, cancellationToken);
+        if (storesMove)
+        {
+            // The platform's audit chain first, as every save here takes it before its rows.
+            await db.LockPlatformAuditChainUntilCommitAsync(cancellationToken);
+            var current = await db.Tenants
+                .FromSql($"SELECT * FROM platform.Tenant WITH (UPDLOCK) WHERE Id = {id}")
+                .AsNoTracking().Select(row => row.RowVersion).SingleAsync(cancellationToken);
+            if (!current.AsSpan().SequenceEqual(version))
+            {
+                return PreconditionFailed();
+            }
+
+            await MoveStoresAsync(tenantScopes, id, request.Market, cancellationToken);
+        }
+
+        // The stores have moved for good by now, so the restaurant follows even if the caller has gone.
+        var finish = storesMove ? CancellationToken.None : cancellationToken;
         var changes = new Dictionary<string, object>();
         Change(changes, "name", tenant.Name, request.Name.Trim(), value => tenant.Name = value);
         Change(changes, "market", tenant.Market.ToString(), request.Market.ToString(), _ => tenant.Market = request.Market);
@@ -300,7 +321,7 @@ internal static class PlatformTenantEndpoints
             audit.Record(Entry("tenant.updated", tenant.Id, new { Changes = changes }));
             try
             {
-                await db.SaveChangesAsync(cancellationToken);
+                await db.SaveChangesAsync(finish);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -308,28 +329,37 @@ internal static class PlatformTenantEndpoints
             }
         }
 
-        await MoveStoresAsync(db, tenantScopes, tenant, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        await transaction.CommitAsync(finish);
         return Respond(context, await DetailAsync(db, tenant, cancellationToken));
     }
 
     /// <summary>
-    /// Puts stores under another market's tax rules in the restaurant's own. Only the restaurant's login may change them, so
-    /// it is a transaction of its own, before the restaurant's commits: if it fails, nothing is saved.
+    /// Puts stores under another market's tax rules in the restaurant's new one. Only the restaurant's login may change them,
+    /// so it is a transaction of its own. It comes before the restaurant's row is written, which other saves in the
+    /// restaurant would wait for while this waits for them.
     /// </summary>
-    private static async Task MoveStoresAsync(DemoDbContext db, TenantLoginScopes tenantScopes, Tenant tenant, CancellationToken cancellationToken)
-    {
-        if (!await db.Stores.IgnoreTenantFilter().AnyAsync(store => store.TenantId == tenant.Id && store.TaxMarket != tenant.Market, cancellationToken))
+    private static Task<bool> MoveStoresAsync(TenantLoginScopes tenantScopes, Guid tenantId, Market market, CancellationToken cancellationToken) =>
+        tenantScopes.RunAsync(tenantId, async services =>
         {
-            return;
-        }
+            var db = services.GetRequiredService<DemoDbContext>();
+            for (var attempt = 1; ; attempt++)
+            {
+                foreach (var store in await db.Stores.AsTracking().Where(store => store.TaxMarket != market).ToListAsync(cancellationToken))
+                {
+                    store.TaxMarket = market;
+                }
 
-        await tenantScopes.RunAsync(tenant.Id, services => services.GetRequiredService<BulkAudit>().ExecuteUpdateAsync(
-            services.GetRequiredService<DemoDbContext>().Stores.Where(store => store.TaxMarket != tenant.Market),
-            setters => setters.SetProperty(store => store.TaxMarket, tenant.Market),
-            new AuditIntent("store.tax_market_changed", nameof(Store), Details: new { TaxMarket = tenant.Market.ToString() }),
-            cancellationToken));
-    }
+                try
+                {
+                    await db.SaveChangesAsync(cancellationToken);
+                    return true;
+                }
+                catch (DbUpdateConcurrencyException) when (attempt < MaxMoveAttempts)
+                {
+                    db.ChangeTracker.Clear();
+                }
+            }
+        });
 
     /// <summary>Whether anything on the menu has a price, shared or a store's own. Something free is free in any currency.</summary>
     private static async Task<bool> HasPricesAsync(DemoDbContext db, Guid tenantId, CancellationToken cancellationToken)

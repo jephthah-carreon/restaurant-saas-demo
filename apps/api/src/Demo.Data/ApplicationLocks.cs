@@ -20,6 +20,10 @@ public static class ApplicationLocks
         await db.LockUntilCommitAsync(AuditChainInterceptor.LockResource(tenantId), cancellationToken);
     }
 
+    /// <summary>Holds back every save that adds to the platform's audit chain until the open transaction ends.</summary>
+    public static Task LockPlatformAuditChainUntilCommitAsync(this DemoDbContext db, CancellationToken cancellationToken) =>
+        db.LockUntilCommitAsync(AuditChainInterceptor.LockResource(null), cancellationToken);
+
     /// <summary>
     /// Waits for the named lock and holds it until the open transaction ends. Take it before the transaction saves
     /// anything audited: every caller takes its lock before the audit chain's, and the other order could deadlock.
