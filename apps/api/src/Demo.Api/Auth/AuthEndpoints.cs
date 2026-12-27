@@ -206,6 +206,7 @@ internal static class AuthEndpoints
         await db.Entry(assertion.User).ReloadAsync(cancellationToken);
         if (!await signIn.CanSignInAsync(assertion.User)
             || await users.IsLockedOutAsync(assertion.User)
+            || await users.GetPasskeyAsync(assertion.User, assertion.Passkey.CredentialId) is null
             || await sessions.FindMembershipAsync(assertion.User.Id, cancellationToken) is not { } membershipId
             || !(await users.AddOrUpdatePasskeyAsync(assertion.User, assertion.Passkey)).Succeeded)
         {

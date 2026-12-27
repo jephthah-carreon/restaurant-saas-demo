@@ -167,8 +167,10 @@ public sealed class PasskeyTests(SqlServerFixture sql) : IAsyncLifetime
         await ShouldBeProblemAsync(replayWithNewChallenge, HttpStatusCode.Unauthorized, "auth.sign_in_failed");
     }
 
-    [Fact]
-    public async Task A_passkey_sign_in_waits_for_a_change_to_the_account_and_sees_it()
+    [Theory]
+    [InlineData("UPDATE [identity].[User] SET LockoutEnabled = 1, LockoutEnd = '9999-12-31' WHERE Id = '{0}'")]
+    [InlineData("DELETE FROM [identity].UserPasskey WHERE UserId = '{0}'")]
+    public async Task A_passkey_sign_in_waits_for_a_change_to_the_account_and_sees_it(string change)
     {
         using var browser = await SignedInBrowserAsync(_hostA);
         (await AddPasskeyAsync(browser, _hostA, _authenticator, name: null)).StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -180,7 +182,7 @@ public sealed class PasskeyTests(SqlServerFixture sql) : IAsyncLifetime
             (await Task.WhenAny(signIn, Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken))).ShouldNotBe(signIn);
             await using var connection = await sql.OpenAsync();
             await using var command = connection.CreateCommand();
-            command.CommandText = $"UPDATE [identity].[User] SET LockoutEnabled = 1, LockoutEnd = '9999-12-31' WHERE Id = '{_userId}'";
+            command.CommandText = change.Replace("{0}", _userId.ToString(), StringComparison.Ordinal);
             (await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken)).ShouldBe(1);
         }
 

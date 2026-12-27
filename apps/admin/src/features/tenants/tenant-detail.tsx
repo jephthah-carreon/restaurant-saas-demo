@@ -20,6 +20,7 @@ import { TenantSupport } from '../support/tenant-support';
 import { TenantMembers } from '../users/tenant-members';
 import { TenantFields, tenantFieldsSchema, type TenantFieldValues } from './tenant-fields';
 import { statusNames } from './tenant-labels';
+import { tenantPaymentsQuery } from './payments-query';
 import { tenantPlanQuery } from './plan-query';
 import { storesQuery } from './stores-query';
 import { TenantDevices } from './tenant-devices';
@@ -202,6 +203,7 @@ function EditTenant({ tenant, ownVersion, onReloaded }: EditTenantProps) {
       await queryClient.invalidateQueries({ queryKey: ['platform', 'tenants'], exact: true });
       void queryClient.invalidateQueries({ queryKey: tenantPlanQuery(tenant.id).queryKey });
       void queryClient.invalidateQueries({ queryKey: storesQuery(tenant.id).queryKey });
+      void queryClient.invalidateQueries({ queryKey: tenantPaymentsQuery(tenant.id).queryKey });
       setAnnouncement('Saved.');
       return;
     }
