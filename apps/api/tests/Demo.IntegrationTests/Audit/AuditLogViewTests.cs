@@ -244,6 +244,43 @@ public sealed class AuditLogViewTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Verify_now_checks_the_platforms_own_chain_too()
+    {
+        await AddAsync(null, Platform(), new AuditIntent("test.platform"));
+        await TamperAsync("test.platform");
+
+        var found = (await VerifyAsync()).GetProperty("breaks").EnumerateArray().ToList().ShouldHaveSingleItem();
+
+        found.GetProperty("tenantId").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task A_member_of_some_stores_sees_neither_the_log_nor_the_notices()
+    {
+        await AddAsync(_tenant, Staff("Sam"), new AuditIntent("test.elsewhere"));
+        var email = SignInRows.NewEmail("ari");
+        var member = await SignInRows.AddMemberWithRoleAsync(sql, _tenant, await SignInRows.AddAccountAsync(sql, email, _password), null, Permissions.Audit.Read);
+        await using (var services = sql.CreateServices(_time))
+        await using (var scope = services.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
+            (await scope.ServiceProvider.GetRequiredService<DemoDbContext>().Memberships.Where(row => row.Id == member)
+                .ExecuteUpdateAsync(row => row.SetProperty(value => value.AllStores, false), Token)).ShouldBe(1);
+        }
+
+        using var auditor = SignInRows.Browser(_api, _host);
+        await SignInRows.SignedInAsync(auditor, email, _password);
+
+        using var log = await auditor.GetAsync(TenantAudit, Token);
+        using var notices = await auditor.GetAsync("/api/backoffice/notices", Token);
+        using var dismiss = await auditor.PostAsync($"/api/backoffice/notices/{Guid.NewGuid()}/read", null, Token);
+
+        await ProblemResponse.ShouldBeAsync(log, HttpStatusCode.Forbidden, ErrorCatalogue.AllStoresRequired.Code);
+        await ProblemResponse.ShouldBeAsync(notices, HttpStatusCode.Forbidden, ErrorCatalogue.AllStoresRequired.Code);
+        await ProblemResponse.ShouldBeAsync(dismiss, HttpStatusCode.Forbidden, ErrorCatalogue.AllStoresRequired.Code);
+    }
+
+    [Fact]
     public async Task Both_views_need_someone_signed_in()
     {
         using var anonymous = SignInRows.Browser(_api, _host);

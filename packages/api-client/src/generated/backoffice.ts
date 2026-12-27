@@ -555,7 +555,7 @@ export interface paths {
         };
         /**
          * This restaurant's notices
-         * @description The latest 50, newest first: each support session that ended, with who, why, when and how, and up to 50 of the changes it made, newest first. Needs audit.read.
+         * @description The latest 50, newest first: each support session that ended, with who, why, when and how, and up to 50 of the entries it made, newest first, changes before refused attempts. Needs audit.read in every store.
          */
         get: {
             parameters: {
@@ -614,7 +614,7 @@ export interface paths {
         put?: never;
         /**
          * Dismiss a notice
-         * @description Marks it read; marking it again changes nothing. Needs audit.read.
+         * @description Marks it read; marking it again changes nothing. Needs audit.read in every store.
          */
         post: {
             parameters: {
@@ -9085,8 +9085,10 @@ export interface components {
             changesAllowed: boolean;
             /** @description Whether someone has dismissed it. */
             read: boolean;
-            /** @description What the session did, from the audit log, newest first: up to 50. */
+            /** @description What the session did, from the audit log, newest first: up to 50, changes before refused attempts. */
             changes: components["schemas"]["NoticeChange"][];
+            /** @description Whether it did more than Changes holds. */
+            moreChanges: boolean;
         };
         /** @description Where a delivery goes. */
         OrderAddressResponse: {

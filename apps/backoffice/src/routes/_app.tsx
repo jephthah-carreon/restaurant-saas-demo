@@ -107,10 +107,12 @@ function Shell({ me }: { me: Me }) {
                 <NavItem to="/devices">Devices</NavItem>
               </Can>
             ) : null}
-            <Can permission="audit.read">
-              <NavItem to="/audit">Audit log</NavItem>
-              <NoticesNavItem />
-            </Can>
+            {me.stores.allStores ? (
+              <Can permission="audit.read">
+                <NavItem to="/audit">Audit log</NavItem>
+                <NoticesNavItem />
+              </Can>
+            ) : null}
           </ul>
           <div className="mt-auto flex flex-col gap-2 border-t border-zinc-700 px-2 pt-4 text-sm">
             <p className="font-medium">{me.displayName}</p>

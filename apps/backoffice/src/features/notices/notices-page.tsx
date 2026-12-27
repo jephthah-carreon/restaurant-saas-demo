@@ -96,6 +96,9 @@ export function NoticesPage() {
                   ))}
                 </ul>
               )}
+              {notice.moreChanges ? (
+                <p className="text-sm">It did more than this. The audit log has every entry.</p>
+              ) : null}
               {notice.read ? null : (
                 <Button
                   variant="secondary"

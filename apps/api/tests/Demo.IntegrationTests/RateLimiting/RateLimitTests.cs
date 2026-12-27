@@ -312,7 +312,7 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
         problem.GetProperty("code").GetString().ShouldBe(ErrorCatalogue.RateLimited.Code);
         problem.GetProperty("status").GetInt32().ShouldBe(429);
-        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("application/problem+json");
     }
 
     private WebApplicationFactory<Program> Api(params (string Key, string Value)[] settings)

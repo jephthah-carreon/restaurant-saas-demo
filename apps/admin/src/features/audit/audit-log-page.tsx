@@ -238,7 +238,9 @@ function VerifyChains() {
         {busy ? 'Checking…' : 'Verify every chain now'}
       </Button>
       <p ref={status} tabIndex={-1} role="status" className="outline-none">
-        {result && result.breaks.length === 0 ? 'Every audit chain checks out.' : ''}
+        {result && result.breaks.length === 0
+          ? 'Every audit chain in the main database checks out. A restaurant with its own database is checked there every night.'
+          : ''}
       </p>
       {result && result.breaks.length > 0 ? (
         <Banner.Danger>

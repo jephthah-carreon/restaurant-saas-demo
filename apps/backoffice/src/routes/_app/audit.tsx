@@ -4,6 +4,6 @@ import { requirePermission } from '../../shared/session';
 
 export const Route = createFileRoute('/_app/audit')({
   staticData: { crumb: 'Audit log' },
-  beforeLoad: requirePermission('audit.read'),
+  beforeLoad: requirePermission('audit.read', { allStores: true }),
   component: AuditLogPage,
 });

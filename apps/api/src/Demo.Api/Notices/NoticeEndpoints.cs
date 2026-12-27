@@ -14,7 +14,7 @@ namespace Demo.Api.Notices;
 /// <summary>
 /// The restaurant's notices in the back office (D1.2j): each support session that ended, with what it changed. They go
 /// with the audit log, so <c>audit.read</c> (the Owner and the Auditor, by default) reads and dismisses them; a support
-/// session never holds it.
+/// session never holds it. Like the audit log, they need every store.
 /// </summary>
 internal static class NoticeEndpoints
 {
@@ -26,6 +26,7 @@ internal static class NoticeEndpoints
         var notices = backoffice.MapGroup("/notices")
             .WithTags("Notices")
             .RequirePermission(Permissions.Audit.Read)
+            .RequireAllStores()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
@@ -33,10 +34,10 @@ internal static class NoticeEndpoints
             .NeverCached()
             .WithSummary("This restaurant's notices")
             .WithDescription("The latest 50, newest first: each support session that ended, with who, why, when and how, and up to 50 "
-                + "of the changes it made, newest first. Needs audit.read.");
+                + "of the entries it made, newest first, changes before refused attempts. Needs audit.read in every store.");
         notices.MapPost("/{id:guid}/read", ReadAsync)
             .WithSummary("Dismiss a notice")
-            .WithDescription("Marks it read; marking it again changes nothing. Needs audit.read.")
+            .WithDescription("Marks it read; marking it again changes nothing. Needs audit.read in every store.")
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
@@ -58,8 +59,9 @@ internal static class NoticeEndpoints
                 .SelectMany(notice => db.AuditLog
                     .Where(entry => entry.TenantId == tenantId && entry.SupportSessionId == notice.SupportSessionId
                         && entry.Action != SupportSessions.StartedAction && entry.Action != SupportSessions.EndedAction)
-                    .OrderByDescending(entry => entry.Seq)
-                    .Take(Limit))
+                    .OrderBy(entry => entry.Action == SupportVisits.WriteRefusedAction)
+                    .ThenByDescending(entry => entry.Seq)
+                    .Take(Limit + 1))
                 .Select(entry => new ChangeRow(
                     entry.SupportSessionId!.Value, entry.Seq, new DateTimeOffset(entry.OccurredAtUtc, TimeSpan.Zero), entry.Action, entry.EntityType, entry.EntityKey, entry.Reason))
                 .ToListAsync(cancellationToken);
@@ -85,8 +87,13 @@ internal static class NoticeEndpoints
             SupportSessions.Name(notice.EndedBy),
             notice.ChangesAllowed || allowed.Contains(notice.SupportSessionId),
             notice.ReadAtUtc is not null,
-            [.. bySession[notice.SupportSessionId].OrderByDescending(change => change.Seq).Select(change => new NoticeChange(
-                change.At, change.Action, change.EntityType, change.EntityKey, change.Reason))]))]));
+            [.. bySession[notice.SupportSessionId]
+                .OrderBy(change => change.Action == SupportVisits.WriteRefusedAction)
+                .ThenByDescending(change => change.Seq)
+                .Take(Limit)
+                .OrderByDescending(change => change.Seq)
+                .Select(change => new NoticeChange(change.At, change.Action, change.EntityType, change.EntityKey, change.Reason))],
+            bySession[notice.SupportSessionId].Count() > Limit))]));
     }
 
     private sealed record ChangeRow(
@@ -113,7 +120,8 @@ public sealed record NoticeListResponse(IReadOnlyList<NoticeResponse> Notices);
 /// <param name="EndedBy">How: <c>manual</c>, <c>time_limit</c>, <c>idle</c> or <c>revoked</c>.</param>
 /// <param name="ChangesAllowed">Whether the session was allowed to make changes.</param>
 /// <param name="Read">Whether someone has dismissed it.</param>
-/// <param name="Changes">What the session did, from the audit log, newest first: up to 50.</param>
+/// <param name="Changes">What the session did, from the audit log, newest first: up to 50, changes before refused attempts.</param>
+/// <param name="MoreChanges">Whether it did more than <paramref name="Changes"/> holds.</param>
 public sealed record NoticeResponse(
     Guid Id,
     string Kind,
@@ -124,7 +132,8 @@ public sealed record NoticeResponse(
     string EndedBy,
     bool ChangesAllowed,
     bool Read,
-    IReadOnlyList<NoticeChange> Changes);
+    IReadOnlyList<NoticeChange> Changes,
+    bool MoreChanges);
 
 /// <summary>One audit log entry a support session caused.</summary>
 /// <param name="At">When.</param>

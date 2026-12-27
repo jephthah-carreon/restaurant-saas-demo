@@ -147,3 +147,31 @@ test('an ended session on dismiss goes to sign-in', async () => {
 
   expect(await screen.findByLabelText('Email', {}, wait)).toBeVisible();
 });
+
+test('a session that did more than the notice lists says so', async () => {
+  serve({
+    'GET /api/backoffice/me': Response.json(owner),
+    [`GET ${path}`]: Response.json({ notices: [notice({ moreChanges: true })] }),
+  });
+  open('/manage/notices');
+
+  expect(
+    await screen.findByText('It did more than this. The audit log has every entry.', {}, wait),
+  ).toBeVisible();
+});
+
+test.each(['notices', 'audit'])('a member of some stores is not offered %s', async (page) => {
+  const requests = serve({
+    'GET /api/backoffice/me': Response.json({
+      ...owner,
+      stores: { ...owner.stores, allStores: false },
+    }),
+  });
+  open(`/manage/${page}`);
+
+  expect(
+    await screen.findByRole('heading', { name: "You don't have access to this page" }, wait),
+  ).toBeVisible();
+  expect(screen.queryByRole('link', { name: /Notices|Audit log/ })).toBeNull();
+  expect(JSON.stringify(requests)).not.toContain('/notices');
+});

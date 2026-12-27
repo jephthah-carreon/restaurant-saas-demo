@@ -45,7 +45,7 @@ public sealed class MeTests(SqlServerFixture sql) : IAsyncLifetime
         var me = await ReadAsync(response);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        response.Headers.CacheControl?.NoStore.ShouldBeTrue();
+        response.Headers.CacheControl.ShouldNotBeNull().NoStore.ShouldBeTrue();
         me.GetProperty("membershipId").GetGuid().ShouldBe(membershipId);
         me.GetProperty("role").GetProperty("name").GetString().ShouldBe(SystemRoleKeys.Owner);
         // Nobody runs the comparison where there is nothing to compare.

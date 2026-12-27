@@ -19,14 +19,14 @@ GET /api/auth/csrf-token: Anonymous
 GET /api/auth/mfa/: SignedIn, MfaSetupAllowed
 GET /api/auth/probe: Anonymous
 GET /api/auth/sessions/: SignedIn
-GET /api/backoffice/audit: audit.read
+GET /api/backoffice/audit: audit.read, every store
 GET /api/backoffice/customers/{customerId:guid}/orders: customers.read
 GET /api/backoffice/customers/{customerId:guid}: customers.read
 GET /api/backoffice/devices/: devices.manage
 GET /api/backoffice/me: SignedIn
 GET /api/backoffice/menu/: menus.read
 GET /api/backoffice/menu/preset-dishes: menus.read
-GET /api/backoffice/notices/: audit.read
+GET /api/backoffice/notices/: audit.read, every store
 GET /api/backoffice/payments/: settings.read
 GET /api/backoffice/performance/: performance.run, every store
 GET /api/backoffice/performance/comparison: performance.run, every store
@@ -101,7 +101,7 @@ POST /api/backoffice/menu/images: menus.read, menus.write, every store
 POST /api/backoffice/menu/items/: menus.read, menus.write, every store
 POST /api/backoffice/menu/items/from-preset: menus.read, menus.write, every store
 POST /api/backoffice/menu/modifier-groups/: menus.read, menus.write, every store
-POST /api/backoffice/notices/{id:guid}/read: audit.read
+POST /api/backoffice/notices/{id:guid}/read: audit.read, every store
 POST /api/backoffice/performance/comparison: performance.run, every store
 POST /api/backoffice/promo-codes/: discounts.manage, every store
 POST /api/backoffice/staff/invites: staff.write

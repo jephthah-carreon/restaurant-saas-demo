@@ -125,6 +125,18 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_colleague_gets_no_link_to_someone_elses_open_session()
+    {
+        using var colleague = await ColleagueAsync();
+
+        using var refused = await colleague.PostAsync($"{Sessions}/{_session}/handoff", null, Token);
+        using var own = await _admin.PostAsync($"{Sessions}/{_session}/handoff", null, Token);
+
+        await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.NotFound, ErrorCatalogue.NotFound.Code);
+        own.IsSuccessStatusCode.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Ending_the_session_signs_the_browser_out_at_once()
     {
         using var browser = await SupportBrowserAsync();
@@ -149,12 +161,13 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("kitchen")]
-    [InlineData("unpaid")]
-    public async Task An_open_order_board_that_reads_by_itself_does_not_keep_the_session_open(string list)
+    [InlineData("orders/kitchen")]
+    [InlineData("orders/unpaid")]
+    [InlineData("hours")]
+    public async Task A_page_that_reads_by_itself_does_not_keep_the_session_open(string list)
     {
         using var browser = await SupportBrowserAsync();
-        var orders = $"/api/backoffice/stores/{Guid.NewGuid()}/orders/{list}";
+        var orders = $"/api/backoffice/stores/{Guid.NewGuid()}/{list}";
 
         _time.Advance(TimeSpan.FromMinutes(10));
         (await browser.GetAsync(orders, Token)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -285,6 +298,15 @@ public sealed class SupportAccessTests(SqlServerFixture sql) : IAsyncLifetime
         me.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         var open = await _admin.GetFromJsonAsync<JsonElement>(Sessions, Token);
         open.GetProperty("sessions").GetArrayLength().ShouldBe(1);
+    }
+
+    private async Task<HttpClient> ColleagueAsync()
+    {
+        var email = SignInRows.NewEmail("blake");
+        var (key, _) = await PlatformRows.AddMfaAsync(sql, await PlatformRows.AddStaffAsync(sql, email, _password));
+        var colleague = PlatformRows.Browser(_api);
+        await PlatformRows.SignedInAsync(colleague, email, _password, SignInRows.CodeFor(key, _time.GetUtcNow()));
+        return colleague;
     }
 
     private HttpClient TenantBrowser() => SignInRows.Browser(_api, _host);
