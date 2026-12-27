@@ -1,3 +1,4 @@
+import { PageTitle } from '@demo/ui/page-title';
 import { isProblem, problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
@@ -37,7 +38,7 @@ export function StaffPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <div>
-        <title>Platform staff · Admin</title>
+        <PageTitle>Platform staff · Admin</PageTitle>
         <h1 className="text-3xl font-semibold">Platform staff</h1>
         <p className="text-muted-foreground mt-1">Everyone who can sign in to the admin app.</p>
       </div>

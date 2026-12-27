@@ -1,3 +1,4 @@
+import { PageTitle } from '@demo/ui/page-title';
 import { isProblem, problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
@@ -36,7 +37,7 @@ export function FindUser({ email, onSearch }: FindUserProps) {
   return (
     <div className="flex max-w-xl flex-col gap-6">
       <div>
-        <title>Users · Admin</title>
+        <PageTitle>Users · Admin</PageTitle>
         <h1 className="text-3xl font-semibold">Users</h1>
         <p className="text-muted-foreground mt-1">
           Find a person by their whole email address to see where they belong.

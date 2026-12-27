@@ -1,3 +1,4 @@
+import { PageTitle } from '@demo/ui/page-title';
 import { Banner } from '@demo/ui/banner';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -31,7 +32,7 @@ export function SupportPage({ asked, onAnswered }: SupportPageProps) {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <div>
-        <title>Support sessions · Admin</title>
+        <PageTitle>Support sessions · Admin</PageTitle>
         <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold outline-none">
           Support sessions
         </h1>

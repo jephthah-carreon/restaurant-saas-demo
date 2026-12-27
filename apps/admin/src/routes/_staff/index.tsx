@@ -1,3 +1,4 @@
+import { PageTitle } from '@demo/ui/page-title';
 import { Banner } from '@demo/ui/banner';
 import { DataTable, dataTableColumns } from '@demo/ui/data-table';
 import { useQuery } from '@tanstack/react-query';
@@ -42,7 +43,7 @@ function TenantsPage() {
     <div className="flex max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <title>Tenants · Admin</title>
+          <PageTitle>Tenants · Admin</PageTitle>
           <h1 className="text-3xl font-semibold">Tenants</h1>
           <p className="text-muted-foreground mt-1">Every restaurant on the platform.</p>
         </div>

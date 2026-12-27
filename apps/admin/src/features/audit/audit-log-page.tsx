@@ -1,3 +1,4 @@
+import { PageTitle } from '@demo/ui/page-title';
 import type { PlatformSchemas } from '@demo/api-client/platform';
 import { problemMessage, unreachableMessage } from '@demo/api-client/problems';
 import { AuditEntries, AuditFilters, refocus, type AuditFilterValues } from '@demo/ui/audit-log';
@@ -99,7 +100,7 @@ export function PlatformAuditPage() {
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <div>
-        <title>Audit log · Admin</title>
+        <PageTitle>Audit log · Admin</PageTitle>
         <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold outline-none">
           Audit log
         </h1>

@@ -1,3 +1,4 @@
+import { PageTitle } from '@demo/ui/page-title';
 import {
   fieldErrors,
   isProblem,
@@ -43,7 +44,7 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
   if (tenant.data === null) {
     return (
       <div className="flex max-w-xl flex-col gap-4">
-        <title>Tenant not found · Admin</title>
+        <PageTitle>Tenant not found · Admin</PageTitle>
         <h1 className="text-3xl font-semibold">Tenant not found</h1>
         <p>No tenant has this address. It may have been deleted.</p>
         <Link to="/" className="underline underline-offset-4">
@@ -63,7 +64,7 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
         <Link to="/" className="text-muted-foreground text-sm underline-offset-4 hover:underline">
           Tenants
         </Link>
-        <title>{`${data.name} · Admin`}</title>
+        <PageTitle>{`${data.name} · Admin`}</PageTitle>
         <h1 className="mt-1 text-3xl font-semibold">{data.name}</h1>
         <dl className="text-muted-foreground mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt>Status</dt>

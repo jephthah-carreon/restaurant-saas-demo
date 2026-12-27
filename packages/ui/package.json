@@ -6,6 +6,7 @@
   "exports": {
     "./theme.css": "./src/theme.css",
     "./auth-page": "./src/auth-page/auth-page.tsx",
+    "./page-title": "./src/page-title/page-title.tsx",
     "./permissions": "./src/permissions/permissions.tsx",
     "./button": "./src/button/button.tsx",
     "./data-table": "./src/data-table/data-table.tsx",
