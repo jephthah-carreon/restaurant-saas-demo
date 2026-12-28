@@ -11,6 +11,10 @@ public sealed class RateLimitOptions
     [Range(1, int.MaxValue)]
     public int PerIpPerMinute { get; set; } = 300;
 
+    /// <summary>Payment messages per minute from one address, which count apart: a provider sends every restaurant's from a few.</summary>
+    [Range(1, int.MaxValue)]
+    public int WebhooksPerIpPerMinute { get; set; } = 3000;
+
     /// <summary>Attempts per minute at each real sign-in step from one client address; Identity lockout guards the account.</summary>
     [Range(1, int.MaxValue)]
     public int SignInPerIpPerMinute { get; set; } = 10;

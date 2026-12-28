@@ -95,6 +95,7 @@ builder.Services.AddScoped<RefundDesk>();
 builder.Services.AddScoped<RefundSettling>();
 builder.Services.AddScoped<OrderEmails>();
 builder.Services.AddOptions<OrderEmailOptions>().Configure<IOptions<DemoOptions>>((emails, demo) => emails.StayInApp = demo.Value.Enabled);
+builder.Services.AddScoped<PaymentSettling>();
 builder.Services.AddScoped<PaymentEvents>();
 builder.Services.AddOptions<ReportOptions>().BindConfiguration(ReportOptions.SectionName);
 builder.Services.AddScoped<SalesReports>();

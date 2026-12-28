@@ -1,4 +1,5 @@
 using System.Net;
+using Demo.Platform.Monetary;
 using Demo.Platform.Payments;
 using Microsoft.Extensions.Configuration;
 using Stripe;
@@ -121,7 +122,10 @@ public sealed class StripePaymentGateway(IHttpClientFactory clients, IConfigurat
             "canceled" => PaymentState.Cancelled,
             _ => PaymentState.Pending,
         },
-        intent.ClientSecret);
+        intent.ClientSecret)
+    {
+        Received = intent is { Status: "succeeded", Currency: { } currency } ? Money.FromMinor(intent.AmountReceived, currency.ToUpperInvariant()) : null,
+    };
 
     private async Task<T> CallAsync<T>(
         PaymentAccount account, Func<StripeClient, CancellationToken, Task<T>> call, CancellationToken cancellationToken)

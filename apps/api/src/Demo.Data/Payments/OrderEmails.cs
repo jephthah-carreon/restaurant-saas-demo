@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Demo.Data;
 using Demo.Platform.Email;
 using Demo.Platform.Identity;
 using Demo.Platform.Monetary;
@@ -8,10 +7,10 @@ using Demo.Platform.Ordering;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace Demo.Features.Ordering;
+namespace Demo.Data.Payments;
 
 /// <summary>The emails a customer gets about an order. Each is saved with the change that causes it (D7.4 (1)).</summary>
-public sealed class OrderEmails(DemoDbContext db, IEmailOutbox outbox, IOptions<OrderEmailOptions> options)
+public sealed class OrderEmails(DemoDbContext db, IEmailOutbox outbox, IOptions<OrderEmailOptions> options, TimeProvider time)
 {
     /// <summary>Confirms a tracked order that was just paid, with a private link to follow it; saved with the caller's next save.</summary>
     public async Task ConfirmAsync(Order order, CancellationToken cancellationToken)
@@ -63,7 +62,9 @@ public sealed class OrderEmails(DemoDbContext db, IEmailOutbox outbox, IOptions<
         if (order.PickupAtUtc is { } pickup)
         {
             var local = TimeZoneInfo.ConvertTimeFromUtc(pickup, TimeZoneInfo.FindSystemTimeZoneById(store.TimeZone));
-            body.Append(CultureInfo.InvariantCulture, $"Pick it up at {local:h:mm tt}.\n\n");
+            body.Append(pickup > time.GetUtcNow().UtcDateTime
+                ? string.Create(CultureInfo.InvariantCulture, $"Pick it up at {local:h:mm tt}.\n\n")
+                : string.Create(CultureInfo.InvariantCulture, $"Your payment reached us after the pickup time you chose, {local:h:mm tt}. Ask the store when you can pick it up.\n\n"));
         }
 
         // After the #, so the token never reaches a server's log.

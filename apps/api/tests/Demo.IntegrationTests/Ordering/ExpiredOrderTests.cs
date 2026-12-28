@@ -2,13 +2,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Demo.Data;
 using Demo.Data.Payments;
-using Demo.Features.Ordering;
 using Demo.Features.Payments;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Checkout;
 using Demo.IntegrationTests.Sql;
 using Demo.Jobs;
 using Demo.Platform.Audit;
+using Demo.Platform.Monetary;
 using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
 using Demo.Platform.Tenancy;
@@ -88,18 +88,42 @@ public sealed class ExpiredOrderTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_payment_that_went_through_just_before_makes_the_order_go_ahead()
+    public async Task A_payment_that_went_through_makes_the_order_go_ahead_without_the_providers_message()
     {
         _gateway.Cancelling = PaymentState.Succeeded;
-        var id = await AddAsync("pi_1");
+        var customer = await InTenantAsync(_tenant, async db =>
+        {
+            var row = db.Customers.Add(new() { Email = "late@example.com", Name = "Late", FirstOrderAtUtc = _now.UtcDateTime, LastOrderAtUtc = _now.UtcDateTime }).Entity;
+            await db.SaveChangesAsync(Ct);
+            return row.Id;
+        });
+        var id = await AddAsync("pi_1", change: order => (order.CustomerId, order.CustomerEmail) = (customer, "late@example.com"));
 
         await RunJobAsync();
-        (await OrderAsync(id)).Status.ShouldBe(OrderStatus.AwaitingPayment, "the provider's own message says how much came in");
+        (await OrderAsync(id)).Status.ShouldBe(OrderStatus.Paid);
         await PaidAsync("pi_1");
         await RunJobAsync();
 
         var order = await OrderAsync(id);
         (order.Status, order.PaymentStatus, order.Payments[0].Status).ShouldBe((OrderStatus.Paid, PaymentStatus.Paid, PaymentState.Succeeded));
+        order.History.Count(row => row.To == OrderStatus.Paid).ShouldBe(1);
+        order.EmailTokenHash.ShouldNotBeNull("the customer got the email with the link");
+        _gateway.Calls.ShouldBe(["cancel pi_1"]);
+    }
+
+    [Theory]
+    [InlineData(2999, "USD")]
+    [InlineData(3000, "AUD")]
+    public async Task A_payment_of_another_amount_found_at_the_provider_is_set_aside(int minor, string currency)
+    {
+        (_gateway.Cancelling, _gateway.Received) = (PaymentState.Succeeded, Money.FromMinor(minor, currency));
+        var id = await AddAsync("pi_1");
+
+        await RunJobAsync();
+        await RunJobAsync();
+
+        var order = await OrderAsync(id);
+        (order.Status, order.Payments[0].Status).ShouldBe((OrderStatus.AwaitingPayment, PaymentState.Mismatched));
         _gateway.Calls.ShouldBe(["cancel pi_1"]);
     }
 
@@ -276,7 +300,7 @@ public sealed class ExpiredOrderTests(SqlServerFixture sql) : IAsyncLifetime
 
     private async Task HappenedAsync(PaymentEvent happened)
     {
-        await using var services = sql.CreateServices(TimeProvider.System, services => services.AddLogging().AddScoped<OrderEmails>().AddScoped<RefundSettling>().AddScoped<PaymentEvents>());
+        await using var services = sql.CreateServices(TimeProvider.System, services => services.AddLogging().AddScoped<OrderEmails>().AddScoped<RefundSettling>().AddScoped<PaymentSettling>().AddScoped<PaymentEvents>());
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(_tenant);
         await scope.ServiceProvider.GetRequiredService<PaymentEvents>()
@@ -290,6 +314,8 @@ public sealed class ExpiredOrderTests(SqlServerFixture sql) : IAsyncLifetime
             services.AddLogging();
             services.AddSingleton<IPaymentGateway>(_gateway);
             services.AddScoped<AuditContextHolder>();
+            services.AddScoped<OrderEmails>();
+            services.AddScoped<PaymentSettling>();
             services.AddScoped<UnpaidOrdersJob>();
         }, login: DbLogin.Jobs);
         await using var scope = services.CreateAsyncScope();

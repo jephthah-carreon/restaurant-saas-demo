@@ -27,6 +27,7 @@ public sealed record DeliveryAddress(string Line1, string? Line2, string City, s
 /// <param name="Address">Where it goes; only for a delivery.</param>
 /// <param name="Instructions">What they ask of the kitchen or the courier.</param>
 /// <param name="Replaces">The token of the unpaid order that this one takes the place of.</param>
+/// <param name="ReplacesAttempt">The key of an attempt that was never answered, which this one takes the place of.</param>
 /// <param name="TableNumber">The table to bring it to; only for dine-in.</param>
 public sealed record CheckoutRequest(
     Guid Key,
@@ -36,6 +37,7 @@ public sealed record CheckoutRequest(
     DeliveryAddress? Address,
     string? Instructions,
     string? Replaces,
+    Guid? ReplacesAttempt = null,
     string? TableNumber = null);
 
 /// <summary>How an attempt to order ended.</summary>
@@ -248,12 +250,14 @@ public sealed partial class Checkout(
         return new(CheckoutOutcome.Placed, quote, new(order.Number, token, started));
     }
 
-    /// <summary>The orders this one takes the place of: the one it names, and one the same request left behind.</summary>
+    /// <summary>The orders this one takes the place of: the ones it names, and one the same request left behind.</summary>
     private async Task<List<Order>> EarlierOrdersAsync(CheckoutRequest request, CancellationToken cancellationToken)
     {
         var replaced = request.Replaces is null ? null : AccountTokens.Hash(request.Replaces);
         return await db.Orders.AsTracking().Include(order => order.Payments)
-            .Where(order => order.CheckoutKey == request.Key || (replaced != null && order.TrackingTokenHash == replaced))
+            .Where(order => order.CheckoutKey == request.Key
+                || (request.ReplacesAttempt != null && order.CheckoutKey == request.ReplacesAttempt)
+                || (replaced != null && order.TrackingTokenHash == replaced))
             .Where(order => order.Status != OrderStatus.Cancelled && order.Status != OrderStatus.Expired)
             .ToListAsync(cancellationToken);
     }

@@ -57,6 +57,24 @@ public sealed class RateLimitTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_payment_providers_messages_have_their_own_limit()
+    {
+        var api = Api(("RateLimits:PerIpPerMinute", "1"), ("RateLimits:WebhooksPerIpPerMinute", "2"));
+        using var provider = From(SignInRows.Browser(api, SeedRows.HarborGrillHost), ClientIp);
+        Task<HttpResponseMessage> SendAsync() => provider.PostAsJsonAsync("/api/webhooks/stripe/us", new { }, Ct);
+
+        using var first = await SendAsync();
+        using var second = await SendAsync();
+        using var third = await SendAsync();
+        using var page = await provider.GetAsync("/api/auth/me", Ct);
+
+        first.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
+        second.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
+        await ShouldBeRateLimitedAsync(third, maxRetryAfterSeconds: 60);
+        page.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests);
+    }
+
+    [Fact]
     public async Task Sign_in_limits_count_each_client_address_and_each_sign_in_step_separately()
     {
         var api = Api(("RateLimits:SignInPerIpPerMinute", "1"));

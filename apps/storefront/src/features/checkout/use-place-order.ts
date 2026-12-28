@@ -13,10 +13,11 @@ import {
   rememberAttempt,
   rememberSecret,
   saveOrder,
+  unansweredAttempt,
   type PlacedOrder,
 } from './placed-order';
 
-type OrderBody = Omit<StorefrontSchemas['PlaceOrderRequest'], 'replaces'>;
+type OrderBody = Omit<StorefrontSchemas['PlaceOrderRequest'], 'replaces' | 'replacesAttempt'>;
 
 /** Why nothing was paid, or not yet. */
 export interface Refusal {
@@ -48,7 +49,7 @@ export function usePlaceOrder(
 ) {
   const { actions } = usePayment();
   /** What was last sent, so that a request whose answer was lost is sent again as the same one. */
-  const sent = useRef<{ text: string; key: string }>(null);
+  const sent = useRef<{ text: string; key: string; replacesAttempt: string | null }>(null);
   const placed = useRef<{ text: string; order: PlacedOrder }>(null);
 
   /** Whether the payment is made or on its way. */
@@ -72,13 +73,18 @@ export function usePlaceOrder(
     const request = { ...body, replaces: earlier?.token ?? null };
     const requestText = JSON.stringify(request);
     if (sent.current?.text !== requestText) {
-      sent.current = { text: requestText, key: crypto.randomUUID() };
+      sent.current = {
+        text: requestText,
+        key: crypto.randomUUID(),
+        replacesAttempt: unansweredAttempt(storeSlug),
+      };
     }
 
-    rememberAttempt(storeSlug, sent.current.key);
+    const { key, replacesAttempt } = sent.current;
+    rememberAttempt(storeSlug, key);
     const { data, error, response } = await storefront.POST('/api/storefront/{storeSlug}/orders', {
-      params: { path: { storeSlug }, header: { 'Idempotency-Key': sent.current.key } },
-      body: request,
+      params: { path: { storeSlug }, header: { 'Idempotency-Key': key } },
+      body: { ...request, replacesAttempt },
     });
     if (data) {
       forgetAttempt(storeSlug);
@@ -94,6 +100,11 @@ export function usePlaceOrder(
       saveOrder(storeSlug, order);
       placed.current = { text, order };
       return order;
+    }
+
+    if (replacesAttempt && response.status < 500) {
+      // This one was refused, so the one before it may still be there.
+      rememberAttempt(storeSlug, replacesAttempt);
     }
 
     if (problemCode(error) === 'checkout.already_paid' && earlier) {

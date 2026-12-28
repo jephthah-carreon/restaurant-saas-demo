@@ -1,3 +1,4 @@
+using Demo.Platform.Monetary;
 using Demo.Platform.Payments;
 
 namespace Demo.IntegrationTests.Checkout;
@@ -22,6 +23,14 @@ internal sealed class ScriptedGateway : IPaymentGateway
     /// <summary>What the provider says of a payment that is cancelled.</summary>
     public PaymentState Cancelling { get; set; } = PaymentState.Cancelled;
 
+    /// <summary>What came in for a payment that succeeded.</summary>
+    public Money Received { get; set; } = Money.FromMinor(3000, "USD");
+
+    /// <summary>What the provider says of a payment it is asked about.</summary>
+    public PaymentState Finding { get; set; } = PaymentState.Pending;
+
+    public PaymentFailure? FindFails { get; set; }
+
     public PaymentFailure? RefundFails { get; set; }
 
     /// <summary>The refund that fails in a way nobody thought of.</summary>
@@ -38,7 +47,9 @@ internal sealed class ScriptedGateway : IPaymentGateway
     public string? PublicKeyOf(PaymentAccount account) => "public";
 
     public Task<ProviderPayment> FindAsync(PaymentAccount account, string providerPaymentId, CancellationToken cancellationToken) =>
-        Task.FromResult(new ProviderPayment(providerPaymentId, PaymentState.Pending, "secret", "public"));
+        FindFails is { } reason
+            ? throw new PaymentProviderException(reason, "The test says so.")
+            : Task.FromResult(new ProviderPayment(providerPaymentId, Finding, "secret", "public"));
 
     public async Task<ProviderPayment> StartAsync(PaymentAccount account, NewPayment payment, CancellationToken cancellationToken)
     {
@@ -72,7 +83,7 @@ internal sealed class ScriptedGateway : IPaymentGateway
         }
 
         Calls.Add($"cancel {providerPaymentId}");
-        return new(providerPaymentId, Cancelling);
+        return new(providerPaymentId, Cancelling) { Received = Cancelling == PaymentState.Succeeded ? Received : null };
     }
 
     public async Task<ProviderRefund> RefundAsync(PaymentAccount account, NewRefund refund, CancellationToken cancellationToken)

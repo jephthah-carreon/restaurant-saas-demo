@@ -25,6 +25,9 @@ public sealed record NewPayment(Guid PaymentId, Guid OrderId, Guid TenantId, Mon
 /// <param name="PublicKey">The account's public key, for the provider's script in the browser.</param>
 public sealed record ProviderPayment(string ProviderPaymentId, PaymentState State, string? ClientSecret = null, string? PublicKey = null)
 {
+    /// <summary>What came in, once it succeeded.</summary>
+    public Money? Received { get; init; }
+
     /// <summary>Leaves the client secret out, since a record prints every value it holds.</summary>
     public override string ToString() => $"{ProviderPaymentId} ({State})";
 }

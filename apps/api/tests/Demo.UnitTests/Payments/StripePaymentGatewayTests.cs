@@ -95,10 +95,12 @@ public sealed class StripePaymentGatewayTests : PaymentGatewayContractTests, IDi
     {
         _stripe.Answer = _ => StripeCalls.Json(HttpStatusCode.BadRequest, """
             {"error":{"type":"invalid_request_error","code":"payment_intent_unexpected_state","message":"No.",
-             "payment_intent":{"id":"pi_1","object":"payment_intent","status":"succeeded"}}}
+             "payment_intent":{"id":"pi_1","object":"payment_intent","status":"succeeded","amount":3000,"amount_received":2900,"currency":"usd"}}}
             """);
 
-        (await _gateway.CancelAsync(StripeCalls.Account(), "pi_1", Ct)).State.ShouldBe(PaymentState.Succeeded);
+        var kept = await _gateway.CancelAsync(StripeCalls.Account(), "pi_1", Ct);
+
+        (kept.State, kept.Received).ShouldBe((PaymentState.Succeeded, new Money(29m, "USD")));
     }
 
     [Theory]

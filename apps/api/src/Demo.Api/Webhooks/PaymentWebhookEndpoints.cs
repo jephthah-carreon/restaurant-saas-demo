@@ -1,5 +1,6 @@
 using System.Text;
 using Demo.Api.Access;
+using Demo.Api.RateLimiting;
 using Demo.Data;
 using Demo.Data.Connections;
 using Demo.Features.Payments;
@@ -26,6 +27,7 @@ internal sealed partial class PaymentWebhookEndpoints
     public static void Map(RouteGroupBuilder webhooks) =>
         webhooks.MapPost("/{provider}/{market}", ReceiveAsync)
             .AllowAnonymousAccess()
+            .WithWebhookRateLimit()
             .WithMetadata(new RequestSizeLimitAttribute(MaxBodyBytes));
 
     private static async Task<Results<Ok, NotFound, BadRequest, StatusCodeHttpResult>> ReceiveAsync(

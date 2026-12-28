@@ -2746,6 +2746,14 @@
               "string"
             ],
             "description": "The token of an unpaid order that this one takes the place of."
+          },
+          "replacesAttempt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The Idempotency-Key of an order that was sent before and never answered: this one takes its place if it was placed.",
+            "format": "uuid"
           }
         },
         "additionalProperties": false,

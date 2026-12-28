@@ -37,6 +37,8 @@ internal static class WorkerServices
         // Customers' mail stays in the app unless this deployment says it isn't a demo.
         services.Configure<OrderEmailOptions>(options => options.StayInApp = configuration.GetValue("Demo:Enabled", defaultValue: true));
         services.AddScoped<RefundSettling>();
+        services.AddScoped<OrderEmails>();
+        services.AddScoped<PaymentSettling>();
         services.AddScheduledJob<RefundsJob>(configuration, TimeSpan.FromMinutes(1));
         services.AddBlobStore(configuration);
         services.AddScheduledJob<UnusedImagesJob>(configuration, TimeSpan.FromHours(1), runAtStart: true);
