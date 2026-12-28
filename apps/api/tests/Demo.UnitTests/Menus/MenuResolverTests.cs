@@ -253,12 +253,13 @@ public sealed class MenuResolverTests
     {
         var mains = AddCategory("Mains");
         var (combo, other) = (AddCombo("Burger meal", mains), AddCombo("Family meal", mains, 1));
+        // Each links to the other, so whichever is resolved last finds the first.
         AddOption(AddGroup(combo, min: 1), "Family meal", 0m, 1).LinkedMenuItemId = other.Id;
+        AddOption(AddGroup(other, min: 1), "Burger meal", 0m, 1).LinkedMenuItemId = combo.Id;
 
-        var resolved = Resolved(combo);
+        ResolvedItem[] both = [Resolved(combo), Resolved(other)];
 
-        resolved.Groups.ShouldBeEmpty();
-        resolved.IsSoldOut.ShouldBeTrue();
+        both.ShouldAllBe(meal => meal.Groups.Count == 0 && meal.IsSoldOut);
     }
 
     [Theory]

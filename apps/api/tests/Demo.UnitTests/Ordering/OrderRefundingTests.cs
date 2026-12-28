@@ -91,13 +91,19 @@ public sealed class OrderRefundingTests
     {
         var steps = Gen.Select(Gen.Int[0, 2], Gen.Double[0, 1], Gen.Double[0, 1]).Array[0, 6];
         var orders = Gen.Select(
-            Gen.Select(Gen.Int[1, 4], Gen.Long[0, 1_500]).Array[1, 8], AnyOf([.. TaxPresets.All]), Gen.Long[0, 900], Gen.Long[0, 700], Gen.Double[0, 0.9]);
+            Gen.Select(Gen.Int[1, 4], Gen.Long[0, 1_500]).Array[1, 8], AnyOf([.. TaxPresets.All]), Gen.Long[0, 900], Gen.Long[0, 700], Gen.Double[0, 0.9], Gen.Bool);
 
         Gen.Select(orders, steps).Sample((made, refunds) =>
         {
-            var (items, preset, fee, tip, promo) = made;
+            var (items, preset, fee, tip, promo, isCombo) = made;
+            if (isCombo)
+            {
+                // As many of each part as of the combo.
+                items = [.. items.Select(item => (items[0].Item1, item.Item2))];
+            }
+
             var subtotal = items.Sum(item => item.Item1 * item.Item2);
-            var order = Make(preset, [.. items.Select(item => (item.Item1, item.Item1 * item.Item2))], fee, tip, (long)(subtotal * promo));
+            var order = Make(preset, [.. items.Select(item => (item.Item1, item.Item1 * item.Item2))], fee, tip, (long)(subtotal * promo), isCombo);
             if (order.TotalMinor == 0)
             {
                 return;
@@ -111,7 +117,7 @@ public sealed class OrderRefundingTests
                 var plan = kind switch
                 {
                     0 when left.AmountMinor > 0 => OrderRefunding.OfAmount(order, Math.Max(1, (long)(left.AmountMinor * part)), tipBack),
-                    1 when left.QuantityOf(line.Id) > 0 => OrderRefunding.OfLines(order, new Dictionary<Guid, int> { [line.Id] = 1 }, tipBack),
+                    1 when left.QuantityOf(line.Id) > 0 => OrderRefunding.OfLines(order, OrderRefunding.WithParts(order, new Dictionary<Guid, int> { [line.Id] = 1 }), tipBack),
                     _ => OrderRefunding.OfLines(order, new Dictionary<Guid, int>(), tipBack),
                 };
                 plan.Lines.ShouldAllBe(back => back.TaxMinor >= 0 && back.AmountMinor >= back.TaxMinor && back.TaxMinor == back.Taxes.Sum(tax => tax.TaxMinor));
@@ -178,6 +184,16 @@ public sealed class OrderRefundingTests
         GiveBack(order, OrderRefunding.OfLines(order, Of(order, (1, 1)), tipMinor: 0));
 
         OrderRefunding.LeftOf(order).QuantityOf(order.Lines[0].Id).ShouldBe(0);
+    }
+
+    [Fact]
+    public void A_combo_with_money_of_its_own_is_left_after_its_parts()
+    {
+        var order = Make(TaxPresets.Austin, [(1, 50), (1, 1600)], isCombo: true);
+
+        GiveBack(order, OrderRefunding.OfLines(order, Of(order, (1, 1)), tipMinor: 0));
+
+        OrderRefunding.LeftOf(order).QuantityOf(order.Lines[0].Id).ShouldBe(1);
     }
 
     [Fact]

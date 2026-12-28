@@ -46,6 +46,7 @@ stateDiagram-v2
 Rules the diagram doesn't draw:
 
 - **The kitchen sees an order from Paid on.** A declined card leaves it awaiting payment, for another try on the same payment.
+- **A combo has no status of its own.** It moves with its order, like every other dish, and only its money can go back by part.
 - **Expired and cancelled orders** give back the pickup slot and the promo use. Expired ones stay out of reports.
 - **Once preparing, an order can't be cancelled,** only refunded.
 - **A refund holds its amount from the start** and lets go of it when it fails. The payment status waits until the provider says the refund is through, in its answer or in a later message. Without an answer, a job sends the same refund again for 23 hours.
