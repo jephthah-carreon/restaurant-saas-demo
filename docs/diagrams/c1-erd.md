@@ -290,6 +290,7 @@ erDiagram
         uniqueidentifier ParentLineId FK "null"
         int Quantity
         int SortOrder
+        decimal SurchargePercent "null"
         uniqueidentifier TenantId FK
         bigint TotalMinor
         bigint UnitPriceMinor
