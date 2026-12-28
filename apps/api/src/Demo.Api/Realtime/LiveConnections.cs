@@ -63,6 +63,7 @@ internal sealed class LiveConnection(Guid tenantId, DateTimeOffset openedAt, Act
 internal sealed class LiveConnections(IOptions<RateLimitOptions> limits)
 {
     private readonly ConcurrentDictionary<string, LiveConnection> _open = new(StringComparer.Ordinal);
+    private readonly Lock _adding = new();
 
     public IReadOnlyCollection<LiveConnection> All => [.. _open.Values];
 
@@ -73,7 +74,10 @@ internal sealed class LiveConnections(IOptions<RateLimitOptions> limits)
     public bool TryAdd(string id, LiveConnection connection)
     {
         var places = limits.Value.LiveConnections;
-        return _open.Count < (connection.SessionId is null ? places - (places / 5) : places) && _open.TryAdd(id, connection);
+        lock (_adding)
+        {
+            return _open.Count < (connection.SessionId is null ? places - (places / 5) : places) && _open.TryAdd(id, connection);
+        }
     }
 
     public void Remove(string id) => _open.TryRemove(id, out _);
