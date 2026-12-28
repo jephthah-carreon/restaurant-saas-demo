@@ -31,6 +31,11 @@ export function OrderDetails({
       <Dialog.Title>Order {number}</Dialog.Title>
       {data ? (
         <>
+          {isError ? (
+            <Banner.Warning>
+              Couldn&rsquo;t read this order again. It can have changed since.
+            </Banner.Warning>
+          ) : null}
           <Details order={data} />
           <TakeOff key={`off-${orderId}`} order={data} />
           <CancelUnpaid key={`cancel-${orderId}`} order={data} />

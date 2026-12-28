@@ -82,7 +82,11 @@ export function LiveBoard({ kitchen }: { kitchen: Kitchen }) {
     <>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <p role="status" className="text-sm">
-          {live ? 'Live' : 'Not live. The orders are read again every 30 seconds.'}
+          {live === null
+            ? 'Connecting… Until then the orders are read again every 30 seconds.'
+            : live
+              ? 'Live'
+              : 'Not live. The orders are read again every 30 seconds.'}
         </p>
         <Button
           variant="secondary"

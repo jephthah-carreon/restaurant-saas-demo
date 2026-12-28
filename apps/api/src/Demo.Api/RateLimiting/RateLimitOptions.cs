@@ -59,7 +59,7 @@ public sealed class RateLimitOptions
     [Range(1, int.MaxValue)]
     public int LiveConnectionsPerIp { get; set; } = 20;
 
-    /// <summary>Live connections open at once on this API instance.</summary>
+    /// <summary>Live connections open at once on this API instance; one in five is kept for staff.</summary>
     [Range(1, int.MaxValue)]
     public int LiveConnections { get; set; } = 500;
 }

@@ -168,7 +168,7 @@ public sealed partial class OrderDesk(
 
             var before = order.TotalMinor;
             OrderDiscounting.TakeOff(order, off);
-            if (order.TotalMinor == 0)
+            if (!SmallestCharge.Allows(Money.FromMinor(order.TotalMinor, order.Currency)))
             {
                 return StaffDiscountOutcome.TotalTooSmall;
             }

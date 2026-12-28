@@ -66,9 +66,15 @@ internal sealed class LiveConnections(IOptions<RateLimitOptions> limits)
 
     public IReadOnlyCollection<LiveConnection> All => [.. _open.Values];
 
-    /// <summary><see langword="false"/> when this instance has no place left, whatever the connection runs over.</summary>
-    public bool TryAdd(string id, LiveConnection connection) =>
-        _open.Count < limits.Value.LiveConnections && _open.TryAdd(id, connection);
+    /// <summary>
+    /// <see langword="false"/> when this instance has no place left, whatever the connection runs over. One place in five is
+    /// kept for staff, so customers' pages can't push a kitchen off its live board.
+    /// </summary>
+    public bool TryAdd(string id, LiveConnection connection)
+    {
+        var places = limits.Value.LiveConnections;
+        return _open.Count < (connection.SessionId is null ? places - (places / 5) : places) && _open.TryAdd(id, connection);
+    }
 
     public void Remove(string id) => _open.TryRemove(id, out _);
 

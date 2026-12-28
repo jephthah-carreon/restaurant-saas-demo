@@ -107,7 +107,7 @@ public sealed partial class Checkout(
             return new(CheckoutOutcome.TotalChanged, quote);
         }
 
-        if (quote.Total.Minor == 0)
+        if (!SmallestCharge.Allows(quote.Total))
         {
             return new(CheckoutOutcome.TotalTooSmall, quote);
         }
@@ -180,12 +180,15 @@ public sealed partial class Checkout(
                 return new(CheckoutOutcome.PickupTimeGone, quote);
             }
 
-            if (quote.Promo is not null
-                && await PriceAsync(store, terms, request.Cart, utc, [], cancellationToken) is { CanBePlaced: false } now)
+            if (quote.Promo is not null)
             {
-                // Its last use went just now.
-                await transaction.CommitAsync(cancellationToken);
-                return new(CheckoutOutcome.NotOrderable, now);
+                // Its last use can have gone just now, or its discount changed.
+                var now = await PriceAsync(store, terms, request.Cart, utc, [], cancellationToken);
+                if (!now.CanBePlaced || now.Total != quote.Total)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                    return new(now.CanBePlaced ? CheckoutOutcome.TotalChanged : CheckoutOutcome.NotOrderable, now);
+                }
             }
 
             order = OrderSnapshot.Of(store, terms, request.Cart, quote, number, utc);
