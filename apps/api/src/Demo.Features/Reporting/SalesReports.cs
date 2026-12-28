@@ -188,7 +188,8 @@ public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProv
 
         var first = stores.Min(store => store.StartsAt);
         var byHour = sold.ToLookup(row => row.Hour.Hour, row => row.Figures);
-        var open = stores.Where(store => store.Days.Span.To >= store.Now.BusinessDate).Select(store => store.HoursInto(first)).ToList();
+        var open = stores.Where(store => store.Days.Span.To >= store.Now.BusinessDate)
+            .Select(store => store.Now.BusinessDate < day ? -1 : store.HoursInto(first)).ToList();
         // A store whose day is over has all 24.
         var last = open.Count < stores.Count ? 23 : open.Concat(sold.Select(row => (row.Hour.Hour - first + 24) % 24)).Append(0).Max();
         return [.. Enumerable.Range(0, last + 1).Select(into =>

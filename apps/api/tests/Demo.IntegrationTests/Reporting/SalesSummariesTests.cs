@@ -84,12 +84,12 @@ public sealed class SalesSummariesTests(SqlServerFixture sql) : IAsyncLifetime
         var id = await SalesRows.SellAsync(sql, place, new(_day, 13, [new(0, 1, 333), new(1, 1, 667, TaxCategoryKind.NonTaxable)]), order =>
         {
             SalesRows.TaxInPart(order);
-            SalesRows.GiveBack(order, OrderRefunding.OfAmount(order, 500, 0), _day, 14);
+            SalesRows.GiveBack(order, OrderRefunding.OfAmount(order, 200, 0), _day, 14);
         });
-        await SalesRows.ChangeAsync(sql, place, id, order => SalesRows.GiveBack(order, OrderRefunding.OfAmount(order, 100, 0), _next, 9));
+        await SalesRows.ChangeAsync(sql, place, id, order => SalesRows.GiveBack(order, OrderRefunding.OfAmount(order, 500, 0), _next, 9));
         await RefreshAsync();
 
-        await SalesRows.ChangeAsync(sql, place, id, order => order.Settle(order.Refunds.Single(refund => refund.AmountMinor == 500), RefundStatus.Failed));
+        await SalesRows.ChangeAsync(sql, place, id, order => order.Settle(order.Refunds.Single(refund => refund.AmountMinor == 200), RefundStatus.Failed));
         await RefreshAsync();
 
         await ShouldSayWhatTheOrdersSayAsync(place);

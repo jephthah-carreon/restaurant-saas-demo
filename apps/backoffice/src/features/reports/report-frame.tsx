@@ -51,7 +51,7 @@ export function ReportFrame<T extends Answer, TKey extends QueryKey>({
           onRetry={() => void refetch()}
         >
           {error instanceof ProblemError && error.status === 429 ? (
-            <>Many people are reading this report. Try again in a minute.</>
+            <>Too many reports were read just now. Try again in a minute.</>
           ) : (
             <>The sales didn&rsquo;t load. Check your connection and try again.</>
           )}
