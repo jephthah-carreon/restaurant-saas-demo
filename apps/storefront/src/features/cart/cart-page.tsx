@@ -30,7 +30,8 @@ import {
   useCart,
   type CartLine,
 } from './cart-store';
-import { detailsOf, quoteQuery, type Quote, type QuoteLine } from './quote-query';
+import { detailsOf, notesOf } from './line-text';
+import { quoteQuery, type Quote } from './quote-query';
 
 /** What the customer wants from one store, at the prices the server answers with. */
 export function CartPage({ storeSlug }: { storeSlug: string }) {
@@ -277,34 +278,4 @@ function Totals({
       />
     </>
   );
-}
-
-const fixChoices = 'Change your choices or remove it to order the rest.';
-
-/** What the customer should know about a line: why it can't be ordered, or that its price changed. */
-function notesOf({ price }: CartLine, { problem, options, parts, unitPrice }: QuoteLine) {
-  switch (problem) {
-    case 'soldOut':
-      return ['Sold out. Remove it to order the rest.'];
-    case 'notOnMenu':
-      return ['No longer on the menu. Remove it to order the rest.'];
-    case 'choiceSoldOut':
-      return [
-        ...new Set(
-          [...options, ...parts.flatMap((part) => [part, ...part.options])]
-            .filter(({ isSoldOut }) => isSoldOut)
-            .map(({ name }) => `${name} is sold out. ${fixChoices}`),
-        ),
-      ];
-    case 'choiceNotOffered':
-      return [`A choice is no longer offered. ${fixChoices}`];
-    case 'wrongChoices':
-      return [
-        `${parts.find((part) => part.problem !== null)?.name ?? 'This dish'} needs other choices. Change them or remove it to order the rest.`,
-      ];
-    case null:
-      return price.amount === unitPrice.amount
-        ? []
-        : [`The price was ${formatMoney(price)} and is now ${formatMoney(unitPrice)}.`];
-  }
 }

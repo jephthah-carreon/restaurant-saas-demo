@@ -650,7 +650,7 @@ test('a total that changed is shown before anything is paid', async () => {
 test('a dish that sold out sends the customer back to the cart', async () => {
   const soldOut = (asked: Cart) => ({
     ...quote(asked, { canBePlaced: false }),
-    lines: [{ ...quote(asked).lines[0], problem: 'soldOut' }],
+    lines: [{ ...quote(asked).lines[0], problem: 'soldOut', unitPrice: usd(0), total: usd(0) }],
   });
   ordered = ({ cart: asked }) => {
     priced = soldOut;
@@ -662,6 +662,35 @@ test('a dish that sold out sends the customer back to the cart', async () => {
   expect(await screen.findByText(/Something in your cart can.t be ordered now/)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Change your cart' })).toBeVisible();
   expect(await payButton()).toHaveAttribute('aria-disabled', 'true');
+  expect(
+    within(screen.getByRole('region', { name: 'Your order' })).getByRole('listitem'),
+  ).toHaveTextContent(/^2 × SoupSold out\. Remove it to order the rest\.$/);
+});
+
+test('a dish that left the menu while paying is still named', async () => {
+  const gone = (asked: Cart) => ({
+    ...quote(asked, { canBePlaced: false }),
+    lines: [
+      {
+        ...quote(asked).lines[0],
+        name: null,
+        problem: 'notOnMenu',
+        unitPrice: usd(0),
+        total: usd(0),
+      },
+    ],
+  });
+  ordered = ({ cart: asked }) => {
+    priced = gone;
+    return problem(409, 'checkout.not_orderable', { quote: gone(asked) });
+  };
+  open();
+  await pay();
+
+  expect(
+    await screen.findByText('No longer on the menu. Remove it to order the rest.'),
+  ).toBeVisible();
+  expect(screen.getByText('2 × Soup')).toBeVisible();
 });
 
 test('a pickup time that is gone is chosen again', async () => {
