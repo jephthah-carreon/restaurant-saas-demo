@@ -23,6 +23,12 @@ test('the same weekday next week has its date', () => {
   );
 });
 
+test('an opening more than a week away has its date', () => {
+  expect(openingText(closed('2026-03-15T07:15:00Z'), new Date('2026-03-07T18:00:00Z'))).toMatch(
+    /^Closed\. Opens Sunday, March 15 2:15\sAM CDT$/,
+  );
+});
+
 test('a store without opening hours is closed', () => {
   expect(openingText(closed(null), now)).toBe('Closed');
 });
