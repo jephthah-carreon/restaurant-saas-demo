@@ -81,7 +81,7 @@ public sealed class OrderPricer(ITaxCalculator taxes)
             tax.Tax,
             tax.Total + tip,
             tax.Taxes,
-            fee is null ? [] : SharesOf(tax, feeAt..(feeAt + 1)),
+            fee is null or { Minor: 0 } ? [] : SharesOf(tax, feeAt..(feeAt + 1)),
             problems);
 
         PricedLine WithShares(PricedLine line) => line with

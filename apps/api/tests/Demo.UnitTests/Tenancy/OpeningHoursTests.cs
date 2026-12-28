@@ -108,6 +108,7 @@ public sealed class OpeningHoursTests
         OpeningHours.NextOpening([.. skipped, Period(DayOfWeek.Monday, "09:00", "17:00")], "America/Chicago", Utc("2026-03-08T07:00:00Z"))
             .ShouldBe(Utc("2026-03-09T14:00:00Z"));
         OpeningHours.NextOpening(skipped, "America/Chicago", Utc("2026-03-08T07:00:00Z")).ShouldBe(Utc("2026-03-15T07:15:00Z"));
+        OpeningHours.NextOpening(skipped, "America/Chicago", Utc("2026-03-07T18:00:00Z")).ShouldBe(Utc("2026-03-15T07:15:00Z"));
     }
 
     [Fact]

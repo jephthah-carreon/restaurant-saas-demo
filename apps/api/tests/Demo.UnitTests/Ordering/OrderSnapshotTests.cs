@@ -30,6 +30,7 @@ public sealed class OrderSnapshotTests
     private StoreSurcharge? _surcharge;
     private EnteredPromo? _promo;
     private int _freeChoices;
+    private long _deliveryFee = 499;
     private readonly Category _mains = new() { Id = Guid.NewGuid(), MenuId = Guid.NewGuid(), Name = "Mains" };
 
     [Fact]
@@ -126,6 +127,18 @@ public sealed class OrderSnapshotTests
     }
 
     [Fact]
+    public async Task A_free_delivery_bears_no_tax()
+    {
+        _deliveryFee = 0;
+
+        var order = await OrderAsync(OrderType.Delivery, TaxPresets.Sydney, pricesIncludeTax: true);
+
+        var fee = order.Lines.Single(line => line.Kind == OrderLineKind.DeliveryFee);
+        fee.TotalMinor.ShouldBe(0);
+        fee.Taxes.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task A_line_taxed_in_two_kinds_keeps_both_in_one_share_per_tax()
     {
         var order = await OrderAsync(OrderType.Pickup, TaxPresets.Chicago);
@@ -214,7 +227,7 @@ public sealed class OrderSnapshotTests
         var terms = new StoreTerms(
             new ResolvedMenu(isOpen, null, [new ResolvedCategory(_mains, [item])]),
             new StoreOrderingSettings { WebDelivery = true },
-            new StorePaymentSettings { TipsEnabled = true, DeliveryFeeMinor = 499 },
+            new StorePaymentSettings { TipsEnabled = true, DeliveryFeeMinor = _deliveryFee },
             _surcharge,
             new Dictionary<Guid, TaxCategoryKind> { [_food] = TaxCategoryKind.PreparedFood, [_softDrink] = TaxCategoryKind.SoftDrink },
             TaxComponent.InForce(taxes.ComponentsFor(_store.Id), new DateOnly(2026, 12, 24)),

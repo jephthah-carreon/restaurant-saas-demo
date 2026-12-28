@@ -125,9 +125,7 @@ public sealed record SoldOutRequest
 {
     public const int MaxHours = 7 * 24;
 
-    /// <summary>
-    /// How many hours from now it is back in stock by itself, 1 to 168; null until someone says so. Not a time, since the
-    /// clock of the device that sends it can be wrong.
-    /// </summary>
+    /// <summary>How many hours from now it is back in stock by itself, 1 to 168; null until someone says so.</summary>
+    /// <remarks>Not a time, since the clock of the device that sends it can be wrong.</remarks>
     public int? ForHours { get; init; }
 }

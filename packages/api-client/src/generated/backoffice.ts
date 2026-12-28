@@ -10006,8 +10006,7 @@ export interface components {
         SoldOutRequest: {
             /**
              * Format: int32
-             * @description How many hours from now it is back in stock by itself, 1 to 168; null until someone says so. Not a time, since the
-             *     clock of the device that sends it can be wrong.
+             * @description How many hours from now it is back in stock by itself, 1 to 168; null until someone says so.
              */
             forHours?: null | number;
         };
