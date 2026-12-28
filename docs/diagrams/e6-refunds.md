@@ -45,7 +45,8 @@ sequenceDiagram
     opt No answer, or money that paid for nothing
         loop Every minute, for up to 23 hours after it was first sent
             W->>D: Refunds the provider hasn't confirmed
-            W->>P: The same refund, the same key
+            W->>P: Does the payment have this refund already?
+            W->>P: If not: the same refund, the same key
             W->>D: Record the answer
         end
     end
@@ -59,11 +60,17 @@ sequenceDiagram
 
 - **The amount is held first.** Two refunds at the same moment can't use the same money, because the second one no longer has the version it read.
 - **Everything adds up.** A refund is a share of what earlier ones left, so after the last one each line, discount and tax has given back exactly what was paid.
-- **No answer is not a no.** Only a refusal lets the amount go. The same refund sent again does its work once, for as long as the provider remembers it (24 hours). After 23 hours it isn't sent again, and the log asks someone to look.
-- **A refund that went through can still fail,** days later. Then its amount can be given back again.
+- **No answer is not a no.** Only a refusal lets the amount go. The same refund sent again does its work once, for as long as the provider remembers it (24 hours). After 23 hours it isn't sent again; the worker only keeps asking whether the provider has it, and its job fails so someone looks.
+- **A refund that went through can still fail,** days later. Then its amount can be given back again. The board and the order list say so until a later refund takes its place. A payment that paid for nothing keeps its mark, since it is given back at the provider.
 - **The order keeps its status,** unless a full refund cancels it, which only works before anyone starts preparing it.
 - **It counts on the day it was given,** not on the day of the order.
 - **Money nobody asked for** (E4) gets a refund by itself. It doesn't count in the order's refunded amount or payment status.
+
+## When the refund job says a refund got no answer for a day
+
+1. Find the payment at the provider by the order's id, and look at its refunds. If one has our refund's id as `refund_id` in its metadata, the worker settles ours by itself within a minute.
+2. If there is none, ask the provider's support whether the first try can still go through. Only when it can't, make the refund there by hand, for the same amount, with `tenant_id`, `order_id` and `refund_id` as metadata. The worker finds it and settles ours.
+3. Never mark ours failed while the outcome isn't known: staff could then give the money back twice.
 
 ## As built at M4
 

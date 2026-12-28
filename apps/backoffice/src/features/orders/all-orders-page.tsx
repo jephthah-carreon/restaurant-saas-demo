@@ -130,7 +130,14 @@ function columnsFor(open: (order: OrderSummary) => void) {
     }),
     helper.accessor('paymentStatus', {
       header: 'Payment',
-      cell: ({ getValue }) => paymentNames[getValue()],
+      cell: ({ row: { original }, getValue }) => (
+        <>
+          {paymentNames[getValue()]}
+          {original.refundFailed ? (
+            <strong className="block text-red-700">Refund failed</strong>
+          ) : null}
+        </>
+      ),
     }),
     helper.accessor('total', { header: 'Total', cell: ({ getValue }) => formatMoney(getValue()) }),
   ]);

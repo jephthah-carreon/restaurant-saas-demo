@@ -13,13 +13,20 @@ const schema = z
     status: z.string(),
     from: z.string(),
     to: z.string(),
+    refundFailed: z.boolean(),
   })
   .refine(({ from, to }) => !from || !to || from <= to, {
     path: ['to'],
     message: "The last day can't be before the first.",
   });
 
-const all: z.infer<typeof schema> = { search: '', status: '', from: '', to: '' };
+const all: z.infer<typeof schema> = {
+  search: '',
+  status: '',
+  from: '',
+  to: '',
+  refundFailed: false,
+};
 
 /** What to look for in a store's orders. */
 export function OrderFilters({ onApply }: { onApply: (filters: OrderFilterValues) => void }) {
@@ -31,12 +38,13 @@ export function OrderFilters({ onApply }: { onApply: (filters: OrderFilterValues
       role="search"
       noValidate
       onSubmit={(event) =>
-        void form.handleSubmit(({ search, status, from, to }) =>
+        void form.handleSubmit(({ search, status, from, to, refundFailed }) =>
           onApply({
             ...(search ? { search } : {}),
             ...(status ? { status: status as OrderStatus } : {}),
             ...(from ? { from } : {}),
             ...(to ? { to } : {}),
+            ...(refundFailed ? { refundFailed } : {}),
           }),
         )(event)
       }
@@ -72,6 +80,10 @@ export function OrderFilters({ onApply }: { onApply: (filters: OrderFilterValues
         <Field.Control type="date" {...form.register('to')} />
         <Field.Error />
       </Field.Root>
+      <label className="flex items-center gap-2 text-sm sm:pt-9">
+        <input type="checkbox" className="size-5" {...form.register('refundFailed')} />
+        Only failed refunds
+      </label>
       <div className="flex gap-3 sm:pt-[1.625rem]">
         <Button type="submit">Search</Button>
         {isSubmitSuccessful ? (

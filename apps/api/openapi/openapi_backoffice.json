@@ -4968,6 +4968,14 @@
             }
           },
           {
+            "name": "refundFailed",
+            "in": "query",
+            "description": "Pass true for only the orders with a refund that failed, where the customer still has to get the money.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "description": "The nextCursor of the page before, for the page after it.",
@@ -9896,7 +9904,8 @@
           "canChange",
           "readOnlyReason",
           "orders",
-          "hasMore"
+          "hasMore",
+          "failedRefunds"
         ],
         "type": "object",
         "properties": {
@@ -9929,7 +9938,12 @@
           },
           "hasMore": {
             "type": "boolean",
-            "description": "Whether there are more than these: the ones paid last are left out."
+            "description": "Whether there are more than these: only the ones that wait longest and the newest are here."
+          },
+          "failedRefunds": {
+            "type": "integer",
+            "description": "How many orders of the last 60 days have a refund that failed, where the customer still has to get the money.",
+            "format": "int32"
           }
         },
         "additionalProperties": false,
@@ -11819,6 +11833,7 @@
           "type",
           "status",
           "paymentStatus",
+          "refundFailed",
           "customerName",
           "detailsErased",
           "tableNumber",
@@ -11862,6 +11877,10 @@
           "paymentStatus": {
             "description": "What has been paid, or given back.",
             "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "refundFailed": {
+            "type": "boolean",
+            "description": "Whether a refund failed and no later one took its place, so the customer still has to get the money."
           },
           "customerName": {
             "type": [

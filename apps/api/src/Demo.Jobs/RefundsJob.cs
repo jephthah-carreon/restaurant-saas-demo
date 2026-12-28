@@ -12,6 +12,7 @@ namespace Demo.Jobs;
 /// <summary>
 /// Sends every tenant's refunds that the payment provider hasn't confirmed: those it didn't answer for, and payments that
 /// paid for nothing (D10.4 (4)). The same refund sent again does its work once, for as long as the provider remembers it.
+/// After that the provider is only asked whether it has it.
 /// </summary>
 public sealed partial class RefundsJob(
     DemoDbContext db, IServiceScopeFactory scopes, AuditContextHolder audit, IPaymentGateway gateway, TimeProvider timeProvider, ILogger<RefundsJob> logger) : IJob
@@ -37,14 +38,19 @@ public sealed partial class RefundsJob(
             .Select(refund => new { refund.Id, refund.TenantId, IsSafe = refund.SentAtUtc == null || refund.SentAtUtc > oldest })
             .ToListAsync(cancellationToken);
         var failures = new ItemFailures("Sending refunds");
-        foreach (var refund in waiting.Where(refund => refund.IsSafe))
+        var old = new List<Guid>();
+        foreach (var refund in waiting)
         {
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
                 scope.ServiceProvider.GetRequiredService<TenantContext>().Use(refund.TenantId);
                 scope.ServiceProvider.GetRequiredService<AuditContextHolder>().Use(actor);
-                await scope.ServiceProvider.GetRequiredService<RefundSettling>().SendAsync(gateway, refund.Id, cancellationToken);
+                if (!await scope.ServiceProvider.GetRequiredService<RefundSettling>().SendAsync(gateway, refund.Id, refund.IsSafe, cancellationToken)
+                    && !refund.IsSafe)
+                {
+                    old.Add(refund.Id);
+                }
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
@@ -53,16 +59,15 @@ public sealed partial class RefundsJob(
             }
         }
 
-        var old = waiting.FindAll(refund => !refund.IsSafe);
         if (old.Count > 0)
         {
-            LogTooOld(logger, old.Count, old[0].Id);
+            LogTooOld(logger, old.Count, old[0]);
         }
 
         failures.ThrowIfAny();
         if (old.Count > 0)
         {
-            throw new JobFoundProblemException($"{old.Count} refunds got no answer for a day and have to be looked up at the provider, {old[0].Id} first.");
+            throw new JobFoundProblemException($"{old.Count} refunds got no answer for a day and have to be looked up at the provider, {old[0]} first.");
         }
     }
 

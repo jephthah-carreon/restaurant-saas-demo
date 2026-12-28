@@ -42,6 +42,11 @@ internal sealed class ScriptedGateway : IPaymentGateway
     /// <summary>What the provider says of a refund.</summary>
     public RefundStatus Refunding { get; set; } = RefundStatus.Succeeded;
 
+    /// <summary>The refund the provider turns out to have.</summary>
+    public ProviderRefund? Made { get; set; }
+
+    public PaymentFailure? FindRefundFails { get; set; }
+
     public string Provider { get; set; } = PaymentProviders.Test;
 
     public string? PublicKeyOf(PaymentAccount account) => "public";
@@ -85,6 +90,9 @@ internal sealed class ScriptedGateway : IPaymentGateway
         Calls.Add($"cancel {providerPaymentId}");
         return new(providerPaymentId, Cancelling) { Received = Cancelling == PaymentState.Succeeded ? Received : null };
     }
+
+    public Task<ProviderRefund?> FindRefundAsync(PaymentAccount account, string providerPaymentId, Guid refundId, CancellationToken cancellationToken) =>
+        FindRefundFails is { } reason ? throw new PaymentProviderException(reason, "The test says so.") : Task.FromResult(Made);
 
     public async Task<ProviderRefund> RefundAsync(PaymentAccount account, NewRefund refund, CancellationToken cancellationToken)
     {

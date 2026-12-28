@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.ComponentModel;
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -37,6 +38,19 @@ internal static partial class OrderEndpoints
 
     /// <summary>More orders than a kitchen can look at; a guard, not a page.</summary>
     private const int KitchenLimit = 200;
+
+    /// <summary>How many of the last paid a kitchen past its limit still gets, so a new order is never hidden by old ones.</summary>
+    private const int KitchenNewest = 50;
+
+    /// <summary>How long after a refund was given its failure is brought up on the board. A provider can take 45 days to give up.</summary>
+    private const int FailedRefundDays = 60;
+
+    /// <summary>Money a customer still has to get: a refund failed, and no later one took its place.</summary>
+    private static readonly Expression<Func<Order, bool>> _refundFailed = order => order.Refunds.Any(refund =>
+        refund.Status == RefundStatus.Failed
+        && (refund.Reason == RefundReason.UnusedPayment
+            || !order.Refunds.Any(later =>
+                later.Reason != RefundReason.UnusedPayment && later.Status != RefundStatus.Failed && later.CreatedAtUtc > refund.CreatedAtUtc)));
 
     private const string NoPermissionReason = "Your role can't change orders.";
     private const string SupportReason = "This support session can only look.";
@@ -158,6 +172,7 @@ internal static partial class OrderEndpoints
         orders = query.From is { } from ? orders.Where(order => order.BusinessDate >= from) : orders;
         orders = query.To is { } to ? orders.Where(order => order.BusinessDate <= to) : orders;
         orders = search.Length == 0 ? orders : Matching(orders, search);
+        orders = query.RefundFailed == true ? orders.Where(_refundFailed) : orders;
         if (after is var (day, number))
         {
             orders = orders.Where(order => order.BusinessDate < day || (order.BusinessDate == day && order.Number < number));
@@ -186,6 +201,8 @@ internal static partial class OrderEndpoints
                 order.RowVersion,
             })
             .ToListAsync(cancellationToken);
+        var shown = rows.Take(limit).Select(row => row.Id).ToList();
+        var failed = await db.Orders.Where(order => shown.Contains(order.Id)).Where(_refundFailed).Select(order => order.Id).ToListAsync(cancellationToken);
         var page = rows.Take(limit).Select(row => new OrderSummaryResponse(
             row.Id,
             row.Number,
@@ -195,6 +212,7 @@ internal static partial class OrderEndpoints
             row.Type,
             row.Status,
             row.PaymentStatus,
+            failed.Contains(row.Id),
             row.CustomerName,
             row.IsErased,
             row.TableNumber,
@@ -225,7 +243,7 @@ internal static partial class OrderEndpoints
         ListAsync(storeId, new() { Status = "awaitingPayment" }, db, members, cancellationToken);
 
     private static async Task<Results<Ok<KitchenResponse>, ProblemHttpResult>> KitchenAsync(
-        Guid storeId, DemoDbContext db, IMemberAccessProvider members, HttpContext context, CancellationToken cancellationToken)
+        Guid storeId, DemoDbContext db, IMemberAccessProvider members, TimeProvider time, HttpContext context, CancellationToken cancellationToken)
     {
         var member = await members.GetAsync(cancellationToken);
         if (await StoreNameAsync(db, member, storeId, cancellationToken) is not { } storeName)
@@ -233,18 +251,27 @@ internal static partial class OrderEndpoints
             return MemberStores.NotFound();
         }
 
-        var orders = await db.Orders
+        var waiting = await db.Orders
             .Where(order => order.StoreId == storeId && OrderSteps.InProgress.Contains(order.Status))
             .OrderBy(order => order.History.Where(step => step.To == OrderStatus.Paid).Min(step => (DateTime?)step.AtUtc) ?? order.PlacedAtUtc).ThenBy(order => order.Id)
-            .Take(KitchenLimit + 1)
+            .Select(order => order.Id)
+            .ToListAsync(cancellationToken);
+        var hasMore = waiting.Count > KitchenLimit + KitchenNewest;
+        var shown = hasMore ? [.. waiting.Take(KitchenLimit), .. waiting.TakeLast(KitchenNewest)] : waiting;
+        var orders = await db.Orders
+            .Where(order => shown.Contains(order.Id) && OrderSteps.InProgress.Contains(order.Status))
             .Include(order => order.History)
             .Include(order => order.Lines.Where(line => _toMake.Contains(line.Kind))).ThenInclude(line => line.Options)
             .Include(order => order.Refunds).ThenInclude(refund => refund.Lines)
             .AsSplitQuery()
-            .ToListAsync(cancellationToken);
+            .ToDictionaryAsync(order => order.Id, cancellationToken);
+        var since = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime).AddDays(-FailedRefundDays);
+        var failedRefunds = await db.Orders
+            .Where(order => order.StoreId == storeId && order.Refunds.Any(refund => refund.BusinessDate >= since && refund.Status == RefundStatus.Failed))
+            .CountAsync(_refundFailed, cancellationToken);
         var reason = ReadOnlyReason(member, context);
         return TypedResults.Ok(new KitchenResponse(
-            storeId, storeName, reason is null, reason, [.. orders.Take(KitchenLimit).Select(ToKitchen)], orders.Count > KitchenLimit));
+            storeId, storeName, reason is null, reason, [.. shown.Where(orders.ContainsKey).Select(id => ToKitchen(orders[id]))], hasMore, failedRefunds));
     }
 
     private static readonly OrderLineKind[] _toMake = [OrderLineKind.Item, OrderLineKind.Combo, OrderLineKind.ComboPart];
@@ -802,6 +829,10 @@ public sealed record OrderListQuery
     /// <summary>The last trading day.</summary>
     [FromQuery(Name = "to"), Description("The last trading day, itself included.")]
     public DateOnly? To { get; init; }
+
+    /// <summary>Only orders with a refund that failed and that no later one took the place of.</summary>
+    [FromQuery(Name = "refundFailed"), Description("Pass true for only the orders with a refund that failed, where the customer still has to get the money.")]
+    public bool? RefundFailed { get; init; }
 
     /// <summary>The <c>nextCursor</c> of the page before, for the page after it.</summary>
     [FromQuery(Name = "cursor"), Description("The nextCursor of the page before, for the page after it.")]

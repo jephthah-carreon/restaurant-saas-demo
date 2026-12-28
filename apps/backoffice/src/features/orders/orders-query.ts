@@ -16,6 +16,7 @@ export interface OrderFilterValues {
   status?: OrderStatus;
   from?: string;
   to?: string;
+  refundFailed?: true;
 }
 
 /** Everything read about a store's orders. */

@@ -38,4 +38,7 @@ public sealed class TestPaymentGateway : IPaymentGateway
         PaymentChecks.Amount(account, refund.Amount);
         return Task.FromResult(new ProviderRefund($"test_re_{refund.RefundId:N}", RefundStatus.Succeeded));
     }
+
+    public Task<ProviderRefund?> FindRefundAsync(PaymentAccount account, string providerPaymentId, Guid refundId, CancellationToken cancellationToken) =>
+        Task.FromResult<ProviderRefund?>(null);
 }

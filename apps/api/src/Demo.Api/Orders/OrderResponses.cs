@@ -23,6 +23,7 @@ public sealed record OrderPageResponse(Guid StoreId, string StoreName, IReadOnly
 /// <param name="Type">How the customer gets it.</param>
 /// <param name="Status">Where it is.</param>
 /// <param name="PaymentStatus">What has been paid, or given back.</param>
+/// <param name="RefundFailed">Whether a refund failed and no later one took its place, so the customer still has to get the money.</param>
 /// <param name="CustomerName">Who ordered; null when nobody gave a name or it was erased.</param>
 /// <param name="DetailsErased">Whether the customer's details were erased.</param>
 /// <param name="TableNumber">The table to bring it to.</param>
@@ -38,6 +39,7 @@ public sealed record OrderSummaryResponse(
     OrderType Type,
     OrderStatus Status,
     PaymentStatus PaymentStatus,
+    bool RefundFailed,
     string? CustomerName,
     bool DetailsErased,
     string? TableNumber,
@@ -51,9 +53,10 @@ public sealed record OrderSummaryResponse(
 /// <param name="CanChange">Whether you can move its orders along.</param>
 /// <param name="ReadOnlyReason">Why you can't; null when you can.</param>
 /// <param name="Orders">The orders, the longest waiting first.</param>
-/// <param name="HasMore">Whether there are more than these: the ones paid last are left out.</param>
+/// <param name="HasMore">Whether there are more than these: only the ones that wait longest and the newest are here.</param>
+/// <param name="FailedRefunds">How many orders of the last 60 days have a refund that failed, where the customer still has to get the money.</param>
 public sealed record KitchenResponse(
-    Guid StoreId, string StoreName, bool CanChange, string? ReadOnlyReason, IReadOnlyList<KitchenOrderResponse> Orders, bool HasMore);
+    Guid StoreId, string StoreName, bool CanChange, string? ReadOnlyReason, IReadOnlyList<KitchenOrderResponse> Orders, bool HasMore, int FailedRefunds);
 
 /// <summary>A paid order to make or hand over.</summary>
 /// <param name="Id">The order.</param>

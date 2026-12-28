@@ -76,6 +76,18 @@ test('a search with filters asks for just those, and can be taken away again', a
   expect(screen.getByLabelText('Order number or customer')).toHaveValue('');
 });
 
+test('an order whose refund failed says so, and can be searched for', async () => {
+  const asked = openList([
+    Response.json(page([{ ...summary(12, '"12"'), paymentStatus: 'paid', refundFailed: true }])),
+  ]);
+  expect((await row('Order 12')).getByText('Refund failed')).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Only failed refunds' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+
+  await waitFor(() => expect(asked.at(-1)).toBe('?refundFailed=true'));
+});
+
 test('the same search again asks again', async () => {
   const asked = openList([
     Response.json(page([])),
@@ -231,6 +243,7 @@ test('the board leads to the list', async () => {
       readOnlyReason: null,
       orders: [],
       hasMore: false,
+      failedRefunds: 0,
     }),
   });
   await screen.findByText('No orders yet.');

@@ -462,6 +462,76 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
         (order.Refunds[0].Status, order.RefundedMinor).ShouldBe((RefundStatus.Pending, Total));
     }
 
+    [Theory]
+    [InlineData(0.1, RefundStatus.Succeeded, Total)]
+    [InlineData(30, RefundStatus.Succeeded, Total)]
+    [InlineData(30, RefundStatus.Failed, 0)]
+    public async Task A_refund_the_provider_turns_out_to_have_is_settled_and_not_sent_again(double hours, RefundStatus status, long refunded)
+    {
+        _gateway.RefundFails = PaymentFailure.Unknown;
+        (await RefundAsync(new { kind = "full", reason = "late" })).Dispose();
+        _gateway.RefundFails = null;
+        _gateway.Made = new("re_found", status);
+
+        await RunJobAsync(after: TimeSpan.FromHours(hours));
+
+        _gateway.Calls.ShouldBeEmpty();
+        var order = await SavedAsync();
+        (order.Refunds[0].Status, order.Refunds[0].ProviderRefundId, order.RefundedMinor).ShouldBe((status, "re_found", refunded));
+    }
+
+    [Fact]
+    public async Task A_refund_that_cannot_be_looked_up_keeps_its_money_and_waits()
+    {
+        _gateway.RefundFails = PaymentFailure.Unknown;
+        (await RefundAsync(new { kind = "full", reason = "late" })).Dispose();
+        (_gateway.RefundFails, _gateway.FindRefundFails) = (null, PaymentFailure.Refused);
+
+        await RunJobAsync(after: TimeSpan.FromMinutes(2));
+
+        _gateway.Calls.ShouldBeEmpty();
+        var order = await SavedAsync();
+        (order.Refunds[0].Status, order.RefundedMinor).ShouldBe((RefundStatus.Pending, Total));
+    }
+
+    [Fact]
+    public async Task A_failed_refund_is_brought_up_until_another_takes_its_place()
+    {
+        _gateway.RefundFails = PaymentFailure.Refused;
+        (await RefundAsync(new { kind = "full", reason = "late" })).Dispose();
+        _gateway.RefundFails = null;
+        var before = await FailedAsync();
+
+        (await RefundAsync(new { kind = "full", reason = "late" })).Dispose();
+
+        before.ShouldBe((true, 1, 1));
+        (await FailedAsync()).ShouldBe((false, 0, 0));
+    }
+
+    [Fact]
+    public async Task A_late_payment_that_could_not_go_back_is_brought_up()
+    {
+        await PaidLateAsync();
+        _gateway.RefundFails = PaymentFailure.Refused;
+
+        await RunJobAsync(after: TimeSpan.FromMinutes(2));
+
+        (await FailedAsync()).ShouldBe((true, 1, 1));
+    }
+
+    /// <summary>Whether any order in the list says a refund failed, how many a search for those finds, and what the board counts.</summary>
+    private async Task<(bool Listed, int Found, int OnBoard)> FailedAsync()
+    {
+        var path = $"/api/backoffice/stores/{_store}/orders";
+        var all = await _staff.GetFromJsonAsync<JsonElement>(path, Ct);
+        var found = await _staff.GetFromJsonAsync<JsonElement>($"{path}?refundFailed=true", Ct);
+        var board = await _staff.GetFromJsonAsync<JsonElement>($"{path}/kitchen", Ct);
+        return (
+            all.GetProperty("orders").EnumerateArray().Any(order => order.GetProperty("refundFailed").GetBoolean()),
+            found.GetProperty("orders").GetArrayLength(),
+            board.GetProperty("failedRefunds").GetInt32());
+    }
+
     [Fact]
     public async Task A_slow_refund_is_settled_by_the_providers_message_and_can_still_fail_later()
     {
