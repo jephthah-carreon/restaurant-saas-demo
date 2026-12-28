@@ -77,10 +77,10 @@ export function forgetOrder(storeSlug: string, { token }: PlacedOrder) {
   }
 }
 
-/** Saves what became of an order, unless another tab has a newer one that still waits to be paid. */
+/** Saves what became of an order, unless another tab has placed a newer one since. */
 export function updateOrder(storeSlug: string, order: PlacedOrder) {
-  const waiting = openOrder(storeSlug);
-  if (!waiting || waiting.token === order.token) {
+  const last = readOrder(storeSlug);
+  if (!last || last.token === order.token) {
     saveOrder(storeSlug, order);
   }
 }

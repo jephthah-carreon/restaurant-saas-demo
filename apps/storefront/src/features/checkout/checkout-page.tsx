@@ -135,7 +135,8 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
       void queryClient.invalidateQueries({ queryKey: orderQuery(open.token).queryKey });
     }
 
-    setOrder(null);
+    // The order that took its place in another tab may be paid by now.
+    setOrder(kept && kept.token !== paid.token && kept.state !== 'open' ? kept : null);
     if (last === 'processing') {
       restoreCart(slug, paid.cart ?? []);
     }

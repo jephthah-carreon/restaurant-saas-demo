@@ -173,6 +173,11 @@ public sealed partial class RefundSettling(
         var isNew = refund.ProviderRefundId is null && providerRefundId is not null;
         refund.ProviderRefundId ??= providerRefundId;
         var isSettled = order.Settle(refund, status);
+        if (isSettled && status == RefundStatus.Failed)
+        {
+            refund.FailedAtUtc = time.GetUtcNow().UtcDateTime;
+        }
+
         if (isNew || isSettled)
         {
             // The order shows its refunds, so it gets a new version with them.

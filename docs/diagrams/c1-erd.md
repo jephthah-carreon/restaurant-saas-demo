@@ -375,6 +375,7 @@ erDiagram
         date BusinessDate
         datetime2 CreatedAtUtc
         uniqueidentifier CreatedBy "null"
+        datetime2 FailedAtUtc "null"
         int LocalHour
         nvarchar Note "null"
         uniqueidentifier OrderId FK

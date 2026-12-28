@@ -865,6 +865,24 @@ test('a slow payment is still asked about when another tab orders again', async 
   expect(payments.at(-1)?.clientSecret).toBe('secret-1');
 }, 20_000);
 
+test('a lost order that another tab replaced and paid leads to the paid one', async () => {
+  paid = lost;
+  open();
+  await pay();
+  await screen.findByText(/keeps checking/, {}, wait);
+
+  hasPaid = true;
+  tracked = () => ({ status: 'cancelled' });
+  payInAnotherTab({ number: 9, token: 'token-9', total: usd(1222), state: 'paid' });
+  paid = () => ({ state: 'cancelled' });
+
+  await waitFor(
+    () => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Order 9'),
+    { timeout: 15_000 },
+  );
+  expect(localStorage.getItem('storefront-order:chicago')).toContain('token-9');
+}, 30_000);
+
 test('an order paid in another tab opens instead of an older one', async () => {
   const older = { number: 3, token: 'token-3', total: usd(1222), state: 'paid' };
   localStorage.setItem('storefront-order:chicago', JSON.stringify(older));

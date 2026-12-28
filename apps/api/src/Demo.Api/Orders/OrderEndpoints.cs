@@ -53,17 +53,17 @@ internal static partial class OrderEndpoints
         refund.Status == RefundStatus.Failed
         && (refund.Reason == RefundReason.UnusedPayment
             || refund.TipMinor > order.Refunds
-                .Where(later => later.Reason != RefundReason.UnusedPayment && later.Status != RefundStatus.Failed && later.CreatedAtUtc > refund.UpdatedAtUtc)
+                .Where(later => later.Reason != RefundReason.UnusedPayment && later.Status != RefundStatus.Failed && later.CreatedAtUtc > refund.FailedAtUtc)
                 .Sum(later => later.TipMinor)
             || refund.Lines.Any(line =>
                 order.Refunds
-                    .Where(later => later.Reason != RefundReason.UnusedPayment && later.Status != RefundStatus.Failed && later.CreatedAtUtc > refund.UpdatedAtUtc)
+                    .Where(later => later.Reason != RefundReason.UnusedPayment && later.Status != RefundStatus.Failed && later.CreatedAtUtc > refund.FailedAtUtc)
                     .SelectMany(later => later.Lines)
                     .Where(later => later.OrderLineId == line.OrderLineId)
                     .Sum(later => later.AmountMinor) < line.AmountMinor
                 && (line.Quantity == 0
                     || order.Refunds
-                        .Where(later => later.Reason != RefundReason.UnusedPayment && later.Status != RefundStatus.Failed && later.CreatedAtUtc > refund.UpdatedAtUtc)
+                        .Where(later => later.Reason != RefundReason.UnusedPayment && later.Status != RefundStatus.Failed && later.CreatedAtUtc > refund.FailedAtUtc)
                         .SelectMany(later => later.Lines)
                         .Where(later => later.OrderLineId == line.OrderLineId)
                         .Sum(later => later.Quantity) < line.Quantity))));
