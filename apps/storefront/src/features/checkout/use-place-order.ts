@@ -102,7 +102,10 @@ export function usePlaceOrder(
       return order;
     }
 
-    if (replacesAttempt && response.status < 500) {
+    if (
+      replacesAttempt &&
+      (response.status < 500 || problemCode(error) === 'checkout.payment_unavailable')
+    ) {
       // This one was refused, so the one before it may still be there.
       rememberAttempt(storeSlug, replacesAttempt);
     }

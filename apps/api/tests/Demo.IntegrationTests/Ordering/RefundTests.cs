@@ -509,6 +509,24 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_refund_for_something_else_does_not_take_the_place_of_one_that_failed()
+    {
+        var burger = new { kind = "lines", lines = new[] { new { lineId = _line, quantity = 1 } }, reason = "wrongItem" };
+        (await RefundAsync(burger)).Dispose();
+        var first = await SavedAsync();
+        (await RefundAsync(burger)).Dispose();
+        await RefundedAsync(first, RefundStatus.Failed, "evt_1");
+        var known = await FailedAsync();
+
+        (await RefundAsync(new { kind = "amount", tip = Usd(100), reason = "late" })).Dispose();
+        var tipped = await FailedAsync();
+        (await RefundAsync(burger)).Dispose();
+
+        (known, tipped).ShouldBe(((true, 1, 1), (true, 1, 1)));
+        (await FailedAsync()).ShouldBe((false, 0, 0));
+    }
+
+    [Fact]
     public async Task A_late_payment_that_could_not_go_back_is_brought_up()
     {
         await PaidLateAsync();

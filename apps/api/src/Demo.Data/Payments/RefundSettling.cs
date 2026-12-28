@@ -74,6 +74,11 @@ public sealed partial class RefundSettling(
             {
                 made = await gateway.FindRefundAsync(account, payment.ProviderPaymentId!, refundId, stopping);
             }
+            catch (PaymentProviderException exception) when (exception.Reason == PaymentFailure.NotSetUp)
+            {
+                LogNotSetUp(logger, refundId, due.Id, exception.Message);
+                return false;
+            }
             catch (PaymentProviderException exception)
             {
                 LogNoAnswer(logger, refundId, due.Id, exception.Message);

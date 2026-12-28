@@ -417,27 +417,39 @@ test('an order whose answer was lost keeps its use of the code', async () => {
   expect(orders[1]?.key).toBe(orders[0]?.key);
 });
 
-test('a changed order names the one whose answer was lost, also after a refusal', async () => {
-  ordered = lost;
-  open();
-  await pay();
-  await screen.findByRole('alert');
+test.each([
+  [409, 'checkout.pickup_time_gone', 'That time was just taken. Choose another.'],
+  [503, 'checkout.payment_unavailable', /pay/],
+])(
+  'a changed order names the one whose answer was lost, also after a %i',
+  async (status, code, text) => {
+    ordered = lost;
+    open();
+    await pay();
+    await screen.findByRole('alert');
 
-  ordered = () => problem(409, 'checkout.pickup_time_gone');
-  await userEvent.click(screen.getByRole('radio', { name: /15%/ }));
-  await pay('$14.44');
-  await screen.findByText('That time was just taken. Choose another.');
-  ordered = () => placed(1);
-  await userEvent.click(screen.getByRole('radio', { name: /20%/ }));
-  await pay('$14.44');
-  await heading('Order 1 is placed');
+    ordered = () => problem(status, code);
+    await userEvent.click(screen.getByRole('radio', { name: /15%/ }));
+    await pay('$14.44');
+    await waitFor(() => expect(orders).toHaveLength(2), wait);
+    if (typeof text === 'string') {
+      await screen.findByText(text);
+    } else {
+      await screen.findByRole('alert');
+    }
 
-  expect(orders.map((order) => order.replacesAttempt)).toEqual([
-    null,
-    orders[0]?.key,
-    orders[0]?.key,
-  ]);
-});
+    ordered = () => placed(1);
+    await userEvent.click(screen.getByRole('radio', { name: /20%/ }));
+    await pay('$14.44');
+    await heading('Order 1 is placed');
+
+    expect(orders.map((order) => order.replacesAttempt)).toEqual([
+      null,
+      orders[0]?.key,
+      orders[0]?.key,
+    ]);
+  },
+);
 
 test('a price that does not load after a code keeps what was typed', async () => {
   priced = (asked) => (asked.promoCode ? problem(429, 'request.rate_limited') : withCodes(asked));
@@ -796,12 +808,12 @@ test('an order of another tab is not forgotten with this one', async () => {
 });
 
 /** What another tab leaves behind once an order is paid, in the order that a browser tells it. */
-function payInAnotherTab(order: object) {
+function payInAnotherTab(order: object, left: unknown[] = []) {
   localStorage.setItem('storefront-order:chicago', JSON.stringify(order));
   act(() => {
     window.dispatchEvent(new StorageEvent('storage', { key: 'storefront-order:chicago' }));
   });
-  localStorage.setItem('storefront-cart:chicago', '[]');
+  localStorage.setItem('storefront-cart:chicago', JSON.stringify(left));
   act(() => {
     window.dispatchEvent(new StorageEvent('storage', { key: 'storefront-cart:chicago' }));
   });
@@ -818,6 +830,40 @@ test('an unpaid order that another tab pays is not called unpaid', async () => {
 
   expect(await heading('Order 7 is placed')).toBeVisible();
 });
+
+test.each(['paid', 'processing'] as const)(
+  'a lost payment that another tab finds %s is not called uncharged',
+  async (state) => {
+    const tea = { ...line, key: 's2:', menuItemId: 's2', name: 'Tea', quantity: 1 };
+    paid = lost;
+    open();
+    await pay();
+    await screen.findByText(/keeps checking/, {}, wait);
+
+    paid = () => ({ state: state === 'paid' ? 'succeeded' : 'processing' });
+    hasPaid = state === 'paid';
+    const stored = JSON.parse(localStorage.getItem('storefront-order:chicago')!) as object;
+    payInAnotherTab({ ...stored, state }, [tea]);
+
+    const title = state === 'paid' ? 'Order 1 is placed' : 'Order 1 is waiting for your payment';
+    expect(await heading(title)).toBeVisible();
+    expect(screen.queryByText(/didn’t go through/)).not.toBeInTheDocument();
+  },
+);
+
+test('a slow payment is still asked about when another tab orders again', async () => {
+  paid = () => ({ state: 'processing' });
+  open();
+  await pay();
+  await heading('Order 1 is waiting for your payment');
+
+  const newer = { number: 9, token: 'token-9', total: usd(1222), state: 'open' };
+  payInAnotherTab(newer);
+  expect(await heading('Order 1 is waiting for your payment')).toBeVisible();
+  const asked = payments.length;
+  await waitFor(() => expect(payments.length).toBeGreaterThan(asked), { timeout: 8_000 });
+  expect(payments.at(-1)?.clientSecret).toBe('secret-1');
+}, 20_000);
 
 test('an order paid in another tab opens instead of an older one', async () => {
   const older = { number: 3, token: 'token-3', total: usd(1222), state: 'paid' };

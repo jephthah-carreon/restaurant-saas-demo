@@ -81,8 +81,21 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
       queryClient.removeQueries({ queryKey: orderQuery(kept.token).queryKey });
     }
 
-    // An unpaid order is the other tab's to pay and to ask about, unless this page asks already.
-    setOrder((asked) => (kept?.state === 'open' && asked?.token !== kept.token ? null : kept));
+    if (
+      kept &&
+      kept.state !== 'open' &&
+      [order, unpaid].some((mine) => mine?.state === 'open' && mine.token === kept.token)
+    ) {
+      // Paid after all, so nothing here may go on asking for its money.
+      setEnded(kept.token);
+    }
+
+    // Another order doesn't end the questions about this page's own, and an unpaid one is the other tab's to ask about.
+    const isAsking = order !== null && order.state !== 'paid' && order.token !== kept?.token;
+    if (!isAsking) {
+      setOrder(kept?.state === 'open' && order?.token !== kept.token ? null : kept);
+    }
+
     setUnpaid(openOrder(slug));
     setNotice(null);
   });
