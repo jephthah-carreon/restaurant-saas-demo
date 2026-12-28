@@ -41,6 +41,7 @@ erDiagram
         bigint UnitPriceMinor
         bigint TotalMinor
         bigint DiscountMinor
+        decimal SurchargePercent "surcharge lines only"
     }
     OrderLineOption {
         nvarchar Name

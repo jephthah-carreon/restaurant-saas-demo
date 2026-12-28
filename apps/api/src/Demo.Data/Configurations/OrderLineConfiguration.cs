@@ -18,9 +18,11 @@ internal sealed class OrderLineConfiguration : IEntityTypeConfiguration<OrderLin
                 "CK_OrderLine_ParentLineId",
                 "([Kind] = 'ComboPart' AND [ParentLineId] IS NOT NULL) OR ([Kind] <> 'ComboPart' AND [ParentLineId] IS NULL)");
             table.HasCheckConstraint("CK_OrderLine_MenuItemId", "[MenuItemId] IS NOT NULL OR [Kind] NOT IN ('Item', 'ComboPart')");
+            table.HasCheckConstraint("CK_OrderLine_SurchargePercent", "[SurchargePercent] IS NULL OR ([Kind] = 'Surcharge' AND [SurchargePercent] > 0)");
         });
 
         builder.Property(line => line.Name).HasMaxLength(OrderLine.MaxNameLength);
+        builder.Property(line => line.SurchargePercent).HasPrecision(5, 2);
         // Also what the sales figures need of a line.
         builder.HasIndex(line => new { line.TenantId, line.OrderId, line.ParentLineId })
             .IncludeProperties(line => new { line.Kind, line.MenuItemId, line.Quantity, line.TotalMinor, line.DiscountMinor })

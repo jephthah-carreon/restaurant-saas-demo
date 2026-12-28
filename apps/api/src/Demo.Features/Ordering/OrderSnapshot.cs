@@ -86,7 +86,7 @@ public static class OrderSnapshot
 
         if (priced.Surcharge is { } surcharge)
         {
-            order.Lines.Add(Charge(order, OrderLineKind.Surcharge, surcharge.Name, surcharge.Amount, surcharge.Taxes));
+            order.Lines.Add(Charge(order, OrderLineKind.Surcharge, surcharge.Name, surcharge.Amount, surcharge.Taxes, surcharge.Percent));
         }
 
         if (priced.Promo is { } promo)
@@ -130,13 +130,14 @@ public static class OrderSnapshot
         Taxes = SharesOf(line.Taxes, order.Taxes),
     };
 
-    private static OrderLine Charge(Order order, OrderLineKind kind, string name, Money amount, IReadOnlyList<TaxShare> taxes) => new()
+    private static OrderLine Charge(Order order, OrderLineKind kind, string name, Money amount, IReadOnlyList<TaxShare> taxes, decimal? percent = null) => new()
     {
         Kind = kind,
         Name = name,
         Quantity = 1,
         UnitPriceMinor = amount.Minor,
         TotalMinor = amount.Minor,
+        SurchargePercent = percent,
         SortOrder = order.Lines.Count,
         Taxes = SharesOf(taxes, order.Taxes),
     };
@@ -144,7 +145,7 @@ public static class OrderSnapshot
     private static List<OrderLineTax> SharesOf(IReadOnlyList<TaxShare> shares, List<OrderTax> taxes) =>
     [
         .. shares.Zip(taxes)
-            .Where(pair => pair.First.Taxable.Minor > 0)
+            .Where(pair => pair.First.Applies)
             .Select(pair => new OrderLineTax { OrderTax = pair.Second, TaxableMinor = pair.First.Taxable.Minor, TaxMinor = pair.First.Tax.Minor }),
     ];
 }

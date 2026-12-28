@@ -29,6 +29,7 @@ public sealed class OrderSnapshotTests
     private readonly ModifierOption _cola = new() { Id = Guid.NewGuid(), Name = "Canned cola", TaxCategoryId = _softDrink };
     private StoreSurcharge? _surcharge;
     private EnteredPromo? _promo;
+    private int _freeChoices;
     private readonly Category _mains = new() { Id = Guid.NewGuid(), MenuId = Guid.NewGuid(), Name = "Mains" };
 
     [Fact]
@@ -81,6 +82,7 @@ public sealed class OrderSnapshotTests
             (OrderLineKind.Surcharge, "Holiday surcharge (12.5%)", 1, 550, 550, 2),
         ]);
         (order.SubtotalMinor, order.ChargesMinor, order.TipMinor, order.TotalMinor).ShouldBe((4400, 1049, 440, 5889));
+        order.Lines.Select(line => line.SurchargePercent).ShouldBe([null, null, 12.5m]);
         order.Lines[2].Taxes.ShouldHaveSingleItem().TaxableMinor.ShouldBe(550);
         order.Lines.SelectMany(line => line.Taxes).Sum(share => share.TaxMinor).ShouldBe(order.TaxMinor);
     }
@@ -99,6 +101,28 @@ public sealed class OrderSnapshotTests
         (order.SubtotalMinor, order.DiscountMinor, order.TipMinor).ShouldBe((4400, 1100, 330));
         order.TotalMinor.ShouldBe(4400 - 1100 + 499 + 330 + order.TaxMinor);
         order.Lines.Select(line => (line.Kind, line.TotalMinor, line.DiscountMinor)).ShouldBe([(OrderLineKind.Item, 4400, 1100), (OrderLineKind.DeliveryFee, 499, 0)]);
+    }
+
+    [Fact]
+    public async Task A_line_a_code_makes_free_still_says_which_taxes_apply_to_it()
+    {
+        _promo = new("free", new PromoCode { Id = Guid.NewGuid(), Code = "FREE", AmountMinor = 4400, Currency = "AUD" }, null);
+
+        var order = await OrderAsync(OrderType.Delivery, TaxPresets.Sydney, pricesIncludeTax: true);
+
+        (order.Lines[0].TotalMinor, order.Lines[0].DiscountMinor).ShouldBe((4400, 4400));
+        order.Lines[0].Taxes.Select(share => (share.OrderTax, share.TaxableMinor, share.TaxMinor)).ShouldBe([(order.Taxes[0], 0, 0)]);
+        (order.Taxes[0].TaxableMinor, order.TaxMinor).ShouldBe((499, 45));
+    }
+
+    [Fact]
+    public async Task A_tax_on_nothing_but_a_choice_without_a_price_doesnt_apply_to_the_line()
+    {
+        _freeChoices = 1;
+
+        var order = await OrderAsync(OrderType.Pickup, TaxPresets.Chicago);
+
+        order.Lines.ShouldHaveSingleItem().Taxes.Select(share => share.OrderTax.Code).ShouldBe(["IL_SALES", "CHI_RESTAURANT", "MPEA_FOOD"], ignoreOrder: true);
     }
 
     [Fact]
@@ -185,7 +209,7 @@ public sealed class OrderSnapshotTests
     {
         var currency = pricesIncludeTax ? "AUD" : "USD";
         var group = new ResolvedGroup(
-            new ModifierGroup { Id = Guid.NewGuid(), Name = "Drink" }, 0, 1, [new ResolvedOption(_cola, new Money(2m, currency), IsSoldOut: false)]);
+            new ModifierGroup { Id = Guid.NewGuid(), Name = "Drink", FreeSelections = _freeChoices }, 0, 1, [new ResolvedOption(_cola, new Money(2m, currency), IsSoldOut: false)]);
         var item = new ResolvedItem(_meal, new Money(_meal.BasePrice, currency), null, IsSoldOut: false, [group]);
         var terms = new StoreTerms(
             new ResolvedMenu(isOpen, null, [new ResolvedCategory(_mains, [item])]),

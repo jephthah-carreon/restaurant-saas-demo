@@ -93,9 +93,10 @@ public sealed record PricedOrder(
 public sealed record PricedPromo(Guid? PromoCodeId, string Code, Money Discount, Money? Minimum, PromoProblem? Problem);
 
 /// <param name="Name">What the store calls it, with its percent.</param>
+/// <param name="Percent">What it takes of the items after their discounts.</param>
 /// <param name="Amount">What it adds.</param>
 /// <param name="Taxes">Its share of each of the order's taxes, in their order.</param>
-public sealed record PricedSurcharge(string Name, Money Amount, IReadOnlyList<TaxShare> Taxes);
+public sealed record PricedSurcharge(string Name, decimal Percent, Money Amount, IReadOnlyList<TaxShare> Taxes);
 
 /// <param name="MenuItemId">The item asked for.</param>
 /// <param name="Name">Its name; <see langword="null"/> when it isn't on the menu.</param>
