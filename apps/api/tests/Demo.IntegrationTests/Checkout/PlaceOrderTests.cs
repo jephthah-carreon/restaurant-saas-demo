@@ -140,6 +140,29 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_discount_that_changed_while_an_order_waited_for_its_turn_is_shown_first()
+    {
+        var code = await AddCodeAsync(maxUses: null);
+        using var warmUp = await PlaceAsync(new { });
+        var placing = await InTenantAsync(async db =>
+        {
+            await using var turn = await db.Database.BeginTransactionAsync(Ct);
+            await db.LockUntilCommitAsync($"promo-code:{code}", Ct);
+            var waiting = PlaceAsync(Order(total: Discounted, promoCode: "SPRING"));
+            (await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(3), Ct))).ShouldNotBe(waiting);
+            (await db.PromoCodes.AsTracking().SingleAsync(Ct)).Percent = 20;
+            await db.SaveChangesAsync(Ct);
+            await turn.CommitAsync(Ct);
+            return waiting;
+        });
+
+        using var refused = await placing;
+
+        await ProblemAsync(refused, "checkout.total_changed");
+        (await OrdersAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task An_order_whose_answer_was_lost_keeps_its_use_for_the_same_attempt()
     {
         await AddCodeAsync(maxUses: 1);
@@ -447,18 +470,20 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
         Array.ForEach(responses, response => response.Dispose());
     }
 
-    [Fact]
-    public async Task A_free_order_is_refused_before_anything_is_cancelled()
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0.45, 49)]
+    public async Task An_order_too_small_for_a_card_is_refused_before_anything_is_cancelled(decimal price, long total)
     {
         using var first = await PlaceAsync(Order());
         var token = (await first.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("token").GetString();
         await InTenantAsync(async db =>
         {
-            (await db.MenuItems.AsTracking().SingleAsync(Ct)).BasePrice = 0;
+            (await db.MenuItems.AsTracking().SingleAsync(Ct)).BasePrice = price;
             return await db.SaveChangesAsync(Ct);
         });
 
-        using var free = await PlaceAsync(Order(total: 0, replaces: token));
+        using var free = await PlaceAsync(Order(total: total, replaces: token));
 
         await ProblemAsync(free, "checkout.total_too_small");
         (await OrdersAsync()).ShouldHaveSingleItem().Status.ShouldBe(OrderStatus.AwaitingPayment);

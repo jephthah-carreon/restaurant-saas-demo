@@ -34,7 +34,7 @@ public sealed class StripePaymentGateway(IHttpClientFactory clients, IConfigurat
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(payment);
-        PaymentChecks.Amount(account, payment.Amount);
+        PaymentChecks.Charge(account, payment.Amount);
         var publicKey = PublicKeyOf(account);
         var options = new PaymentIntentCreateOptions
         {

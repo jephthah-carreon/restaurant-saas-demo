@@ -17,7 +17,7 @@ public sealed class TestPaymentGateway : IPaymentGateway
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(payment);
-        PaymentChecks.Amount(account, payment.Amount);
+        PaymentChecks.Charge(account, payment.Amount);
         var id = $"test_pi_{payment.PaymentId:N}";
         return Task.FromResult(new ProviderPayment(id, PaymentState.Pending, SecretOf(id)));
     }

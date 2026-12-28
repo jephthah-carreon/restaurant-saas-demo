@@ -4,7 +4,7 @@ let audio: AudioContext | undefined;
 export function chime() {
   try {
     audio ??= new AudioContext();
-    void audio.resume();
+    audio.resume().catch(() => undefined);
     for (const [index, pitch] of [880, 1175].entries()) {
       const start = audio.currentTime + index * 0.18;
       const note = audio.createOscillator();

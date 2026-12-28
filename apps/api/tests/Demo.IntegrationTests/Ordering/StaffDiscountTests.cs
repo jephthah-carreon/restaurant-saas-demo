@@ -144,10 +144,12 @@ public sealed class StaffDiscountTests(SqlServerFixture sql) : IAsyncLifetime
         given.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
-    [Fact]
-    public async Task Something_must_be_left_to_pay()
+    [Theory]
+    [InlineData(100)]
+    [InlineData(99)]
+    public async Task Enough_for_a_card_must_be_left_to_pay(int percent)
     {
-        using var refused = await DiscountAsync(new { percent = 100, reason = "On the house" });
+        using var refused = await DiscountAsync(new { percent, reason = "On the house" });
 
         await ProblemResponse.ShouldBeAsync(refused, HttpStatusCode.Conflict, "checkout.total_too_small");
         await NothingHappenedAsync();

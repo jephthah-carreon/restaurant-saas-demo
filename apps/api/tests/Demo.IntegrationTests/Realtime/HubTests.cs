@@ -516,6 +516,29 @@ public sealed class HubTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Customers_cannot_take_the_places_kept_for_staff()
+    {
+        await using var limited = sql.Api.WithWebHostBuilder(builder => builder.UseSetting("RateLimits:LiveConnections", "5"));
+        await using var owner = await OwnerAsync(_ours);
+        var origin = $"https://{_ours.Host}";
+        var customers = new List<WebSocket>();
+        for (var opened = 0; opened < 5; opened++)
+        {
+            customers.Add(await OpenSocketAsync(_ours.Host, Storefront, new(), origin, limited));
+            (await HandshakeAsync(customers[^1])).ShouldStartWith("{}");
+        }
+
+        var open = limited.Services.GetRequiredService<LiveConnections>();
+        await EventuallyAsync(() => Task.FromResult(open.All.Count == 4));
+        using var staff = await OpenSocketAsync(_ours.Host, Backoffice, owner.Cookies, origin, limited);
+        (await HandshakeAsync(staff)).ShouldBe("{}");
+
+        await EventuallyAsync(() => Task.FromResult(open.All.Count == 5));
+        open.All.ShouldContain(connection => connection.SessionId != null);
+        customers.ForEach(customer => customer.Dispose());
+    }
+
+    [Fact]
     public async Task A_closed_page_gives_its_place_back_and_a_socket_is_closed_from_the_server()
     {
         await using var limited = sql.Api.WithWebHostBuilder(builder => builder.UseSetting("RateLimits:LiveConnectionsPerIp", "1"));

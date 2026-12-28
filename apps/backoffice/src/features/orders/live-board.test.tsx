@@ -174,7 +174,7 @@ test('everything is read again when the connection is back and every 30 seconds'
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const sent = board([kitchen([order(12)])]);
   await column('New');
-  expect(screen.getByText(/Not live/)).toBeInTheDocument();
+  expect(screen.getByText(/^Connecting/)).toBeInTheDocument();
   const before = reads(sent);
 
   act(() => live.setLive(true));

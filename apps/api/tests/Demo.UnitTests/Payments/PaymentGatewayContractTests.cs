@@ -55,6 +55,19 @@ public abstract class PaymentGatewayContractTests
         (payment.Reason, refund.Reason).ShouldBe((reason, reason));
     }
 
+    [Fact]
+    public async Task Less_than_a_card_can_be_charged_is_refused_but_can_be_given_back()
+    {
+        var money = new Money(0.49m, "USD");
+
+        var payment = await Should.ThrowAsync<PaymentProviderException>(() =>
+            Gateway.StartAsync(StripeCalls.Account(), Payment with { Amount = money }, Ct));
+        await Gateway.StartAsync(StripeCalls.Account(), Payment with { Amount = new(0.50m, "USD") }, Ct);
+        await Gateway.RefundAsync(StripeCalls.Account(), new(Guid.NewGuid(), Payment.OrderId, Payment.TenantId, "pi_1", money), Ct);
+
+        payment.Reason.ShouldBe(PaymentFailure.AmountTooSmall);
+    }
+
     [Theory]
     [InlineData("AUD")]
     [InlineData("NZD")]
