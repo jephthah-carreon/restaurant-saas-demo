@@ -41,7 +41,7 @@ public sealed class VisitorTextTests
             "FindTableRequest.Token", "InviteTokenRequest.Token", "PasswordResetRequest.Email", "PlaceOrderRequest.Replaces",
             "PlaceOrderRequest.Table", "QuoteRequest.Replaces", "SecondFactorRequest.Code", "SecondFactorRequest.RecoveryCode",
             "SignInRequest.Email", "SignInRequest.Password", "SupportSignInRequest.Code", "TestPaymentRequest.ClientSecret",
-            "TrackOrderRequest.Token",
+            "TrackOrderRequest.Token", "UpdateStorePaymentSettingsRequest.Currency",
         ],
         ["Held to a strict pattern"] = ["UpdateDeviceRequest.ReaderId"],
     };

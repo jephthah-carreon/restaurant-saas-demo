@@ -192,7 +192,8 @@ public sealed class EmailTests(SqlServerFixture sql, MailpitFixture mailpit) : I
         await ExecuteAsync("ALTER TABLE ops.OutgoingEmail WITH NOCHECK ADD CONSTRAINT CK_Test_NeverSent CHECK (SentAtUtc IS NULL)");
         try
         {
-            await Should.ThrowAsync<InvalidOperationException>(() => RunJobAsync([], sender: sender));
+            (await Should.ThrowAsync<InvalidOperationException>(() => RunJobAsync([], sender: sender))).Message
+                .ShouldBe("Saving sent emails: 1 failed, the first with DbUpdateException: SQL Server error 547.");
             await RunJobAsync([], sender: sender);
 
             sender.Sent.ShouldBe(1);

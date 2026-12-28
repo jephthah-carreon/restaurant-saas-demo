@@ -451,7 +451,7 @@ public sealed class PlatformTenantsTests(SqlServerFixture sql) : IAsyncLifetime
         var late = SendAsync(
             HttpMethod.Put, $"{Tenants}/{id}", tenant.GetProperty("etag").GetString()!,
             new { name = tenant.GetProperty("name").GetString(), market = "US", currency = "USD", timeZone = tenant.GetProperty("timeZone").GetString() });
-        await Task.WhenAny(late, Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken));
+        (await Task.WhenAny(late, Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken))).ShouldNotBe(late);
         await transaction.CommitAsync(TestContext.Current.CancellationToken);
 
         using var refused = await late;

@@ -196,13 +196,14 @@ function EditTenant({ tenant, ownVersion, onReloaded }: EditTenantProps) {
       params: { path: { id: tenant.id }, header: { 'If-Match': base.etag } },
       body,
     });
+    // The stores can have moved to another tax market even when the tenant wasn't saved.
+    void queryClient.invalidateQueries({ queryKey: storesQuery(tenant.id).queryKey });
     if (data) {
       setBase(data);
       form.reset(valuesOf(data));
       queryClient.setQueryData(tenantQuery(tenant.id).queryKey, data);
       await queryClient.invalidateQueries({ queryKey: ['platform', 'tenants'], exact: true });
       void queryClient.invalidateQueries({ queryKey: tenantPlanQuery(tenant.id).queryKey });
-      void queryClient.invalidateQueries({ queryKey: storesQuery(tenant.id).queryKey });
       void queryClient.invalidateQueries({ queryKey: tenantPaymentsQuery(tenant.id).queryKey });
       setAnnouncement('Saved.');
       return;
