@@ -174,6 +174,7 @@ internal sealed class OrderVolume(VolumeOptions options, VolumeRestaurant restau
                 .. tax.Taxes.Zip(order.Taxes).Where(pair => pair.First.ByLine[index].Applies).Select(pair => new OrderLineTax
                 {
                     OrderTax = pair.Second,
+                    UndiscountedMinor = line.Price * line.Quantity,
                     TaxableMinor = pair.First.ByLine[index].Taxable.Minor,
                     TaxMinor = pair.First.ByLine[index].Tax.Minor,
                 }),

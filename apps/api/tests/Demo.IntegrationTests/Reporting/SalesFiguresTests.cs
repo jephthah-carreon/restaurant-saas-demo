@@ -9,6 +9,7 @@ using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
 using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -190,17 +191,66 @@ public sealed class SalesFiguresTests(SqlServerFixture sql) : IAsyncLifetime
         var place = await SalesRows.AddPlaceAsync(sql, "au", TaxPresets.Sydney);
         await SalesRows.SellAsync(sql, place, new(_day, 13, [new(0, 1, 600), new(1, 1, 400, TaxCategoryKind.NonTaxable)]), order =>
         {
-            // As an item with a choice that isn't taxed: one line, taxed on 6.00 of its 10.00.
-            var (line, choice) = (order.Lines[0], order.Lines[1]);
-            line.UnitPriceMinor += choice.TotalMinor;
-            line.TotalMinor += choice.TotalMinor;
-            order.Lines.Remove(choice);
+            SalesRows.TaxInPart(order);
             SalesRows.GiveBack(order, OrderRefunding.Everything(order), _next, 9);
         });
 
         var taxes = await SalesRows.InTenantAsync(sql, place.TenantId, db => db.TaxEntries.OrderBy(entry => entry.BusinessDate).ToListAsync(Ct));
 
         taxes.Select(tax => (tax.TaxableMinor, tax.TaxMinor, tax.TaxableRefundMinor, tax.TaxRefundMinor)).ShouldBe([(545, 55, 0, 0), (0, 0, 545, 55)]);
+    }
+
+    [Theory]
+    [InlineData("au")]
+    [InlineData("us")]
+    public async Task A_line_taxed_in_part_that_goes_back_in_parts_leaves_nothing_taxable(string market)
+    {
+        var place = await SalesRows.AddPlaceAsync(sql, market, market == "au" ? TaxPresets.Sydney : TaxPresets.Austin);
+        var id = await SalesRows.SellAsync(sql, place, new(_day, 13, [new(0, 1, 333), new(1, 1, 667, TaxCategoryKind.NonTaxable)]), order =>
+        {
+            SalesRows.TaxInPart(order);
+            SalesRows.GiveBack(order, OrderRefunding.OfAmount(order, order.TotalMinor / 2, 0), _day, 14);
+        });
+        await SalesRows.ChangeAsync(sql, place, id, order => SalesRows.GiveBack(order, OrderRefunding.Everything(order), _next, 9));
+
+        var taxes = await SalesRows.InTenantAsync(sql, place.TenantId, db => db.TaxEntries.ToListAsync(Ct));
+
+        taxes.Count.ShouldBe(3);
+        taxes.Sum(tax => tax.TaxableRefundMinor).ShouldBe(taxes.Sum(tax => tax.TaxableMinor));
+        taxes.Sum(tax => tax.TaxRefundMinor).ShouldBe(taxes.Sum(tax => tax.TaxMinor));
+    }
+
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(999)]
+    public async Task A_discount_on_a_line_taxed_in_part_holds_the_tax_of_that_part_only(long discount)
+    {
+        var place = await SalesRows.AddPlaceAsync(sql, "au", TaxPresets.Sydney);
+        await SalesRows.SellAsync(
+            sql, place, new(_day, 13, [new(0, 1, 600), new(1, 1, 400, TaxCategoryKind.NonTaxable)]) { Discount = discount, DeliveryFee = 550 }, SalesRows.TaxInPart);
+
+        var figures = (await FiguresAsync(place)).ShouldHaveSingleItem();
+
+        figures.GrossMinor.ShouldBeInRange(945, 946, "10.00 less the tax inside 6.00 of it, which is 9.4545");
+        (figures.NetMinor, figures.DiscountMinor, figures.FeeMinor).ShouldBe((1000 - discount, figures.GrossMinor - figures.NetMinor, 500));
+    }
+
+    [Theory]
+    [InlineData(1100, 1000, 1000)]
+    [InlineData(550, 1000, 500)]
+    public async Task An_older_order_has_only_what_its_discount_left_to_go_by(long discount, long gross, long withoutTax)
+    {
+        var place = await SalesRows.AddPlaceAsync(sql, "au", TaxPresets.Sydney);
+        await SalesRows.SellAsync(sql, place, new(_day, 13, [new(0, 1, 1100)]) { Discount = discount, DeliveryFee = 550 });
+        await using (var connection = await sql.OpenAsync(DbLogin.Migrator))
+        await using (var command = new SqlCommand("UPDATE app.OrderLineTax SET UndiscountedMinor = NULL", connection))
+        {
+            (await command.ExecuteNonQueryAsync(Ct)).ShouldBe(2);
+        }
+
+        var figures = (await FiguresAsync(place)).ShouldHaveSingleItem();
+
+        (figures.GrossMinor, figures.DiscountMinor).ShouldBe((gross, withoutTax));
     }
 
     [Fact]

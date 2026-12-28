@@ -2200,6 +2200,9 @@ namespace Demo.Data.Migrations
                     b.Property<long>("TaxableMinor")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("UndiscountedMinor")
+                        .HasColumnType("bigint");
+
                     b.HasKey("TenantId", "OrderLineId", "OrderTaxId");
 
                     b.HasIndex("TenantId", "OrderId", "OrderLineId");

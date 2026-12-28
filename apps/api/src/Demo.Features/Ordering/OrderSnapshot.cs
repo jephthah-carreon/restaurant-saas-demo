@@ -146,6 +146,12 @@ public static class OrderSnapshot
     [
         .. shares.Zip(taxes)
             .Where(pair => pair.First.Applies)
-            .Select(pair => new OrderLineTax { OrderTax = pair.Second, TaxableMinor = pair.First.Taxable.Minor, TaxMinor = pair.First.Tax.Minor }),
+            .Select(pair => new OrderLineTax
+            {
+                OrderTax = pair.Second,
+                UndiscountedMinor = pair.First.Undiscounted.Minor,
+                TaxableMinor = pair.First.Taxable.Minor,
+                TaxMinor = pair.First.Tax.Minor,
+            }),
     ];
 }

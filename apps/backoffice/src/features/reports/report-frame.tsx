@@ -49,7 +49,13 @@ export function ReportFrame<T extends Answer, TKey extends QueryKey>({
           isFetching={isFetching}
           focusHeading={() => heading.current?.focus()}
           onRetry={() => void refetch()}
-        />
+        >
+          {error instanceof ProblemError && error.status === 429 ? (
+            <>Many people are reading this report. Try again in a minute.</>
+          ) : (
+            <>The sales didn&rsquo;t load. Check your connection and try again.</>
+          )}
+        </StoreProblem>
       ) : data ? (
         <div aria-busy={isPlaceholderData} className="flex flex-col gap-6">
           {error ? (

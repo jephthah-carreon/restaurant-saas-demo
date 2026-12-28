@@ -121,6 +121,18 @@ internal static class SalesRows
         return refund;
     }
 
+    /// <summary>Makes one line of a taxed item and an untaxed one, as an item with a choice that isn't taxed is.</summary>
+    public static void TaxInPart(Order order)
+    {
+        if (order.Lines is [{ Quantity: 1, Taxes.Count: > 0 } line, { Quantity: 1, Kind: OrderLineKind.Item, Taxes.Count: 0 } choice, ..])
+        {
+            line.UnitPriceMinor += choice.UnitPriceMinor;
+            line.TotalMinor += choice.TotalMinor;
+            line.DiscountMinor += choice.DiscountMinor;
+            order.Lines.Remove(choice);
+        }
+    }
+
     /// <summary>Runs the job that keeps the summaries up to date, as the worker does.</summary>
     public static async Task RefreshAsync(SqlServerFixture sql, TimeProvider time)
     {
@@ -214,6 +226,7 @@ internal static class SalesRows
                 .. tax.Taxes.Zip(order.Taxes).Where(pair => pair.First.ByLine[index].Applies).Select(pair => new OrderLineTax
                 {
                     OrderTax = pair.Second,
+                    UndiscountedMinor = line.Price * line.Quantity,
                     TaxableMinor = pair.First.ByLine[index].Taxable.Minor,
                     TaxMinor = pair.First.ByLine[index].Tax.Minor,
                 }),

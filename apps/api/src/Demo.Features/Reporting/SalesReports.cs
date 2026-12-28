@@ -165,7 +165,7 @@ public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProv
     {
         var byStep = sold.ToLookup(row => StartOf(row.Day), row => row.Figures);
         List<TrendPoint> points = [];
-        for (var start = StartOf(span.From); start <= span.To; start = Next(start))
+        for (var start = StartOf(span.From); start <= span.To && stores.Any(store => start <= store.Now.BusinessDate); start = Next(start))
         {
             var last = Next(start).AddDays(-1);
             var isPartial = stores.Any(store => start < store.Days.Span.From || last > store.Days.Span.To || last >= store.Now.BusinessDate);
@@ -181,6 +181,11 @@ public sealed partial class SalesReports(DemoDbContext db, TimeProvider timeProv
     /// <summary>The hours of one trading day in the order they come, up to the one it is now when the day isn't over.</summary>
     private static List<TrendPoint> HourTrend(string currency, DateOnly day, IReadOnlyList<ReportStore> stores, List<HourSales> sold)
     {
+        if (stores.All(store => store.Now.BusinessDate < day))
+        {
+            return [];
+        }
+
         var first = stores.Min(store => store.StartsAt);
         var byHour = sold.ToLookup(row => row.Hour.Hour, row => row.Figures);
         var open = stores.Where(store => store.Days.Span.To >= store.Now.BusinessDate).Select(store => store.HoursInto(first)).ToList();
