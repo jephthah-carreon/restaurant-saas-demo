@@ -2632,6 +2632,9 @@ namespace Demo.Data.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("FailedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("LocalHour")
                         .HasColumnType("int");
 

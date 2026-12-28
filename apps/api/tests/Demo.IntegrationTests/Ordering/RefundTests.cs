@@ -527,6 +527,21 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Erasing_the_customer_does_not_bring_a_replaced_refund_back()
+    {
+        _gateway.RefundFails = PaymentFailure.Refused;
+        (await RefundAsync(new { kind = "full", reason = "late", note = "Cold" })).Dispose();
+        _gateway.RefundFails = null;
+        (await RefundAsync(new { kind = "full", reason = "late" })).Dispose();
+
+        // What erasing does to a refund with a note.
+        await InTenantAsync(db => db.Orders.SelectMany(order => order.Refunds).Where(refund => refund.Note != null)
+            .ExecuteUpdateAsync(set => set.SetProperty(refund => refund.Note, (string?)null).SetProperty(refund => refund.UpdatedAtUtc, DateTime.UtcNow.AddMinutes(1)), Ct));
+
+        (await FailedAsync()).ShouldBe((false, 0, 0));
+    }
+
+    [Fact]
     public async Task A_late_payment_that_could_not_go_back_is_brought_up()
     {
         await PaidLateAsync();

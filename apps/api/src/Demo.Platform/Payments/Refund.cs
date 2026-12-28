@@ -48,6 +48,9 @@ public sealed class Refund : IHasStandardColumns, ITenantOwned
     /// <summary>When the provider was first asked; <see langword="null"/> while nothing can have reached it.</summary>
     public DateTime? SentAtUtc { get; set; }
 
+    /// <summary>When it was heard to have failed. <see cref="UpdatedAtUtc"/> can't say: erasing a customer moves it.</summary>
+    public DateTime? FailedAtUtc { get; set; }
+
     /// <summary>Everything given back, tip and tax included.</summary>
     public required long AmountMinor { get; init; }
 
