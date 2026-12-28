@@ -29,7 +29,7 @@ public sealed class TaxProfile : IHasStandardColumns, ITenantOwned, IStoreOwned
 
     public required string ReceiptTitle { get; set; }
 
-    /// <summary>Goes up with every change to the store's taxes, so an order can say which rules it was sold under.</summary>
+    /// <summary>Goes up with every change to the store's taxes. Orders don't keep it: they copy the names and rates themselves.</summary>
     public int Version { get; set; } = 1;
 
     public DateTime CreatedAtUtc { get; private set; }

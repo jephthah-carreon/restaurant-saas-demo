@@ -91,6 +91,26 @@ public sealed class OpeningHoursTests
     }
 
     [Fact]
+    public void Hours_that_start_in_the_skipped_hour_start_as_long_after_it()
+    {
+        StoreOpeningPeriod[] night = [Period(DayOfWeek.Sunday, "02:15", "05:00")];
+
+        OpeningHours.NextOpening(night, "America/Chicago", Utc("2026-03-08T07:00:00Z")).ShouldBe(Utc("2026-03-08T08:15:00Z"));
+        OpeningHours.IsOpenAt(night, "America/Chicago", Utc("2026-03-08T08:14:00Z")).ShouldBeFalse();
+        OpeningHours.IsOpenAt(night, "America/Chicago", Utc("2026-03-08T08:15:00Z")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Hours_the_clock_skips_are_never_announced()
+    {
+        StoreOpeningPeriod[] skipped = [Period(DayOfWeek.Sunday, "02:15", "03:00")];
+
+        OpeningHours.NextOpening([.. skipped, Period(DayOfWeek.Monday, "09:00", "17:00")], "America/Chicago", Utc("2026-03-08T07:00:00Z"))
+            .ShouldBe(Utc("2026-03-09T14:00:00Z"));
+        OpeningHours.NextOpening(skipped, "America/Chicago", Utc("2026-03-08T07:00:00Z")).ShouldBe(Utc("2026-03-15T07:15:00Z"));
+    }
+
+    [Fact]
     public void Hours_that_only_touch_do_not_overlap() => OpeningHours.Overlapping(
     [
         Period(DayOfWeek.Monday, "09:00", "12:00"),

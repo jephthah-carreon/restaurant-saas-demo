@@ -13108,9 +13108,13 @@
       "SoldOutRequest": {
         "type": "object",
         "properties": {
-          "until": {
-            "description": "When it is back in stock by itself, in the future; null until someone says so.",
-            "format": "date-time"
+          "forHours": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many hours from now it is back in stock by itself, 1 to 168; null until someone says so. Not a time, since the\r\nclock of the device that sends it can be wrong.",
+            "format": "int32"
           }
         },
         "additionalProperties": false,

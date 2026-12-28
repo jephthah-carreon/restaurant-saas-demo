@@ -23,6 +23,8 @@ export function ItemGroups({
     control: form.control,
     name: 'modifierGroups',
   });
+  // What a shared demo restaurant's combos are made of stays.
+  const fixed = isCombo && menu.textLocked;
   const picker = useRef<HTMLSelectElement>(null);
   const { errors } = useFormState({ control: form.control, name: 'modifierGroups' });
   const groupsById = new Map(menu.modifierGroups.map((group) => [group.id, group]));
@@ -88,16 +90,18 @@ export function ItemGroups({
                 disabled={false}
                 onMove={(step) => move(index, index + step)}
               />
-              <Button
-                variant="secondary"
-                aria-label={`Remove ${name}`}
-                onClick={() => {
-                  flushSync(() => remove(index));
-                  picker.current?.focus();
-                }}
-              >
-                Remove
-              </Button>
+              {fixed ? null : (
+                <Button
+                  variant="secondary"
+                  aria-label={`Remove ${name}`}
+                  onClick={() => {
+                    flushSync(() => remove(index));
+                    picker.current?.focus();
+                  }}
+                >
+                  Remove
+                </Button>
+              )}
             </div>
           </fieldset>
         );
@@ -107,7 +111,7 @@ export function ItemGroups({
           Leave a limit empty to use the group&rsquo;s.
         </p>
       ) : null}
-      {others.length > 0 ? (
+      {others.length > 0 && !fixed ? (
         <Field.Root>
           <Field.Label>Add a modifier group</Field.Label>
           <div className="flex gap-2">

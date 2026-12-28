@@ -123,6 +123,11 @@ public sealed record StoreModifierOptionRequest
 /// <summary>That something is sold out.</summary>
 public sealed record SoldOutRequest
 {
-    /// <summary>When it is back in stock by itself, in the future; null until someone says so.</summary>
-    public DateTimeOffset? Until { get; init; }
+    public const int MaxHours = 7 * 24;
+
+    /// <summary>
+    /// How many hours from now it is back in stock by itself, 1 to 168; null until someone says so. Not a time, since the
+    /// clock of the device that sends it can be wrong.
+    /// </summary>
+    public int? ForHours { get; init; }
 }
