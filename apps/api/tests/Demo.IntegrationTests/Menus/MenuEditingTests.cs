@@ -130,7 +130,7 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         using var missingOne = await OrderCategoriesAsync(second);
         using var twice = await OrderCategoriesAsync(second, second);
         using var foreign = await OrderItemsAsync(first, a, b, elsewhere);
-        using var none = await _owner.PutAsJsonAsync($"{MenuPath}/category-order", new { }, Ct);
+        using var none = await OrderAsync($"{MenuPath}/category-order", CategoryOrderEtag(await MenuAsync()), new { });
 
         categories.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         items.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -144,6 +144,64 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         Names(menu, "categories").ShouldBe(["Second", "First"]);
         CategoryItems(menu, first).ShouldBe([b, a]);
         (await ActionsAsync()).ShouldContain("categoryItem.updated");
+    }
+
+    [Fact]
+    public async Task An_order_made_on_an_older_one_is_refused_and_changes_nothing()
+    {
+        var first = Id(await CreatedAsync(Categories, new { name = "First" }));
+        var second = Id(await CreatedAsync(Categories, new { name = "Second" }));
+        var a = Id(await CreatedAsync(Items, Item("A", 100, [first])));
+        var b = Id(await CreatedAsync(Items, Item("B", 100, [first])));
+        var c = Id(await CreatedAsync(Items, Item("C", 100, [first])));
+        var opened = await MenuAsync();
+        var itemsPath = $"{Categories}/{first}/item-order";
+
+        using var theirs = await OrderCategoriesAsync(second, first);
+        using var theirItems = await OrderItemsAsync(first, c, a, b);
+        using var stale = await OrderAsync($"{MenuPath}/category-order", CategoryOrderEtag(opened), new { categoryIds = new[] { first, second } });
+        using var staleItems = await OrderAsync(itemsPath, ItemOrderEtag(opened, first), new { itemIds = new[] { b, a, c } });
+        using var noEtag = await OrderAsync($"{MenuPath}/category-order", null, new { categoryIds = new[] { first, second } });
+        using var noItemEtag = await OrderAsync(itemsPath, null, new { itemIds = new[] { b, a, c } });
+
+        theirs.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        theirItems.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await ShouldBeProblemAsync(stale, HttpStatusCode.PreconditionFailed, ErrorCatalogue.PreconditionFailed);
+        await ShouldBeProblemAsync(staleItems, HttpStatusCode.PreconditionFailed, ErrorCatalogue.PreconditionFailed);
+        await ShouldBeProblemAsync(noEtag, HttpStatusCode.PreconditionRequired, ErrorCatalogue.PreconditionRequired);
+        await ShouldBeProblemAsync(noItemEtag, HttpStatusCode.PreconditionRequired, ErrorCatalogue.PreconditionRequired);
+        var menu = await MenuAsync();
+        Names(menu, "categories").ShouldBe(["Second", "First"]);
+        CategoryItems(menu, first).ShouldBe([c, a, b]);
+    }
+
+    [Fact]
+    public async Task Archiving_an_older_copy_is_refused()
+    {
+        var mains = await CreatedAsync(Categories, new { name = "Mains" });
+        var side = await CreatedAsync(Groups, Group("Side", 0, 1, Option("Fries")));
+        var soup = await CreatedAsync(Items, Item("Soup", 700, []));
+        using var renamed = await SendAsync(HttpMethod.Put, Categories, mains, Etag(mains), new { name = "Large plates" });
+        using var regrouped = await SendAsync(HttpMethod.Put, Groups, side, Etag(side), Group("Sides", 0, 1, Option("Fries", id: OptionIds(side)[0])));
+        using var priced = await SendAsync(HttpMethod.Put, Items, soup, Etag(soup), Item("Soup", 750, []));
+        foreach (var change in (HttpResponseMessage[])[renamed, regrouped, priced])
+        {
+            change.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        using var category = await SendAsync(HttpMethod.Delete, Categories, mains, Etag(mains));
+        using var group = await SendAsync(HttpMethod.Delete, Groups, side, Etag(side));
+        using var item = await SendAsync(HttpMethod.Delete, Items, soup, Etag(soup));
+
+        foreach (var refused in (HttpResponseMessage[])[category, group, item])
+        {
+            await ShouldBeProblemAsync(refused, HttpStatusCode.PreconditionFailed, ErrorCatalogue.PreconditionFailed);
+        }
+
+        var menu = await MenuAsync();
+        Names(menu, "categories").ShouldBe(["Large plates"]);
+        Names(menu, "modifierGroups").ShouldBe(["Sides"]);
+        Names(menu, "items").ShouldBe(["Soup"]);
     }
 
     [Fact]
@@ -691,10 +749,26 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
     private async Task<HttpResponseMessage> PostAsync(string path, object body) => await _owner.PostAsJsonAsync(path, WithFood(body), Ct);
 
     private async Task<HttpResponseMessage> OrderCategoriesAsync(params Guid[] categoryIds) =>
-        await _owner.PutAsJsonAsync($"{MenuPath}/category-order", new { categoryIds }, Ct);
+        await OrderAsync($"{MenuPath}/category-order", CategoryOrderEtag(await MenuAsync()), new { categoryIds });
 
     private async Task<HttpResponseMessage> OrderItemsAsync(Guid categoryId, params Guid[] itemIds) =>
-        await _owner.PutAsJsonAsync($"{Categories}/{categoryId}/item-order", new { itemIds }, Ct);
+        await OrderAsync($"{Categories}/{categoryId}/item-order", ItemOrderEtag(await MenuAsync(), categoryId), new { itemIds });
+
+    private async Task<HttpResponseMessage> OrderAsync(string path, string? etag, object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, path) { Content = JsonContent.Create(body) };
+        if (etag is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", etag);
+        }
+
+        return await _owner.SendAsync(request, Ct);
+    }
+
+    private static string CategoryOrderEtag(JsonElement menu) => menu.GetProperty("categoryOrderEtag").GetString()!;
+
+    private static string ItemOrderEtag(JsonElement menu, Guid categoryId) =>
+        menu.GetProperty("categories").EnumerateArray().Single(category => Id(category) == categoryId).GetProperty("itemOrderEtag").GetString()!;
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, JsonElement row, string? etag, object? body = null, HttpClient? browser = null)
     {

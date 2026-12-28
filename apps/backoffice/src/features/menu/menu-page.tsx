@@ -40,9 +40,10 @@ export function MenuPage() {
   const loose = menu.items.filter((item) => item.categoryIds.length === 0);
 
   async function moveCategory(category: MenuCategory, index: number, step: 1 | -1) {
+    const params = { header: { 'If-Match': menu.categoryOrderEtag } };
     const body = { categoryIds: moved(categoryIds, index, step) };
     const result = await change(
-      () => backoffice.PUT('/api/backoffice/menu/category-order', { body }),
+      () => backoffice.PUT('/api/backoffice/menu/category-order', { params, body }),
       "Couldn't move the category. Try again.",
     );
     if (result) {
@@ -51,8 +52,8 @@ export function MenuPage() {
   }
 
   async function moveItem(category: MenuCategory, item: MenuItem, index: number, step: 1 | -1) {
-    const { id, name, itemIds } = category;
-    const params = { path: { categoryId: id } };
+    const { id, name, itemIds, itemOrderEtag } = category;
+    const params = { path: { categoryId: id }, header: { 'If-Match': itemOrderEtag } };
     const body = { itemIds: moved(itemIds, index, step) };
     const result = await change(
       () =>

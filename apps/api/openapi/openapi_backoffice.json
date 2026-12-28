@@ -1276,7 +1276,18 @@
           "Menu"
         ],
         "summary": "Put the categories in order",
-        "description": "Send every category once, in the new order. Answers 409 when the categories changed meanwhile. Categories that move get new ETags, so read the menu again before changing one.",
+        "description": "Send every category once, in the new order; anything else answers 409. Needs If-Match with the menu's categoryOrderEtag. Categories that move get new ETags, so read the menu again before changing one.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1323,6 +1334,26 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1745,7 +1776,7 @@
           "Menu"
         ],
         "summary": "Put a category's items in order",
-        "description": "Send every item in the category once, in the new order. Answers 409 when the items in it changed meanwhile.",
+        "description": "Send every item in the category once, in the new order; anything else answers 409. Needs If-Match with the category's itemOrderEtag.",
         "parameters": [
           {
             "name": "categoryId",
@@ -1754,6 +1785,15 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The ETag of the version being changed, as last read. `*` isn't accepted.",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1813,6 +1853,26 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8310,7 +8370,8 @@
           "id",
           "name",
           "itemIds",
-          "etag"
+          "etag",
+          "itemOrderEtag"
         ],
         "type": "object",
         "properties": {
@@ -8334,6 +8395,10 @@
           "etag": {
             "type": "string",
             "description": "The version to send in If-Match when renaming or archiving it."
+          },
+          "itemOrderEtag": {
+            "type": "string",
+            "description": "The version of its items' order, to send in If-Match when changing that order."
           }
         },
         "additionalProperties": false,
@@ -10207,6 +10272,7 @@
           "canUploadPhotos",
           "taxCategories",
           "categories",
+          "categoryOrderEtag",
           "items",
           "modifierGroups",
           "presetImages",
@@ -10250,6 +10316,10 @@
               "$ref": "#/components/schemas/CategoryResponse"
             },
             "description": "The categories, in menu order."
+          },
+          "categoryOrderEtag": {
+            "type": "string",
+            "description": "The version of that order, to send in If-Match when changing it."
           },
           "items": {
             "type": "array",

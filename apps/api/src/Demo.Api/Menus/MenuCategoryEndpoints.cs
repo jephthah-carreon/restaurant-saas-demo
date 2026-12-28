@@ -1,4 +1,5 @@
 using Demo.Api.Access;
+using Demo.Api.Concurrency;
 using Demo.Api.Errors;
 using Demo.Api.OpenApi;
 using Demo.Api.Text;
@@ -43,17 +44,23 @@ internal static class MenuCategoryEndpoints
             .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         categories.MapPut("/{categoryId:guid}/item-order", OrderItemsAsync)
             .WithSummary("Put a category's items in order")
-            .WithDescription("Send every item in the category once, in the new order. Answers 409 when the items in it changed meanwhile.")
+            .WithDescription("Send every item in the category once, in the new order; anything else answers 409. Needs If-Match with the category's itemOrderEtag.")
+            .RequiresIfMatch()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
         menu.MapPut("/category-order", OrderAsync)
             .RequirePermission(Permissions.Menus.Write)
             .RequireAllStores()
             .WithSummary("Put the categories in order")
-            .WithDescription("Send every category once, in the new order. Answers 409 when the categories changed meanwhile. Categories that move get new ETags, so read the menu again before changing one.")
+            .WithDescription("Send every category once, in the new order; anything else answers 409. Needs If-Match with the menu's categoryOrderEtag. Categories that move get new ETags, so read the menu again before changing one.")
+            .RequiresIfMatch()
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
     }
 
     private static async Task<Results<Created<CategoryResponse>, ValidationProblem, ProblemHttpResult>> AddAsync(
@@ -153,13 +160,21 @@ internal static class MenuCategoryEndpoints
     private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> OrderAsync(
         CategoryOrderRequest request, DemoDbContext db, ITenantContext tenant, HttpContext context, CancellationToken cancellationToken)
     {
+        await using var edit = await MenuEdit.BeginAsync(db, tenant, cancellationToken);
+        var current = await db.Categories.AsTracking()
+            .OrderBy(category => category.SortOrder).ThenBy(category => category.Id)
+            .ToListAsync(cancellationToken);
+        if (MenuEdit.VersionProblem(context, ETags.VersionOf(current.Select(category => category.Id)), "category order") is { } version)
+        {
+            return version;
+        }
+
         if (request.CategoryIds is not { } order)
         {
             return ApiProblems.Validation(nameof(CategoryOrderRequest.CategoryIds), ["List every category once."]);
         }
 
-        await using var edit = await MenuEdit.BeginAsync(db, tenant, cancellationToken);
-        var categories = await db.Categories.AsTracking().ToDictionaryAsync(category => category.Id, cancellationToken);
+        var categories = current.ToDictionary(category => category.Id);
         if (!IsWhole(order, categories.Keys))
         {
             return MenuEdit.OrderChanged("categories");
@@ -183,12 +198,20 @@ internal static class MenuCategoryEndpoints
             return MenuEdit.NotFound(Thing);
         }
 
+        var current = await db.CategoryItems.AsTracking().Where(link => link.CategoryId == categoryId)
+            .OrderBy(link => link.SortOrder).ThenBy(link => link.MenuItemId)
+            .ToListAsync(cancellationToken);
+        if (MenuEdit.VersionProblem(context, ETags.VersionOf(current.Select(link => link.MenuItemId)), "item order") is { } version)
+        {
+            return version;
+        }
+
         if (request.ItemIds is not { } order)
         {
             return ApiProblems.Validation(nameof(ItemOrderRequest.ItemIds), ["List every item in the category once."]);
         }
 
-        var links = await db.CategoryItems.AsTracking().Where(link => link.CategoryId == categoryId).ToDictionaryAsync(link => link.MenuItemId, cancellationToken);
+        var links = current.ToDictionary(link => link.MenuItemId);
         if (!IsWhole(order, links.Keys))
         {
             return MenuEdit.OrderChanged("items in this category");

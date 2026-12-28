@@ -1297,12 +1297,15 @@ export interface paths {
         get?: never;
         /**
          * Put the categories in order
-         * @description Send every category once, in the new order. Answers 409 when the categories changed meanwhile. Categories that move get new ETags, so read the menu again before changing one.
+         * @description Send every category once, in the new order; anything else answers 409. Needs If-Match with the menu's categoryOrderEtag. Categories that move get new ETags, so read the menu again before changing one.
          */
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1348,6 +1351,24 @@ export interface paths {
                 };
                 /** @description Conflict */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1775,12 +1796,15 @@ export interface paths {
         get?: never;
         /**
          * Put a category's items in order
-         * @description Send every item in the category once, in the new order. Answers 409 when the items in it changed meanwhile.
+         * @description Send every item in the category once, in the new order; anything else answers 409. Needs If-Match with the category's itemOrderEtag.
          */
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    /** @description The ETag of the version being changed, as last read. `*` isn't accepted. */
+                    "If-Match": string;
+                };
                 path: {
                     categoryId: string;
                 };
@@ -1837,6 +1861,24 @@ export interface paths {
                 };
                 /** @description Conflict */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7950,6 +7992,8 @@ export interface components {
             itemIds: string[];
             /** @description The version to send in If-Match when renaming or archiving it. */
             etag: string;
+            /** @description The version of its items' order, to send in If-Match when changing that order. */
+            itemOrderEtag: string;
         };
         /** @description A closeout hour that is saved but doesn't apply yet. */
         CloseoutChangeResponse: {
@@ -8816,6 +8860,8 @@ export interface components {
             taxCategories: components["schemas"]["TaxCategoryResponse"][];
             /** @description The categories, in menu order. */
             categories: components["schemas"]["CategoryResponse"][];
+            /** @description The version of that order, to send in If-Match when changing it. */
+            categoryOrderEtag: string;
             /** @description Every item, by name. */
             items: components["schemas"]["MenuItemResponse"][];
             /** @description Every modifier group, by name. */
