@@ -430,15 +430,13 @@ test('an item is marked sold out for a while and put back in stock', async () =>
   await user.click(await screen.findByRole('button', { name: 'Mark Burger sold out' }, wait));
   const dialog = await screen.findByRole('dialog', { name: 'Burger is sold out' });
   await user.selectOptions(within(dialog).getByLabelText('For how long'), 'For 4 hours');
-  const before = Date.now();
   await user.click(within(dialog).getByRole('button', { name: 'Mark sold out' }));
 
   expect(await screen.findByText('Burger marked sold out.')).toHaveFocus();
   expect(
     within(await row('Burger')).getByText(/^Sold out until .+, marked by Diego/),
   ).toBeVisible();
-  const body = sent.find(({ method }) => method === 'PUT')?.body as { until: string };
-  expect(Math.abs(Date.parse(body.until) - before - 4 * 3_600_000)).toBeLessThan(60_000);
+  expect(sent.find(({ method }) => method === 'PUT')?.body).toEqual({ forHours: 4 });
 
   await user.click(screen.getByRole('button', { name: 'Put Burger back in stock' }));
   expect(await screen.findByText('Burger is back in stock.')).toHaveFocus();
@@ -459,7 +457,7 @@ test('an option is sold out until someone says otherwise', async () => {
   await user.click(within(dialog).getByRole('button', { name: 'Mark sold out' }));
 
   expect(await screen.findByText('Onion rings marked sold out.')).toHaveFocus();
-  expect(sent.find(({ method }) => method === 'PUT')?.body).toEqual({ until: null });
+  expect(sent.find(({ method }) => method === 'PUT')?.body).toEqual({ forHours: null });
 });
 
 test('someone who can only look gets no buttons', async () => {

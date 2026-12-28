@@ -4,6 +4,7 @@ import { formatMoney } from '@demo/ui/money';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { backoffice } from '../../shared/api';
 import { ConfirmButton } from '../../shared/confirm-button';
+import { listed } from '../../shared/listed';
 import { isMadeOfItems, menuQuery, type ModifierGroup } from './menu-query';
 import { ModifierGroupForm } from './modifier-group-form';
 import { useMenuChanges } from './use-menu-changes';
@@ -58,9 +59,11 @@ export function ModifiersPage() {
       ) : (
         <ul className="border-border divide-border flex flex-col divide-y rounded-md border">
           {groups.map((group) => {
-            const uses = menu.items.filter((item) =>
+            const items = menu.items.filter((item) =>
               item.modifierGroups.some((link) => link.modifierGroupId === group.id),
-            ).length;
+            );
+            const uses = items.length;
+            const meals = items.filter(({ kind }) => kind === 'combo').map(({ name }) => name);
             return (
               <li key={group.id} className="flex flex-wrap items-center gap-3 p-3">
                 <GroupSummary group={group} uses={uses} />
@@ -77,9 +80,15 @@ export function ModifiersPage() {
                     {textLocked ? null : (
                       <ConfirmButton
                         title={`Archive ${group.name}?`}
-                        description={`${
-                          uses > 0 ? `It comes off ${itemCount(uses)}. ` : ''
-                        }You can't bring it back, only add it again.`}
+                        description={[
+                          ...(uses > 0 ? [`It comes off ${itemCount(uses)}.`] : []),
+                          ...(meals.length > 0
+                            ? [
+                                `${listed(meals)} will be sold without this choice, at the same price.`,
+                              ]
+                            : []),
+                          "You can't bring it back, only add it again.",
+                        ].join(' ')}
                         confirm="Archive group"
                         aria-label={`Archive ${group.name}`}
                         disabled={busy}

@@ -656,6 +656,27 @@ test('renaming and archiving a category send its version', async () => {
   expect(ifMatch).toEqual(['"c2-1"', '"c2-2"']);
 });
 
+test('a shared demo restaurant offers no button that takes its combos apart', async () => {
+  const user = userEvent.setup();
+  serve({
+    ...me,
+    [`GET ${path}`]: menu({
+      textLocked: true,
+      items: [burger, pie, comboOf('m1', 'Burger meal', 'g1')],
+      modifierGroups: [madeOf('g1', 'i1')],
+    }),
+  });
+  open('/manage/menu');
+
+  expect(await screen.findByRole('button', { name: 'Archive Pie' }, wait)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Archive Burger' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Archive Burger meal' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Edit Burger meal' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit Burger meal' });
+  expect(within(dialog).getAllByLabelText('Choose at least')).toHaveLength(1);
+  expect(within(dialog).queryByRole('button', { name: /^Remove / })).toBeNull();
+});
+
 test('archiving an item names the combos it is a choice in', async () => {
   const user = userEvent.setup();
   const items = [burger, soup, comboOf('m1', 'Burger meal', 'g1'), comboOf('m2', 'Soup set', 'g2')];

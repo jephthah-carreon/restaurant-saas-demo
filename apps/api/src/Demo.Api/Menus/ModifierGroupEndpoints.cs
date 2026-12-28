@@ -221,9 +221,7 @@ internal static class ModifierGroupEndpoints
         }
 
         Refuse(nameof(request.Name), MenuText.NameProblem(request.Name, ModifierGroup.MaxNameLength));
-        Refuse(nameof(request.KitchenName), MenuText.Clean(request.KitchenName)?.Length > ModifierGroup.MaxNameLength
-            ? $"Enter a kitchen name of up to {ModifierGroup.MaxNameLength} characters."
-            : null);
+        Refuse(nameof(request.KitchenName), MenuText.Clean(request.KitchenName) is { } kitchenName ? MenuText.NameProblem(kitchenName, ModifierGroup.MaxNameLength) : null);
         if (request.Options is not { Count: > 0 and <= MenuLimits.OptionsPerGroup } options || options.Any(option => option is null))
         {
             Refuse(nameof(request.Options), $"Add between 1 and {MenuLimits.OptionsPerGroup} options.");

@@ -198,20 +198,21 @@ public sealed class StoreMenuTests(SqlServerFixture sql) : IAsyncLifetime
     {
         using var item = await PutAsync(Item(_chicago), NeverSaved, new { price = new { amount = 100, currency = "AUD" }, sortOrder = -1 });
         using var option = await PutAsync(Option(_chicago), NeverSaved, new { priceDelta = Usd(-1) });
-        using var past = await PutAsync($"{Item(_chicago)}/sold-out", null, new { until = DateTimeOffset.UtcNow.AddMinutes(-1) });
+        using var noTime = await PutAsync($"{Item(_chicago)}/sold-out", null, new { forHours = 0 });
+        using var tooLong = await PutAsync($"{Item(_chicago)}/sold-out", null, new { forHours = 169 });
 
         (await ErrorFieldsAsync(item)).ShouldBe(["price", "isHidden", "sortOrder"], ignoreOrder: true);
         (await ErrorFieldsAsync(option)).ShouldBe(["priceDelta", "isHidden"], ignoreOrder: true);
-        (await ErrorFieldsAsync(past)).ShouldBe(["until"]);
+        (await ErrorFieldsAsync(noTime)).ShouldBe(["forHours"]);
+        (await ErrorFieldsAsync(tooLong)).ShouldBe(["forHours"]);
         (await ActionsAsync()).ShouldBeEmpty();
     }
 
     [Fact]
     public async Task Sold_out_is_kept_apart_from_price_edits_with_its_end_time_and_who_set_it()
     {
-        var until = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(2).AddHours(9), TimeSpan.Zero);
         using var price = await PutAsync(Item(_chicago), NeverSaved, new { price = Usd(1595), isHidden = false });
-        using var item = await PutAsync($"{Item(_chicago)}/sold-out", null, new { until });
+        using var item = await PutAsync($"{Item(_chicago)}/sold-out", null, new { forHours = 24 });
         using var option = await PutAsync($"{Option(_chicago)}/sold-out", null, new { });
         item.StatusCode.ShouldBe(HttpStatusCode.OK, await item.Content.ReadAsStringAsync(Ct));
         option.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -223,7 +224,7 @@ public sealed class StoreMenuTests(SqlServerFixture sql) : IAsyncLifetime
         var after = await MenuAsync(_chicago);
 
         var soldOut = Burger(menu).GetProperty("soldOut");
-        soldOut.GetProperty("until").GetDateTimeOffset().ShouldBe(until);
+        soldOut.GetProperty("until").GetDateTimeOffset().ShouldBe(DateTimeOffset.UtcNow.AddHours(24), TimeSpan.FromMinutes(5));
         soldOut.GetProperty("setBy").GetString().ShouldBe(await OwnerNameAsync());
         Etag(Burger(menu)).ShouldBe(price.Headers.ETag!.ToString());
         Rings(menu).GetProperty("soldOut").GetProperty("until").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -239,7 +240,7 @@ public sealed class StoreMenuTests(SqlServerFixture sql) : IAsyncLifetime
     [Fact]
     public async Task Something_sold_out_until_a_time_is_back_once_it_passes()
     {
-        using var set = await PutAsync($"{Item(_chicago)}/sold-out", null, new { until = DateTimeOffset.UtcNow.AddHours(1) });
+        using var set = await PutAsync($"{Item(_chicago)}/sold-out", null, new { forHours = 1 });
         await using (var connection = await sql.OpenAsync(DbLogin.Jobs))
         {
             await using var command = new SqlCommand("UPDATE app.StoreSoldOut SET UntilUtc = DATEADD(minute, -1, SYSUTCDATETIME())", connection);

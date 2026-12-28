@@ -45,6 +45,10 @@ public sealed class LocalBlobStoreTests : IDisposable
         Directory.GetFiles(_folder).Length.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task A_key_cannot_reach_a_folder_whose_name_starts_the_same() =>
+        await Should.ThrowAsync<ArgumentException>(() => _store.DeleteAsync($"../{Path.GetFileName(_folder)}-other/a.webp", Ct));
+
     [Theory]
     [InlineData("../outside.webp")]
     [InlineData("t/../../outside.webp")]

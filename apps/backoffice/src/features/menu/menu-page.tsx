@@ -11,6 +11,7 @@ import { listed } from '../../shared/listed';
 import { AddCategory, RenameCategory } from './category-forms';
 import { ItemForm } from './item-form';
 import {
+  isPart,
   mealsWith,
   menuQuery,
   tagNames,
@@ -125,6 +126,7 @@ export function MenuPage() {
 
   function itemActions(item: MenuItem) {
     const meals = mealsWith(item, menu).map(({ name }) => name);
+    const keepsCombos = textLocked && (item.kind === 'combo' || isPart(item, menu));
     return (
       <>
         <Button
@@ -135,23 +137,25 @@ export function MenuPage() {
         >
           Edit
         </Button>
-        <ConfirmButton
-          title={`Archive ${item.name}?`}
-          description={[
-            "It comes off the menu at every store. You can't bring it back, only add it again.",
-            ...(meals.length > 0
-              ? [
-                  `It is no longer a choice in ${listed(meals)}. A combo can’t be ordered while a choice it needs has nothing left.`,
-                ]
-              : []),
-          ].join(' ')}
-          confirm={item.kind === 'combo' ? 'Archive combo' : 'Archive item'}
-          aria-label={`Archive ${item.name}`}
-          disabled={busy}
-          onConfirm={() => void archiveItem(item)}
-        >
-          Archive
-        </ConfirmButton>
+        {keepsCombos ? null : (
+          <ConfirmButton
+            title={`Archive ${item.name}?`}
+            description={[
+              "It comes off the menu at every store. You can't bring it back, only add it again.",
+              ...(meals.length > 0
+                ? [
+                    `It is no longer a choice in ${listed(meals)}. A combo can’t be ordered while a choice it needs has nothing left.`,
+                  ]
+                : []),
+            ].join(' ')}
+            confirm={item.kind === 'combo' ? 'Archive combo' : 'Archive item'}
+            aria-label={`Archive ${item.name}`}
+            disabled={busy}
+            onConfirm={() => void archiveItem(item)}
+          >
+            Archive
+          </ConfirmButton>
+        )}
       </>
     );
   }

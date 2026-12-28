@@ -7,9 +7,7 @@ import type { StoreMenuEntry } from './store-menu-query';
 import { FormProblem } from '../../shared/use-save';
 import { useMenuSave } from './use-save';
 
-const hourMs = 3_600_000;
-
-/** Durations rather than a clock time, which could be read in the store's time zone or in the reader's. */
+/** Durations rather than a clock time, which could be read in the store's time zone or in the reader's. The server counts them. */
 const durations = [
   { hours: '', label: 'Until someone puts it back in stock' },
   { hours: '1', label: 'For 1 hour' },
@@ -17,8 +15,6 @@ const durations = [
   { hours: '4', label: 'For 4 hours' },
   { hours: '24', label: 'For 24 hours' },
 ];
-
-const hoursFromNow = (hours: number) => new Date(Date.now() + hours * hourMs).toISOString();
 
 const noField = () => undefined;
 
@@ -37,9 +33,7 @@ export function SoldOutForm({
   const { errors, isSubmitting } = form.formState;
 
   const submit = form.handleSubmit(async ({ hours }) => {
-    const body = {
-      until: hours ? hoursFromNow(Number(hours)) : null,
-    };
+    const body = { forHours: hours ? Number(hours) : null };
     await save<unknown>(
       () =>
         kind === 'item'

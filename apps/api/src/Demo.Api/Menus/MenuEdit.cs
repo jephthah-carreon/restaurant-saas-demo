@@ -127,10 +127,14 @@ internal static class MenuText
 /// <summary>Rules for how many options a customer chooses.</summary>
 internal static class SelectionLimits
 {
+    /// <summary>What the back office's fields hold; more than any group has to choose from.</summary>
+    private const int Most = 999;
+
     /// <summary>The first thing that makes a group impossible to answer, with the field to fix; null when nothing does.</summary>
     public static (string Field, string Message)? Problem(int min, int? max, int options, int defaults) =>
         min < 0 ? ("MinSelections", "Enter 0 or more.")
         : max < 1 ? ("MaxSelections", "Enter 1 or more, or leave it empty for any number.")
+        : max > Most ? ("MaxSelections", $"Enter up to {Most}, or leave it empty for any number.")
         : min > options ? ("MinSelections", $"The group has only {options} to choose from.")
         : max < min ? ("MaxSelections", $"A customer can't choose at least {min} and at most {max}.")
         : defaults > max ? ("Options", $"{defaults} options start chosen, but a customer can choose at most {max}.")

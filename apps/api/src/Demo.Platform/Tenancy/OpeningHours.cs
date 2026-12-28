@@ -15,8 +15,8 @@ public static class OpeningHours
 
         bool RunsFrom(StoreOpeningPeriod period, DateOnly date) =>
             period.Day == date.DayOfWeek
-            && ToUtc(zone, date.ToDateTime(period.OpensAt)) <= utc
-            && utc < ToUtc(zone, date.AddDays(RunsPastMidnight(period) ? 1 : 0).ToDateTime(period.ClosesAt));
+            && Opens(zone, period, date) <= utc
+            && utc < Closes(zone, period, date);
     }
 
     /// <summary>When a store that is closed at <paramref name="utc"/> opens next; <see langword="null"/> when it is open or has no hours.</summary>
@@ -31,7 +31,10 @@ public static class OpeningHours
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, zone));
         return Enumerable.Range(0, 8)
             .Select(today.AddDays)
-            .SelectMany(date => periods.Where(period => period.Day == date.DayOfWeek).Select(period => ToUtc(zone, date.ToDateTime(period.OpensAt))))
+            .SelectMany(date => periods
+                // One inside the hour the clock skips ends before it starts, so the store never opens for it.
+                .Where(period => period.Day == date.DayOfWeek && Opens(zone, period, date) < Closes(zone, period, date))
+                .Select(period => (DateTime?)Opens(zone, period, date)))
             .Where(opens => opens > utc)
             .Min();
     }
@@ -60,6 +63,11 @@ public static class OpeningHours
                 .Select(span => span.Index),
         ];
     }
+
+    private static DateTime Opens(TimeZoneInfo zone, StoreOpeningPeriod period, DateOnly date) => ToUtc(zone, date.ToDateTime(period.OpensAt));
+
+    private static DateTime Closes(TimeZoneInfo zone, StoreOpeningPeriod period, DateOnly date) =>
+        ToUtc(zone, date.AddDays(RunsPastMidnight(period) ? 1 : 0).ToDateTime(period.ClosesAt));
 
     /// <summary>A repeated time is its first pass, and a skipped one is as long after the jump as it is past it.</summary>
     private static DateTime ToUtc(TimeZoneInfo zone, DateTime local) =>

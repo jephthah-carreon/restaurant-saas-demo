@@ -10005,10 +10005,11 @@ export interface components {
         /** @description That something is sold out. */
         SoldOutRequest: {
             /**
-             * Format: date-time
-             * @description When it is back in stock by itself, in the future; null until someone says so.
+             * Format: int32
+             * @description How many hours from now it is back in stock by itself, 1 to 168; null until someone says so. Not a time, since the
+             *     clock of the device that sends it can be wrong.
              */
-            until?: unknown;
+            forHours?: null | number;
         };
         /** @description That a store has run out of something. */
         SoldOutResponse: {

@@ -136,13 +136,25 @@ public sealed class MenuSeedTests(SqlServerFixture sql) : IAsyncLifetime
             items[0].BasePrice = 99.99m;
             items[1].ArchivedAtUtc = DateTime.UtcNow;
             db.MenuItems.Add(new MenuItem { Name = "Added by hand", BasePrice = 1m, TaxCategoryId = items[0].TaxCategoryId });
+            (await db.Categories.OrderBy(category => category.SortOrder).FirstAsync(Ct)).Name = "Renamed";
+            var group = await db.ModifierGroups.OrderBy(row => row.Name).FirstAsync(Ct);
+            (group.Name, group.MaxSelections) = ("Changed", 7);
+            db.StoreMenuItems.Add(new() { StoreId = await db.Stores.Select(store => store.Id).FirstAsync(Ct), MenuItemId = items[2].Id, Price = 12.34m });
             await db.SaveChangesAsync(Ct);
-            return await PricesAsync(db);
+            return (Prices: await PricesAsync(db), Others: await OthersAsync(db));
         });
 
         await SeedRows.SeedAsync(sql);
 
-        (await InTenantAsync("harbor-grill", PricesAsync)).ShouldBe(before);
+        (await InTenantAsync("harbor-grill", PricesAsync)).ShouldBe(before.Prices);
+        (await InTenantAsync("harbor-grill", OthersAsync)).ShouldBe(before.Others);
+
+        static async Task<List<string>> OthersAsync(DemoDbContext db) =>
+        [
+            .. (await db.Categories.OrderBy(category => category.Id).ToListAsync(Ct)).Select(category => category.Name),
+            .. (await db.ModifierGroups.OrderBy(group => group.Id).ToListAsync(Ct)).Select(group => $"{group.Name} {group.MaxSelections}"),
+            .. (await db.StoreMenuItems.OrderBy(row => row.Id).ToListAsync(Ct)).Select(row => $"{row.MenuItemId} {row.Price}"),
+        ];
     }
 
     [Fact]

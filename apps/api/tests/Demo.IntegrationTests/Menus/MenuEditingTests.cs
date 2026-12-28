@@ -448,9 +448,17 @@ public sealed class MenuEditingTests(SqlServerFixture sql) : IAsyncLifetime
         using var option = await PostAsync(Groups, Group("Side", 0, 1, Option("A\u0007"), Option(" ")));
         using var price = await PostAsync(Groups, Group("Side", 0, 1, Option("A", -5)));
         using var free = await PostAsync(Groups, Group("Side", 0, 1, Option("A")) with { FreeSelections = 2 });
+        using var none = await PostAsync(Groups, Group("Side", 0, 0, Option("A")));
+        using var countless = await PostAsync(Groups, Group("Side", 0, 1000, Option("A")));
+        using var longKitchen = await PostAsync(Groups, Group("Side", 0, 1, Option("A")) with { KitchenName = new string('x', ModifierGroup.MaxNameLength + 1) });
+        using var linesInKitchen = await PostAsync(Groups, Group("Side", 0, 1, Option("A")) with { KitchenName = "Side\nX" });
         using var hole = await PostAsync(Groups, new { name = "Side", minSelections = 0, options = new object?[] { null } });
 
         await ShouldRefuseAsync(hole, "Options");
+        await ShouldRefuseAsync(none, "MaxSelections");
+        await ShouldRefuseAsync(countless, "MaxSelections");
+        await ShouldRefuseAsync(longKitchen, "KitchenName");
+        await ShouldRefuseAsync(linesInKitchen, "KitchenName");
         await ShouldRefuseAsync(empty, "Options");
         await ShouldRefuseAsync(tooMany, "MinSelections");
         await ShouldRefuseAsync(crossed, "MaxSelections");

@@ -276,6 +276,21 @@ test('archiving a group names the items that lose it', async () => {
   expect(screen.queryByRole('heading', { name: 'Choose a side' })).toBeNull();
 });
 
+test('archiving a group says which combos go on sale without it', async () => {
+  const user = userEvent.setup();
+  const meal = { ...burger, id: 'i2', kind: 'combo', name: 'Burger meal' };
+  serve({ ...me, [`GET ${path}`]: menu({ items: [burger, meal] }) });
+  open('/manage/menu/modifiers');
+
+  await user.click(await screen.findByRole('button', { name: 'Archive Choose a side' }, wait));
+
+  expect(
+    await screen.findByText(
+      /comes off 2 items\. Burger meal will be sold without this choice, at the same price\./,
+    ),
+  ).toBeVisible();
+});
+
 test('a shared demo restaurant changes prices and limits, not names or options', async () => {
   const user = userEvent.setup();
   serve({ ...me, [`GET ${path}`]: menu({ textLocked: true }) });

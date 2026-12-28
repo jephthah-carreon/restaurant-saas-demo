@@ -265,9 +265,9 @@ internal static class StoreMenuEndpoints
             return notFound;
         }
 
-        if (request.Until <= time.GetUtcNow())
+        if (request.ForHours is < 1 or > SoldOutRequest.MaxHours)
         {
-            return ApiProblems.Validation(new Dictionary<string, string[]> { [nameof(request.Until)] = ["Choose a time in the future, or leave it empty."] });
+            return ApiProblems.Validation(new Dictionary<string, string[]> { [nameof(request.ForHours)] = [$"Choose 1 to {SoldOutRequest.MaxHours} hours, or leave it empty."] });
         }
 
         var row = await db.StoreSoldOuts.AsTracking().Where(row => row.StoreId == storeId).SingleOrDefaultAsync(thing.Matches, cancellationToken);
@@ -277,7 +277,7 @@ internal static class StoreMenuEndpoints
             db.StoreSoldOuts.Add(row);
         }
 
-        row.UntilUtc = request.Until?.UtcDateTime;
+        row.UntilUtc = request.ForHours is { } hours ? time.GetUtcNow().UtcDateTime.AddHours(hours) : null;
 
         // Platform support has no membership.
         row.SetByMembershipId = member is { MembershipId: var id } && id != Guid.Empty ? id : null;
