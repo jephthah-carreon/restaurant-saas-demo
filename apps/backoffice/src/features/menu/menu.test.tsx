@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { open, owner, problem, serve, signedOutReply } from '../../test/serve';
@@ -100,6 +100,27 @@ test('the menu shows each category in order with its items, and the items in non
   expect(rowNames(await section('Starters'))).toEqual(['Soup']);
   expect(rowNames(await section('Not in a category'))).toEqual(['Pie']);
   expect(screen.getByRole('link', { name: 'Menu' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('a slow menu says it is loading, opened directly and from another page', async () => {
+  const user = userEvent.setup();
+  let answer = () => {};
+  const slow = () => new Promise<Response>((resolve) => (answer = () => resolve(menu())));
+  serve({ ...me, [`GET ${path}`]: slow });
+  open('/manage/menu');
+
+  expect(await screen.findByText('Loading…', undefined, wait)).toHaveRole('status');
+  answer();
+  expect(await section('Mains')).toBeVisible();
+  expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+  cleanup();
+
+  open('/manage/');
+  await user.click(await screen.findByRole('link', { name: 'Menu' }, wait));
+  expect(await screen.findByText('Loading…', undefined, wait)).toHaveRole('status');
+  expect(screen.getByRole('link', { name: 'Menu' })).toBeVisible();
+  answer();
+  expect(await section('Mains')).toBeVisible();
 });
 
 test('an empty menu says so and takes its first category', async () => {

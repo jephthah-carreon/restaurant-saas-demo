@@ -139,6 +139,43 @@ public sealed class StorefrontTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_stores_own_price_for_a_choice_counts_there_and_nowhere_else()
+    {
+        var (burger, rings) = await InTenantAsync(async db =>
+        {
+            var item = db.MenuItems.Add(new MenuItem
+            {
+                Name = "Burger",
+                BasePrice = 10m,
+                TaxCategoryId = await db.TaxCategories.Where(category => category.Kind == TaxCategoryKind.PreparedFood).Select(category => category.Id).SingleAsync(Ct),
+            }).Entity;
+            var mains = db.Categories.Add(new Category { MenuId = await db.Menus.Select(row => row.Id).SingleAsync(Ct), Name = "Mains" }).Entity;
+            db.CategoryItems.Add(new CategoryItem { CategoryId = mains.Id, MenuItemId = item.Id });
+            var side = db.ModifierGroups.Add(new ModifierGroup { Name = "Choose a side" }).Entity;
+            db.MenuItemModifierGroups.Add(new MenuItemModifierGroup { MenuItemId = item.Id, ModifierGroupId = side.Id });
+            var option = db.ModifierOptions.Add(new ModifierOption { ModifierGroupId = side.Id, Name = "Onion rings", PriceDelta = 2m }).Entity;
+            var chicago = await db.Stores.Where(store => store.Slug == "chicago").Select(store => store.Id).SingleAsync(Ct);
+            db.StoreModifierOptions.Add(new StoreModifierOption { StoreId = chicago, ModifierOptionId = option.Id, PriceDelta = 2.5m });
+            await db.SaveChangesAsync(Ct);
+            return (item.Id, option.Id);
+        });
+
+        (await PricesAsync("chicago")).ShouldBe((250, 1250));
+        (await PricesAsync("austin")).ShouldBe((200, 1200));
+
+        async Task<(long Shown, long Charged)> PricesAsync(string slug)
+        {
+            var menu = await _visitor.GetFromJsonAsync<JsonElement>(Menu(slug), Ct);
+            using var quoted = await _visitor.PostAsJsonAsync(
+                $"/api/storefront/{slug}/quote", new { orderType = "pickup", lines = new[] { new { menuItemId = burger, quantity = 1, optionIds = new[] { rings } } } }, Ct);
+            quoted.StatusCode.ShouldBe(HttpStatusCode.OK, await quoted.Content.ReadAsStringAsync(Ct));
+            return (
+                menu.GetProperty("items")[0].GetProperty("modifierGroups")[0].GetProperty("options")[0].GetProperty("priceDelta").GetProperty("amount").GetInt64(),
+                (await quoted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("subtotal").GetProperty("amount").GetInt64());
+        }
+    }
+
+    [Fact]
     public async Task A_combo_names_its_parts_and_the_menu_has_each_with_its_own_choices_once()
     {
         var (burger, cola) = await InTenantAsync(async db =>

@@ -9,10 +9,13 @@ using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Sql;
 using Demo.Platform.Access;
 using Demo.Platform.Errors;
+using Demo.Platform.Menus;
 using Demo.Platform.Taxes;
 using Demo.Platform.Tenancy;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Demo.IntegrationTests.Taxes;
 
@@ -63,6 +66,56 @@ public sealed class StoreTaxTests(SqlServerFixture sql) : IAsyncLifetime
         taxes.GetProperty("presets").EnumerateArray().Select(preset => preset.GetProperty("key").GetString()).ShouldBe(["chicago", "austin"]);
         taxes.GetProperty("canChange").GetBoolean().ShouldBeTrue();
         taxes.GetProperty("readOnlyReason").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task Rates_go_by_the_date_on_the_stores_calendar_in_the_settings_and_the_price()
+    {
+        // Just after midnight in Sydney: the server's date and the store's trading day are still the day before.
+        var now = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(1).AddHours(14), TimeSpan.Zero);
+        var today = DateOnly.FromDateTime(now.UtcDateTime).AddDays(1);
+        await TenantRows.ProvisionMenuAsync(sql, _tenant);
+        var item = await InTenantAsync(async db =>
+        {
+            (await db.Stores.AsTracking().SingleAsync(store => store.Id == _austin, Ct)).TimeZone = "Australia/Sydney";
+            db.TaxProfiles.Add(new TaxProfile { StoreId = _austin, ReceiptTitle = "Receipt" });
+            db.TaxComponents.AddRange(From(new(2026, 1, 1), 0.08m), From(today, 0.09m), From(today.AddDays(1), 0.10m));
+            var steak = db.MenuItems.Add(new MenuItem
+            {
+                Name = "Steak",
+                BasePrice = 100m,
+                TaxCategoryId = await db.TaxCategories.Where(category => category.Kind == TaxCategoryKind.PreparedFood).Select(category => category.Id).SingleAsync(Ct),
+            }).Entity;
+            var mains = db.Categories.Add(new Category { MenuId = await db.Menus.Select(menu => menu.Id).SingleAsync(Ct), Name = "Mains" }).Entity;
+            db.CategoryItems.Add(new CategoryItem { CategoryId = mains.Id, MenuItemId = steak.Id });
+            await db.SaveChangesAsync(Ct);
+            return steak.Id;
+        });
+        await using var api = sql.Api.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new FakeTimeProvider(now))));
+        var email = SignInRows.NewEmail("member");
+        await SignInRows.AddMemberWithRoleAsync(sql, _tenant, await SignInRows.AddAccountAsync(sql, email, _password), null, Permissions.Settings.Read);
+        using var member = SignInRows.Browser(api, _host);
+        await SignInRows.SignedInAsync(member, email, _password);
+
+        var taxes = await TaxesAsync(_austin, member);
+        using var quoted = await member.PostAsJsonAsync(
+            "/api/storefront/austin/quote", new { orderType = "pickup", lines = new[] { new { menuItemId = item, quantity = 1, optionIds = Array.Empty<Guid>() } } }, Ct);
+
+        taxes.GetProperty("today").GetString().ShouldBe(today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        Rates(taxes).ShouldBe(["TX_SALES 9"]);
+        quoted.StatusCode.ShouldBe(HttpStatusCode.OK, await quoted.Content.ReadAsStringAsync(Ct));
+        (await BodyAsync(quoted)).GetProperty("tax").GetProperty("amount").GetInt64().ShouldBe(900);
+
+        TaxComponent From(DateOnly date, decimal rate) => new()
+        {
+            StoreId = _austin,
+            Code = "TX_SALES",
+            Name = "Texas sales tax",
+            Rate = rate,
+            AppliesTo = [TaxCategoryKind.PreparedFood],
+            EffectiveFrom = date,
+        };
     }
 
     [Fact]
