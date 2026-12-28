@@ -477,8 +477,8 @@ export function CartTotals({
   return (
     <section aria-label="Totals" aria-busy={isUpdating} className="flex flex-col gap-2">
       <dl className={`flex flex-col gap-1 tabular-nums ${isUpdating ? 'opacity-50' : ''}`}>
-        {rows.map(({ label, amount }) => (
-          <div key={label} className="flex justify-between gap-4">
+        {rows.map(({ label, amount }, index) => (
+          <div key={`${index} ${label}`} className="flex justify-between gap-4">
             <dt className="min-w-0 wrap-break-word">{label}</dt>
             <dd>{amount}</dd>
           </div>

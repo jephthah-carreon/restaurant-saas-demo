@@ -6,9 +6,7 @@ import { LoadProblem, Loading } from '../../shared/load-problem';
 import { focusAfterMove } from '../../shared/title-focus';
 
 // Only these two, so the link can't lead anywhere else.
-const places: Record<string, string> = {
-  manage: '/demo/start?persona=owner&next=%2Fmanage%2F',
-};
+const places = new Map([['manage', '/demo/start?persona=owner&next=%2Fmanage%2F']]);
 
 /** Lets this browser into a visitor's own restaurant with the code from the admin app's link (D1.2m), then goes in. */
 export function VisitPage({ code, to }: { code: string; to: string }) {
@@ -35,7 +33,7 @@ export function VisitPage({ code, to }: { code: string; to: string }) {
 
   useEffect(() => {
     if (data) {
-      window.location.replace(places[to] ?? '/');
+      window.location.replace(places.get(to) ?? '/');
     }
   }, [data, to]);
 

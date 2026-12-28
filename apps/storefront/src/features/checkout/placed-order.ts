@@ -43,6 +43,26 @@ export function saveOrder(storeSlug: string, order: PlacedOrder) {
   }
 }
 
+/** Tells when another tab changed the order, or may have while this page was away. Answers how to stop. */
+export function watchOrder(storeSlug: string, onChange: () => void) {
+  const onStorage = ({ key }: StorageEvent) => {
+    if (key === null || key === prefix + storeSlug) {
+      onChange();
+    }
+  };
+  const onPageShow = ({ persisted }: PageTransitionEvent) => {
+    if (persisted) {
+      onChange();
+    }
+  };
+  window.addEventListener('storage', onStorage);
+  window.addEventListener('pageshow', onPageShow);
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener('pageshow', onPageShow);
+  };
+}
+
 /** Forgets the order, unless another tab has placed a newer one since. */
 export function forgetOrder(storeSlug: string, { token }: PlacedOrder) {
   if (readOrder(storeSlug)?.token !== token) {

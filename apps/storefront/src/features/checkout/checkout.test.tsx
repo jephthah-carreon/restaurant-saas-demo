@@ -795,6 +795,80 @@ test('an order of another tab is not forgotten with this one', async () => {
   expect(orders.at(-1)?.replaces).toBe('other-tab');
 });
 
+/** What another tab leaves behind once an order is paid, in the order that a browser tells it. */
+function payInAnotherTab(order: object) {
+  localStorage.setItem('storefront-order:chicago', JSON.stringify(order));
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'storefront-order:chicago' }));
+  });
+  localStorage.setItem('storefront-cart:chicago', '[]');
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'storefront-cart:chicago' }));
+  });
+}
+
+test('an unpaid order that another tab pays is not called unpaid', async () => {
+  const order = { number: 7, token: 'token-7', total: usd(1222), state: 'open' };
+  localStorage.setItem('storefront-order:chicago', JSON.stringify(order));
+  open();
+  await screen.findByText(/Order 7 isn’t paid/, {}, wait);
+
+  hasPaid = true;
+  payInAnotherTab({ ...order, state: 'paid' });
+
+  expect(await heading('Order 7 is placed')).toBeVisible();
+});
+
+test('an order paid in another tab opens instead of an older one', async () => {
+  const older = { number: 3, token: 'token-3', total: usd(1222), state: 'paid' };
+  localStorage.setItem('storefront-order:chicago', JSON.stringify(older));
+  open();
+  await payButton();
+
+  hasPaid = true;
+  payInAnotherTab({ ...older, number: 9, token: 'token-9' });
+
+  expect(await heading('Order 9 is placed')).toBeVisible();
+});
+
+test('an order that another tab is still paying is left to it', async () => {
+  open();
+  await payButton();
+  const order = { number: 9, token: 'token-9', total: usd(1222), state: 'open' };
+  localStorage.setItem('storefront-order:chicago', JSON.stringify(order));
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'storefront-order:chicago' }));
+  });
+  await pay();
+
+  await heading('Order 1 is placed');
+  expect(orders.at(-1)?.replaces).toBe('token-9');
+  expect(payments.map(({ clientSecret }) => clientSecret)).toEqual(['secret-1']);
+});
+
+test('a page that found out a lost payment was not made stops saying that it checks', async () => {
+  paid = ({ approve }) => (approve ? lost() : { state: 'pending' });
+  open();
+  await pay();
+
+  expect(await screen.findByText(/That payment didn’t go through/, {}, wait)).toBeVisible();
+  expect(screen.queryByText(/keeps checking/)).not.toBeInTheDocument();
+});
+
+test('a slow payment is mentioned after a reload with something left in the cart', async () => {
+  const order = { number: 8, token: 'token-8', total: usd(1222), state: 'processing' };
+  localStorage.setItem('storefront-order:chicago', JSON.stringify(order));
+  paid = () => ({ state: 'processing' });
+  const { refresh } = open();
+  expect(
+    await screen.findByText(/payment for order 8 is still being processed/, {}, wait),
+  ).toBeVisible();
+
+  paid = () => ({ state: 'succeeded' });
+  await refresh();
+  expect(await screen.findByText('Order 8 is paid.', {}, wait)).toBeVisible();
+});
+
 test('an order that the browser can not store is still replaced', async () => {
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new DOMException('Full', 'QuotaExceededError');
