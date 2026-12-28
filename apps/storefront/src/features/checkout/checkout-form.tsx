@@ -7,9 +7,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 import { useForm, useWatch, type FieldPath } from 'react-hook-form';
 import type { CartLine } from '../cart/cart-store';
+import { detailsOf, notesOf } from '../cart/line-text';
 import {
   cartRequest,
-  detailsOf,
   pricedCart,
   quoteQuery,
   type OrderType,
@@ -345,12 +345,19 @@ export function CheckoutForm({
       </CheckoutSection>
       <CheckoutSection title="Your order">
         <OrderLines
-          lines={quote.lines.map((line, index) => ({
-            id: String(index),
-            name: `${line.quantity} × ${line.name ?? 'No longer on the menu'}`,
-            details: detailsOf(line),
-            total: formatMoney(line.total),
-          }))}
+          lines={quote.lines.map((line, index) => {
+            const inCart = lines[index];
+            return {
+              id: String(index),
+              // The answer has no name for a dish that left the menu.
+              name: `${line.quantity} × ${line.name ?? inCart?.name ?? 'A dish'}`,
+              details: [
+                ...detailsOf(line),
+                ...(line.problem !== null && inCart ? notesOf(inCart, line) : []),
+              ],
+              total: line.problem === null ? formatMoney(line.total) : '',
+            };
+          })}
         />
       </CheckoutSection>
       <CartTotals

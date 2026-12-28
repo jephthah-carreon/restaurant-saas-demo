@@ -245,7 +245,11 @@ test('an item someone else changed offers a reload, then saves with the new vers
   await user.click(await screen.findByRole('button', { name: 'Edit Burger' }, wait));
   const dialog = await screen.findByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
-  expect(await within(dialog).findByText(/Someone changed this item/)).toBeVisible();
+  expect(
+    await within(dialog).findByText(
+      /Someone changed this item, one of its groups or its meal since you opened it/,
+    ),
+  ).toBeVisible();
   expect(within(dialog).getByRole('button', { name: 'Reload' })).toHaveFocus();
 
   await user.click(within(dialog).getByRole('button', { name: 'Reload' }));
