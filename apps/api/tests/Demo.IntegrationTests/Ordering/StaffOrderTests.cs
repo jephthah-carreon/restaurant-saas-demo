@@ -334,6 +334,23 @@ public sealed class StaffOrderTests(SqlServerFixture sql) : IAsyncLifetime
         kitchen.GetProperty("hasMore").GetBoolean().ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(250, 250, false)]
+    [InlineData(251, 250, true)]
+    public async Task A_kitchen_leaves_orders_out_only_past_its_limit(int open, int shown, bool more)
+    {
+        var menu = await MenuAsync();
+        await InTenantAsync(db =>
+        {
+            db.Orders.AddRange(Enumerable.Range(1, open).Select(number => PaidOrder(_austin, menu, number)));
+            return db.SaveChangesAsync(Ct);
+        });
+
+        var kitchen = await GetAsync($"{Orders(_austin)}/kitchen");
+
+        (Numbers(kitchen).Count, kitchen.GetProperty("hasMore").GetBoolean()).ShouldBe((shown, more));
+    }
+
     [Fact]
     public async Task A_payment_recorded_while_its_order_is_cancelled_wins()
     {

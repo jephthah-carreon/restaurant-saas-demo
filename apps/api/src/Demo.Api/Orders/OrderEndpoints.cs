@@ -45,12 +45,28 @@ internal static partial class OrderEndpoints
     /// <summary>How long after a refund was given its failure is brought up on the board. A provider can take 45 days to give up.</summary>
     private const int FailedRefundDays = 60;
 
-    /// <summary>Money a customer still has to get: a refund failed, and no later one took its place.</summary>
+    /// <summary>
+    /// Money a customer still has to get: a refund failed, and what was given back since doesn't cover its lines and tip. One
+    /// made before it was known to fail was for something else.
+    /// </summary>
     private static readonly Expression<Func<Order, bool>> _refundFailed = order => order.Refunds.Any(refund =>
         refund.Status == RefundStatus.Failed
         && (refund.Reason == RefundReason.UnusedPayment
-            || !order.Refunds.Any(later =>
-                later.Reason != RefundReason.UnusedPayment && later.Status != RefundStatus.Failed && later.CreatedAtUtc > refund.CreatedAtUtc)));
+            || refund.TipMinor > order.Refunds
+                .Where(later => later.Reason != RefundReason.UnusedPayment && later.Status != RefundStatus.Failed && later.CreatedAtUtc > refund.UpdatedAtUtc)
+                .Sum(later => later.TipMinor)
+            || refund.Lines.Any(line =>
+                order.Refunds
+                    .Where(later => later.Reason != RefundReason.UnusedPayment && later.Status != RefundStatus.Failed && later.CreatedAtUtc > refund.UpdatedAtUtc)
+                    .SelectMany(later => later.Lines)
+                    .Where(later => later.OrderLineId == line.OrderLineId)
+                    .Sum(later => later.AmountMinor) < line.AmountMinor
+                && (line.Quantity == 0
+                    || order.Refunds
+                        .Where(later => later.Reason != RefundReason.UnusedPayment && later.Status != RefundStatus.Failed && later.CreatedAtUtc > refund.UpdatedAtUtc)
+                        .SelectMany(later => later.Lines)
+                        .Where(later => later.OrderLineId == line.OrderLineId)
+                        .Sum(later => later.Quantity) < line.Quantity))));
 
     private const string NoPermissionReason = "Your role can't change orders.";
     private const string SupportReason = "This support session can only look.";
