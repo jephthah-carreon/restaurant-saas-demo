@@ -29,7 +29,8 @@ public static class OpeningHours
 
         var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, zone));
-        return Enumerable.Range(0, 8)
+        // Two weeks, since a store's only hours of the week can be the ones the clock skips.
+        return Enumerable.Range(0, 15)
             .Select(today.AddDays)
             .SelectMany(date => periods
                 // One inside the hour the clock skips ends before it starts, so the store never opens for it.

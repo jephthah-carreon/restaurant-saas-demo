@@ -24,11 +24,11 @@ If-Match: {{etag}}
 
 { "priceDelta": null, "isHidden": true }
 
-### Mark an item sold out until a time: 200; 400 request.invalid when the time has passed
+### Mark an item sold out for a number of hours: 200; 400 request.invalid outside 1 to 168
 PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu/items/{{menuItemId}}/sold-out
 Content-Type: application/json
 
-{ "until": "2030-01-01T09:00:00Z" }
+{ "forHours": 4 }
 
 ### Mark an item back in stock: 204, also when it is already
 DELETE {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu/items/{{menuItemId}}/sold-out
@@ -37,7 +37,7 @@ DELETE {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu/items/{{menuItemId}}/s
 PUT {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu/options/{{modifierOptionId}}/sold-out
 Content-Type: application/json
 
-{ "until": null }
+{ "forHours": null }
 
 ### Mark a modifier option back in stock: 204
 DELETE {{baseUrl}}/api/backoffice/stores/{{storeId}}/menu/options/{{modifierOptionId}}/sold-out
