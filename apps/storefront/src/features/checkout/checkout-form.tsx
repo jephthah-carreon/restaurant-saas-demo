@@ -22,7 +22,7 @@ import { usePayment } from '../../lib/payments/payment';
 import { PaymentForm } from '../../lib/payments/payment-form';
 import { clock } from '../../shared/clock';
 import { appliedCode, PromoCodeField, type PromoEntry } from './promo-code-field';
-import { usePlaceOrder } from './use-place-order';
+import { lostWhilePaying, usePlaceOrder } from './use-place-order';
 
 interface Values {
   pickupAt: string;
@@ -82,6 +82,7 @@ export function CheckoutForm({
   isUpdating,
   canPay,
   notice,
+  isChecking,
   outcome,
 }: {
   menu: StorefrontMenu;
@@ -100,6 +101,8 @@ export function CheckoutForm({
   canPay: boolean;
   /** What stops the order, or the price from loading. */
   notice: ReactNode;
+  /** Whether the page still asks if an order was paid. */
+  isChecking: boolean;
   outcome: Parameters<typeof usePlaceOrder>[1];
 }) {
   const { store } = menu;
@@ -370,7 +373,13 @@ export function CheckoutForm({
         note="You pay when you tap the button."
       />
       {notice}
-      {problem ? <Banner.Danger>{problem}</Banner.Danger> : null}
+      {problem === lostWhilePaying && !isChecking ? (
+        <Banner.Info>
+          That payment didn&rsquo;t go through. Nothing was charged. Try again.
+        </Banner.Info>
+      ) : problem ? (
+        <Banner.Danger>{problem}</Banner.Danger>
+      ) : null}
       <Button type="submit" disabled={!canSubmit} focusableWhenDisabled className="h-12 w-full">
         {isSubmitting ? 'Paying…' : `Pay ${formatMoney(quote.total)}`}
       </Button>

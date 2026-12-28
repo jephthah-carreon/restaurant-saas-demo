@@ -139,7 +139,7 @@ export function usePlaceOrder(
       return {
         message:
           result.state === 'cancelled'
-            ? 'The time to pay ran out, and nothing was charged. Pay again to order anew.'
+            ? 'The time to pay ran out, or the store cancelled the order. Nothing was charged. Pay again to order anew.'
             : notPaidMessage(result),
       };
     } catch {

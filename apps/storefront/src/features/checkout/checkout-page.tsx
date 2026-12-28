@@ -4,7 +4,7 @@ import { formatMoney } from '@demo/ui/money';
 import { StorefrontPage, StorefrontTitle } from '@demo/ui/storefront';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate } from '@tanstack/react-router';
-import { useState, type ComponentProps } from 'react';
+import { useEffect, useEffectEvent, useState, type ComponentProps } from 'react';
 import type { PaymentResult } from '../../lib/payments/payment';
 import { LoadProblem, Loading, NoStore } from '../../shared/load-problem';
 import { focusAfterMove, focusNow } from '../../shared/title-focus';
@@ -22,7 +22,14 @@ import { appliedCode, noPromo } from './promo-code-field';
 import { PaymentProvider } from '../../lib/payments/payment-form';
 import { OrderCheck } from './order-check';
 import { PayOrder } from './pay-order';
-import { forgetOrder, openOrder, readOrder, updateOrder, type PlacedOrder } from './placed-order';
+import {
+  forgetOrder,
+  openOrder,
+  readOrder,
+  updateOrder,
+  watchOrder,
+  type PlacedOrder,
+} from './placed-order';
 
 /** Where a customer says how they get their order, and pays for it. */
 export function CheckoutPage({ storeSlug }: { storeSlug: string }) {
@@ -66,6 +73,20 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
   useLiveOrder(unpaid?.token ?? '', unpaid !== null);
   const cheaper =
     unpaid && tracked.data && tracked.data.staffDiscount.amount > 0 ? tracked.data : null;
+
+  const readAgain = useEffectEvent(() => {
+    const kept = readOrder(slug);
+    if (kept && kept.state !== 'open') {
+      // The order's own page starts from where the order is now.
+      queryClient.removeQueries({ queryKey: orderQuery(kept.token).queryKey });
+    }
+
+    // An unpaid order is the other tab's to pay and to ask about, unless this page asks already.
+    setOrder((asked) => (kept?.state === 'open' && asked?.token !== kept.token ? null : kept));
+    setUnpaid(openOrder(slug));
+    setNotice(null);
+  });
+  useEffect(() => watchOrder(slug, readAgain), [slug]);
 
   function onResult(paid: PlacedOrder, { state }: PaymentResult) {
     // The same news can come twice, also in another tab: only the one that finds the order unchanged moves its dishes.
@@ -112,6 +133,8 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
     onResult(checked, result);
     if (result.state === 'open' || result.state === 'cancelled') {
       setNotice(`Order ${checked.number} isn’t paid, and nothing was charged for it.`);
+    } else if (result.state === 'paid') {
+      setNotice(`Order ${checked.number} is paid.`);
     }
   }
 
@@ -183,6 +206,10 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
               {`Pay order ${cheaper.number}`}
             </Button>
           </Banner.Info>
+        ) : order?.state === 'processing' ? (
+          <Banner.Info>
+            {`Your payment for order ${order.number} is still being processed. You don’t need to pay for it again.`}
+          </Banner.Info>
         ) : notice ? (
           <Banner.Info>{notice}</Banner.Info>
         ) : null}
@@ -191,6 +218,7 @@ function StoreCheckout({ menu, options }: { menu: StorefrontMenu; options: Check
             menu={menu}
             options={options}
             lines={lines}
+            isChecking={check !== null}
             outcome={{ onResult, onUnsure: setOrder }}
           />
         ) : (
@@ -205,11 +233,13 @@ function Checkout({
   menu,
   options,
   lines,
+  isChecking,
   outcome,
 }: {
   menu: StorefrontMenu;
   options: CheckoutOptions;
   lines: CartLine[];
+  isChecking: boolean;
   outcome: ComponentProps<typeof CheckoutForm>['outcome'];
 }) {
   const { store } = menu;
@@ -299,6 +329,7 @@ function Checkout({
           isUpdating={isUpdating}
           canPay={!blocked && !isUpdating && !isFree}
           notice={blocked ?? (isError ? retry : isFree ? <NothingToPay quote={quote} /> : null)}
+          isChecking={isChecking}
           outcome={outcome}
         />
       </PaymentProvider>
