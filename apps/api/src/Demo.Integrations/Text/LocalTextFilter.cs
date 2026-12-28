@@ -30,11 +30,15 @@ internal sealed partial class LocalTextFilter : ITextFilter
             && !Blanks.Contains(rune.ToString(), StringComparison.Ordinal))));
 
     private TextProblem? ProblemIn(string text) =>
-        Handle().IsMatch(text) || Phone().IsMatch(DateOrTime().Replace(text, " | ")) ? TextProblem.ContactDetails
+        Handle().IsMatch(text) || HasPhone(DateOrTime().Replace(text, " | ")) ? TextProblem.ContactDetails
         : Link().IsMatch(text) ? TextProblem.Link
         : Markup().IsMatch(text) ? TextProblem.Markup
         : IsBad(text) || IsBad(TrailingDigits().Replace(text, "")) ? TextProblem.BadLanguage
         : null;
+
+    /// <summary>10 digits, as a US or Australian number with its area code has, three of them together: a list of table numbers hasn't.</summary>
+    private static bool HasPhone(string text) =>
+        Numbers().Matches(text).Any(run => run.Value.Count(char.IsDigit) >= 10 && ThreeDigits().IsMatch(run.Value));
 
     private bool IsBad(string text) =>
         _profanity.DetectAllProfanities(text).Any(match => !Number().IsMatch(text[match.Start..match.End]))
@@ -47,16 +51,19 @@ internal sealed partial class LocalTextFilter : ITextFilter
     [GeneratedRegex(@"@[\p{L}_]")]
     private static partial Regex Handle();
 
-    /// <summary>10 digits, as a US or Australian number with its area code has, three of them together: a list of table numbers hasn't.</summary>
-    [GeneratedRegex(@"(?=[\d\s().,_/\p{Pd}]*\d{3})(?:\d[\s().,_/\p{Pd}]*){10}")]
-    private static partial Regex Phone();
+    /// <summary>Digits and what stands between them, each stretch read once: a pattern that looks ahead from every digit takes a minute over a long text.</summary>
+    [GeneratedRegex(@"[\d\s().,_/\p{Pd}]+")]
+    private static partial Regex Numbers();
+
+    [GeneratedRegex(@"\d{3}")]
+    private static partial Regex ThreeDigits();
 
     [GeneratedRegex(@"\b(?:\d{4}-\d\d?-\d\d?|\d\d?/\d\d?/\d{2,4}|\d\d?:\d\d)\b")]
     private static partial Regex DateOrTime();
 
     /// <summary>Common domain endings only, so a missing space after a full stop isn't a link; any ending when a path follows.</summary>
     [GeneratedRegex(
-        @"://|\bwww\.|\b[\w-]+\.(?:com|net|org|info|biz|io|co|me|ly|gg|tv|app|dev|xyz|top|shop|store|site|online|link|club|live|us|uk|au|nz|ca|eu|ru|cn|example)\b|\b[\w-]+\.[a-z]{2,}/\w",
+        @"://|\bwww\.|(?<![\w-])[\w-]+\.(?:com|net|org|info|biz|io|co|me|ly|gg|tv|app|dev|xyz|top|shop|store|site|online|link|club|live|us|uk|au|nz|ca|eu|ru|cn|example)\b|(?<![\w-])[\w-]+\.[a-z]{2,}/\w",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Link();
 

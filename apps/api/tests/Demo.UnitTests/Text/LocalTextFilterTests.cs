@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Demo.Integrations.Text;
 using Demo.Platform.Text;
 
@@ -28,6 +29,26 @@ public sealed class LocalTextFilterTests
     [InlineData("SUMMER10")]
     [InlineData("Crème brûlée")]
     public void Everyday_restaurant_text_passes_unchanged(string text) => _filter.Check(text).ShouldBe(new TextCheck(text, null));
+
+    [Theory]
+    [InlineData("1 ")]
+    [InlineData("a-")]
+    [InlineData("a.")]
+    [InlineData("`")]
+    [InlineData("[ ")]
+    [InlineData("1/")]
+    [InlineData("shit ")]
+    [InlineData("a1")]
+    [InlineData("b u l l ")]
+    public void A_long_text_is_read_at_once(string part)
+    {
+        var text = string.Concat(Enumerable.Repeat(part, 60_000 / part.Length));
+        var started = Stopwatch.StartNew();
+
+        _filter.Check(text);
+
+        started.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(3));
+    }
 
     [Theory]
     [InlineData("see https://spam.example", TextProblem.Link)]

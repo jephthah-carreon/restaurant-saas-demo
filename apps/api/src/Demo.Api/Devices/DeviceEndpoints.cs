@@ -13,6 +13,7 @@ using Demo.Platform.Audit;
 using Demo.Platform.Devices;
 using Demo.Platform.Errors;
 using Demo.Platform.Tenancy;
+using Demo.Platform.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -101,6 +102,7 @@ internal static partial class DeviceEndpoints
         ITenantContext tenant,
         PlanLimits limits,
         IAuditWriter audit,
+        ITextFilter filter,
         TimeProvider time,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -110,8 +112,7 @@ internal static partial class DeviceEndpoints
             return refused;
         }
 
-        var name = request.Name?.Trim() ?? string.Empty;
-        var errors = NameProblems(name);
+        var (name, errors) = await ReadNameAsync(request.Name, db, tenant, filter, cancellationToken);
         if (!Enum.IsDefined(request.Type))
         {
             errors[nameof(AddDeviceRequest.Type)] = ["Choose POS or kiosk."];
@@ -152,6 +153,7 @@ internal static partial class DeviceEndpoints
         UpdateDeviceRequest request,
         DemoDbContext db,
         ITenantContext tenant,
+        ITextFilter filter,
         TimeProvider time,
         HttpContext context,
         CancellationToken cancellationToken)
@@ -172,9 +174,8 @@ internal static partial class DeviceEndpoints
             return ApiProblems.For(ErrorCatalogue.PreconditionRequired, "Send the device's ETag in If-Match.");
         }
 
-        var name = request.Name?.Trim() ?? string.Empty;
+        var (name, errors) = await ReadNameAsync(request.Name, db, tenant, filter, cancellationToken);
         var readerId = string.IsNullOrWhiteSpace(request.ReaderId) ? null : request.ReaderId.Trim();
-        var errors = NameProblems(name);
         if (request.AllowCash is null)
         {
             errors[nameof(UpdateDeviceRequest.AllowCash)] = ["Choose whether it takes cash."];
@@ -356,8 +357,11 @@ internal static partial class DeviceEndpoints
     /// <summary>A support session allowed to make changes may change a shared demo restaurant's devices: the tour's change (D1.2m), to be undone by the planned nightly reset (ADR-0020).</summary>
     private static bool SupportMayChange(HttpContext context) => SupportAuthentication.Visit(context)?.ChangesAllowed == true;
 
-    private static Dictionary<string, string[]> NameProblems(string name)
+    /// <summary>The name to store and what is wrong with it. In a shared restaurant other visitors read it.</summary>
+    private static async Task<(string Name, Dictionary<string, string[]> Errors)> ReadNameAsync(
+        string? sent, DemoDbContext db, ITenantContext tenant, ITextFilter filter, CancellationToken cancellationToken)
     {
+        var name = sent?.Trim() ?? string.Empty;
         var errors = new Dictionary<string, string[]>();
         if (name.Length is 0 or > Device.MaxNameLength)
         {
@@ -367,8 +371,16 @@ internal static partial class DeviceEndpoints
         {
             errors["Name"] = [TextRules.OneLineError];
         }
+        else if (await db.Tenants.Where(row => row.Id == tenant.TenantId).Select(row => row.IsSeeded).SingleAsync(cancellationToken))
+        {
+            (name, var unfit) = SharedText.Check(filter, name, "a name");
+            if (unfit is not null)
+            {
+                errors["Name"] = [unfit];
+            }
+        }
 
-        return errors;
+        return (name, errors);
     }
 
     private static ProblemHttpResult NoDevice() => ApiProblems.For(ErrorCatalogue.NotFound, "No device of your stores has this id.");

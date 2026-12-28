@@ -16,7 +16,8 @@ export function openingText({ isOpen, opensAt, timeZone }: StorefrontStore, now 
   const weekday = { weekday: 'long' } as const;
   const date = { ...weekday, month: 'long', day: 'numeric' } as const;
   const isNextWeek =
-    write(opens, weekday) === write(now, weekday) && write(opens, date) !== write(now, date);
+    opens.getTime() - now.getTime() > 6.5 * 86_400_000 ||
+    (write(opens, weekday) === write(now, weekday) && write(opens, date) !== write(now, date));
   const time = write(opens, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
   return `Closed. Opens ${write(opens, isNextWeek ? date : weekday)} ${time}`;
 }

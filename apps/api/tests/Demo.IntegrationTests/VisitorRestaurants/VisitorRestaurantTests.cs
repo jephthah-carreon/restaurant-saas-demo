@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Demo.Data;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.PlatformAuth;
@@ -10,6 +11,7 @@ using Demo.IntegrationTests.Sql;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -404,7 +406,15 @@ public sealed partial class VisitorRestaurantTests(SqlServerFixture sql) : IAsyn
 
         await ShouldBeFieldAsync(await RenameAsync("Eat at www.example.com"), "Name");
         await ShouldBeFieldAsync(await RenameAsync(new string('a', 41)), "Name");
-        (await RenameAsync("Corner Cafe")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await BodyAsync(await RenameAsync("Corner\u202E Cafe\u200B"))).GetProperty("name").GetString().ShouldBe("Corner Cafe");
+        // The entry outlives a visitor's restaurant, so it doesn't hold what the visitor typed.
+        await using var services = JobServices();
+        await using var scope = services.CreateAsyncScope();
+        var key = id.ToString("D");
+        var entry = await scope.ServiceProvider.GetRequiredService<DemoDbContext>().AuditLog
+            .SingleAsync(row => row.Action == "tenant.updated" && row.EntityKey == key, Ct);
+        entry.Changes!.Contains("Corner Cafe", StringComparison.Ordinal).ShouldBe(shared);
+        entry.Changes.Contains("Corner Bistro", StringComparison.Ordinal).ShouldBeFalse();
     }
 
     [Fact]

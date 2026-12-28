@@ -318,6 +318,13 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
         var after = await browser.GetFromJsonAsync<JsonElement>(Devices, Token);
         using var added = await browser.PostAsJsonAsync(Devices, new { storeId, type = "pos", name = "Till" }, Token);
         using var staff = await owner.PostAsJsonAsync(Devices, new { storeId, type = "pos", name = "Two" }, Token);
+        using var unfit = await browser.PostAsJsonAsync(Devices, new { storeId, type = "pos", name = "See www.example.com" }, Token);
+        using var rename = new HttpRequestMessage(HttpMethod.Put, added.Headers.Location)
+        {
+            Content = JsonContent.Create(new { name = "Call 312 555 0101", allowCash = true, idleResetSeconds = 60 }),
+        };
+        rename.Headers.IfMatch.Add(added.Headers.ETag!);
+        using var unfitRename = await browser.SendAsync(rename, Token);
 
         before.GetProperty("canChange").GetBoolean().ShouldBeFalse();
         await ProblemResponse.ShouldBeAsync(readOnly, HttpStatusCode.Forbidden, ErrorCatalogue.SupportReadOnly.Code);
@@ -325,6 +332,9 @@ public sealed class SupportChangesTests(SqlServerFixture sql) : IAsyncLifetime
         after.GetProperty("readOnlyReason").ValueKind.ShouldBe(JsonValueKind.Null);
         added.StatusCode.ShouldBe(HttpStatusCode.Created);
         await ProblemResponse.ShouldBeAsync(staff, HttpStatusCode.Forbidden, ErrorCatalogue.DemoActionBlocked.Code);
+        // Other visitors read the names here.
+        (await unfit.Content.ReadAsStringAsync(Token)).ShouldContain("leave out links");
+        (await unfitRename.Content.ReadAsStringAsync(Token)).ShouldContain("leave out contact details");
     }
 
     private async Task<Guid> StartAsync(Guid tenant)
