@@ -325,7 +325,9 @@ test('coming back to the page marks nothing that was paid meanwhile', async () =
   await column('New');
   const navigation = within(screen.getByRole('navigation', { name: 'Back office' }));
   await userEvent.click(navigation.getByRole('link', { name: 'Home' }));
-  await waitFor(() => expect(screen.queryByRole('region', { name: 'New' })).toBeNull());
+  // A slow page covers the board before the board is gone, so its absence isn't enough.
+  await screen.findByText(/^Welcome, Olive Owner/, undefined, { timeout: 20_000 });
+  expect(screen.queryByRole('region', { name: 'New' })).not.toBeInTheDocument();
   await userEvent.click(navigation.getByRole('link', { name: 'Orders' }));
 
   const waiting = await column('New');
