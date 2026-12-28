@@ -71,6 +71,7 @@ sequenceDiagram
 ## Rules it follows
 
 - **The total has to be the one the customer saw.** Any difference is a refusal with the new price, never a charge.
+- **A combo is one line of the cart** with a choice for each part. The quote and the order share its price over its parts and tax each part as what it is ([ADR-0021](../adr/0021-combos.md)); the order keeps a line for the combo and one for each part.
 - **One request makes one order.** The idempotency key gives a repeated request its first successful answer again, and the order keeps the key as a second guard.
 - **An order whose answer was lost** is replaced by the customer's next one, which names it by its idempotency key.
 - **The provider is asked after the order is saved,** outside the transaction, so a slow answer doesn't hold up the other orders of the store.

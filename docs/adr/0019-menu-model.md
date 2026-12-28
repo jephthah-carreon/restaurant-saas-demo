@@ -1,6 +1,6 @@
 # ADR-0019: Menu model: a master menu with store overrides
 
-- **Status:** Accepted
+- **Status:** Accepted; combos were added by [ADR-0021](0021-combos.md)
 - **Date:** 2026-12-23
 - **References:** D9.3, D14.2, R11
 

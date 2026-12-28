@@ -254,6 +254,19 @@ public sealed class OrderPricerTests
     }
 
     [Fact]
+    public async Task A_combo_is_shared_by_what_its_parts_cost_at_the_store()
+    {
+        var (burger, cola) = (Item("Burger", 10m, _food), Item("Cola", 5m, _softDrink));
+        burger.Item.BasePrice = 5m;
+        var (main, drink) = (Part("Burger", 0m, burger), Part("Cola", 0m, cola));
+        var meal = Combo("Meal", 12m, Group("Main", 1, 1, 0, main), Group("Drink", 1, 1, 0, drink));
+
+        var order = await PriceAsync(OrderType.Pickup, null, Line(meal, 1, main, drink));
+
+        order.Lines[0].Parts.Select(part => part.Line.Total.Amount).ShouldBe([8m, 4m]);
+    }
+
+    [Fact]
     public async Task What_a_choice_adds_stays_with_the_part_it_is_for()
     {
         var extras = Group("Extras", 0, null, 0, Option("No pickles", 0m), Option("Bacon", 2m));
