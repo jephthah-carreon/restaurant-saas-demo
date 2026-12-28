@@ -14,18 +14,26 @@ export interface Left {
   lines: { id: string; comboId: string | null; name: string; quantity: number }[];
 }
 
-/** What can still go back of an order. The server has the last word; this is what the form offers. */
-export function leftOf(order: Order): Left {
-  const given = order.refunds.filter(
-    ({ status, reason }) => status !== 'failed' && reason !== 'unusedPayment',
-  );
-  const tip = given.reduce((left, refund) => left - refund.tip.amount, order.tip.amount);
+const countedRefunds = (order: Order) =>
+  order.refunds.filter(({ status, reason }) => status !== 'failed' && reason !== 'unusedPayment');
+
+/** How many of a line didn't go back yet. */
+export function quantityLeftIn(order: Order) {
   const back = new Map<string, number>();
-  for (const { lineId, quantity } of given.flatMap(({ lines }) => lines)) {
+  for (const { lineId, quantity } of countedRefunds(order).flatMap(({ lines }) => lines)) {
     back.set(lineId, (back.get(lineId) ?? 0) + quantity);
   }
 
-  const quantityLeft = ({ id, quantity }: Order['lines'][number]) => quantity - (back.get(id) ?? 0);
+  return ({ id, quantity }: Order['lines'][number]) => quantity - (back.get(id) ?? 0);
+}
+
+/** What can still go back of an order. The server has the last word; this is what the form offers. */
+export function leftOf(order: Order): Left {
+  const tip = countedRefunds(order).reduce(
+    (left, refund) => left - refund.tip.amount,
+    order.tip.amount,
+  );
+  const quantityLeft = quantityLeftIn(order);
   return {
     amount: order.total.amount - order.refunded.amount - tip,
     tip,

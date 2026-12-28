@@ -2,13 +2,14 @@ import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { Field } from '@demo/ui/field';
 import { formatMoney, parseMinorUnits } from '@demo/ui/money';
-import { CartTotals, CheckoutSection, ChoiceGroup } from '@demo/ui/storefront';
+import { CartTotals, CheckoutSection, ChoiceGroup, OrderLines } from '@demo/ui/storefront';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 import { useForm, useWatch, type FieldPath } from 'react-hook-form';
 import type { CartLine } from '../cart/cart-store';
 import {
   cartRequest,
+  detailsOf,
   pricedCart,
   quoteQuery,
   type OrderType,
@@ -341,6 +342,16 @@ export function CheckoutForm({
       ) : null}
       <CheckoutSection title="Payment">
         <PaymentForm />
+      </CheckoutSection>
+      <CheckoutSection title="Your order">
+        <OrderLines
+          lines={quote.lines.map((line, index) => ({
+            id: String(index),
+            name: `${line.quantity} × ${line.name ?? 'No longer on the menu'}`,
+            details: detailsOf(line),
+            total: formatMoney(line.total),
+          }))}
+        />
       </CheckoutSection>
       <CartTotals
         isUpdating={isUpdating}

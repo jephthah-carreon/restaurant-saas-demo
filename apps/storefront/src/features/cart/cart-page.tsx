@@ -30,7 +30,7 @@ import {
   useCart,
   type CartLine,
 } from './cart-store';
-import { quoteQuery, type Quote, type QuoteLine } from './quote-query';
+import { detailsOf, quoteQuery, type Quote, type QuoteLine } from './quote-query';
 
 /** What the customer wants from one store, at the prices the server answers with. */
 export function CartPage({ storeSlug }: { storeSlug: string }) {
@@ -278,12 +278,6 @@ function Totals({
     </>
   );
 }
-
-/** The choices, and under them each part of a combo with its own. */
-const detailsOf = ({ options, parts }: QuoteLine) =>
-  [options, ...parts.map((part) => [part, ...part.options])]
-    .map((names) => names.map(({ name }) => name).join(', '))
-    .filter((text) => text !== '');
 
 const fixChoices = 'Change your choices or remove it to order the rest.';
 

@@ -166,6 +166,35 @@ test('saying yes opens the meal with the item as it was chosen, which takes its 
   ]);
 });
 
+test('what opens in the place of a button takes no press meant for that button', async () => {
+  const user = userEvent.setup();
+  const { burger, meal } = dishes();
+  open(burger.id, [burger, meal]);
+
+  const accept = within(await add(user)).getByRole('button', { name: 'Make it a meal' });
+  expect(accept.closest('.pointer-events-none')).not.toBeNull();
+  await waitFor(() => expect(accept.closest('.pointer-events-none')).toBeNull());
+  await user.click(accept);
+
+  const main = within(await screen.findByRole('dialog', { name: 'Burger meal' })).getByRole(
+    'radio',
+    { name: 'Cola' },
+  );
+  expect(main.closest('.pointer-events-none')).not.toBeNull();
+  await waitFor(() => expect(main.closest('.pointer-events-none')).toBeNull());
+});
+
+test('a press beside the question leaves it open', async () => {
+  const user = userEvent.setup();
+  const { burger, meal } = dishes();
+  open(burger.id, [burger, meal]);
+
+  await add(user);
+  await user.click(document.body);
+
+  expect(screen.getByRole('dialog', { name: 'Make it a meal?' })).toBeInTheDocument();
+});
+
 test.each(['question', 'meal'])('leaving the %s keeps the item', async (step) => {
   const user = userEvent.setup();
   const { burger, meal } = dishes();

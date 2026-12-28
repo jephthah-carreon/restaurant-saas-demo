@@ -1,6 +1,6 @@
 import { Button } from '@demo/ui/button';
 import { Dialog } from '@demo/ui/dialog';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { focusNow } from '../../shared/title-focus';
 import { addToCart, limitText, swapOne, type CartItem } from '../cart/cart-store';
 import type { MenuItem, StorefrontMenu } from '../menu/menu-query';
@@ -103,32 +103,46 @@ export function OpenedItem({
 
   if (mealId !== undefined) {
     return (
-      <ItemDetails
-        key={meal.id}
-        titleRef={focusNow}
-        item={meal}
-        pricesIncludeTax={pricesIncludeTax}
-        choices={mealChoices(meal, item, added)}
-        action={
-          takesOrders
-            ? {
-                label: 'Add to cart',
-                run: (choices, price) => addMeal(added, meal, choices, price),
-              }
-            : undefined
-        }
-      />
+      <NotYetPressable key={meal.id}>
+        <ItemDetails
+          titleRef={focusNow}
+          item={meal}
+          pricesIncludeTax={pricesIncludeTax}
+          choices={mealChoices(meal, item, added)}
+          action={
+            takesOrders
+              ? {
+                  label: 'Add to cart',
+                  run: (choices, price) => addMeal(added, meal, choices, price),
+                }
+              : undefined
+          }
+        />
+      </NotYetPressable>
     );
   }
 
   const price = mealPrice(meal, item, added);
   return (
-    <MealQuestion
-      offer={`${item.name} is in your cart. You can have it as ${meal.name}${price ? ` ${price}` : ''}.`}
-      onAsking={onAsking}
-      onAccept={() => setMealId(meal.id)}
-    />
+    <NotYetPressable key="question">
+      <MealQuestion
+        offer={`${item.name} is in your cart. You can have it as ${meal.name}${price ? ` ${price}` : ''}.`}
+        onAsking={onAsking}
+        onAccept={() => setMealId(meal.id)}
+      />
+    </NotYetPressable>
   );
+}
+
+/** Takes no presses at first: the second one of a double tap was meant for what was here before. */
+function NotYetPressable({ children }: { children: ReactNode }) {
+  const [isSettled, setIsSettled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIsSettled(true), 500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return <div className={isSettled ? 'contents' : 'pointer-events-none contents'}>{children}</div>;
 }
 
 function MealQuestion({

@@ -242,6 +242,39 @@ test('the cart leads to the checkout', async () => {
   expect(await heading('Checkout')).toHaveFocus();
 });
 
+test('the checkout lists the dishes, and the parts of a combo with their choices', async () => {
+  const [soup] = quote({ orderType: 'pickup' } as Cart).lines;
+  const choice = (name: string) => ({ id: name, name, price: usd(0), isSoldOut: false });
+  const part = (name: string, options: string[]) => ({
+    ...choice(name),
+    menuItemId: name,
+    optionId: name,
+    options: options.map(choice),
+    problem: null,
+  });
+  priced = (cart) =>
+    quote(cart, {
+      lines: [
+        soup,
+        {
+          ...soup,
+          menuItemId: 'm1',
+          name: 'Burger meal',
+          quantity: 1,
+          options: [choice('Gift box')],
+          parts: [part('Burger', ['No pickles', 'Bacon']), part('Cola', [])],
+          total: usd(1600),
+        },
+      ],
+    });
+  open();
+
+  const order = await screen.findByRole('region', { name: 'Your order' }, wait);
+  const [first, second] = within(order).getAllByRole('listitem');
+  expect(first).toHaveTextContent('2 × Soup$12.00');
+  expect(second).toHaveTextContent('1 × Burger mealGift boxBurger, No pickles, BaconCola$16.00');
+});
+
 test('a customer picks a time and a tip, and pays', async () => {
   open();
   expect(await screen.findByLabelText('Name', {}, wait)).toHaveValue('Maya Collins');
