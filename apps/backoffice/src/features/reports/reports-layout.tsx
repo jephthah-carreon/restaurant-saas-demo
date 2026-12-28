@@ -9,13 +9,15 @@ const reports = [
   { to: '/reports/refunds', name: 'Refunds and discounts' },
 ] as const;
 
+const storeNames = new Intl.ListFormat(undefined, { type: 'conjunction' });
+
 /** The reports, which keep the period when going from one to another. */
 export function ReportsLayout() {
   const { me, storeId } = useSession();
   const store = me.stores.open.find(({ id }) => id === storeId);
   const stores = me.stores.allStores
     ? 'all stores'
-    : me.stores.open.map(({ name }) => name).join(' and ');
+    : storeNames.format(me.stores.open.map(({ name }) => name));
 
   return (
     <>

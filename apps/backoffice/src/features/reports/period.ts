@@ -15,12 +15,12 @@ export type PeriodName = keyof typeof periodNames;
 
 /** What each period is compared with. Days you choose have nothing like them. */
 export const comparedWith: Record<Exclude<PeriodName, 'custom'>, string> = {
-  today: 'the same day last week, up to this hour',
+  today: 'the same day last week, up to the end of this hour',
   yesterday: 'the same day a week earlier',
-  last7Days: 'the 7 days before, up to this hour',
-  thisMonth: 'last month, up to this day and hour',
+  last7Days: 'the 7 days before, up to the end of this hour',
+  thisMonth: 'the same days of last month, up to the end of this hour',
   lastMonth: 'the month before',
-  last12Months: 'the 12 months before, up to this day and hour',
+  last12Months: 'the 12 months before, up to the end of this hour',
 };
 
 const periods = Object.keys(periodNames) as [PeriodName, ...PeriodName[]];

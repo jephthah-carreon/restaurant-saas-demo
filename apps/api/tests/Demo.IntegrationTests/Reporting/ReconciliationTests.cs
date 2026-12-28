@@ -52,7 +52,7 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
             if (orders.Count < 5 || random.Next(3) > 0)
             {
                 var sale = await AnySaleAsync(place, random);
-                orders.Add(await SalesRows.SellAsync(sql, place, sale, TaxInPart));
+                orders.Add(await SalesRows.SellAsync(sql, place, sale, SalesRows.TaxInPart));
             }
             else
             {
@@ -204,18 +204,6 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
     }
 #pragma warning restore CA5394
 
-    /// <summary>Makes one line of a taxed item and an untaxed one, as an item with a choice that isn't taxed is.</summary>
-    private static void TaxInPart(Order order)
-    {
-        if (order.Lines is [{ Quantity: 1, Taxes.Count: > 0 } line, { Quantity: 1, Kind: OrderLineKind.Item, Taxes.Count: 0 } choice, ..])
-        {
-            line.UnitPriceMinor += choice.UnitPriceMinor;
-            line.TotalMinor += choice.TotalMinor;
-            line.DiscountMinor += choice.DiscountMinor;
-            order.Lines.Remove(choice);
-        }
-    }
-
     private Task<int> ChangeCloseoutHourAsync(SalesPlace place) => SalesRows.InTenantAsync(sql, place.TenantId, async db =>
     {
         foreach (var store in await db.Stores.AsTracking().ToListAsync(Ct))
@@ -255,7 +243,7 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
                 expected.AddSale(order);
                 expected.UnusedPayments += order.Refunds.Count(refund => refund.Reason == RefundReason.UnusedPayment);
                 expected.LinesTaxedInPart += order.Lines.Count(line => line.Taxes.Exists(share => share.TaxableMinor < line.TotalMinor - line.DiscountMinor));
-                foreach (var refund in order.Refunds.Where(refund => refund.Status != RefundStatus.Failed && refund.Reason != RefundReason.UnusedPayment))
+                foreach (var refund in order.Refunds.Where(Counts))
                 {
                     expected.AddRefund(order, refund);
                 }
@@ -310,11 +298,9 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
 
                 foreach (var share in line.Taxes.Where(share => share.TaxableMinor > 0))
                 {
-                    // The tax was on this much of each cent that was paid for the line.
-                    var taxed = (decimal)share.TaxableMinor / (line.TotalMinor - line.DiscountMinor);
-                    var taxable = order.PricesIncludeTax
-                        ? Cents(part.AmountMinor * taxed) - part.TaxMinor
-                        : Cents((part.AmountMinor - part.TaxMinor) * taxed);
+                    var before = TaxableOf(order, line, share, order.Refunds.Where(earlier => Counts(earlier) && earlier.CreatedAtUtc < refund.CreatedAtUtc));
+                    var after = TaxableOf(order, line, share, order.Refunds.Where(earlier => Counts(earlier) && earlier.CreatedAtUtc <= refund.CreatedAtUtc));
+                    var taxable = after - before - (order.PricesIncludeTax ? part.TaxMinor : 0);
                     Add(Taxes, TaxKey(order, refund.BusinessDate, share.OrderTax), 0, 0, taxable, part.Taxes.Where(back => back.OrderTaxId == share.OrderTaxId).Sum(back => back.TaxMinor));
                 }
             }
@@ -334,6 +320,16 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
         /// <summary>The combo a part came in, or the item itself.</summary>
         private static Guid? SoldAs(Order order, OrderLine line) => (order.Lines.Find(combo => combo.Id == line.ParentLineId) ?? line).MenuItemId;
 
+        private static bool Counts(Refund refund) => refund.Status != RefundStatus.Failed && refund.Reason != RefundReason.UnusedPayment;
+
+        /// <summary>What the tax was on, of all that some refunds gave back for the line.</summary>
+        private static long TaxableOf(Order order, OrderLine line, OrderLineTax share, IEnumerable<Refund> refunds)
+        {
+            var parts = refunds.SelectMany(refund => refund.Lines).Where(part => part.OrderLineId == line.Id).ToList();
+            var amount = parts.Sum(part => part.AmountMinor - (order.PricesIncludeTax ? 0 : part.TaxMinor));
+            return Cents((decimal)amount * share.TaxableMinor / (line.TotalMinor - line.DiscountMinor));
+        }
+
         private static bool IsFee(OrderLine line) => line.Kind is OrderLineKind.DeliveryFee or OrderLineKind.Surcharge;
 
         private static long TaxInside(Order order, OrderLine line) => order.PricesIncludeTax ? line.Taxes.Sum(share => share.TaxMinor) : 0;
@@ -347,8 +343,7 @@ public sealed class ReconciliationTests(SqlServerFixture sql) : IAsyncLifetime
                 return line.DiscountMinor;
             }
 
-            var paid = line.TotalMinor - line.DiscountMinor;
-            var rated = paid == 0 ? rate : line.Taxes.Sum(share => share.TaxableMinor * share.OrderTax.Rate) / paid;
+            var rated = line.Taxes.Sum(share => share.UndiscountedMinor!.Value * share.OrderTax.Rate) / line.TotalMinor;
             return line.DiscountMinor - Cents(line.DiscountMinor * rated / (1 + rate));
         }
 

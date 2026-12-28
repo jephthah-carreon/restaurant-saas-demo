@@ -48,7 +48,9 @@ test('the first page shows the sales of today, each figure with its meaning and 
   expect(net.getByText('Items sold, less discounts and refunds, without tax.')).toBeVisible();
   expect((await tile('Orders')).getByText('▼ Down 20%')).toBeVisible();
   expect((await tile('Average order')).getByText('$30.00')).toBeVisible();
-  expect(screen.getByText('Compared with the same day last week, up to this hour.')).toBeVisible();
+  expect(
+    screen.getByText('Compared with the same day last week, up to the end of this hour.'),
+  ).toBeVisible();
   expect(screen.getByText(/^Includes changes up to \d/)).toBeVisible();
   expect(asked).toEqual([{ compare: 'true' }]);
 });
@@ -203,7 +205,7 @@ test('another period asks for it and stays in the address', async () => {
   await waitFor(() => expect(history.location.href).toBe('/manage/?period=last7Days'));
   await waitFor(() => expect(asked.at(-1)).toEqual({ period: 'last7Days', compare: 'true' }));
   expect(
-    await screen.findByText('Compared with the 7 days before, up to this hour.'),
+    await screen.findByText('Compared with the 7 days before, up to the end of this hour.'),
   ).toBeVisible();
 });
 
@@ -274,7 +276,9 @@ test('a period without sales says so instead of an empty chart', async () => {
 
   expect(await screen.findByText(/Nothing was sold in this period/)).toBeVisible();
   expect(
-    screen.getByText('No sales to compare with: the same day last week, up to this hour.'),
+    screen.getByText(
+      'No sales to compare with: the same day last week, up to the end of this hour.',
+    ),
   ).toBeVisible();
   expect((await tile('Net sales')).queryByText(/compare/)).not.toBeInTheDocument();
   expect((await tile('Average order')).getByText('–')).toBeVisible();
@@ -305,7 +309,9 @@ test('sales that do not load can be tried again', async () => {
     Response.json(dashboard()),
   ]);
 
-  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  const again = await screen.findByRole('button', { name: 'Try again' }, { timeout: 8_000 });
+  expect(screen.getByText(/^The sales didn.t load/)).toBeVisible();
+  await userEvent.click(again);
 
   expect((await tile('Net sales')).getByText('$1,200.00')).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Sales' })).toHaveFocus();

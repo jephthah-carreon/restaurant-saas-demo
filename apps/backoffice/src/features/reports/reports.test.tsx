@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { figures, money, nothing } from '../../test/reports';
-import { open, owner, problem, serve } from '../../test/serve';
+import { austin, open, owner, problem, serve } from '../../test/serve';
 
 const me = { ...owner, permissions: ['reports.read'] };
 
@@ -278,6 +278,44 @@ test('a report that does not load can be tried again', async () => {
     await screen.findByRole('button', { name: 'Try again' }, { timeout: 8_000 }),
   ).toBeVisible();
 }, 12_000);
+
+test('a report too many people are reading says so', async () => {
+  openReport('/refunds', { refunds: problem(429, 'request.rate_limited') });
+
+  expect(
+    await screen.findByText(
+      'Many people are reading this report. Try again in a minute.',
+      undefined,
+      { timeout: 8_000 },
+    ),
+  ).toBeVisible();
+}, 12_000);
+
+test.each([
+  ['', 'Sales by day', 'sales-by-day'],
+  ['/products', 'Sales by product', 'products'],
+  ['/taxes', 'Taxes', 'taxes'],
+  ['/refunds', 'Refunds by reason', 'refunds'],
+])('the report at "%s" is about the store of the switcher', async (path, table, name) => {
+  const { asked } = openReport(path);
+  await rowsOf(table);
+
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Store' }), 'Austin');
+
+  await waitFor(() => expect(asked.at(-1)).toMatch(`${name}?`));
+  expect(new URLSearchParams(asked.at(-1)!.split('?')[1]).get('stores')).toBe(austin.id);
+});
+
+test('a rate keeps all four of its decimals', async () => {
+  openReport('/taxes', {
+    taxes: {
+      ...period,
+      currencies: [{ ...usdTaxes, taxes: [tax('TX_STATE', 'State tax', 0.083125, 6_250)] }],
+    },
+  });
+
+  expect((await rowsOf('Taxes')).join('\n')).toContain('8.3125%');
+});
 
 test('without the permission there is no report, nor a way to it', async () => {
   serve({ 'GET /api/backoffice/me': Response.json({ ...owner, permissions: [] }) });

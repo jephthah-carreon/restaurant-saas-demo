@@ -311,6 +311,7 @@ erDiagram
         uniqueidentifier OrderId FK
         bigint TaxMinor
         bigint TaxableMinor
+        bigint UndiscountedMinor "null"
     }
     OrderStatusChange {
         uniqueidentifier Id PK

@@ -44,6 +44,12 @@ public sealed class OrderLineTax : ITenantOwned, IWrittenOnce
     /// <summary>The tax; a query must include it.</summary>
     public required OrderTax OrderTax { get; init; }
 
+    /// <summary>
+    /// What the tax would apply to without the order's discounts, since a line can be taxed in part and a discount can leave
+    /// nothing of it; <see langword="null"/> on older orders.
+    /// </summary>
+    public required long? UndiscountedMinor { get; init; }
+
     public required long TaxableMinor { get; set; }
 
     public required long TaxMinor { get; set; }

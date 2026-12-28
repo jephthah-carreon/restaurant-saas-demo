@@ -306,6 +306,7 @@ public sealed class OrderRefundingTests
                 .. tax.Taxes.Zip(order.Taxes).Where(pair => pair.First.ByLine[index].Applies).Select(pair => new OrderLineTax
                 {
                     OrderTax = pair.Second,
+                    UndiscountedMinor = line.Total,
                     TaxableMinor = pair.First.ByLine[index].Taxable.Minor,
                     TaxMinor = pair.First.ByLine[index].Tax.Minor,
                 }),

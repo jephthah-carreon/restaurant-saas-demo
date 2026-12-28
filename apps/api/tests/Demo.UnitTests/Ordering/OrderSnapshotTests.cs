@@ -113,6 +113,7 @@ public sealed class OrderSnapshotTests
 
         (order.Lines[0].TotalMinor, order.Lines[0].DiscountMinor).ShouldBe((4400, 4400));
         order.Lines[0].Taxes.Select(share => (share.OrderTax, share.TaxableMinor, share.TaxMinor)).ShouldBe([(order.Taxes[0], 0, 0)]);
+        order.Lines[0].Taxes[0].UndiscountedMinor.ShouldBe(4400);
         (order.Taxes[0].TaxableMinor, order.TaxMinor).ShouldBe((499, 45));
     }
 
@@ -144,8 +145,8 @@ public sealed class OrderSnapshotTests
         var order = await OrderAsync(OrderType.Pickup, TaxPresets.Chicago);
 
         var line = order.Lines.ShouldHaveSingleItem();
-        line.Taxes.Select(share => (share.OrderTax.Code, share.TaxableMinor)).ShouldBe(
-            [("IL_SALES", 4400), ("CHI_RESTAURANT", 4400), ("MPEA_FOOD", 4400), ("CHI_SOFT_DRINK", 400)], ignoreOrder: true);
+        line.Taxes.Select(share => (share.OrderTax.Code, share.TaxableMinor, share.UndiscountedMinor)).ShouldBe(
+            [("IL_SALES", 4400, 4400), ("CHI_RESTAURANT", 4400, 4400), ("MPEA_FOOD", 4400, 4400), ("CHI_SOFT_DRINK", 400, 400)], ignoreOrder: true);
     }
 
     [Fact]

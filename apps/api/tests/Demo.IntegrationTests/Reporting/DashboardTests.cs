@@ -105,6 +105,19 @@ public sealed class DashboardTests(SqlServerFixture sql) : IAsyncLifetime
         Trend(chosen).Select(point => (point.Start, point.IsPartial)).ShouldBe([(new(2026, 9, 15), true), (new(2026, 10, 1), false), (new(2026, 11, 1), false)]);
     }
 
+    [Fact]
+    public async Task Days_that_have_not_begun_are_not_in_the_trend()
+    {
+        var place = await PlaceAsync();
+        await SellAsync(place, 0, 12, 100);
+
+        var tomorrow = await DashboardAsync(place, ReportPeriod.Custom, new(_today.AddDays(1), _today.AddDays(1)));
+        var both = await DashboardAsync(place, ReportPeriod.Custom, new(_today, _today.AddDays(1)));
+
+        Trend(tomorrow).ShouldBeEmpty();
+        Trend(both).ShouldHaveSingleItem().Start.ShouldBe(_today);
+    }
+
     [Theory]
     // A later closeout: Friday started at 4 and lasts until 9 on Saturday.
     [InlineData(4, 9, "2026-12-25T11:30:00Z", 100, new[] { 4, 5 })]

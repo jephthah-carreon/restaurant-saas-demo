@@ -22,7 +22,7 @@ public sealed class OrderPricer(ITaxCalculator taxes)
         var discount = pricedPromo?.Discount ?? Money.Zero(terms.Currency);
         var discounted = subtotal - discount;
         IReadOnlyList<Money> shares = discount.Minor == 0 ? [.. taxable.Select(_ => discount)] : discount.Allocate([.. taxable.Select(part => part.Amount.Amount)]);
-        IReadOnlyList<bool> priced = [.. taxable.Select(part => part.Amount.Minor > 0)];
+        IReadOnlyList<Money> prices = [.. taxable.Select(part => part.Amount)];
         taxable = [.. taxable.Zip(shares, (part, share) => part with { Amount = part.Amount - share })];
         var fee = cart.Type == OrderType.Delivery ? Money.FromMinor(terms.Payments.DeliveryFeeMinor, terms.Currency) : null;
         var feeAt = taxable.Count;
@@ -87,12 +87,16 @@ public sealed class OrderPricer(ITaxCalculator taxes)
         PricedLine WithShares(PricedLine line) => line with
         {
             Discount = shares.Take(line.Taxed).Aggregate(Money.Zero(terms.Currency), (sum, share) => sum + share),
-            Taxes = [.. SharesOf(tax, line.Taxed).Zip(tax.Taxes, (share, charge) => share with { Applies = Bears(charge, line.Taxed) })],
+            Taxes = [.. SharesOf(tax, line.Taxed).Zip(tax.Taxes, (share, charge) => share with { Applies = Bears(charge, line.Taxed), Undiscounted = Undiscounted(charge, line.Taxed) })],
             Parts = [.. line.Parts.Select(part => part with { Line = WithShares(part.Line) })],
         };
 
         // Something sold for nothing was never taxed; something a discount made free was.
-        bool Bears(TaxCharge charge, Range line) => charge.ByLine.Zip(priced).Take(line).Any(part => part.First.Applies && part.Second);
+        bool Bears(TaxCharge charge, Range line) => charge.ByLine.Zip(prices).Take(line).Any(part => part.First.Applies && part.Second.Minor > 0);
+
+        Money Undiscounted(TaxCharge charge, Range line) => charge.ByLine.Zip(prices).Take(line)
+            .Where(part => part.First.Applies)
+            .Aggregate(Money.Zero(terms.Currency), (sum, part) => sum + part.Second);
     }
 
     /// <summary>What each tax takes from some of the taxed amounts; nothing when there are none.</summary>
