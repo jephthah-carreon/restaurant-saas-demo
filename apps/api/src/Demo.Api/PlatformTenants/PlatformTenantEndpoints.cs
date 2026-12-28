@@ -236,11 +236,15 @@ internal static class PlatformTenantEndpoints
         }
 
         var errors = Problems(request.Name, request.Market, request.Currency, request.TimeZone);
-        if (errors.Count == 0 && PlatformSession.IsDemo(context.User) && request.Name.Trim() != tenant.Name
-            && SharedText.Check(filter, request.Name, "a name", reader: tenant.VisitorId is null ? SharedText.OtherVisitors : SharedText.Demo)
-                .Error is { } unfit)
+        var name = request.Name?.Trim() ?? string.Empty;
+        if (errors.Count == 0 && PlatformSession.IsDemo(context.User) && name != tenant.Name)
         {
-            errors[nameof(request.Name)] = [unfit];
+            (name, var unfit) = SharedText.Check(
+                filter, name, "a name", reader: tenant.VisitorId is null ? SharedText.OtherVisitors : SharedText.Demo);
+            if (unfit is not null)
+            {
+                errors[nameof(request.Name)] = [unfit];
+            }
         }
 
         if (errors.Count > 0)
@@ -311,7 +315,13 @@ internal static class PlatformTenantEndpoints
         // The stores have moved for good by now, so the restaurant follows even if the caller has gone.
         var finish = storesMove ? CancellationToken.None : cancellationToken;
         var changes = new Dictionary<string, object>();
-        Change(changes, "name", tenant.Name, request.Name.Trim(), value => tenant.Name = value);
+        Change(changes, "name", tenant.Name, name, value => tenant.Name = value);
+        if (tenant.VisitorId is not null && changes.ContainsKey("name"))
+        {
+            // This entry outlives the restaurant, of which nothing else stays (D21.1 (4)).
+            changes["name"] = new { From = NotKept, To = NotKept };
+        }
+
         Change(changes, "market", tenant.Market.ToString(), request.Market.ToString(), _ => tenant.Market = request.Market);
         Change(changes, "currency", tenant.Currency, request.Currency, value => tenant.Currency = value);
         Change(changes, "timeZone", tenant.TimeZone, request.TimeZone, value => tenant.TimeZone = value);
@@ -618,6 +628,8 @@ internal static class PlatformTenantEndpoints
 
         return errors;
     }
+
+    private const string NotKept = "(not kept)";
 
     private static void Change(Dictionary<string, object> changes, string field, string before, string after, Action<string> apply)
     {
