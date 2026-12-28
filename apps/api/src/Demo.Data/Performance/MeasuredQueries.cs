@@ -121,10 +121,21 @@ public static partial class MeasuredQueries
         _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "",
     };
 
-    /// <summary>The rows every scan and seek of the plan read, before any filter on them.</summary>
+    /// <summary>The rows every scan and seek of the plan read, before any filter on them, except those a columnstore index can apply itself.</summary>
     private static long RowsReadIn(string plan) => XDocument.Parse(plan)
-        .Descendants(XName.Get("RunTimeCountersPerThread", ShowplanNamespace))
-        .Sum(counters => (long?)counters.Attribute("ActualRowsRead") ?? 0);
+        .Descendants(Showplan("RelOp"))
+        .Sum(step =>
+        {
+            var isColumnstore = step.Elements(Showplan("IndexScan")).Any(scan => (string?)scan.Attribute("Storage") == "ColumnStore");
+            return step.Elements(Showplan("RunTimeInformation")).Elements(Showplan("RunTimeCountersPerThread"))
+                .Sum(counters => Count(counters, "ActualRowsRead")
+                    // A columnstore scan has only the rows it passed on, and those it added up itself.
+                    ?? (isColumnstore ? (Count(counters, "ActualRows") ?? 0) + (Count(counters, "ActualLocallyAggregatedRows") ?? 0) : 0));
+        });
+
+    private static XName Showplan(string name) => XName.Get(name, ShowplanNamespace);
+
+    private static long? Count(XElement counters, string name) => (long?)counters.Attribute(name);
 
     // Columnstore pages are counted apart, as "lob logical reads".
     [GeneratedRegex(@"logical reads (\d+)")]

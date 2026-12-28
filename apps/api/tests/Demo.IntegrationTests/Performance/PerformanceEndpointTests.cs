@@ -1,13 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Demo.Data;
+using Demo.Data.Performance;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Reporting;
 using Demo.IntegrationTests.Seed;
 using Demo.IntegrationTests.Sql;
+using Demo.Platform.Tenancy;
+using Demo.Seed.Volume;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -76,6 +81,26 @@ public sealed class PerformanceEndpointTests(SqlServerFixture sql) : IAsyncLifet
         result.GetProperty("database").GetProperty("orders").GetInt64().ShouldBe(Orders);
         timing.ShouldNotBeNull().ShouldMatch(@"^orders;dur=[\d.]+, columnstore;dur=[\d.]+, summaries;dur=[\d.]+$");
         again.StatusCode.ShouldBe(HttpStatusCode.OK);
+        comparison.GetProperty("keptUntil").GetDateTimeOffset().ShouldBe(DateTimeOffset.UtcNow.AddMinutes(30), TimeSpan.FromMinutes(2));
+    }
+
+    [Fact]
+    public async Task Rows_read_from_a_columnstore_index_count()
+    {
+        await using var services = _performance.CreateServices(TimeProvider.System);
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Use(BigDataBistro.TenantId);
+        var db = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
+        // With so few orders SQL Server doesn't choose the index itself.
+        var query = db.Database.SqlQuery<int>($"SELECT COUNT([TotalMinor]) AS [Value] FROM [app].[Order] WITH (INDEX([NCCI_Order]))");
+
+        var counted = await db.CountRowsReadAsync(query, useColumnstore: true, Ct);
+
+        counted.Rows.ShouldBe([$"{Orders}"]);
+        // It can read more: rows that earlier tests deleted stay in the index for a while.
+        counted.RowsRead.ShouldBeGreaterThanOrEqualTo(Orders);
+        // The other way may not use it.
+        await Should.ThrowAsync<SqlException>(() => db.CountRowsReadAsync(query, useColumnstore: false, Ct));
     }
 
     [Fact]

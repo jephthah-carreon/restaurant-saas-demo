@@ -9,6 +9,7 @@ using Demo.Platform.Payments;
 using Demo.Platform.Taxes;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -181,6 +182,26 @@ public sealed class SalesSummariesTests(SqlServerFixture sql) : IAsyncLifetime
         await RunAsync(services => services.GetRequiredService<SalesSummaryRepairJob>());
 
         (await OrdersPerDayAsync(place)).ShouldBe([(new(2026, 12, 16), 77, 0), (new(2026, 12, 17), 1, 0), (_day, 1, 0)], "a day that has no sales goes too");
+    }
+
+    [Fact]
+    public async Task After_the_views_changed_every_day_is_built_again()
+    {
+        var place = await SalesRows.AddPlaceAsync(sql, "au", TaxPresets.Sydney);
+        await SalesRows.SellAsync(sql, place, _sale with { Day = new(2025, 3, 1) });
+        await RefreshAsync();
+        await ExecuteAsync("UPDATE rpt.TaxDay SET TaxMinor += 1");
+        await RefreshAsync();
+        (await SalesRows.InTenantAsync(sql, place.TenantId, async db =>
+            await db.TaxDays.SumAsync(row => row.TaxMinor, Ct) - await db.TaxEntries.SumAsync(entry => entry.TaxMinor, Ct))).ShouldBePositive();
+
+        foreach (var operation in new Demo.Data.Migrations.RebuildSummaries().UpOperations.Cast<SqlOperation>())
+        {
+            await ExecuteAsync(operation.Sql);
+        }
+
+        await RefreshAsync();
+        await ShouldSayWhatTheOrdersSayAsync(place);
     }
 
     [Fact]

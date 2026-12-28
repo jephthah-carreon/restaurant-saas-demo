@@ -1,6 +1,6 @@
 # ADR-0022: A restaurant in a database of its own
 
-- **Status:** Accepted
+- **Status:** Accepted; only for a read-only restaurant so far, see [C2](../diagrams/c2-data-access-path.md#as-built-at-m8)
 - **Date:** 2026-12-26
 - **References:** D6.2, D6.3, D13.1, D8.1
 

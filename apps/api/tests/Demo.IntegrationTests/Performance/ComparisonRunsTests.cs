@@ -90,17 +90,33 @@ public sealed class ComparisonRunsTests : IDisposable
         _runs.Find(_tenant, _days)!.Result.ShouldNotBeNull();
     }
 
-    [Theory]
-    [InlineData(true, ComparisonState.TimedOut)]
-    [InlineData(false, ComparisonState.Failed)]
-    public async Task One_that_fails_says_so_and_the_next_can_start(bool timesOut, ComparisonState state)
+    [Fact]
+    public async Task One_that_fails_says_so_and_the_next_can_start()
     {
         Start(_days, _ana);
 
-        _work.SetException(timesOut ? new TimeoutException() : new InvalidOperationException());
+        _work.SetException(new InvalidOperationException());
         await _runs.Current;
 
-        _runs.Find(_tenant, _days)!.State.ShouldBe(state);
+        _runs.Find(_tenant, _days)!.State.ShouldBe(ComparisonState.Failed);
+        _runs.Find(_tenant, _days)!.KeptUntil.ShouldBeNull();
+        Start(_days, _ben).ShouldBe(StartOutcome.Started);
+    }
+
+    [Fact]
+    public async Task One_that_takes_too_long_is_not_tried_again_for_half_an_hour()
+    {
+        Start(_days, _ana);
+
+        _work.SetException(new TimeoutException());
+        await _runs.Current;
+
+        _runs.Find(_tenant, _days)!.State.ShouldBe(ComparisonState.TimedOut);
+        _runs.Find(_tenant, _days)!.KeptUntil.ShouldBe(_time.GetUtcNow() + TimeSpan.FromMinutes(30));
+        _time.Advance(TimeSpan.FromMinutes(30) - TimeSpan.FromSeconds(1));
+        Start(_days, _ben).ShouldBe(StartOutcome.Fresh);
+        _time.Advance(TimeSpan.FromSeconds(1));
+        _work = new();
         Start(_days, _ben).ShouldBe(StartOutcome.Started);
     }
 

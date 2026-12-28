@@ -53,7 +53,7 @@ The performance page reads a restaurant like this, Big Data Bistro, in a databas
 docker compose --profile performance up -d
 ```
 
-1. `performance-init` and `performance-migrate` make the database, with the same logins, tables and row-level security as the main one.
+1. `performance-init` and `performance-migrate` make the database, with the same logins, tables and row-level security as the main one. One right is added: the tenant API login may read query plans there (`SHOWPLAN`), to count the rows a query reads. With one restaurant in it, a plan tells nobody about another.
 2. `performance-seed` fills it with `PERFORMANCE_ORDERS` orders (1,000,000 unless `.env` says otherwise).
 3. `performance-worker` is a second worker, connected to this database only. Its first job builds the summaries of the reports.
 4. `performance-register` waits for those summaries, then adds the restaurant to the main database's catalog, read-only: it has no storefront.
