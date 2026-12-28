@@ -497,6 +497,8 @@ public sealed class HubTests(SqlServerFixture sql) : IAsyncLifetime
         var origin = $"https://{_ours.Host}";
         using var first = await OpenSocketAsync(_ours.Host, Storefront, new(), origin, limited);
         (await HandshakeAsync(first)).ShouldBe("{}");
+        var open = limited.Services.GetRequiredService<LiveConnections>();
+        await EventuallyAsync(() => Task.FromResult(open.All.Count == 1));
         using var second = await OpenSocketAsync(_ours.Host, Storefront, new(), origin, limited);
 
         // Both messages may arrive together.
@@ -509,10 +511,10 @@ public sealed class HubTests(SqlServerFixture sql) : IAsyncLifetime
         answer.ShouldStartWith("{}");
         answer.ShouldContain("\"type\":7");
         await first.CloseAsync(WebSocketCloseStatus.NormalClosure, null, Ct);
-        await EventuallyAsync(() => Task.FromResult(limited.Services.GetRequiredService<LiveConnections>().All.Count == 0));
+        await EventuallyAsync(() => Task.FromResult(open.All.Count == 0));
         using var third = await OpenSocketAsync(_ours.Host, Storefront, new(), origin, limited);
         (await HandshakeAsync(third)).ShouldBe("{}");
-        await EventuallyAsync(() => Task.FromResult(limited.Services.GetRequiredService<LiveConnections>().All.Count == 1));
+        await EventuallyAsync(() => Task.FromResult(open.All.Count == 1));
     }
 
     [Fact]
