@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { open, owner, problem, serve } from '../../test/serve';
 
 const me = {
@@ -33,7 +33,14 @@ const ways = [
   way('summaries', 68, { pagesRead: 320, rowsRead: 2_190 }),
 ];
 
-const none = { state: 'none', step: 0, steps: 12, measured: [], result: null };
+const none = {
+  state: 'none',
+  step: 0,
+  steps: 12,
+  measured: [],
+  result: null,
+  keptUntil: null as string | null,
+};
 const running = { ...none, state: 'running', step: 5, measured: [ways[0]] };
 const done = {
   ...none,
@@ -153,6 +160,37 @@ test('another run in progress and a run too soon are said, and the last result s
 
   await user.selectOptions(screen.getByLabelText('Period'), 'Three years');
   expect(screen.queryByText(/just started a run/)).toBeNull();
+});
+
+test('a run that gives the last result again says why, and from when there is a new one', async () => {
+  const kept = { ...done, keptUntil: '2026-12-26T01:30:00Z' };
+  show(json(kept), { [`POST ${path}/comparison`]: json(kept) });
+  const user = userEvent.setup();
+
+  const run = await screen.findByRole('button', { name: 'Run the comparison' });
+  expect(await row('Summary tables')).toBeVisible();
+  expect(screen.queryByText(/not measured again/)).toBeNull();
+  await user.click(run);
+
+  expect(await screen.findByText(/not measured again/)).toHaveTextContent(
+    /^This was run less than half an hour ago, so it is not measured again\. The next run can start .*30/,
+  );
+  await user.selectOptions(screen.getByLabelText('Period'), 'Three years');
+  expect(screen.queryByText(/not measured again/)).toBeNull();
+});
+
+test('a result stays when a newer one cannot be read', async () => {
+  show([json(done), problem(500, 'server.error')]);
+  expect(await row('Summary tables')).toBeVisible();
+
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
+  onTestFinished(() => void vi.useRealTimers());
+  window.dispatchEvent(new Event('visibilitychange'));
+
+  expect(
+    await screen.findByText('Couldn’t check for a newer run.', undefined, { timeout: 10_000 }),
+  ).toBeVisible();
+  expect(await row('Summary tables')).toBeVisible();
 });
 
 test('an answer from before the start does not hide the run', async () => {

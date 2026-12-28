@@ -39,6 +39,22 @@ test('an analyst compares a report read in three ways', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('an analyst sees the reports, and nothing else of the restaurant', async ({ page }) => {
+  await signInAsPersona(page, 'big-data-bistro', 'analyst');
+
+  const nav = page.getByRole('navigation', { name: 'Back office' });
+  await expect(nav.getByRole('listitem')).toHaveText([
+    'Home',
+    'Your account',
+    'Reports',
+    'Performance',
+    'Security',
+  ]);
+  await nav.getByRole('link', { name: 'Reports' }).click();
+  await expect(page.getByRole('region', { name: 'Key figures' })).toBeVisible({ timeout: 30_000 });
+  expect(await statusFromPage(page, '/api/backoffice/menu')).toBe(403);
+});
+
 test('an owner of another restaurant has no performance page', async ({ page }) => {
   await signInAsPersona(page, 'harbor-grill', 'owner');
 

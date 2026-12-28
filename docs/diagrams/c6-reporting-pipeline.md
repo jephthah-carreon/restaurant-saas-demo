@@ -54,7 +54,7 @@ flowchart LR
 
 ## As built at M5
 
-- Views: [`SalesFigures`](../../apps/api/src/Demo.Data/Migrations/20261230010000_SalesFigures.cs) and [`ReportReasons`](../../apps/api/src/Demo.Data/Migrations/20261230040000_ReportReasons.cs). Combos (M7): [`SalesOfCombos`](../../apps/api/src/Demo.Data/Migrations/20261231020000_SalesOfCombos.cs). Summaries: [`SalesSummaries`](../../apps/api/src/Demo.Data/Reporting/SalesSummaries.cs). Indexes: [`ReportIndexes`](../../apps/api/src/Demo.Data/Migrations/20261230030000_ReportIndexes.cs).
+- Views: [`SalesFigures`](../../apps/api/src/Demo.Data/Migrations/20261230010000_SalesFigures.cs) and [`ReportReasons`](../../apps/api/src/Demo.Data/Migrations/20261230040000_ReportReasons.cs). Combos (M7): [`SalesOfCombos`](../../apps/api/src/Demo.Data/Migrations/20261231020000_SalesOfCombos.cs). Refunds of lines taxed in part: [`TaxableInPart`](../../apps/api/src/Demo.Data/Migrations/20270102020000_TaxableInPart.cs). Summaries: [`SalesSummaries`](../../apps/api/src/Demo.Data/Reporting/SalesSummaries.cs). Indexes: [`ReportIndexes`](../../apps/api/src/Demo.Data/Migrations/20261230030000_ReportIndexes.cs).
 - Reads: [`SalesReports`](../../apps/api/src/Demo.Features/Reporting/SalesReports.cs) and [`ReportCache`](../../apps/api/src/Demo.Api/Reports/ReportCache.cs).
 - How fast each way is with a million orders: [benchmarks](../benchmarks.md) and [report speed](../report-speed.md).
 
@@ -62,3 +62,5 @@ flowchart LR
 
 - The performance page reads one report from the orders, from the orders with the columnstore indexes, and from the summaries, and shows what each took ([`ReportComparisons`](../../apps/api/src/Demo.Features/Performance/ReportComparisons.cs)). It runs in a database of its own ([ADR-0022](../adr/0022-a-database-of-its-own.md)).
 - `Reports:ReadLive` makes the dashboard and the reports read every day from the orders. It is there for the [load test](../../load/README.md), and off everywhere else.
+- **A migration that changes what a view counts** also sets the mark in `rpt.SummaryProgress` back to zero, as [`RebuildSummaries`](../../apps/api/src/Demo.Data/Migrations/20270102030000_RebuildSummaries.cs) does. Otherwise only days with a changed order, and the last 7, get the new figures.
+- The limits on comparisons and on the refunds report are kept in the memory of the API, so they hold for one API process, which is what [ADR-0016](../adr/0016-hosting.md) plans.

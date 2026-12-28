@@ -6013,7 +6013,7 @@ export interface paths {
         put?: never;
         /**
          * Compare a report read in three ways
-         * @description Runs in the background: 202, then read it with GET. A result less than half an hour old is given again with 200. One runs at a time, 409 while it is another, and a visitor starts one in 10 seconds, 429 before that.
+         * @description Runs in the background: 202, then read it with GET. One that ended less than half an hour ago, or took too long then, is given again with 200. One runs at a time, 409 while it is another, and a visitor starts one in 10 seconds, 429 before that.
          */
         post: {
             parameters: {
@@ -8044,6 +8044,11 @@ export interface components {
             /** @description What the ways took that are done, while the others still run. */
             measured: components["schemas"]["WayResponse"][];
             result: null | components["schemas"]["ComparisonResultResponse"];
+            /**
+             * Format: date-time
+             * @description Until when starting it gives this again and runs nothing.
+             */
+            keptUntil: unknown;
         };
         /** @description One report read in three ways. */
         ComparisonResultResponse: {

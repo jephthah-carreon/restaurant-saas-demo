@@ -9,7 +9,7 @@ internal enum StartOutcome
     /// <summary>The same comparison is running already.</summary>
     Joined,
 
-    /// <summary>It ended less than half an hour ago.</summary>
+    /// <summary>It ended less than half an hour ago, with a result or because it took too long.</summary>
     Fresh,
 
     /// <summary>Another comparison is running.</summary>
@@ -42,7 +42,9 @@ internal sealed record StartResult(StartOutcome Outcome, TimeSpan Wait = default
 /// <param name="Step">The steps done.</param>
 /// <param name="Measured">What the ways took that are done.</param>
 /// <param name="Result">The last result, which stays while a new one is worked out.</param>
-internal sealed record ComparisonProgress(ComparisonState State, int Step, IReadOnlyList<WayFigures> Measured, ReportComparison? Result);
+/// <param name="KeptUntil">Until when it isn't run again.</param>
+internal sealed record ComparisonProgress(
+    ComparisonState State, int Step, IReadOnlyList<WayFigures> Measured, ReportComparison? Result, DateTimeOffset? KeptUntil = null);
 
 /// <summary>
 /// The comparisons people started (D13.1 (4)). They take up to minutes, so they run in the background, one at a time in the
@@ -50,8 +52,8 @@ internal sealed record ComparisonProgress(ComparisonState State, int Step, IRead
 /// </summary>
 internal sealed partial class ComparisonRuns(TimeProvider timeProvider, IHostApplicationLifetime lifetime, ILogger<ComparisonRuns> logger)
 {
-    /// <summary>How long a result is given again instead of measured again. The orders never change, and a loop over every
-    /// report and period would else keep the server busy all the time.</summary>
+    /// <summary>How long a result is given again instead of measured again, and one that took too long isn't tried again. The
+    /// orders never change, and a loop over every report and period would else keep the server busy all the time.</summary>
     public static readonly TimeSpan FreshFor = TimeSpan.FromMinutes(30);
 
     /// <summary>How long a visitor waits before starting another.</summary>
@@ -89,7 +91,7 @@ internal sealed partial class ComparisonRuns(TimeProvider timeProvider, IHostApp
                 return new(running == key ? StartOutcome.Joined : StartOutcome.Busy);
             }
 
-            if (last is { State: ComparisonState.Done, Result: { } result } && now.UtcDateTime - result.MeasuredAtUtc < FreshFor)
+            if (now < last?.KeptUntil)
             {
                 return new(StartOutcome.Fresh);
             }
@@ -141,7 +143,8 @@ internal sealed partial class ComparisonRuns(TimeProvider timeProvider, IHostApp
         lock (_lock)
         {
             _running = null;
-            Update(key, last => last with { State = state, Result = result ?? last.Result });
+            DateTimeOffset? keptUntil = state == ComparisonState.Failed ? null : timeProvider.GetUtcNow() + FreshFor;
+            Update(key, last => last with { State = state, Result = result ?? last.Result, KeptUntil = keptUntil });
         }
     }
 

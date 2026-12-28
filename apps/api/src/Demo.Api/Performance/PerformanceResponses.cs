@@ -39,14 +39,17 @@ public sealed record ComparedDatabaseResponse(string Server, string Edition, lon
 /// <param name="Steps">The steps it has.</param>
 /// <param name="Measured">What the ways took that are done, while the others still run.</param>
 /// <param name="Result">The last result. It stays while a new one is worked out, and after one that failed.</param>
-public sealed record ComparisonResponse(ComparisonState State, int Step, int Steps, IReadOnlyList<WayResponse> Measured, ComparisonResultResponse? Result)
+/// <param name="KeptUntil">Until when starting it gives this again and runs nothing.</param>
+public sealed record ComparisonResponse(
+    ComparisonState State, int Step, int Steps, IReadOnlyList<WayResponse> Measured, ComparisonResultResponse? Result, DateTimeOffset? KeptUntil)
 {
     internal static ComparisonResponse Of(ComparisonProgress? progress) => new(
         progress?.State ?? ComparisonState.None,
         progress?.Step ?? 0,
         ReportComparisons.Steps,
         [.. progress?.Measured.Select(WayResponse.Of) ?? []],
-        progress?.Result is { } result ? ComparisonResultResponse.Of(result) : null);
+        progress?.Result is { } result ? ComparisonResultResponse.Of(result) : null,
+        progress?.KeptUntil);
 }
 
 /// <summary>One report read in three ways.</summary>

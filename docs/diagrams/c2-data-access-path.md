@@ -63,7 +63,11 @@ flowchart LR
 
 - [`TenantDatabaseInterceptor`](../../apps/api/src/Demo.Data/Connections/TenantDatabaseInterceptor.cs) points a restaurant's connection at the database its placement names, just before it opens. A connection without a restaurant, and every one on the platform API login, stays in the main database.
 - The performance database is made by the Compose profile `performance` ([`db/README.md`](../../db/README.md)). `db/provision.sql` also lets the tenant API login read query plans there and nowhere else, which the performance page needs to count the rows read.
-- The admin app refuses to show or change a restaurant's data in another database (`tenant.own_database`).
+- The admin app refuses to show or change a restaurant's data in another database (`tenant.own_database`). Its audit log shows only what the main database keeps about such a restaurant, such as a suspension. The restaurant's own entries, and its worker's jobs, are not in the admin app.
+- **A restaurant with its own database has to be read-only for now.** [ADR-0022](../adr/0022-a-database-of-its-own.md) names what isn't supported, but two parts are missing there, and both would lose something if the restaurant took orders:
+  - The outbox dispatcher runs only for the main database, so its order and menu changes would reach no open page.
+  - A payment provider's message is matched to a restaurant in the main database. A payment of such a restaurant isn't found there, so it is answered as "not ours" and not sent again. The job for unpaid orders would settle it, up to 30 minutes later.
+- While its database can't be reached, staff can't suspend or delete such a restaurant, since its sessions are ended there first.
 
 ## What the audit log keeps, and what its chain proves
 

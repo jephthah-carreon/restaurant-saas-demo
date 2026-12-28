@@ -98,7 +98,7 @@ Measured on 26 December 2026 on the US restaurant, made again with 1,000,000 ord
 |          |                                                                                                                                                                                                                |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Hardware | A laptop with an Intel Core Ultra 5 225U and 16 GB of memory, which ran the test, the API and SQL Server. SQL Server 2025 Express in a container with 2 CPUs and 2,500 MB.                                     |
-| Code     | Commit `6d0d74f`                                                                                                                                                                                               |
+| Code     | Commit `6d0d74f`. The tax view has done a little more work since, for lines taxed in part.                                                                                                                     |
 | Load     | [`load/reports.js`](../load/reports.js) with k6: ten visitors for 3 minutes. Each opens the dashboard, sales by day, products and taxes for 30 to 365 days of their own, and looks at each for 1 to 3 seconds. |
 | The two  | As it is, with the summary tables; and with `Reports:ReadLive`, where the same endpoints read every day from the orders                                                                                        |
 

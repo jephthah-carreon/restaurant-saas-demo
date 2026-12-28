@@ -4,7 +4,7 @@ import { Field } from '@demo/ui/field';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { ProblemError } from '../../shared/api';
-import { shortDay, zonedDateTime } from '../../shared/dates';
+import { shortDay, shortTime, zonedDateTime } from '../../shared/dates';
 import { useSession } from '../../shared/session-provider';
 import { StoreProblem } from '../../shared/store-page';
 import { ReportTable } from '../reports/report-table';
@@ -58,6 +58,14 @@ export function PerformancePage({
   const isRunning = comparison?.state === 'running';
   const refused =
     start.variables?.report === report && start.variables.years === years ? start.error : null;
+  const kept =
+    start.data &&
+    start.data.state !== 'running' &&
+    start.variables.report === report &&
+    start.variables.years === years &&
+    !isRunning
+      ? start.data.keptUntil
+      : null;
   const isLost = error instanceof ProblemError && error.status === 403;
 
   return (
@@ -127,10 +135,20 @@ export function PerformancePage({
         </Button>
       </form>
       {refused ? <Banner.Warning>{refusal(refused)}</Banner.Warning> : null}
+      {kept ? (
+        <p role="status">
+          This was run less than half an hour ago, so it is not measured again. The next run can
+          start at {shortTime(kept)}.
+        </p>
+      ) : null}
       {comparison && !isLost ? (
         <>
           {error ? (
-            <Banner.Warning>Couldn&rsquo;t read how the run is going. Trying again.</Banner.Warning>
+            <Banner.Warning>
+              {isRunning
+                ? 'Couldn’t read how the run is going. Trying again.'
+                : 'Couldn’t check for a newer run.'}
+            </Banner.Warning>
           ) : null}
           <Figures comparison={comparison} />
         </>
@@ -226,7 +244,8 @@ function Proof({ result }: { result: NonNullable<Comparison['result']> }) {
         <p>
           Measured {zonedDateTime(result.measuredAt)} with a warm cache on {database.server}{' '}
           {database.edition}: each way ran once to warm up and three times to measure, and the time
-          is the middle one. Sales from {shortDay(result.from)} to {shortDay(result.to)}.
+          is the middle one. Sales from {shortDay(result.from)} to {shortDay(result.to)}. Three
+          years of orders don’t fit in the server’s memory, so reading them also waits for the disk.
         </p>
         {database.summariesBuiltAt ? (
           <p>
