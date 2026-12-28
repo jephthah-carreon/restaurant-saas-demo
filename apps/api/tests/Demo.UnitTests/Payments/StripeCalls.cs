@@ -10,7 +10,7 @@ using Microsoft.Extensions.Hosting.Internal;
 namespace Demo.UnitTests.Payments;
 
 /// <summary>One call the adapter made to Stripe.</summary>
-internal sealed record StripeCall(HttpMethod Method, string Path, string Body, string? Key, string? IdempotencyKey, string? Version);
+internal sealed record StripeCall(HttpMethod Method, string Path, string Body, string? Key, string? IdempotencyKey, string? Version, string Query = "");
 
 /// <summary>Stands in for Stripe's servers: answers as they do, and does repeated calls once by their idempotency key.</summary>
 internal sealed class StripeCalls : HttpMessageHandler
@@ -62,7 +62,8 @@ internal sealed class StripeCalls : HttpMessageHandler
             request.Content is null ? "" : WebUtility.UrlDecode(await request.Content.ReadAsStringAsync(cancellationToken)),
             request.Headers.Authorization?.Parameter,
             Header(request, "Idempotency-Key"),
-            Header(request, "Stripe-Version"));
+            Header(request, "Stripe-Version"),
+            request.RequestUri.Query);
         Calls.Add(call);
         var id = Guid.NewGuid().ToString("N")[..24];
         var json = call.Path switch

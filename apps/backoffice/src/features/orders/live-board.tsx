@@ -1,6 +1,7 @@
 import { Banner } from '@demo/ui/banner';
 import { Button } from '@demo/ui/button';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { backoffice } from '../../shared/api';
 import { shortTime } from '../../shared/dates';
@@ -102,6 +103,24 @@ export function LiveBoard({ kitchen }: { kitchen: Kitchen }) {
           Couldn&rsquo;t reach the server. These orders are from {shortTime(dataUpdatedAt)}.
         </Banner.Warning>
       ) : null}
+      {kitchen.hasMore ? (
+        <Banner.Warning>
+          There are more orders than fit here. The ones that wait longest and the newest are shown.
+          Finish or refund old ones to see the rest.
+        </Banner.Warning>
+      ) : null}
+      {kitchen.failedRefunds > 0 ? (
+        <Banner.Warning>
+          {kitchen.failedRefunds === 1
+            ? 'A refund failed, so its customer still has to get the money. '
+            : `Refunds of ${kitchen.failedRefunds} orders failed, so their customers still have to get the money. `}
+          Search for failed refunds in{' '}
+          <Link to="/orders/all" className="underline">
+            All orders
+          </Link>
+          .
+        </Banner.Warning>
+      ) : null}
       {changes.feedback}
       <p role="status" className="sr-only">
         {arrivals}
@@ -146,7 +165,6 @@ export function LiveBoard({ kitchen }: { kitchen: Kitchen }) {
           );
         })}
       </div>
-      {kitchen.hasMore ? <p>There are more orders than fit here. The oldest are shown.</p> : null}
       {unpaid && unpaid.orders.length > 0 ? (
         <UnpaidOrders
           orders={unpaid.orders}

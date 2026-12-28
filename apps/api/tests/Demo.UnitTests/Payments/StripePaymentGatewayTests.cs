@@ -90,6 +90,22 @@ public sealed class StripePaymentGatewayTests : PaymentGatewayContractTests, IDi
         (await _gateway.RefundAsync(StripeCalls.Account(), new(Guid.NewGuid(), Payment.OrderId, Payment.TenantId, "pi_1", new Money(5m, "USD")), Ct)).Status.ShouldBe(expected);
     }
 
+    [Theory]
+    [InlineData("failed", "succeeded", "re_3", RefundStatus.Succeeded)]
+    [InlineData("failed", "failed", "re_2", RefundStatus.Failed)]
+    [InlineData("pending", "succeeded", "re_2", RefundStatus.Pending)]
+    public async Task A_refund_of_ours_is_found_on_any_page(string second, string third, string found, RefundStatus status)
+    {
+        var ours = Guid.NewGuid();
+        _stripe.Answer = call => StripeCalls.Json(HttpStatusCode.OK, call.Query.Contains("starting_after=re_2", StringComparison.Ordinal)
+            ? $$$"""{"object":"list","has_more":false,"data":[{"id":"re_3","object":"refund","status":"{{{third}}}","metadata":{"refund_id":"{{{ours}}}"}}]}"""
+            : $$$"""{"object":"list","has_more":true,"data":[{"id":"re_1","object":"refund","status":"succeeded","metadata":{}},{"id":"re_2","object":"refund","status":"{{{second}}}","metadata":{"refund_id":"{{{ours}}}"}}]}""");
+
+        (await _gateway.FindRefundAsync(StripeCalls.Account(), "pi_1", ours, Ct)).ShouldBe(new(found, status));
+        (await _gateway.FindRefundAsync(StripeCalls.Account(), "pi_1", Guid.NewGuid(), Ct)).ShouldBeNull();
+        _stripe.Calls.ShouldAllBe(call => call.Query.Contains("payment_intent=pi_1", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Cancelling_a_payment_that_went_through_says_so()
     {

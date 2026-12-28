@@ -76,6 +76,7 @@ const kitchen = (orders: KitchenOrder[], change: Partial<Kitchen> = {}): Kitchen
   readOnlyReason: null,
   orders,
   hasMore: false,
+  failedRefunds: 0,
   ...change,
 });
 
@@ -297,6 +298,16 @@ test('without a network the board says from when its orders are', async () => {
   await act(() => vi.advanceTimersByTimeAsync(40_000));
 
   expect(screen.getByText(/These orders are from/)).toBeInTheDocument();
+});
+
+test.each([
+  [1, 'A refund failed, so its customer still has to get the money.'],
+  [2, 'Refunds of 2 orders failed, so their customers still have to get the money.'],
+])('%i failed refunds are brought up on the board', async (failedRefunds, text) => {
+  board([{ ...kitchen([]), failedRefunds, hasMore: true }]);
+
+  expect(await screen.findByText(new RegExp(text), undefined, { timeout: 20_000 })).toBeVisible();
+  expect(screen.getByText(/The ones that wait longest and the newest are shown/)).toBeVisible();
 });
 
 test('the wait follows the server when the clock of the device is wrong', async () => {

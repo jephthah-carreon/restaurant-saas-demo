@@ -4613,6 +4613,8 @@ export interface paths {
                     from?: string;
                     /** @description The last trading day, itself included. */
                     to?: string;
+                    /** @description Pass true for only the orders with a refund that failed, where the customer still has to get the money. */
+                    refundFailed?: boolean;
                     /** @description The nextCursor of the page before, for the page after it. */
                     cursor?: string;
                     /** @description Orders a page, 1 to 200; 50 when left out. */
@@ -8710,8 +8712,13 @@ export interface components {
             readOnlyReason: null | string;
             /** @description The orders, the longest waiting first. */
             orders: components["schemas"]["KitchenOrderResponse"][];
-            /** @description Whether there are more than these: the ones paid last are left out. */
+            /** @description Whether there are more than these: only the ones that wait longest and the newest are here. */
             hasMore: boolean;
+            /**
+             * Format: int32
+             * @description How many orders of the last 60 days have a refund that failed, where the customer still has to get the money.
+             */
+            failedRefunds: number;
         };
         /** @description An item on the store's menu with too little left to choose from. */
         LackingItemResponse: {
@@ -9486,6 +9493,8 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             /** @description What has been paid, or given back. */
             paymentStatus: components["schemas"]["PaymentStatus"];
+            /** @description Whether a refund failed and no later one took its place, so the customer still has to get the money. */
+            refundFailed: boolean;
             /** @description Who ordered; null when nobody gave a name or it was erased. */
             customerName: null | string;
             /** @description Whether the customer's details were erased. */

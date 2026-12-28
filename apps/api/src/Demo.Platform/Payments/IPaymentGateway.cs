@@ -72,4 +72,10 @@ public interface IPaymentGateway
     Task<ProviderPayment> CancelAsync(PaymentAccount account, string providerPaymentId, CancellationToken cancellationToken);
 
     Task<ProviderRefund> RefundAsync(PaymentAccount account, NewRefund refund, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The refund the provider made for our refund row; <see langword="null"/> when it has none. That isn't a refusal: one that
+    /// was asked for a moment ago can still appear.
+    /// </summary>
+    Task<ProviderRefund?> FindRefundAsync(PaymentAccount account, string providerPaymentId, Guid refundId, CancellationToken cancellationToken);
 }

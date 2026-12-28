@@ -23,8 +23,10 @@ public sealed partial class RefundSettling(
     /// <summary>Sends a saved refund that the provider hasn't confirmed. Without an answer it stays pending, and its amount stays held.</summary>
     /// <param name="gateway">Who takes the payments now.</param>
     /// <param name="refundId">The refund.</param>
+    /// <param name="mayRepeat">Whether the provider still remembers an earlier try, so asking again can't give the money back twice.</param>
     /// <param name="stopping">The host's stopping token: a refund that has begun must finish.</param>
-    public async Task SendAsync(IPaymentGateway gateway, Guid refundId, CancellationToken stopping)
+    /// <returns>Whether the provider has it, or refused it.</returns>
+    public async Task<bool> SendAsync(IPaymentGateway gateway, Guid refundId, bool mayRepeat, CancellationToken stopping)
     {
         ArgumentNullException.ThrowIfNull(gateway);
         var due = await db.Orders
@@ -41,14 +43,14 @@ public sealed partial class RefundSettling(
             .SingleAsync(stopping);
         if (due is not { Status: RefundStatus.Pending, ProviderRefundId: null })
         {
-            return;
+            return true;
         }
 
         var payment = await db.Set<Payment>().SingleAsync(row => row.Id == due.PaymentId, stopping);
         if (payment.Provider != gateway.Provider)
         {
             LogOtherProvider(logger, refundId, due.Id, payment.Provider);
-            return;
+            return false;
         }
 
         // Kept before it is asked: from then on the money may be gone, whatever is heard.
@@ -63,10 +65,31 @@ public sealed partial class RefundSettling(
             stopping);
 
         (string? Id, RefundStatus Status) answer;
+        var account = await db.PaymentAccountOfAsync(due.TenantId, stopping);
+        ProviderRefund? made = null;
+        if (!isFirst)
+        {
+            // A provider can repeat its first answer to the same try, even "I'm broken", so what it has is looked up first.
+            try
+            {
+                made = await gateway.FindRefundAsync(account, payment.ProviderPaymentId!, refundId, stopping);
+            }
+            catch (PaymentProviderException exception)
+            {
+                LogNoAnswer(logger, refundId, due.Id, exception.Message);
+                return false;
+            }
+
+            if (made is null && !mayRepeat)
+            {
+                return false;
+            }
+        }
+
         try
         {
-            var made = await gateway.RefundAsync(
-                await db.PaymentAccountOfAsync(due.TenantId, stopping),
+            made ??= await gateway.RefundAsync(
+                account,
                 new(refundId, due.Id, due.TenantId, payment.ProviderPaymentId!, Money.FromMinor(due.AmountMinor, due.Currency)),
                 stopping);
             answer = (made.ProviderRefundId, made.Status);
@@ -74,7 +97,7 @@ public sealed partial class RefundSettling(
         catch (PaymentProviderException exception) when (exception.Reason == PaymentFailure.Unknown)
         {
             LogNoAnswer(logger, refundId, due.Id, exception.Message);
-            return;
+            return false;
         }
         catch (PaymentProviderException exception) when (exception.Reason == PaymentFailure.NotSetUp)
         {
@@ -85,7 +108,7 @@ public sealed partial class RefundSettling(
                 await ChangeAsync(refundId, sent => sent.SentAtUtc = null, CancellationToken.None);
             }
 
-            return;
+            return false;
         }
         catch (PaymentProviderException exception)
         {
@@ -101,7 +124,7 @@ public sealed partial class RefundSettling(
             if (answer.Id is null && refund is not { Status: RefundStatus.Pending, ProviderRefundId: null })
             {
                 // The provider's own message about it came first, and knows better than a refusal.
-                return;
+                return true;
             }
 
             await ApplyAsync(order, refund, answer.Id, answer.Status, CancellationToken.None);
@@ -109,7 +132,7 @@ public sealed partial class RefundSettling(
             {
                 // The provider has done it, so this is recorded even while the host stops.
                 await db.SaveChangesAsync(CancellationToken.None);
-                return;
+                return true;
             }
             catch (Exception exception) when (attempt < Attempts && exception.IsLostRace())
             {

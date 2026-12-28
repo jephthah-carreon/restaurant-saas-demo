@@ -319,18 +319,18 @@ public sealed class StaffOrderTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_kitchen_with_too_many_orders_to_show_says_so()
+    public async Task A_kitchen_with_too_many_orders_to_show_says_so_and_still_gets_the_newest()
     {
         var menu = await MenuAsync();
         await InTenantAsync(db =>
         {
-            db.Orders.AddRange(Enumerable.Range(1, 201).Select(number => PaidOrder(_austin, menu, number)));
+            db.Orders.AddRange(Enumerable.Range(1, 260).Select(number => PaidOrder(_austin, menu, number)));
             return db.SaveChangesAsync(Ct);
         });
 
         var kitchen = await GetAsync($"{Orders(_austin)}/kitchen");
 
-        Numbers(kitchen).ShouldBe(Enumerable.Range(1, 200));
+        Numbers(kitchen).ShouldBe([.. Enumerable.Range(1, 200), .. Enumerable.Range(211, 50)]);
         kitchen.GetProperty("hasMore").GetBoolean().ShouldBeTrue();
     }
 

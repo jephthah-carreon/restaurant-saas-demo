@@ -104,6 +104,36 @@ public sealed class StripePaymentGateway(IHttpClientFactory clients, IConfigurat
         return new(made.Id, StatusOf(made));
     }
 
+    public async Task<ProviderRefund?> FindRefundAsync(PaymentAccount account, string providerPaymentId, Guid refundId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        var options = new RefundListOptions { PaymentIntent = providerPaymentId, Limit = 100 };
+        return await CallAsync(
+            account,
+            async (stripe, token) =>
+            {
+                ProviderRefund? failed = null;
+                await foreach (var made in stripe.V1.Refunds.ListAutoPagingAsync(options, cancellationToken: token))
+                {
+                    if (made.Metadata?.GetValueOrDefault("refund_id") != refundId.ToString())
+                    {
+                        continue;
+                    }
+
+                    if (StatusOf(made) != RefundStatus.Failed)
+                    {
+                        return new(made.Id, StatusOf(made));
+                    }
+
+                    // Someone may have made it again by hand after it failed.
+                    failed ??= new(made.Id, RefundStatus.Failed);
+                }
+
+                return failed;
+            },
+            cancellationToken);
+    }
+
     internal static RefundStatus StatusOf(Stripe.Refund refund) => refund.Status switch
     {
         "succeeded" => RefundStatus.Succeeded,

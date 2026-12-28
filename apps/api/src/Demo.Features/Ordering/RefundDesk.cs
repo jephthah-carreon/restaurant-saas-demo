@@ -146,7 +146,7 @@ public sealed class RefundDesk(
             return new(StaffRefundOutcome.ChangedMeanwhile);
         }
 
-        await settling.SendAsync(gateway, refund.Id, stopping);
+        await settling.SendAsync(gateway, refund.Id, mayRepeat: true, stopping);
         return result;
 
         async Task<bool> IsSavedAsync()
