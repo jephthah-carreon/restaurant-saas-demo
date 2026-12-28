@@ -212,9 +212,28 @@ public sealed partial class OrderDesk(
     private async Task<(Payment? Payment, StaffDiscountOutcome? Refused)> ReplacePaymentsAsync(Order order, CancellationToken stopping)
     {
         var old = order.Payments.ToList();
-        if (old.Exists(payment => payment.Status is PaymentState.Processing or PaymentState.Succeeded or PaymentState.Mismatched))
+        if (old.Exists(payment => payment.Status is PaymentState.Succeeded or PaymentState.Mismatched))
         {
             return (null, StaffDiscountOutcome.PaymentStarted);
+        }
+
+        // The provider's messages come in any order, so an older "processing" can stand after the decline that ended it.
+        // Asked before anything is stopped: a bank's payment under way could be stopped too, and it must not be.
+        foreach (var underWay in old.Where(payment => payment.Status == PaymentState.Processing))
+        {
+            try
+            {
+                var now = await gateway.FindAsync(await db.PaymentAccountOfAsync(order.TenantId, stopping), underWay.ProviderPaymentId!, stopping);
+                if (now.State is not (PaymentState.Pending or PaymentState.Cancelled))
+                {
+                    return (null, StaffDiscountOutcome.PaymentStarted);
+                }
+            }
+            catch (PaymentProviderException exception)
+            {
+                LogNotStarted(logger, order.Id, exception.Reason, exception.Message);
+                return (null, StaffDiscountOutcome.PaymentUnavailable);
+            }
         }
 
         var payment = db.Set<Payment>().Add(new() { OrderId = order.Id, Provider = gateway.Provider, AmountMinor = order.TotalMinor }).Entity;

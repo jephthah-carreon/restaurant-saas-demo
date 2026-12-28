@@ -41,7 +41,7 @@ public sealed class DependencyRuleTests
         ["DemoRestaurants"] = [],
         ["Menus"] = [],
         ["Ordering"] = ["Menus", "Taxes"],
-        ["Payments"] = ["Ordering"],
+        ["Payments"] = [],
         ["Performance"] = ["Reporting"],
         ["Reporting"] = [],
         ["Storefront"] = [],

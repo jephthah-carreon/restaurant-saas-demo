@@ -165,6 +165,21 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
         (await OrdersAsync()).Select(order => order.Status).ShouldBe([OrderStatus.Cancelled, OrderStatus.AwaitingPayment]);
     }
 
+    [Fact]
+    public async Task A_changed_order_takes_the_place_of_one_whose_answer_was_lost()
+    {
+        await AddCodeAsync(maxUses: 1);
+        var lost = Guid.NewGuid();
+        (await PlaceAsync(Order(total: Discounted, promoCode: "SPRING"), lost)).Dispose();
+
+        using var stranger = await PlaceAsync(Order(quantity: 2, total: 3020, promoCode: "SPRING", replacesAttempt: Guid.NewGuid()));
+        using var second = await PlaceAsync(Order(quantity: 2, total: 3020, promoCode: "SPRING", replacesAttempt: lost));
+
+        stranger.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        second.StatusCode.ShouldBe(HttpStatusCode.Created, await second.Content.ReadAsStringAsync(Ct));
+        (await OrdersAsync()).Select(order => order.Status).ShouldBe([OrderStatus.Cancelled, OrderStatus.AwaitingPayment]);
+    }
+
     [Theory]
     [InlineData(OrderStatus.Cancelled)]
     [InlineData(OrderStatus.Expired)]
@@ -658,7 +673,8 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
         string? instructions = null,
         DateTimeOffset? pickupAt = null,
         string? replaces = null,
-        string? promoCode = null) => new
+        string? promoCode = null,
+        Guid? replacesAttempt = null) => new
         {
             cart = new { orderType = type, lines = new[] { new { menuItemId = _burger, quantity, optionIds = Array.Empty<Guid>() } }, promoCode },
             total = Usd(total, currency),
@@ -667,6 +683,7 @@ public sealed class PlaceOrderTests(SqlServerFixture sql) : IAsyncLifetime
             instructions,
             pickupAt,
             replaces,
+            replacesAttempt,
         };
 
     private async Task<HttpResponseMessage> PlaceAsync(object order, Guid? key = null, string store = "austin", HttpClient? browser = null)

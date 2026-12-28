@@ -54,6 +54,12 @@ export function OrderCard({
         {order.tableNumber ? <span>Table {order.tableNumber}</span> : null}
         {order.customerName ? <span className="break-words">{order.customerName}</span> : null}
       </p>
+      {paidLate(order) ? (
+        <p className="rounded bg-amber-100 p-2 text-sm font-medium text-amber-950">
+          Paid late: placed at {zonedTime(order.placedAt)}, paid at {zonedTime(order.paidAt)}. Check
+          that it is still wanted.
+        </p>
+      ) : null}
       {order.pickupAt ? (
         <p className="text-sm font-medium">For {pickupTime(order.pickupAt, now)}</p>
       ) : null}
@@ -100,6 +106,15 @@ export function OrderCard({
         </Button>
       </div>
     </article>
+  );
+}
+
+/** Paid after the half hour an unpaid order has, or after its own pickup time: the customer may not wait for it any more. */
+function paidLate({ placedAt, paidAt, pickupAt }: KitchenOrder) {
+  const paid = instant(paidAt).getTime();
+  return (
+    paid - instant(placedAt).getTime() >= 30 * 60_000 ||
+    (pickupAt != null && paid > instant(pickupAt).getTime())
   );
 }
 

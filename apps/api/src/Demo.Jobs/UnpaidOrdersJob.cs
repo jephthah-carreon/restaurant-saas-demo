@@ -12,8 +12,8 @@ namespace Demo.Jobs;
 
 /// <summary>
 /// Expires every tenant's orders that nobody paid for in time (D9.4 (8)), which gives back what they held. The payment is
-/// stopped at the provider first. One that went through just before wins: its order stays until the provider's own message
-/// marks it paid. One still under way keeps its order; each run asks again.
+/// stopped at the provider first. One that went through wins, and its order is marked paid here, since the provider's own
+/// message may never come. One still under way keeps its order; each run asks again.
 /// </summary>
 public sealed partial class UnpaidOrdersJob(
     DemoDbContext db, IServiceScopeFactory scopes, AuditContextHolder audit, IPaymentGateway gateway, TimeProvider timeProvider, ILogger<UnpaidOrdersJob> logger) : IJob
@@ -78,7 +78,7 @@ public sealed partial class UnpaidOrdersJob(
         scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
         scope.ServiceProvider.GetRequiredService<AuditContextHolder>().Use(actor);
         var tenantDb = scope.ServiceProvider.GetRequiredService<DemoDbContext>();
-        var order = await Due(tenantDb.Orders.AsTracking().Include(row => row.Payments))
+        var order = await Due(tenantDb.Orders.AsTracking().Include(row => row.Payments).Include(row => row.Refunds).AsSplitQuery())
             .SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
         if (order is null)
         {
@@ -86,10 +86,27 @@ public sealed partial class UnpaidOrdersJob(
         }
 
         var account = await tenantDb.PaymentAccountOfAsync(tenantId, cancellationToken);
-        if (await gateway.StopAsync(account, order.Payments, cancellationToken) is { } state)
+        if (await gateway.StopAsync(account, order.Payments, cancellationToken) is { } kept)
         {
-            // Not saved: the provider's own messages do that, and a later one may have come already.
-            LogStillPaid(logger, id, state);
+            if (kept is { State: PaymentState.Succeeded, Received: { } received })
+            {
+                LogPaidUnheard(logger, id);
+                await scope.ServiceProvider.GetRequiredService<PaymentSettling>().SucceedAsync(
+                    order,
+                    order.Payments.Single(payment => payment.ProviderPaymentId == kept.ProviderPaymentId),
+                    received.Minor,
+                    received.Currency,
+                    timeProvider.GetUtcNow().UtcDateTime,
+                    cancellationToken);
+                // Also when only the payment changed: the order shows it, so it gets a new version with it.
+                tenantDb.Entry(order).Property(row => row.UpdatedAtUtc).IsModified = true;
+                await tenantDb.SaveChangesAsync(cancellationToken);
+            }
+            else
+            {
+                LogUnderWay(logger, id, kept.State);
+            }
+
             return false;
         }
 
@@ -102,7 +119,10 @@ public sealed partial class UnpaidOrdersJob(
     private static partial void LogExpired(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Order {OrderId} ran out of time, but its payment is {State}, so it stays")]
-    private static partial void LogStillPaid(ILogger logger, Guid orderId, PaymentState state);
+    private static partial void LogUnderWay(ILogger logger, Guid orderId, PaymentState state);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Order {OrderId} was paid and the provider's message about it hasn't come, so its payment is settled now. If this repeats, check the webhook")]
+    private static partial void LogPaidUnheard(ILogger logger, Guid orderId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Order {OrderId} couldn't be expired, so it stays until the next run")]
     private static partial void LogFailed(ILogger logger, Exception exception, Guid orderId);

@@ -81,6 +81,7 @@ interface Order {
   pickupAt: string | null;
   instructions: string | null;
   replaces: string | null;
+  replacesAttempt: string | null;
 }
 
 type Answer = Response | object;
@@ -414,6 +415,28 @@ test('an order whose answer was lost keeps its use of the code', async () => {
   await pay('$11.00');
   await heading('Order 1 is placed');
   expect(orders[1]?.key).toBe(orders[0]?.key);
+});
+
+test('a changed order names the one whose answer was lost, also after a refusal', async () => {
+  ordered = lost;
+  open();
+  await pay();
+  await screen.findByRole('alert');
+
+  ordered = () => problem(409, 'checkout.pickup_time_gone');
+  await userEvent.click(screen.getByRole('radio', { name: /15%/ }));
+  await pay('$14.44');
+  await screen.findByText('That time was just taken. Choose another.');
+  ordered = () => placed(1);
+  await userEvent.click(screen.getByRole('radio', { name: /20%/ }));
+  await pay('$14.44');
+  await heading('Order 1 is placed');
+
+  expect(orders.map((order) => order.replacesAttempt)).toEqual([
+    null,
+    orders[0]?.key,
+    orders[0]?.key,
+  ]);
 });
 
 test('a price that does not load after a code keeps what was typed', async () => {

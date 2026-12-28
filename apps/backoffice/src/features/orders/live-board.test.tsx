@@ -320,6 +320,21 @@ test('a pickup time names its time zone', async () => {
   expect((await column('New')).getByText(/^For /)).toHaveTextContent(zone ?? 'no zone');
 });
 
+test.each([
+  ['on time', { placedAt: minutesAgo(31), paidAt: minutesAgo(2) }, false],
+  ['long after it was placed', { placedAt: minutesAgo(200), paidAt: minutesAgo(2) }, true],
+  [
+    'after its pickup time',
+    { placedAt: minutesAgo(12), pickupAt: minutesAgo(5), paidAt: minutesAgo(2) },
+    true,
+  ],
+])('an order paid %s says so when that is late', async (_, times, late) => {
+  board([kitchen([order(12, times)])]);
+
+  const card = await (await column('New')).findByRole('article', { name: 'Order 12' });
+  expect(within(card).queryAllByText(/^Paid late: placed at/)).toHaveLength(late ? 1 : 0);
+});
+
 test('coming back to the page marks nothing that was paid meanwhile', async () => {
   board([kitchen([order(12)]), kitchen([order(12), order(13)])]);
   await column('New');

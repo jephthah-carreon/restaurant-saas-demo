@@ -1,10 +1,7 @@
 using Demo.Data;
 using Demo.Data.Messaging;
 using Demo.Data.Payments;
-using Demo.Features.Ordering;
-using Demo.Platform.Audit;
 using Demo.Platform.Messaging;
-using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -16,7 +13,7 @@ public sealed record PaymentOwner(Guid TenantId, Guid OrderId);
 
 /// <summary>Brings a payment and its order up to date with what the provider says happened (D10.3 (4)).</summary>
 public sealed partial class PaymentEvents(
-    DemoDbContext db, IWebhookInbox inbox, OrderEmails emails, RefundSettling refunds, TimeProvider time, ILogger<PaymentEvents> logger)
+    DemoDbContext db, IWebhookInbox inbox, PaymentSettling payments, RefundSettling refunds, ILogger<PaymentEvents> logger)
 {
     /// <summary>Which restaurant's payment it is, by our own row. Needs a login that reads across tenants.</summary>
     public static Task<PaymentOwner?> OwnerAsync(
@@ -53,7 +50,7 @@ public sealed partial class PaymentEvents(
         switch (happened)
         {
             case PaymentSucceeded success when payment.Status is not (PaymentState.Succeeded or PaymentState.Mismatched or PaymentState.Unused):
-                await SucceedAsync(order, payment, success, cancellationToken);
+                await payments.SucceedAsync(order, payment, success.ReceivedMinor, success.Currency, success.AtUtc, cancellationToken);
                 break;
             case PaymentProcessing when payment.Status == PaymentState.Pending:
                 payment.Status = PaymentState.Processing;
@@ -90,44 +87,6 @@ public sealed partial class PaymentEvents(
             // The same event, sent twice at once: the other one did the work.
         }
     }
-
-    private async Task SucceedAsync(Order order, Payment payment, PaymentSucceeded success, CancellationToken cancellationToken)
-    {
-        payment.PaidAtUtc = success.AtUtc;
-        if (success.ReceivedMinor != payment.AmountMinor || success.Currency != order.Currency)
-        {
-            payment.Status = PaymentState.Mismatched;
-            LogMismatch(logger, order.Id, success.ReceivedMinor, success.Currency, payment.AmountMinor, order.Currency);
-            return;
-        }
-
-        // Another amount means a staff discount replaced this payment: the order waits for its new one.
-        if (order.Status != OrderStatus.AwaitingPayment || payment.AmountMinor != order.TotalMinor)
-        {
-            var store = await db.Stores.IncludeArchived().SingleAsync(row => row.Id == order.StoreId, cancellationToken);
-            order.ReturnUnused(payment, store.TradingDayAt(time.GetUtcNow().UtcDateTime));
-            LogUnused(logger, payment.Id, order.Id, order.Status);
-            return;
-        }
-
-        payment.Status = PaymentState.Succeeded;
-
-        // Our own clock, like every step of the order: the provider's has whole seconds and could stand before the order.
-        order.MarkPaid(time.GetUtcNow().UtcDateTime, ActorType.System);
-        if (order.CustomerId is { } customerId)
-        {
-            var customer = await db.Customers.AsTracking().SingleAsync(row => row.Id == customerId, cancellationToken);
-            customer.Ordered(order);
-        }
-
-        await emails.ConfirmAsync(order, cancellationToken);
-    }
-
-    [LoggerMessage(LogLevel.Error, "Order {OrderId} was paid {Received} {ReceivedCurrency} where {Expected} {Currency} was asked, so it isn't going to the kitchen")]
-    private static partial void LogMismatch(ILogger logger, Guid orderId, long received, string receivedCurrency, long expected, string currency);
-
-    [LoggerMessage(LogLevel.Warning, "Payment {PaymentId} came when order {OrderId} was {Status} and no longer needed it, so its money goes back")]
-    private static partial void LogUnused(ILogger logger, Guid paymentId, Guid orderId, OrderStatus status);
 
     [LoggerMessage(LogLevel.Error, "The provider names refund {ProviderRefundId} as ours, and order {OrderId} has no such refund")]
     private static partial void LogUnknownRefund(ILogger logger, string providerRefundId, Guid orderId);

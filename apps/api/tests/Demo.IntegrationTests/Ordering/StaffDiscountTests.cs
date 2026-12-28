@@ -192,6 +192,25 @@ public sealed class StaffDiscountTests(SqlServerFixture sql) : IAsyncLifetime
         (order.TotalMinor, order.Payments.Count, order.Payments[0].Status).ShouldBe((Total, 1, PaymentState.Pending));
     }
 
+    [Theory]
+    [InlineData(PaymentState.Pending, null, HttpStatusCode.OK)]
+    [InlineData(PaymentState.Processing, null, HttpStatusCode.Conflict)]
+    [InlineData(PaymentState.Pending, PaymentFailure.Unknown, HttpStatusCode.ServiceUnavailable)]
+    public async Task A_payment_last_heard_of_as_under_way_is_asked_about_first(PaymentState now, PaymentFailure? fails, HttpStatusCode expected)
+    {
+        await InTenantAsync(async db =>
+        {
+            (await db.Set<Payment>().AsTracking().SingleAsync(Ct)).Status = PaymentState.Processing;
+            return await db.SaveChangesAsync(Ct);
+        });
+        (_gateway.Finding, _gateway.FindFails) = (now, fails);
+
+        using var answer = await DiscountAsync(new { percent = 10, reason = "Late" });
+
+        answer.StatusCode.ShouldBe(expected);
+        _gateway.Calls.Any(call => call.StartsWith("cancel", StringComparison.Ordinal)).ShouldBe(expected == HttpStatusCode.OK, "a bank's payment under way isn't stopped");
+    }
+
     [Fact]
     public async Task Only_the_new_payment_pays_the_order()
     {

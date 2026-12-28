@@ -42,7 +42,9 @@ internal static class RateLimits
         {
             var limits = settings.Value;
             limiter.GlobalLimiter = new MarkingLimiter(PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                RateLimitPartition.GetFixedWindowLimiter(ClientAddress(context), _ => Window(limits.PerIpPerMinute, _minute))));
+                context.GetEndpoint()?.Metadata.GetMetadata<WebhookMetadata>() is null
+                    ? RateLimitPartition.GetFixedWindowLimiter(ClientAddress(context), _ => Window(limits.PerIpPerMinute, _minute))
+                    : RateLimitPartition.GetFixedWindowLimiter($"webhooks|{ClientAddress(context)}", _ => Window(limits.WebhooksPerIpPerMinute, _minute))));
             limiter.AddPolicy(SignIn, context => RateLimitPartition.GetFixedWindowLimiter(
                 $"{ClientAddress(context)}|{(context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText}", _ => Window(limits.SignInPerIpPerMinute, _minute)));
             limiter.AddPolicy(DemoSignIn, context => RateLimitPartition.Get(ClientAddress(context), _ => new OwnedChainedLimiter(
@@ -69,6 +71,9 @@ internal static class RateLimits
 
         return services.AddRateLimiter(_ => { });
     }
+
+    /// <summary>Counts an endpoint's requests as a provider's messages and not as a visitor's requests.</summary>
+    public static RouteHandlerBuilder WithWebhookRateLimit(this RouteHandlerBuilder endpoint) => endpoint.WithMetadata(new WebhookMetadata());
 
     /// <summary>Applies a tighter policy and documents its 429.</summary>
     public static RouteHandlerBuilder WithRateLimit(this RouteHandlerBuilder endpoint, string policy) =>
@@ -97,6 +102,8 @@ internal static class RateLimits
             ? $"{new IPAddress([.. address.GetAddressBytes().AsSpan(0, 8), .. new byte[8]])}/64"
             : address.ToString();
     }
+
+    private sealed class WebhookMetadata;
 
     private static async ValueTask RejectAsync(OnRejectedContext rejected, CancellationToken cancellationToken)
     {

@@ -56,5 +56,5 @@ Rules the diagram doesn't draw:
 ## As built at M4
 
 - All of the above. [`OrderSteps`](../../apps/api/src/Demo.Platform/Ordering/OrderSteps.cs) has the steps staff can take, and [`Order`](../../apps/api/src/Demo.Platform/Ordering/Order.cs) refuses every other one. [E4](e4-checkout-and-payment.md) shows how an order gets paid, and [E6](e6-refunds.md) how money goes back.
-- A paid order that gets a wrong amount or currency stays awaiting payment, with its payment marked as mismatched, until staff look at it.
+- A paid order that gets a wrong amount or currency stays awaiting payment, with its payment marked as mismatched, until staff look at it. The app can't cancel or refund it: give the money back at the provider. Our payments fix the amount, so this shouldn't happen.
 - Staff cancel an unpaid order from its details on the board. A paid one is cancelled with its refund.

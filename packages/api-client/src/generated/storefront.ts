@@ -2457,6 +2457,11 @@ export interface components {
             instructions?: null | string;
             /** @description The token of an unpaid order that this one takes the place of. */
             replaces?: null | string;
+            /**
+             * Format: uuid
+             * @description The Idempotency-Key of an order that was sent before and never answered: this one takes its place if it was placed.
+             */
+            replacesAttempt?: null | string;
         };
         ProblemDetails: {
             type?: null | string;

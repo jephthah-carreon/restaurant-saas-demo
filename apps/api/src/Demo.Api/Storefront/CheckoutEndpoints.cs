@@ -249,6 +249,9 @@ public sealed record PlaceOrderRequest
     [MaxLength(100)]
     public string? Replaces { get; init; }
 
+    /// <summary>The Idempotency-Key of an order that was sent before and never answered: this one takes its place if it was placed.</summary>
+    public Guid? ReplacesAttempt { get; init; }
+
     /// <summary>The order, or what is wrong with it by field.</summary>
     internal (CheckoutRequest? Order, Dictionary<string, string[]> Errors) Read(Guid key, string currency)
     {
@@ -298,7 +301,8 @@ public sealed record PlaceOrderRequest
                 new(Contact!.Name!.Trim(), Contact.Email!.Trim(), Contact.Phone!.Trim()),
                 cart.Type == OrderType.Delivery ? Address!.Read() : null,
                 string.IsNullOrWhiteSpace(Instructions) ? null : Instructions.Trim(),
-                string.IsNullOrWhiteSpace(Replaces) ? null : Replaces), errors);
+                string.IsNullOrWhiteSpace(Replaces) ? null : Replaces,
+                ReplacesAttempt), errors);
     }
 }
 

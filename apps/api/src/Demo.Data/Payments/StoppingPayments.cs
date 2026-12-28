@@ -5,11 +5,11 @@ namespace Demo.Data.Payments;
 public static class StoppingPayments
 {
     /// <summary>
-    /// Stops payments at the provider, so nobody can pay them any more. Answers the state of the first one that can't be
+    /// Stops payments at the provider, so nobody can pay them any more. Answers the first one that can't be
     /// stopped, because it went through or is on its way; <see langword="null"/> when all are.
     /// </summary>
     /// <exception cref="PaymentProviderException">The provider gave no answer, or another one, not in use now, has a payment.</exception>
-    public static async Task<PaymentState?> StopAsync(
+    public static async Task<ProviderPayment?> StopAsync(
         this IPaymentGateway gateway, PaymentAccount account, IEnumerable<Payment> payments, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(gateway);
@@ -28,9 +28,9 @@ public static class StoppingPayments
                 throw new PaymentProviderException(PaymentFailure.NotSetUp, $"{payment.Provider} has the payment, and it isn't in use now.");
             }
 
-            if ((await gateway.CancelAsync(account, id, cancellationToken)).State is var state and not PaymentState.Cancelled)
+            if (await gateway.CancelAsync(account, id, cancellationToken) is { State: not PaymentState.Cancelled } kept)
             {
-                return state;
+                return kept;
             }
         }
 
