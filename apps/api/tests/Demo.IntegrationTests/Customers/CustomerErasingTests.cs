@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Demo.Data;
+using Demo.Data.Customers;
 using Demo.IntegrationTests.Auth;
 using Demo.IntegrationTests.Hosting;
 using Demo.IntegrationTests.Reporting;
@@ -82,6 +83,30 @@ public sealed class CustomerErasingTests(SqlServerFixture sql) : IAsyncLifetime
             (await db.OutgoingEmails.CountAsync(Ct)).ShouldBe(2);
             return true;
         });
+    }
+
+    [Fact]
+    public async Task An_order_being_placed_is_waited_for_and_keeps_its_customer()
+    {
+        var id = await CustomerRows.AddCustomerAsync(sql, _place, _day);
+        await CustomerRows.SellAsync(sql, _place, _day, id, 0, OrderStatus.Delivered);
+        using var owner = await OwnerAsync();
+
+        var (erasing, waited) = await SalesRows.InTenantAsync(sql, _place.TenantId, async db =>
+        {
+            await using var checkout = await db.Database.BeginTransactionAsync(Ct);
+            await db.LockUntilCommitAsync(CustomerErasing.LockName(id), Ct);
+            var erasing = owner.PostAsync(Erase(id), null, Ct);
+            var waited = await Task.WhenAny(erasing, Task.Delay(TimeSpan.FromSeconds(2), Ct)) != erasing;
+            await CustomerRows.SellAsync(sql, _place, _day, id, 1, OrderStatus.AwaitingPayment);
+            await checkout.CommitAsync(Ct);
+            return (await erasing, waited);
+        });
+
+        using var response = erasing;
+        waited.ShouldBeTrue();
+        await ProblemResponse.ShouldBeAsync(response, HttpStatusCode.Conflict, "customer.order_under_way");
+        (await CustomerRows.PersonalAsync(sql, _place, id)).ShouldAllBe(row => row.Value != null);
     }
 
     [Fact]

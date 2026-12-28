@@ -22,7 +22,7 @@ internal enum ClaimOutcome
     /// <summary>Another request is doing the work now.</summary>
     InProgress,
 
-    /// <summary>The work was done before, but its answer can't be read any more: the keys it was encrypted with are gone.</summary>
+    /// <summary>The work was done before, but its answer can't be read any more: its customer was erased, or the keys it was encrypted with are gone.</summary>
     Unreadable,
 
     /// <summary>The key belongs to a different request.</summary>
@@ -38,15 +38,15 @@ internal sealed class IdempotencyKeys(DemoDbContext db, IDataProtectionProvider 
     private readonly IDataProtector _protector = protection.CreateProtector("Demo.Api.Idempotency.Response.v1");
 
     public async Task<(ClaimOutcome Outcome, KeptResponse? Response)> ClaimAsync(
-        Guid key, Guid claimId, byte[] requestHash, CancellationToken cancellationToken)
+        Guid key, Guid claimId, byte[] requestHash, Guid? orderId, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         if (await FindAsync(key, cancellationToken) is { } row)
         {
-            return await ReadAsync(row, claimId, requestHash, now);
+            return await ReadAsync(row, claimId, requestHash, orderId, now);
         }
 
-        db.IdempotencyKeys.Add(new() { Key = key, ClaimId = claimId, RequestHash = requestHash, CreatedAtUtc = now });
+        db.IdempotencyKeys.Add(new() { Key = key, ClaimId = claimId, RequestHash = requestHash, OrderId = orderId, CreatedAtUtc = now });
         try
         {
             // From here on the key is held, so a client that goes away no longer stops anything.
@@ -57,7 +57,7 @@ internal sealed class IdempotencyKeys(DemoDbContext db, IDataProtectionProvider 
         {
             // Another request with the key got in between the look and the save.
             return await FindAsync(key, cancellationToken) is { } other
-                ? await ReadAsync(other, claimId, requestHash, now)
+                ? await ReadAsync(other, claimId, requestHash, orderId, now)
                 : (ClaimOutcome.InProgress, null);
         }
         finally
@@ -91,7 +91,7 @@ internal sealed class IdempotencyKeys(DemoDbContext db, IDataProtectionProvider 
         db.IdempotencyKeys.AsNoTracking().SingleOrDefaultAsync(row => row.Key == key, cancellationToken);
 
     private async Task<(ClaimOutcome Outcome, KeptResponse? Response)> ReadAsync(
-        IdempotencyKey row, Guid claimId, byte[] requestHash, DateTime now)
+        IdempotencyKey row, Guid claimId, byte[] requestHash, Guid? orderId, DateTime now)
     {
         var expired = row.CreatedAtUtc <= now - IdempotencyKey.Kept;
         if (!expired && !row.RequestHash.AsSpan().SequenceEqual(requestHash))
@@ -122,6 +122,7 @@ internal sealed class IdempotencyKeys(DemoDbContext db, IDataProtectionProvider 
                 set => set
                     .SetProperty(other => other.ClaimId, claimId)
                     .SetProperty(other => other.RequestHash, requestHash)
+                    .SetProperty(other => other.OrderId, orderId)
                     .SetProperty(other => other.CreatedAtUtc, now)
                     .SetProperty(other => other.Response, (byte[]?)null),
                 CancellationToken.None);

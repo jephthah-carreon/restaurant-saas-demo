@@ -685,6 +685,7 @@ erDiagram
         uniqueidentifier Key PK
         uniqueidentifier ClaimId
         datetime2 CreatedAtUtc
+        uniqueidentifier OrderId "null"
         binary RequestHash
         varbinary Response "null"
     }

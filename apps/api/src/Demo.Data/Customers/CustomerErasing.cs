@@ -174,6 +174,10 @@ public sealed class CustomerErasing(DemoDbContext db, BulkAudit bulk, ITenantCon
             UPDATE d SET Reason = {4}
             FROM app.OrderDiscount AS d JOIN @orders AS ids ON ids.Id = d.OrderId WHERE d.TenantId = @tenant AND d.Reason IS NOT NULL;
 
+            -- An answer nobody can read still says that the work was done. Without one, the work would be done again.
+            UPDATE k SET Response = 0x00
+            FROM ops.IdempotencyKey AS k JOIN @orders AS ids ON ids.Id = k.OrderId WHERE k.TenantId = @tenant AND k.Response IS NOT NULL;
+
             DELETE e FROM ops.OutgoingEmail AS e JOIN @orders AS ids ON ids.Id = e.OrderId WHERE e.TenantId = @tenant;
             """,
             tenantId, utc, actor.Id, JsonSerializer.Serialize(orderIds), ErasedReason);

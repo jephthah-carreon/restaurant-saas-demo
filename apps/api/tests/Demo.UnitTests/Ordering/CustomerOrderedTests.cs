@@ -28,6 +28,20 @@ public sealed class CustomerOrderedTests
     }
 
     [Fact]
+    public void The_first_order_is_the_first_one_paid_for()
+    {
+        var customer = Customer();
+        customer.OrderCount = 0;
+
+        customer.Ordered(Order(_noon.AddDays(30)));
+        customer.Ordered(Order(_noon.AddDays(40)));
+        (customer.OrderCount, customer.FirstOrderAtUtc).ShouldBe((2, _noon.AddDays(30)));
+
+        customer.Ordered(Order(_noon.AddDays(20)));
+        (customer.OrderCount, customer.FirstOrderAtUtc).ShouldBe((3, _noon.AddDays(20)));
+    }
+
+    [Fact]
     public void Erased_details_stay_erased()
     {
         var customer = Customer();
