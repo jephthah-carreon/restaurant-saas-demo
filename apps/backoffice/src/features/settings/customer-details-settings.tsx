@@ -61,7 +61,8 @@ export function CustomerDetailsSettings() {
       <p>
         Orders keep the customer&rsquo;s name, contact details, address and instructions, and what
         staff wrote about refunds and discounts. You can have these emptied once an order is old
-        enough. The audit log keeps the reasons for discounts, and the internet address and browser
+        enough. The emails about it go then too, and the customer&rsquo;s link to follow it stops
+        working. The audit log keeps the reasons for discounts, and the internet address and browser
         each order was placed from. What was ordered and the amounts always stay, so your reports
         don&rsquo;t change.
       </p>

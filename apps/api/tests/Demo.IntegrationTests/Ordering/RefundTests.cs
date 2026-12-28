@@ -14,6 +14,7 @@ using Demo.Jobs;
 using Demo.Platform.Access;
 using Demo.Platform.Audit;
 using Demo.Platform.Email;
+using Demo.Platform.Errors;
 using Demo.Platform.Ordering;
 using Demo.Platform.Payments;
 using Demo.Platform.Tenancy;
@@ -116,6 +117,23 @@ public sealed class RefundTests(SqlServerFixture sql) : IAsyncLifetime
 
         made.StatusCode.ShouldBe(HttpStatusCode.OK, await made.Content.ReadAsStringAsync(Ct));
         (await SavedAsync()).Refunds.ShouldHaveSingleItem().Note.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_refund_sent_again_after_its_customer_was_erased_shows_nothing_of_them()
+    {
+        var (body, etag, key) = (new { kind = "full", reason = "late", note = "Ana called", cancelOrder = true }, await ETagAsync(), Guid.NewGuid().ToString());
+        using var made = await RefundAsync(body, etag, key: key);
+        made.StatusCode.ShouldBe(HttpStatusCode.OK, await made.Content.ReadAsStringAsync(Ct));
+        var customer = await InTenantAsync(db => db.Customers.SingleAsync(Ct));
+        (await made.Content.ReadAsStringAsync(Ct)).ShouldContain(customer.Email!);
+        using var erased = await _staff.PostAsync($"/api/backoffice/customers/{customer.Id}/erase", null, Ct);
+        erased.StatusCode.ShouldBe(HttpStatusCode.NoContent, await erased.Content.ReadAsStringAsync(Ct));
+
+        using var again = await RefundAsync(body, etag, key: key);
+
+        await ProblemResponse.ShouldBeAsync(again, HttpStatusCode.Conflict, ErrorCatalogue.Conflict.Code);
+        (await SavedAsync()).Refunds.ShouldHaveSingleItem();
     }
 
     [Fact]

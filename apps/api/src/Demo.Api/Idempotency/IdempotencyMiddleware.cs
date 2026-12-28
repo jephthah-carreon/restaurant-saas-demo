@@ -51,7 +51,8 @@ internal sealed partial class IdempotencyMiddleware(RequestDelegate next, ILogge
         context.Request.Body = requestBody;
         var claimId = Guid.NewGuid();
         var hash = Hash(context.Request, Asker(audit.Current), sent);
-        var (outcome, kept) = await keys.ClaimAsync(key, claimId, hash, context.RequestAborted);
+        Guid? orderId = Guid.TryParse(context.GetRouteValue("orderId")?.ToString(), out var about) ? about : null;
+        var (outcome, kept) = await keys.ClaimAsync(key, claimId, hash, orderId, context.RequestAborted);
         switch (outcome)
         {
             case ClaimOutcome.Claimed:

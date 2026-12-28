@@ -30,6 +30,9 @@ public sealed class IdempotencyKey : ITenantOwned
 
     public DateTime CreatedAtUtc { get; set; }
 
+    /// <summary>The order the request was about, when its address names one, so erasing its customer finds the answer.</summary>
+    public Guid? OrderId { get; set; }
+
     /// <summary>
     /// The answer, encrypted: it can hold a customer's details or a tracking link. <see langword="null"/> while the
     /// request is still working.

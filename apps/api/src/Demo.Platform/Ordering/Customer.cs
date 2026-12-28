@@ -41,7 +41,8 @@ public sealed class Customer : IHasStandardColumns, ITenantOwned
     /// <summary>Whether they agreed to marketing. Off until they say so.</summary>
     public bool MarketingConsent { get; set; }
 
-    public required DateTime FirstOrderAtUtc { get; init; }
+    /// <summary>The first order they paid for. Until there is one it is the first they tried, and isn't shown.</summary>
+    public required DateTime FirstOrderAtUtc { get; set; }
 
     public required DateTime LastOrderAtUtc { get; set; }
 
@@ -63,6 +64,11 @@ public sealed class Customer : IHasStandardColumns, ITenantOwned
     public void Ordered(Order order)
     {
         ArgumentNullException.ThrowIfNull(order);
+        if (OrderCount == 0 || order.PlacedAtUtc < FirstOrderAtUtc)
+        {
+            FirstOrderAtUtc = order.PlacedAtUtc;
+        }
+
         OrderCount++;
         if (order.PlacedAtUtc < LastOrderAtUtc)
         {
