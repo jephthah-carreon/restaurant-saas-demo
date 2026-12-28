@@ -279,12 +279,12 @@ test('a report that does not load can be tried again', async () => {
   ).toBeVisible();
 }, 12_000);
 
-test('a report too many people are reading says so', async () => {
+test('a report that is refused for being busy says so', async () => {
   openReport('/refunds', { refunds: problem(429, 'request.rate_limited') });
 
   expect(
     await screen.findByText(
-      'Many people are reading this report. Try again in a minute.',
+      'Too many reports were read just now. Try again in a minute.',
       undefined,
       { timeout: 8_000 },
     ),

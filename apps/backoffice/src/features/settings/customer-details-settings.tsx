@@ -59,12 +59,12 @@ export function CustomerDetailsSettings() {
   return (
     <>
       <p>
-        Orders keep the customer&rsquo;s name, contact details, address and instructions, and what
-        staff wrote about refunds and discounts. You can have these emptied once an order is old
-        enough. The emails about it go then too, and the customer&rsquo;s link to follow it stops
-        working. The audit log keeps the reasons for discounts, and the internet address and browser
-        each order was placed from. What was ordered and the amounts always stay, so your reports
-        don&rsquo;t change.
+        Orders keep the customer&rsquo;s name, contact details, address and instructions, the
+        courier of a delivery, and what staff wrote about refunds and discounts. You can have these
+        emptied once an order is old enough. The emails about it go then too, and the
+        customer&rsquo;s link to follow it stops working. The audit log keeps the reasons for
+        discounts, and the internet address and browser each order was placed from. What was ordered
+        and the amounts always stay, so your reports don&rsquo;t change.
       </p>
       {settings.readOnlyReason ? <Banner.Info>{settings.readOnlyReason}</Banner.Info> : null}
       <p ref={status} tabIndex={-1} role="status" className="outline-none empty:hidden">
@@ -303,6 +303,7 @@ function Effect({ keepDays, preview }: { keepDays: number; preview: Preview }) {
       {nextAt
         ? `From ${shortDate(nextAt)}, each newer order loses them ${keepDays} days after it was placed. `
         : `Each new order loses them ${keepDays} days after it was placed. `}
+      The courier of a delivery, the emails about the order and the link to follow it go too.
       Customers whose orders are all emptied show as “Erased customer” in your list. This can’t be
       undone.
     </>

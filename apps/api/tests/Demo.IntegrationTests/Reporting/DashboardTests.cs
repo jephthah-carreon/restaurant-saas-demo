@@ -232,6 +232,18 @@ public sealed class DashboardTests(SqlServerFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_store_where_the_day_has_not_begun_adds_no_hours()
+    {
+        var place = await PlaceAsync(stores: 2);
+        await SetZoneAsync(place, 1, "Pacific/Auckland");
+        var tomorrow = _today.AddDays(1);
+
+        var chosen = await DashboardAsync(place, ReportPeriod.Custom, new(tomorrow, tomorrow));
+
+        Trend(chosen).Select(point => (point.Hour, point.IsPartial)).ShouldBe([(4, true), (5, true), (6, true), (7, true), (8, true), (9, true), (10, true)]);
+    }
+
+    [Fact]
     public async Task Two_currencies_are_never_added_up()
     {
         var place = await PlaceAsync();
