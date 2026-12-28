@@ -64,7 +64,7 @@ export function PerformancePage({
     start.variables.report === report &&
     start.variables.years === years &&
     !isRunning
-      ? start.data.keptUntil
+      ? comparison?.keptUntil
       : null;
   const isLost = error instanceof ProblemError && error.status === 403;
 

@@ -40,6 +40,8 @@ test('an analyst compares a report read in three ways', async ({ page }) => {
 });
 
 test('an analyst sees the reports, and nothing else of the restaurant', async ({ page }) => {
+  // The first read after a start is slow.
+  test.slow();
   await signInAsPersona(page, 'big-data-bistro', 'analyst');
 
   const nav = page.getByRole('navigation', { name: 'Back office' });
@@ -51,7 +53,8 @@ test('an analyst sees the reports, and nothing else of the restaurant', async ({
     'Security',
   ]);
   await nav.getByRole('link', { name: 'Reports' }).click();
-  await expect(page.getByRole('region', { name: 'Key figures' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Reports', level: 1 })).toBeVisible();
+  await expect(page.getByText(/^Includes changes up to/)).toBeVisible({ timeout: 45_000 });
   expect(await statusFromPage(page, '/api/backoffice/menu')).toBe(403);
 });
 

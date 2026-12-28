@@ -121,7 +121,7 @@ public static partial class MeasuredQueries
         _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "",
     };
 
-    /// <summary>The rows every scan and seek of the plan read, before any filter on them.</summary>
+    /// <summary>The rows every scan and seek of the plan read, before any filter on them, except those a columnstore index can apply itself.</summary>
     private static long RowsReadIn(string plan) => XDocument.Parse(plan)
         .Descendants(Showplan("RelOp"))
         .Sum(step =>

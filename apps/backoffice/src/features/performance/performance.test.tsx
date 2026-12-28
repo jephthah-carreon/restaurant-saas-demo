@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { open, owner, problem, serve } from '../../test/serve';
@@ -177,6 +177,23 @@ test('a run that gives the last result again says why, and from when there is a 
   );
   await user.selectOptions(screen.getByLabelText('Period'), 'Three years');
   expect(screen.queryByText(/not measured again/)).toBeNull();
+});
+
+test('after somebody else ran it, the time of the next run is the new one', async () => {
+  const kept = { ...done, keptUntil: '2026-12-26T01:30:00Z' };
+  show([json(kept), json({ ...done, keptUntil: '2026-12-26T02:45:00Z' })], {
+    [`POST ${path}/comparison`]: json(kept),
+  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Run the comparison' }));
+  expect(await screen.findByText(/not measured again/)).toHaveTextContent(/start at .*30/);
+
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
+  onTestFinished(() => void vi.useRealTimers());
+  window.dispatchEvent(new Event('visibilitychange'));
+
+  await waitFor(() =>
+    expect(screen.getByText(/not measured again/)).toHaveTextContent(/start at .*45/),
+  );
 });
 
 test('a result stays when a newer one cannot be read', async () => {
