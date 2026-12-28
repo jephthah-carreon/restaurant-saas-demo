@@ -35,7 +35,10 @@ public static class OrderDiscounting
 
         foreach (var surcharge in order.Lines.Where(line => line.Kind == OrderLineKind.Surcharge))
         {
-            surcharge.TotalMinor = Scaled(surcharge.TotalMinor, (items - off).Minor, items.Minor, order.Currency).Minor;
+            // Its amount is rounded already, so its percent is what gives the cent it would have had from the start.
+            surcharge.TotalMinor = surcharge.SurchargePercent is { } percent
+                ? Money.Round((items - off).Amount * percent / 100, order.Currency).Minor
+                : Scaled(surcharge.TotalMinor, (items - off).Minor, items.Minor, order.Currency).Minor;
             surcharge.UnitPriceMinor = surcharge.TotalMinor;
         }
 

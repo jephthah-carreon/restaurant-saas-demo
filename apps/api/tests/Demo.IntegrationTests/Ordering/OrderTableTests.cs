@@ -217,6 +217,7 @@ public sealed class OrderTableTests(SqlServerFixture sql) : IAsyncLifetime
     [InlineData("[app].[OrderLine] SET [DiscountMinor] = [TotalMinor] + 1", "CK_OrderLine_DiscountMinor")]
     [InlineData("[app].[OrderLine] SET [Kind] = 'ComboPart'", "CK_OrderLine_ParentLineId")]
     [InlineData("[app].[OrderLine] SET [MenuItemId] = NULL WHERE [Kind] = 'Item'", "CK_OrderLine_MenuItemId")]
+    [InlineData("[app].[OrderLine] SET [SurchargePercent] = 10 WHERE [Kind] = 'Item'", "CK_OrderLine_SurchargePercent")]
     [InlineData("[app].[DeliveryJob] SET [QuotedFeeMinor] = -1", "CK_DeliveryJob_Fees")]
     [InlineData("[app].[OrderDiscount] SET [Code] = NULL", "CK_OrderDiscount_Kind")]
     [InlineData("[app].[OrderDiscount] SET [Kind] = 'Comp'", "CK_OrderDiscount_Kind")]

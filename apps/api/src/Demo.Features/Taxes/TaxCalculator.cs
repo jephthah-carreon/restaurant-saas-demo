@@ -32,7 +32,9 @@ public sealed class TaxCalculator : ITaxCalculator
         IReadOnlyList<decimal> shares = [.. request.Lines.Select(line => ExactTax(tax, line.Amount.Amount, line.Kind, request))];
         var rounded = Money.Round(shares.Sum(), request.Currency);
         IReadOnlyList<Money> taxable = [.. request.Lines.Select(line => tax.AppliesTo.Contains(line.Kind) ? line.Amount : Money.Zero(request.Currency))];
-        IReadOnlyList<TaxShare> byLine = shares.Count == 0 ? [] : [.. taxable.Zip(rounded.Allocate(shares), (amount, share) => new TaxShare(amount, share))];
+        IReadOnlyList<TaxShare> byLine = shares.Count == 0
+            ? []
+            : [.. request.Lines.Zip(taxable, rounded.Allocate(shares)).Select(part => new TaxShare(part.Second, part.Third, tax.AppliesTo.Contains(part.First.Kind)))];
 
         return new(tax.Code, tax.Name, tax.Rate, Sum(taxable, request.Currency), rounded, byLine);
     }

@@ -225,7 +225,7 @@ public sealed class SalesFiguresTests(SqlServerFixture sql) : IAsyncLifetime
         var figures = (await FiguresAsync(place)).ShouldHaveSingleItem();
 
         (figures.Orders, figures.NetMinor, figures.FeeMinor, figures.TaxMinor, figures.CollectedMinor).ShouldBe((1, 0, 500, 50, 550));
-        figures.GrossMinor.ShouldBe(figures.DiscountMinor);
+        (figures.GrossMinor, figures.DiscountMinor).ShouldBe((1000, 1000));
     }
 
     [Fact]

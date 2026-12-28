@@ -51,6 +51,9 @@ public sealed class OrderLine : ITenantOwned, IWrittenOnce
     /// <summary>The line's share of the order's discounts, taken off before tax (D1.10).</summary>
     public long DiscountMinor { get; set; }
 
+    /// <summary>The percent of the items a <see cref="OrderLineKind.Surcharge"/> is; <see langword="null"/> on other lines and on older orders.</summary>
+    public decimal? SurchargePercent { get; init; }
+
     public required int SortOrder { get; init; }
 
     public List<OrderLineOption> Options { get; init; } = [];

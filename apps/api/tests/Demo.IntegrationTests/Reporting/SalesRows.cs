@@ -211,7 +211,7 @@ internal static class SalesRows
             SortOrder = index,
             Taxes =
             [
-                .. tax.Taxes.Zip(order.Taxes).Where(pair => pair.First.ByLine[index].Taxable.Minor > 0).Select(pair => new OrderLineTax
+                .. tax.Taxes.Zip(order.Taxes).Where(pair => pair.First.ByLine[index].Applies).Select(pair => new OrderLineTax
                 {
                     OrderTax = pair.Second,
                     TaxableMinor = pair.First.ByLine[index].Taxable.Minor,

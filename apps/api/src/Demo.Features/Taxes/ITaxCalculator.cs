@@ -30,7 +30,8 @@ public sealed record TaxCharge(string Code, string Name, decimal Rate, Money Tax
 /// <summary>One line's share of a tax.</summary>
 /// <param name="Taxable">What the tax applied to; zero when it doesn't apply to the line.</param>
 /// <param name="Tax">The tax on it.</param>
-public sealed record TaxShare(Money Taxable, Money Tax);
+/// <param name="Applies">Whether the line bears the tax, also when nothing is left of it to tax.</param>
+public sealed record TaxShare(Money Taxable, Money Tax, bool Applies);
 
 /// <param name="PricesIncludeTax">Whether <paramref name="Total"/> is the lines' own sum, with the tax inside it.</param>
 /// <param name="Net">The order without its tax.</param>

@@ -85,16 +85,16 @@ public sealed class OrderDiscountingTests
     public void A_discounted_order_is_what_it_would_have_been_with_that_discount_from_the_start()
     {
         var kinds = AnyOf(TaxCategoryKind.PreparedFood, TaxCategoryKind.SoftDrink, TaxCategoryKind.NonTaxable);
-        var orders = Gen.Select(Gen.Select(Gen.Long[1, 5_000], kinds).Array[1, 12], AnyOf([.. TaxPresets.All]), Gen.Long[0, 900], Gen.Double[0, 1]);
+        var orders = Gen.Select(Gen.Select(Gen.Long[1, 5_000], kinds).Array[1, 12], AnyOf([.. TaxPresets.All]), Gen.Long[0, 900], Gen.Double[0, 1], AnyOf(0m, 1.5m, 10m));
 
-        orders.Sample((items, preset, fee, part) =>
+        orders.Sample((items, preset, fee, part, surcharge) =>
         {
             var off = Math.Clamp((long)(items.Sum(item => item.Item1) * part), 1, items.Sum(item => item.Item1));
-            var order = Make(preset, items, fee: fee, tip: 250);
+            var order = Make(preset, items, fee: fee, surchargePercent: surcharge, tip: 250);
 
             OrderDiscounting.TakeOff(order, Money.FromMinor(off, preset.Currency));
 
-            var expected = Make(preset, items, fee: fee, tip: 250, discount: off);
+            var expected = Make(preset, items, fee: fee, surchargePercent: surcharge, tip: 250, discount: off);
             (order.DiscountMinor, order.TaxMinor, order.TotalMinor).ShouldBe((expected.DiscountMinor, expected.TaxMinor, expected.TotalMinor));
             order.Lines.Select(line => line.DiscountMinor).ShouldBe(expected.Lines.Select(line => line.DiscountMinor));
             order.Taxes.Select(tax => (tax.TaxableMinor, tax.TaxMinor)).ShouldBe(expected.Taxes.Select(tax => (tax.TaxableMinor, tax.TaxMinor)));
@@ -188,10 +188,11 @@ public sealed class OrderDiscountingTests
             UnitPriceMinor = line.Total,
             TotalMinor = line.Total,
             DiscountMinor = line.Discount,
+            SurchargePercent = line.Kind == OrderLineKind.Surcharge ? surchargePercent : null,
             SortOrder = index,
             Taxes =
             [
-                .. tax.Taxes.Zip(order.Taxes).Where(pair => pair.First.ByLine[index].Taxable.Minor > 0).Select(pair => new OrderLineTax
+                .. tax.Taxes.Zip(order.Taxes).Where(pair => pair.First.ByLine[index].Applies).Select(pair => new OrderLineTax
                 {
                     OrderTax = pair.Second,
                     TaxableMinor = pair.First.ByLine[index].Taxable.Minor,
