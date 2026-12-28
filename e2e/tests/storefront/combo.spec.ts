@@ -28,6 +28,10 @@ test('a customer orders a burger meal with no pickles', async ({ page }) => {
   await expect(page.getByRole('definition').first()).toHaveText('$16.00');
   expect(await fits()).toBe(true);
   await page.getByRole('link', { name: 'Go to checkout' }).click();
+  const order = page.getByRole('region', { name: 'Your order' });
+  await expect(order.getByText('1 × Harbor burger meal')).toBeVisible();
+  await expect(order.getByText(/^Harbor burger, .*No pickles/)).toBeVisible();
+  expect(await fits()).toBe(true);
   await page.getByRole('button', { name: /^Pay / }).click();
   await expect(page.getByRole('heading', { level: 1, name: /is placed$/ })).toBeVisible({
     timeout: 20_000,

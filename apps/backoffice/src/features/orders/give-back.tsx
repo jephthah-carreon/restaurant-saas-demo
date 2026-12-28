@@ -18,6 +18,7 @@ import {
   kindsOf,
   leftOf,
   offered,
+  quantityLeftIn,
   refundSchema,
   toRequest,
   type RefundRequest,
@@ -61,6 +62,7 @@ export function GiveBack({ order }: { order: Order }) {
   const { id, storeId, total, etag, canRefund, canCancel } = order;
   const { currency } = total;
   const left = leftOf(order);
+  const quantityLeft = quantityLeftIn(order);
   const queryClient = useQueryClient();
   const [isOpen, setOpen] = useState(false);
   const [givenUp, setGivenUp] = useState(false);
@@ -250,14 +252,17 @@ export function GiveBack({ order }: { order: Order }) {
                 .map(({ id: lineId, comboId, name, quantity }) => {
                   const combo = order.lines.find((line) => line.id === comboId);
                   const options = order.lines.find((line) => line.id === lineId)?.options ?? [];
-                  const parts = order.lines.filter((line) => line.parentLineId === lineId);
+                  const parts = order.lines.filter(
+                    (line) => line.parentLineId === lineId && quantityLeft(line) > 0,
+                  );
+                  const isCombo = order.lines.some((line) => line.parentLineId === lineId);
                   return (
                     <Field.Root key={lineId}>
                       <Field.Label>
                         {combo
-                          ? `${name} (from ${comboName(combo, order)})`
-                          : parts.length > 0
-                            ? comboName({ id: lineId, name }, order)
+                          ? `${numbered({ id: lineId, name }, order)} (from ${numbered(combo, order)})`
+                          : isCombo
+                            ? numbered({ id: lineId, name }, order)
                             : name}
                       </Field.Label>
                       <Field.Select {...form.register(`quantities.${lineId}`)}>
@@ -361,8 +366,11 @@ function Review({
   // All that was left of a combo can be its row, when its parts went back before.
   const gone = new Set(
     order.lines
-      .filter(({ kind, id }) =>
-        lines.some((back) => back.lineId === id && kind === 'combo' && back.amount.amount === 0),
+      .filter(
+        ({ kind, id, total, discount }) =>
+          kind === 'combo' &&
+          total.amount > discount.amount &&
+          lines.some((back) => back.lineId === id && back.amount.amount === 0),
       )
       .map(({ id }) => id),
   );
@@ -371,9 +379,9 @@ function Review({
   const nameIn = (line: Order['lines'][number]) => {
     const combo = order.lines.find(({ id }) => id === line.parentLineId);
     return line.kind === 'combo'
-      ? withOptions({ ...line, name: comboName(line, order) })
+      ? withOptions({ ...line, name: numbered(line, order) })
       : combo && !listed.has(combo.id)
-        ? `${withOptions(line)}, from ${comboName(combo, order)}`
+        ? `${withOptions({ ...line, name: numbered(line, order) })}, from ${numbered(combo, order)}`
         : withOptions(line);
   };
   const backs = lines.map((back) => {
@@ -485,9 +493,12 @@ function outcomeOf(body: RefundRequest, { amount }: Preview, saved: Order) {
   }
 }
 
-/** Tells two of the same combo in an order apart, as their parts can cost other amounts. */
-function comboName({ id, name }: Pick<Order['lines'][number], 'id' | 'name'>, { lines }: Order) {
-  const same = lines.filter((line) => line.kind === 'combo' && line.name === name);
+/** Tells two of the same combo in an order apart, or two of the same part in a combo, as they can cost other amounts. */
+function numbered({ id, name }: Pick<Order['lines'][number], 'id' | 'name'>, { lines }: Order) {
+  const { kind, parentLineId } = lines.find((line) => line.id === id) ?? {};
+  const same = lines.filter(
+    (line) => line.kind === kind && line.parentLineId === parentLineId && line.name === name,
+  );
   return same.length > 1
     ? `${name}, ${same.findIndex((line) => line.id === id) + 1} of ${same.length}`
     : name;

@@ -117,7 +117,7 @@ export function ItemForm({
       </Dialog.Title>
       {stale ? (
         <StaleBanner
-          thing={thing}
+          thing={isCombo ? 'combo or one of its groups' : 'item, one of its groups or its meal'}
           isNew={!current}
           onReload={() =>
             void reload(

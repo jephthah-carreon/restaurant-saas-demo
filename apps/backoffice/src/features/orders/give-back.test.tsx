@@ -32,6 +32,7 @@ const partly = {
 };
 const preview = { amount: usd(500), tax: usd(38), tip: usd(0), lines: refund.lines };
 
+type Line = (typeof mealLines)[number];
 type Routes = Parameters<typeof serve>[0];
 
 /** Opens the order's details, and collects the bodies and headers of what is sent. */
@@ -306,6 +307,57 @@ test('a combo whose parts went back before is not listed again', async () => {
   const review = within(await dialog.findByRole('region', { name: 'This goes back' }));
   expect(review.getByText('2 × Classic burger (No onion)')).toBeVisible();
   expect(review.queryByText(/Burger meal/)).toBeNull();
+});
+
+test('a combo that cost nothing is named when it goes back', async () => {
+  const free = mealLines.map((line) => ({ ...line, unitPrice: usd(0), total: usd(0) }));
+  const { dialog } = await openOrder(
+    { ...paid, lines: [...free, details.lines[0]!] },
+    {
+      [`POST ${orderPath}/refunds/preview`]: Response.json({
+        amount: usd(2165),
+        tax: usd(165),
+        tip: usd(0),
+        lines: [
+          { lineId: 'm', quantity: 2, amount: usd(0) },
+          { lineId: 'b', quantity: 2, amount: usd(0) },
+          { lineId: 'c', quantity: 2, amount: usd(0) },
+          { lineId: 'l1', quantity: 2, amount: usd(2165) },
+        ],
+      }),
+    },
+  );
+  await start(dialog);
+  await userEvent.selectOptions(dialog.getByLabelText('Why'), 'Late');
+  await userEvent.click(dialog.getByRole('button', { name: 'See what goes back' }));
+
+  const review = within(await dialog.findByRole('region', { name: 'This goes back' }));
+  expect(review.getByText('2 × Burger meal')).toBeVisible();
+  expect(review.getByText('2 × Cola')).toBeVisible();
+});
+
+test('a combo names only the parts it still has, and equal parts by a number', async () => {
+  const [meal, burger, cola] = mealLines as [Line, Line, Line];
+  const { dialog } = await openOrder({
+    ...paid,
+    lines: [meal, burger, { ...burger, id: 'b2', options: ['Bacon'] }, cola],
+    refunds: [
+      {
+        ...refund,
+        amount: usd(526),
+        tip: usd(0),
+        lines: [{ lineId: 'c', quantity: 2, amount: usd(526) }],
+      },
+    ],
+  });
+  await start(dialog);
+  await userEvent.click(dialog.getByRole('radio', { name: 'Some items' }));
+
+  expect(dialog.getByLabelText('Burger meal')).toHaveAccessibleDescription(
+    'Goes back with what is left of its parts: Burger (No pickles), Burger (Bacon)',
+  );
+  expect(dialog.getByLabelText('Burger, 1 of 2 (from Burger meal)')).toBeVisible();
+  expect(dialog.getByLabelText('Burger, 2 of 2 (from Burger meal)')).toBeVisible();
 });
 
 test('an order whose customer was erased takes no note', async () => {

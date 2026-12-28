@@ -40,6 +40,12 @@ export const pricedCart = (cart: CartLine[], quote: Quote) => ({
   byKey: new Map(cart.map(({ key }, index) => [key, quote.lines[index]])),
 });
 
+/** The choices, and under them each part of a combo with its own. */
+export const detailsOf = ({ options, parts }: QuoteLine) =>
+  [options, ...parts.map((part) => [part, ...part.options])]
+    .map((names) => names.map(({ name }) => name).join(', '))
+    .filter((text) => text !== '');
+
 /** What the cart costs now. The last answer stays while the next is asked for. */
 export function quoteQuery(
   storeSlug: string,

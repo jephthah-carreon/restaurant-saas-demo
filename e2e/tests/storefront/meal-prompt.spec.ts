@@ -58,6 +58,14 @@ test('a customer makes the burger a meal, with its choices kept', async ({ page 
   expect(errors).toEqual([]);
 });
 
+test('a double click on Make it a meal leaves the choices of the meal alone', async ({ page }) => {
+  const question = await addBurger(page);
+  await question.getByRole('button', { name: 'Make it a meal' }).dblclick();
+  const meal = page.getByRole('dialog', { name: 'Harbor burger meal' });
+  await expect(meal.getByRole('checkbox', { name: 'No pickles' })).toBeChecked();
+  await expect(meal.getByRole('status')).toContainText('$16.00');
+});
+
 test('a double click on Add to cart leaves the question open', async ({ page }) => {
   await page.goto(`${tenantUrl('harbor-grill')}/austin`);
   await page.getByRole('link', { name: 'Harbor burger', exact: true }).first().click();
