@@ -27,12 +27,14 @@ If-Match: {{etag}}
 
 ### Order the categories: 204; 409 request.conflict unless every category is listed once
 PUT {{baseUrl}}/api/backoffice/menu/category-order
+If-Match: {{categoryOrderEtag}}
 Content-Type: application/json
 
 { "categoryIds": ["{{categoryId}}"] }
 
 ### Order a category's items: 204; 409 request.conflict unless every item in it is listed once
 PUT {{baseUrl}}/api/backoffice/menu/categories/{{categoryId}}/item-order
+If-Match: {{itemOrderEtag}}
 Content-Type: application/json
 
 { "itemIds": ["{{menuItemId}}"] }

@@ -46,6 +46,7 @@ const category = (id: string, name: string, itemIds: string[]) => ({
   name,
   itemIds,
   etag: `"${id}-1"`,
+  itemOrderEtag: `"${id}-items-${itemIds.join()}"`,
 });
 const mains = category('c1', 'Mains', ['i1', 'i2']);
 const starters = category('c2', 'Starters', ['i2']);
@@ -61,6 +62,7 @@ const menu = (extra: Record<string, unknown> = {}) =>
       { id: 't-drink', kind: 'softDrink', name: 'Soft drinks' },
     ],
     categories: [mains, starters],
+    categoryOrderEtag: '"order-1"',
     items: [burger, pie, soup],
     modifierGroups: [],
     presetImages: [
@@ -528,13 +530,17 @@ test('a refusal shows on its field', async () => {
 
 test('moving an item keeps focus on its button and sends the whole order', async () => {
   const user = userEvent.setup();
+  const ifMatch: (string | null)[] = [];
   const sent = serve({
     ...me,
     [`GET ${path}`]: [
       menu(),
       menu({ categories: [category('c1', 'Mains', ['i2', 'i1']), starters] }),
     ],
-    [`PUT ${path}/categories/c1/item-order`]: new Response(null, { status: 204 }),
+    [`PUT ${path}/categories/c1/item-order`]: (request: Request) => {
+      ifMatch.push(request.headers.get('If-Match'));
+      return new Response(null, { status: 204 });
+    },
   });
   open('/manage/menu');
 
@@ -545,14 +551,19 @@ test('moving an item keeps focus on its button and sends the whole order', async
   expect(screen.getByText('Burger is now 2 of 2 in Mains.')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Move Burger down in Mains' })).toHaveFocus();
   expect(sent.find(({ method }) => method === 'PUT')?.body).toEqual({ itemIds: ['i2', 'i1'] });
+  expect(ifMatch).toEqual(['"c1-items-i1,i2"']);
 });
 
 test('moving a category sends the whole order', async () => {
   const user = userEvent.setup();
+  const ifMatch: (string | null)[] = [];
   const sent = serve({
     ...me,
     [`GET ${path}`]: [menu(), menu({ categories: [starters, mains] })],
-    [`PUT ${path}/category-order`]: new Response(null, { status: 204 }),
+    [`PUT ${path}/category-order`]: (request: Request) => {
+      ifMatch.push(request.headers.get('If-Match'));
+      return new Response(null, { status: 204 });
+    },
   });
   open('/manage/menu');
 
@@ -560,6 +571,32 @@ test('moving a category sends the whole order', async () => {
 
   expect(await screen.findByText('Starters is now 1 of 2.')).toBeVisible();
   expect(sent.find(({ method }) => method === 'PUT')?.body).toEqual({ categoryIds: ['c2', 'c1'] });
+  expect(ifMatch).toEqual(['"order-1"']);
+});
+
+test('a move from an old order says so and shows the newer one', async () => {
+  const user = userEvent.setup();
+  const detail = 'The category order changed since you opened it. Reload the menu and try again.';
+  serve({
+    ...me,
+    [`GET ${path}`]: [menu(), menu({ categories: [starters, mains] })],
+    [`PUT ${path}/category-order`]: Response.json(
+      { status: 412, code: 'request.precondition_failed', detail },
+      { status: 412 },
+    ),
+  });
+  open('/manage/menu');
+
+  await user.click(await screen.findByRole('button', { name: 'Move Starters up' }, wait));
+
+  expect(await screen.findByText(detail)).toBeVisible();
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Move Starters up' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    ),
+  );
+  expect(screen.queryByText('Starters is now 1 of 2.')).not.toBeInTheDocument();
 });
 
 test('renaming and archiving a category send its version', async () => {

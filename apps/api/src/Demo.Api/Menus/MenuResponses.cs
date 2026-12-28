@@ -13,6 +13,7 @@ namespace Demo.Api.Menus;
 /// <param name="CanUploadPhotos">Whether an item can show a photo of its own. Demo restaurants use the preset images only.</param>
 /// <param name="TaxCategories">The tax categories an item or option can have.</param>
 /// <param name="Categories">The categories, in menu order.</param>
+/// <param name="CategoryOrderEtag">The version of that order, to send in If-Match when changing it.</param>
 /// <param name="Items">Every item, by name.</param>
 /// <param name="ModifierGroups">Every modifier group, by name.</param>
 /// <param name="PresetImages">The images any item can show without an upload.</param>
@@ -25,6 +26,7 @@ public sealed record MenuResponse(
     bool CanUploadPhotos,
     IReadOnlyList<TaxCategoryResponse> TaxCategories,
     IReadOnlyList<CategoryResponse> Categories,
+    string CategoryOrderEtag,
     IReadOnlyList<MenuItemResponse> Items,
     IReadOnlyList<ModifierGroupResponse> ModifierGroups,
     IReadOnlyList<PresetImageResponse> PresetImages,
@@ -54,10 +56,11 @@ public sealed record TaxCategoryResponse(Guid Id, TaxCategoryKind Kind, string N
 /// <param name="Name">Its name.</param>
 /// <param name="ItemIds">The items in it, in order.</param>
 /// <param name="Etag">The version to send in If-Match when renaming or archiving it.</param>
-public sealed record CategoryResponse(Guid Id, string Name, IReadOnlyList<Guid> ItemIds, string Etag)
+/// <param name="ItemOrderEtag">The version of its items' order, to send in If-Match when changing that order.</param>
+public sealed record CategoryResponse(Guid Id, string Name, IReadOnlyList<Guid> ItemIds, string Etag, string ItemOrderEtag)
 {
-    internal static CategoryResponse From(Category category, IEnumerable<Guid> itemIds) =>
-        new(category.Id, category.Name, [.. itemIds], ETags.For(category.RowVersion));
+    internal static CategoryResponse From(Category category, IReadOnlyList<Guid> itemIds) =>
+        new(category.Id, category.Name, itemIds, ETags.For(category.RowVersion), ETags.For(ETags.VersionOf(itemIds)));
 }
 
 /// <summary>Something the restaurant sells.</summary>

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.Net.Http.Headers;
 
 namespace Demo.Api.Concurrency;
@@ -22,6 +23,9 @@ internal enum IfMatchKind
 internal static class ETags
 {
     public static string For(byte[] rowVersion) => $"\"{Convert.ToBase64String(rowVersion)}\"";
+
+    /// <summary>A version for the order of a list, which has no row of its own: the same rows in the same order have the same one.</summary>
+    public static byte[] VersionOf(IEnumerable<Guid> order) => SHA256.HashData([.. order.SelectMany(id => id.ToByteArray())])[..8];
 
     public static (IfMatchKind Kind, byte[] RowVersion) ReadIfMatch(HttpRequest request)
     {

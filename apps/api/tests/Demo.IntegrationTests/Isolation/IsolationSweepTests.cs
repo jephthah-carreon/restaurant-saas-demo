@@ -520,9 +520,11 @@ public sealed class IsolationSweepTests(SqlServerFixture sql) : IAsyncLifetime
         }
 
         await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/categories/{b.Category}/item-order", HttpStatusCode.Conflict, "request.conflict",
-            new { itemIds = new[] { a.Item } }, new { itemIds = new[] { Guid.NewGuid() } }, "PUT");
+            new { itemIds = new[] { a.Item } }, new { itemIds = new[] { Guid.NewGuid() } }, "PUT",
+            menu.GetProperty("categories").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == b.Category).GetProperty("itemOrderEtag").GetString());
         await ShouldAnswerAlikeAsync(swept, browser, $"{Menu}/category-order", HttpStatusCode.Conflict, "request.conflict",
-            new { categoryIds = new[] { a.Category } }, new { categoryIds = new[] { Guid.NewGuid() } }, "PUT");
+            new { categoryIds = new[] { a.Category } }, new { categoryIds = new[] { Guid.NewGuid() } }, "PUT",
+            menu.GetProperty("categoryOrderEtag").GetString());
     }
 
     /// <summary>Whether a request, or anything it holds, has an ID.</summary>

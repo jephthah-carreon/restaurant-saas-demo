@@ -1,4 +1,5 @@
 using Demo.Api.Access;
+using Demo.Api.Concurrency;
 using Demo.Api.Support;
 using Demo.Data;
 using Demo.Platform.Access;
@@ -76,7 +77,8 @@ internal static class MenuEndpoints
             restaurant.IsSeeded,
             !restaurant.IsSeeded && !restaurant.IsVisitors,
             [.. taxCategories.OrderBy(category => category.Kind).Select(category => new TaxCategoryResponse(category.Id, category.Kind, category.Name))],
-            [.. categories.Select(category => CategoryResponse.From(category, itemsIn[category.Id]))],
+            [.. categories.Select(category => CategoryResponse.From(category, [.. itemsIn[category.Id]]))],
+            ETags.For(ETags.VersionOf(categories.Select(category => category.Id))),
             [.. items.Select(item => MenuItemResponse.From(item, restaurant.Currency, categories.Select(category => category.Id).Where(categoriesOf[item.Id].Contains), groupLinks[item.Id], media.Of(item, images.GetValueOrDefault(item.ImageId ?? Guid.Empty))))],
             [.. groups.Select(group => ModifierGroupResponse.From(group, restaurant.Currency, options[group.Id]))],
             [.. PresetImages.All.Select(image => new PresetImageResponse(image.Key, image.Name, media.OfPreset(image.Key).Small.Url))],
